@@ -19,6 +19,7 @@ import ScenarioAnalysis from "@/components/debrief/ScenarioAnalysis"
 export default function DebriefPage() {
   const router = useRouter()
   const [selectedView, setSelectedView] = useState<"main" | "scenario" | null>(null)
+  const [activeTab, setActiveTab] = useState<string>("main")
   const [selectedScenario, setSelectedScenario] = useState<string | null>(null)
   const [selectedMetric, setSelectedMetric] = useState<"eco" | "env" | "soc">("eco")
   const [gameMode, setGameMode] = useState<string>("executive")
@@ -148,36 +149,42 @@ export default function DebriefPage() {
           </p>
         </div>
 
-        <Tabs defaultValue="main" className="w-full">
+        <Tabs value={activeTab} onValueChange={(value) => { setActiveTab(value); setSelectedView(value as "main" | "scenario") }} className="w-full">
           <TabsList 
             className="bg-transparent border-none p-0 gap-2 mb-6"
             style={{ marginBottom: '1.5rem', backgroundColor: 'transparent', border: 'none', borderRadius: '0', padding: 0, gap: '0.5rem', display: 'flex', justifyContent: 'center' }}
           >
             <TabsTrigger 
               value="main" 
-              onClick={() => setSelectedView("main")}
               style={{ 
                 letterSpacing: '-0.02em',
                 borderRadius: '0.5rem',
                 padding: '0.5rem 1rem',
                 fontSize: '0.875rem',
-                fontWeight: '500'
+                fontWeight: activeTab === 'main' ? '600' : '500',
+                backgroundColor: activeTab === 'main' ? '#ffffff' : '#f1f5f9',
+                color: activeTab === 'main' ? '#0f172a' : '#64748b',
+                border: activeTab === 'main' ? '2px solid #0f172a' : '1px solid #e2e8f0',
+                boxShadow: activeTab === 'main' ? '0 1px 3px 0 rgba(0, 0, 0, 0.1)' : 'none',
+                transition: 'all 0.2s ease-in-out'
               }}
-              className="data-[state=active]:!bg-white data-[state=active]:!text-[#0f172a] data-[state=active]:!border-[#0f172a] data-[state=active]:!border-2 data-[state=active]:!font-semibold data-[state=active]:!shadow-sm data-[state=inactive]:!bg-[#f1f5f9] data-[state=inactive]:!text-[#64748b] data-[state=inactive]:!border-[#e2e8f0] data-[state=inactive]:!border"
             >
               Main Analyses
             </TabsTrigger>
             <TabsTrigger 
               value="scenario" 
-              onClick={() => setSelectedView("scenario")}
               style={{ 
                 letterSpacing: '-0.02em',
                 borderRadius: '0.5rem',
                 padding: '0.5rem 1rem',
                 fontSize: '0.875rem',
-                fontWeight: '500'
+                fontWeight: activeTab === 'scenario' ? '600' : '500',
+                backgroundColor: activeTab === 'scenario' ? '#ffffff' : '#f1f5f9',
+                color: activeTab === 'scenario' ? '#0f172a' : '#64748b',
+                border: activeTab === 'scenario' ? '2px solid #0f172a' : '1px solid #e2e8f0',
+                boxShadow: activeTab === 'scenario' ? '0 1px 3px 0 rgba(0, 0, 0, 0.1)' : 'none',
+                transition: 'all 0.2s ease-in-out'
               }}
-              className="data-[state=active]:!bg-white data-[state=active]:!text-[#0f172a] data-[state=active]:!border-[#0f172a] data-[state=active]:!border-2 data-[state=active]:!font-semibold data-[state=active]:!shadow-sm data-[state=inactive]:!bg-[#f1f5f9] data-[state=inactive]:!text-[#64748b] data-[state=inactive]:!border-[#e2e8f0] data-[state=inactive]:!border"
             >
               Scenario-Based Analyses
             </TabsTrigger>
