@@ -2,11 +2,12 @@
 
 import { useState, useEffect, useMemo } from "react"
 import { useRouter } from "next/navigation"
-import { Trophy, RefreshCw, Eye, EyeOff, Play, Clock, CheckCircle, Settings, BarChart3, X } from "lucide-react"
+import Image from "next/image"
+import { Trophy, RefreshCw, Eye, EyeOff, Play, Clock, CheckCircle, Settings, BarChart3, X, LineChart } from "lucide-react"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { getAllTeams, getGameState, updateGameState, getAllBidsForRound, areAllTeamsReady, getAllWonOrders, detectGreenwashingTeams, applyGreenwashingPenalty, checkBadgePathResults } from "@/lib/team-operations"
+import { getAllTeams, getGameState, updateGameState, getAllBidsForRound, areAllTeamsReady, getAllWonOrders, detectGreenwashingTeams, applyGreenwashingPenalty, checkBadgePathResults, getAllTeamsReadyStatus } from "@/lib/team-operations"
 import { TeamData } from "@/lib/team-operations"
 import { Order, getRequirementDisplay, calculateOrderWinner, Bid } from "@/lib/game-utils"
 import ordersData from "@/data/orders.json"
@@ -50,6 +51,10 @@ export default function AdminPage() {
   const [greenwashingTeams, setGreenwashingTeams] = useState<Array<{ team_id: string; team_name: string }>>([])
   const [pendingNextRound, setPendingNextRound] = useState<number | null>(null) // Store next round number when showing popup
   const [sessionName, setSessionName] = useState<string | null>(null)
+  const [teamsReadyStatus, setTeamsReadyStatus] = useState<Array<{ team_id: string; team_name: string; is_ready: boolean }>>([])
+  const [leaderboardSortField, setLeaderboardSortField] = useState<"eco" | "env" | "soc" | "credits">("eco")
+  const [leaderboardSortDirection, setLeaderboardSortDirection] = useState<"asc" | "desc">("desc")
+  const [winnersCalculatedForRound, setWinnersCalculatedForRound] = useState<number | null>(null)
 
   // Get current round orders (including premium orders P1, P2, and P3 for long games, but exclude if already won)
   // Note: Admin page manages all game modes, so we need to get game mode from teams or make it configurable
@@ -450,6 +455,12 @@ export default function AdminPage() {
       const wonOrdersData = await getAllWonOrders()
       const wonOrderIds = new Set(wonOrdersData.map(w => w.order_id))
       setAllWonOrders(wonOrderIds)
+      
+      // Set winners data to display under orders
+      setWinnersData(winners)
+      setWinnersCalculatedForRound(currentRound)
+      // Also show winners modal
+      setShowWinners(true)
     } catch (error) {
       console.error("Error calculating winners:", error)
       alert("Error calculating winners. Please try again.")
@@ -457,6 +468,52 @@ export default function AdminPage() {
       setCalculatingWinners(false)
     }
   }
+
+  // Load teams ready status
+  const loadTeamsReadyStatus = async () => {
+    if (!sessionName) {
+      setTeamsReadyStatus([])
+      return
+    }
+    
+    try {
+      const readyStatus = await getAllTeamsReadyStatus(currentRound, adminGameMode)
+      const allTeamsData = await getAllTeams(undefined, undefined, sessionName)
+      
+      // Map ready status to team names, only include teams from current session
+      const statusMap = new Map(readyStatus.map(r => [r.team_id, r.is_ready]))
+      const teamsWithStatus = allTeamsData
+        .filter(team => team.session_name === sessionName)
+        .map(team => ({
+          team_id: team.id,
+          team_name: team.team_name,
+          is_ready: statusMap.get(team.id) || false
+        }))
+      
+      setTeamsReadyStatus(teamsWithStatus)
+    } catch (error) {
+      console.error("Error loading teams ready status:", error)
+      setTeamsReadyStatus([])
+    }
+  }
+
+  // Load teams ready status when round starts or data refreshes
+  useEffect(() => {
+    if (sessionName) {
+      loadTeamsReadyStatus()
+      const interval = setInterval(loadTeamsReadyStatus, 2000)
+      return () => clearInterval(interval)
+    } else {
+      setTeamsReadyStatus([])
+    }
+  }, [sessionName, currentRound, adminGameMode, roundStarted, roundEnded])
+
+  // Automatically calculate winners when round ends
+  useEffect(() => {
+    if (roundEnded && !calculatingWinners && sessionName && winnersCalculatedForRound !== currentRound) {
+      handleCalculateWinners()
+    }
+  }, [roundEnded, calculatingWinners, sessionName, winnersCalculatedForRound, currentRound])
 
   // Manually end the round early
   const handleEndRoundEarly = async () => {
@@ -556,6 +613,7 @@ export default function AdminPage() {
         setRoundStartTime(null)
         setShowWinners(false)
         setWinnersData([])
+        setWinnersCalculatedForRound(null)
         setAllTeamsReady(false)
         setShowAllReadyNotification(false)
         
@@ -644,7 +702,7 @@ export default function AdminPage() {
   const timeString = `${minutes}:${seconds.toString().padStart(2, "0")}`
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div style={{ minHeight: '100vh', backgroundColor: '#f8fafc' }}>
       {/* All Teams Ready Notification */}
       {showAllReadyNotification && allTeamsReady && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
@@ -828,237 +886,246 @@ export default function AdminPage() {
         </div>
       )}
 
-      {/* Header */}
-      <header className="sticky top-0 z-50 border-b border-slate-200 bg-white shadow-sm">
-        <div className="mx-auto max-w-7xl px-6 py-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-2xl font-bold text-slate-900">Admin Control Room</h1>
-              <div className="flex items-center gap-3 mt-1">
-                <p className="text-sm text-slate-600">Round {currentRound} of {getGameLength(adminGameMode)}</p>
-                {sessionName && (
-                  <>
-                    <span className="text-slate-400">•</span>
-                    <Badge variant="outline" className="text-xs border-purple-300 text-purple-700">
-                      {sessionName}
-                    </Badge>
-                  </>
-                )}
+      {/* Header - Only Logo, Game Name, Round Info */}
+      <header style={{ backgroundColor: '#ffffff', padding: '1rem 2rem', borderBottom: '1px solid #e2e8f0' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem', maxWidth: '1200px', margin: '0 auto' }}>
+          <Image
+            src="/equilibrium-logo-small.png"
+            alt="Equilibrium Logo"
+            width={140}
+            height={50}
+            style={{ objectFit: 'contain' }}
+            priority
+          />
+          {sessionName && (
+            <h1 style={{ 
+              fontSize: '1.5rem', 
+              fontWeight: '700', 
+              color: '#0f172a', 
+              letterSpacing: '-0.02em',
+              margin: 0
+            }}>
+              {sessionName}
+            </h1>
+          )}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <div style={{ 
+              paddingLeft: '1rem', 
+              paddingRight: '1rem', 
+              paddingTop: '0.5rem', 
+              paddingBottom: '0.5rem', 
+              backgroundColor: '#f3f4f6', 
+              borderRadius: '9999px',
+              fontSize: '0.875rem',
+              fontWeight: '500',
+              color: '#374151',
+              letterSpacing: '-0.02em'
+            }}>
+              Round {currentRound} of {getGameLength(adminGameMode)}
+            </div>
+            {roundStarted && !roundEnded && (
+              <div style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.5rem',
+                paddingLeft: '1rem',
+                paddingRight: '1rem',
+                paddingTop: '0.5rem',
+                paddingBottom: '0.5rem',
+                backgroundColor: timeRemaining <= 30 ? '#fee2e2' : timeRemaining <= 60 ? '#fef3c7' : '#dbeafe',
+                border: `1px solid ${timeRemaining <= 30 ? '#fecaca' : timeRemaining <= 60 ? '#fde68a' : '#bfdbfe'}`,
+                borderRadius: '0.5rem'
+              }}>
+                <Clock className={`h-4 w-4 ${timeRemaining <= 30 ? 'text-red-600' : timeRemaining <= 60 ? 'text-yellow-600' : 'text-blue-600'}`} />
+                <span style={{
+                  fontSize: '0.875rem',
+                  fontWeight: '700',
+                  color: timeRemaining <= 30 ? '#dc2626' : timeRemaining <= 60 ? '#d97706' : '#2563eb',
+                  letterSpacing: '-0.02em'
+                }}>
+                  {timeString}
+                </span>
               </div>
-            </div>
-            <div className="flex items-center gap-4">
-              <Button
-                onClick={() => router.push("/admin/instructions?from=admin")}
-                variant="outline"
-                className="border-slate-300 text-slate-700 hover:bg-slate-50"
-              >
-                Instructor Guidance
-              </Button>
-              <Button
-                onClick={() => router.push("/admin/debrief")}
-                variant="outline"
-                className="border-purple-500 text-purple-600 hover:bg-purple-50"
-              >
-                <BarChart3 className="h-4 w-4 mr-2" />
-                Debrief
-              </Button>
-              {sessionName ? (
-                <Button
-                  onClick={handleEndSession}
-                  variant="outline"
-                  className="border-red-500 text-red-600 hover:bg-red-50 hover:text-red-700"
-                >
-                  <X className="h-4 w-4 mr-2" />
-                  End Session
-                </Button>
-              ) : (
-                <Button
-                  onClick={() => router.push("/admin/lobby")}
-                  variant="outline"
-                  className="border-slate-300 text-slate-600 hover:bg-slate-50"
-                >
-                  <Settings className="h-4 w-4 mr-2" />
-                  Start Session
-                </Button>
-              )}
-              {roundStarted && !roundEnded && (
-                <div className={`flex items-center gap-2 px-4 py-2 rounded-lg border ${
-                  timeRemaining <= 30 
-                    ? "bg-red-50 border-red-200" 
-                    : timeRemaining <= 60
-                    ? "bg-yellow-50 border-yellow-200"
-                    : "bg-blue-50 border-blue-200"
-                }`}>
-                  <Clock className={`h-5 w-5 ${
-                    timeRemaining <= 30 
-                      ? "text-red-600" 
-                      : timeRemaining <= 60
-                      ? "text-yellow-600"
-                      : "text-blue-600"
-                  }`} />
-                  <span className={`text-lg font-bold ${
-                    timeRemaining <= 30 
-                      ? "text-red-600" 
-                      : timeRemaining <= 60
-                      ? "text-yellow-600"
-                      : "text-blue-600"
-                  }`}>
-                    {timeString}
-                  </span>
-                </div>
-              )}
-              {roundStarted && !roundEnded && (
-                <Button
-                  onClick={handleEndRoundEarly}
-                  variant="outline"
-                  className="border-orange-500 text-orange-600 hover:bg-orange-50"
-                >
-                  End Round Early
-                </Button>
-              )}
-              {!roundStarted && !roundEnded && (
-                <Button
-                  onClick={handleStartRound}
-                  className="bg-emerald-600 hover:bg-emerald-700"
-                >
-                  <Play className="h-4 w-4 mr-2" />
-                  Start Round {currentRound}
-                </Button>
-              )}
-              {roundEnded && !showWinners && (
-                <Button
-                  onClick={handleCalculateWinners}
-                  disabled={calculatingWinners}
-                  className="bg-blue-600 hover:bg-blue-700"
-                >
-                  <Trophy className="h-4 w-4 mr-2" />
-                  {calculatingWinners ? "Calculating..." : "Calculate Winners"}
-                </Button>
-              )}
-              {showWinners && (
-                <Button
-                  onClick={() => {
-                    setShowWinners(false)
-                    handleNextRound()
-                  }}
-                  className="bg-emerald-600 hover:bg-emerald-700"
-                >
-                  Next Round
-                </Button>
-              )}
-              <Button
-                onClick={() => setShowLeaderboard(!showLeaderboard)}
-                variant="outline"
-              >
-                {showLeaderboard ? (
-                  <>
-                    <EyeOff className="h-4 w-4 mr-2" />
-                    Hide Leaderboard
-                  </>
-                ) : (
-                  <>
-                    <Trophy className="h-4 w-4 mr-2" />
-                    Show Leaderboard
-                  </>
-                )}
-              </Button>
-              <Button
-                onClick={loadData}
-                variant="outline"
-                className="gap-2"
-              >
-                <RefreshCw className="h-4 w-4" />
-                Refresh
-              </Button>
-            </div>
+            )}
           </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl px-6 py-8">
+      <main style={{ maxWidth: '1200px', margin: '0 auto', padding: '2rem', backgroundColor: '#f8fafc', minHeight: 'calc(100vh - 200px)' }}>
+        {/* Leaderboard and Debrief Buttons - Below Header */}
+        <div style={{ display: 'flex', justifyContent: 'center', gap: '1rem', marginBottom: '2rem' }}>
+          <Button
+            onClick={() => setShowLeaderboard(!showLeaderboard)}
+            style={{
+              backgroundColor: '#fbbf24',
+              color: '#ffffff',
+              border: 'none',
+              borderRadius: '0.5rem',
+              padding: '0.75rem 1.5rem',
+              fontSize: '0.875rem',
+              fontWeight: '500',
+              cursor: 'pointer',
+              letterSpacing: '-0.02em'
+            }}
+          >
+            <Trophy className="h-4 w-4 mr-2" />
+            {showLeaderboard ? 'Hide Leaderboard' : 'Show Leaderboard'}
+          </Button>
+          <Button
+            onClick={() => router.push("/admin/debrief")}
+            style={{
+              backgroundColor: '#6b7280',
+              color: '#ffffff',
+              border: 'none',
+              borderRadius: '0.5rem',
+              padding: '0.75rem 1.5rem',
+              fontSize: '0.875rem',
+              fontWeight: '500',
+              cursor: 'pointer',
+              letterSpacing: '-0.02em'
+            }}
+          >
+            <BarChart3 className="h-4 w-4 mr-2" />
+            Debrief
+          </Button>
+        </div>
+
         {showLeaderboard ? (
-          /* Leaderboard View */
-          <div className="space-y-4">
-            <div className="flex items-center gap-2 mb-6">
-              <Trophy className="h-6 w-6 text-amber-500" />
-              <h2 className="text-2xl font-bold text-slate-900">Leaderboard</h2>
+          /* Leaderboard View - Matching Debrief Page Quality */
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            <div style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
+              <h2 style={{ fontSize: '1.875rem', fontWeight: '700', color: '#0f172a', letterSpacing: '-0.02em', marginBottom: '0.5rem' }}>
+                Leaderboard
+              </h2>
+              <p style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em' }}>
+                Sortable by Eco, Env, Soc, and Credits
+              </p>
             </div>
-            <div className="grid gap-4">
-              {teams.map((team, index) => (
-                <Card
-                  key={team.id}
-                  className={`border-2 ${
-                    index === 0
-                      ? "border-amber-400 bg-amber-50"
-                      : index === 1
-                      ? "border-slate-300 bg-slate-50"
-                      : index === 2
-                      ? "border-orange-300 bg-orange-50"
-                      : "border-slate-200 bg-white"
-                  }`}
+
+            {/* Sort Buttons */}
+            <div style={{ display: 'flex', justifyContent: 'center', gap: '0.5rem', marginBottom: '1.5rem' }}>
+              {(['eco', 'env', 'soc', 'credits'] as const).map((field) => (
+                <Button
+                  key={field}
+                  onClick={() => {
+                    if (leaderboardSortField === field) {
+                      setLeaderboardSortDirection(leaderboardSortDirection === 'desc' ? 'asc' : 'desc')
+                    } else {
+                      setLeaderboardSortField(field)
+                      setLeaderboardSortDirection('desc')
+                    }
+                  }}
+                  style={{
+                    backgroundColor: leaderboardSortField === field ? '#0f172a' : '#f3f4f6',
+                    color: leaderboardSortField === field ? '#ffffff' : '#374151',
+                    border: '1px solid #d1d5db',
+                    borderRadius: '0.5rem',
+                    padding: '0.5rem 1rem',
+                    fontSize: '0.875rem',
+                    fontWeight: '500',
+                    cursor: 'pointer',
+                    letterSpacing: '-0.02em',
+                    textTransform: 'capitalize'
+                  }}
                 >
-                  <CardContent className="py-4">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-4">
-                        <div
-                          className={`flex h-12 w-12 items-center justify-center rounded-full font-bold text-lg ${
-                            index === 0
-                              ? "bg-amber-400 text-white"
-                              : index === 1
-                              ? "bg-slate-300 text-white"
-                              : index === 2
-                              ? "bg-orange-300 text-white"
-                              : "bg-slate-200 text-slate-700"
-                          }`}
-                        >
-                          {index + 1}
-                        </div>
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <h3 className="text-lg font-semibold text-slate-800">{team.team_name}</h3>
-                            {isLargeCohortGame(adminGameMode) && team.universe && (
-                              <Badge variant="outline" className="text-xs">
-                                {getUniverseDisplay(team.universe)}
-                              </Badge>
-                            )}
+                  <LineChart className="h-4 w-4 mr-2" />
+                  {field}
+                </Button>
+              ))}
+            </div>
+
+            {/* Sorted Teams */}
+            <div style={{ maxWidth: '800px', margin: '0 auto', width: '100%' }}>
+              {useMemo(() => {
+                const sorted = [...teams].sort((a, b) => {
+                  let aVal = 0, bVal = 0
+                  if (leaderboardSortField === 'eco') {
+                    aVal = a.eco_points
+                    bVal = b.eco_points
+                  } else if (leaderboardSortField === 'env') {
+                    aVal = a.env_points
+                    bVal = b.env_points
+                  } else if (leaderboardSortField === 'soc') {
+                    aVal = a.soc_points
+                    bVal = b.soc_points
+                  } else {
+                    aVal = a.credits
+                    bVal = b.credits
+                  }
+                  
+                  if (leaderboardSortField === 'eco') {
+                    // Primary sort by Eco, secondary by Env
+                    if (a.eco_points !== b.eco_points) {
+                      return leaderboardSortDirection === 'desc' ? b.eco_points - a.eco_points : a.eco_points - b.eco_points
+                    }
+                    return leaderboardSortDirection === 'desc' ? b.env_points - a.env_points : a.env_points - b.env_points
+                  }
+                  
+                  return leaderboardSortDirection === 'desc' ? bVal - aVal : aVal - bVal
+                })
+
+                return sorted.map((team, index) => {
+                  const isTop3 = index < 3
+                  return (
+                    <Card
+                      key={team.id}
+                      style={{
+                        marginBottom: '1rem',
+                        backgroundColor: isTop3 ? (index === 0 ? '#fef3c7' : index === 1 ? '#f3f4f6' : '#fed7aa') : '#ffffff',
+                        border: `2px solid ${isTop3 ? (index === 0 ? '#fbbf24' : index === 1 ? '#9ca3af' : '#fb923c') : '#e2e8f0'}`,
+                        borderRadius: '0.5rem',
+                        boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1)'
+                      }}
+                    >
+                      <CardContent style={{ padding: '1rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+                          <div style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            width: '2.5rem',
+                            height: '2.5rem',
+                            borderRadius: '9999px',
+                            backgroundColor: isTop3 ? (index === 0 ? '#fbbf24' : index === 1 ? '#9ca3af' : '#fb923c') : '#e2e8f0',
+                            color: '#ffffff',
+                            fontWeight: '700',
+                            fontSize: '1rem',
+                            letterSpacing: '-0.02em'
+                          }}>
+                            {index + 1}
                           </div>
-                          <div className="flex items-center gap-4 mt-1">
-                            <Badge variant="secondary" className="bg-amber-100 text-amber-700">
-                              {team.credits.toFixed(1)} Cr
-                            </Badge>
-                            <div className="flex items-center gap-3 text-sm">
-                              <span className="text-emerald-600 font-medium">
+                          <div>
+                            <h3 style={{ fontSize: '1rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', marginBottom: '0.25rem' }}>
+                              {team.team_name}
+                            </h3>
+                            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                              <Badge style={{ backgroundColor: '#fef3c7', color: '#92400e', padding: '0.25rem 0.5rem', fontSize: '0.75rem', letterSpacing: '-0.02em' }}>
                                 Eco: {team.eco_points}
-                              </span>
-                              <span className="text-sky-600 font-medium">
+                              </Badge>
+                              <Badge style={{ backgroundColor: '#b6e4d6', color: '#075985', padding: '0.25rem 0.5rem', fontSize: '0.75rem', letterSpacing: '-0.02em' }}>
                                 Env: {team.env_points}
-                              </span>
-                              <span className="text-violet-600 font-medium">
+                              </Badge>
+                              <Badge style={{ backgroundColor: '#fce7f3', color: '#991b1b', padding: '0.25rem 0.5rem', fontSize: '0.75rem', letterSpacing: '-0.02em' }}>
                                 Soc: {team.soc_points}
-                              </span>
+                              </Badge>
+                              <Badge style={{ backgroundColor: '#374151', color: '#ffffff', padding: '0.25rem 0.5rem', fontSize: '0.75rem', letterSpacing: '-0.02em' }}>
+                                {team.credits.toFixed(1)} Cr
+                              </Badge>
                             </div>
                           </div>
                         </div>
-                      </div>
-                      {index < 3 && (
-                        <Trophy
-                          className={`h-8 w-8 ${
-                            index === 0
-                              ? "text-amber-500"
-                              : index === 1
-                              ? "text-slate-400"
-                              : "text-orange-400"
-                          }`}
-                        />
-                      )}
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
+                        {isTop3 && (
+                          <Trophy className={`h-6 w-6 ${index === 0 ? 'text-yellow-500' : index === 1 ? 'text-gray-400' : 'text-orange-400'}`} />
+                        )}
+                      </CardContent>
+                    </Card>
+                  )
+                })
+              }, [teams, leaderboardSortField, leaderboardSortDirection])}
               {teams.length === 0 && (
                 <Card>
-                  <CardContent className="py-12 text-center">
-                    <p className="text-slate-500">No teams registered yet.</p>
+                  <CardContent style={{ padding: '3rem', textAlign: 'center' }}>
+                    <p style={{ color: '#64748b', letterSpacing: '-0.02em' }}>No teams registered yet.</p>
                   </CardContent>
                 </Card>
               )}
@@ -1066,52 +1133,236 @@ export default function AdminPage() {
           </div>
         ) : (
           /* Current Round Orders View */
-          <div className="space-y-6">
-            <div className="flex items-center gap-2 mb-6">
-              <h2 className="text-2xl font-bold text-slate-900">Round {currentRound} Orders</h2>
-              <Badge variant="secondary" className="bg-slate-100">
-                {currentRoundOrders.length} orders
-              </Badge>
-            </div>
-            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-              {currentRoundOrders.map((order) => (
-                <Card key={order.id} className="border-slate-200 bg-white">
-                  <CardHeader className="pb-3">
-                    <div className="flex items-start justify-between">
-                      <CardTitle className="text-lg text-slate-800">{order.id}. {order.name}</CardTitle>
-                      <Badge className="bg-emerald-100 text-emerald-700 hover:bg-emerald-100">
-                        {order.revenue} Cr
-                      </Badge>
-                    </div>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    <CardDescription className="text-slate-600">{order.description}</CardDescription>
-                    <div className="space-y-2">
-                      <span className="text-sm font-medium text-slate-700">Requirements</span>
-                      <div className="flex flex-wrap gap-2">
-                        <Badge variant="outline" className="border-slate-300 text-slate-600">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+            {/* Order Cards - 5 in One Line */}
+            <div style={{ 
+              display: 'flex', 
+              flexWrap: 'nowrap', 
+              gap: '0.75rem', 
+              justifyContent: 'center',
+              alignItems: 'flex-start',
+              overflowX: 'auto',
+              paddingBottom: '0.5rem'
+            }}>
+              {currentRoundOrders.map((order, index) => {
+                const isP1 = order.id === 'P1'
+                return (
+                  <Card 
+                    key={order.id} 
+                    style={{ 
+                      width: 'calc(20% - 0.6rem)',
+                      minWidth: '200px',
+                      flexShrink: 0,
+                      minHeight: '320px',
+                      height: 'auto',
+                      backgroundColor: isP1 ? '#ffffff' : '#ffffff',
+                      border: isP1 ? '2px solid #fbbf24' : '1px solid #e2e8f0',
+                      borderRadius: '0.5rem',
+                      boxShadow: isP1 ? '0 4px 6px -1px rgba(0, 0, 0, 0.1)' : '0 1px 3px 0 rgba(0, 0, 0, 0.1)',
+                      background: isP1 ? 'linear-gradient(135deg, #fef3c7 0%, #fde68a 50%, #fcd34d 100%)' : undefined
+                    }}
+                  >
+                    <CardHeader style={{ padding: '1rem', paddingBottom: '0.75rem' }}>
+                      <div style={{ display: 'flex', alignItems: 'start', justifyContent: 'space-between' }}>
+                        <CardTitle style={{ fontSize: '1rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em' }}>
+                          {order.id}. {order.name}
+                        </CardTitle>
+                        <Badge style={{ backgroundColor: '#16a34a', color: '#ffffff', padding: '0.25rem 0.5rem', fontSize: '0.75rem', letterSpacing: '-0.02em' }}>
+                          {order.revenue} Cr
+                        </Badge>
+                      </div>
+                    </CardHeader>
+                    <CardContent style={{ padding: '0 1rem 1rem 1rem', display: 'flex', flexDirection: 'column', gap: '1rem', flex: 1 }}>
+                      <CardDescription style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em', lineHeight: '1.5' }}>
+                        {order.description}
+                      </CardDescription>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                        <span style={{ fontSize: '0.875rem', fontWeight: '500', color: '#374151', letterSpacing: '-0.02em' }}>Requirements</span>
+                        <Badge variant="outline" style={{ borderColor: '#d1d5db', color: '#6b7280', padding: '0.25rem 0.5rem', fontSize: '0.75rem', letterSpacing: '-0.02em', width: 'fit-content' }}>
                           {getRequirementDisplay(order)}
                         </Badge>
                       </div>
-                    </div>
-                    <div className="pt-2 border-t border-slate-100">
-                      <span className="text-sm text-slate-500">Min Bid: </span>
-                      <span className="text-sm font-semibold text-slate-700">{order.min_bid} Cr</span>
-                    </div>
+                      <div style={{ paddingTop: '0.5rem', borderTop: '1px solid #e5e7eb', marginTop: 'auto' }}>
+                        <span style={{ fontSize: '0.875rem', color: '#6b7280', letterSpacing: '-0.02em' }}>Min Bid: </span>
+                        <span style={{ fontSize: '0.875rem', fontWeight: '600', color: '#374151', letterSpacing: '-0.02em' }}>{order.min_bid} Cr</span>
+                      </div>
+                      {/* Winner Display - Show when round ends */}
+                      {roundEnded && winnersData.length > 0 && (() => {
+                        const winner = winnersData.find(w => w.orderName === order.id)
+                        if (winner && winner.winnerTeam !== "No bids" && winner.winnerTeam !== "No eligible winner") {
+                          return (
+                            <div style={{ marginTop: '0.5rem', paddingTop: '0.5rem', borderTop: '1px solid #e5e7eb' }}>
+                              <Badge style={{ backgroundColor: '#00798c', color: '#ffffff', padding: '0.25rem 0.5rem', fontSize: '0.75rem', letterSpacing: '-0.02em' }}>
+                                Winner: {winner.winnerTeam}
+                              </Badge>
+                            </div>
+                          )
+                        }
+                        return null
+                      })()}
+                    </CardContent>
+                  </Card>
+                )
+              })}
+            </div>
+
+            {/* Team Status Table */}
+            {teamsReadyStatus.length > 0 && (
+              <div style={{ display: 'flex', justifyContent: 'center', marginTop: '1.5rem' }}>
+                <Card style={{
+                  width: '100%',
+                  backgroundColor: '#ffffff',
+                  border: '1px solid #e2e8f0',
+                  borderRadius: '0.5rem',
+                  boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1)'
+                }}>
+                  <CardHeader style={{ padding: '1rem' }}>
+                    <CardTitle style={{ fontSize: '1.125rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em' }}>
+                      Team Status
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent style={{ padding: '0 1rem 1rem 1rem' }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                      <thead>
+                        <tr style={{ borderBottom: '1px solid #e2e8f0' }}>
+                          <th style={{ padding: '0.75rem', textAlign: 'left', fontSize: '0.875rem', fontWeight: '600', color: '#374151', letterSpacing: '-0.02em' }}>Team Name</th>
+                          <th style={{ padding: '0.75rem', textAlign: 'center', fontSize: '0.875rem', fontWeight: '600', color: '#374151', letterSpacing: '-0.02em' }}>Status</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {teamsReadyStatus.map((team, index) => (
+                          <tr key={team.team_id} style={{ borderBottom: index < teamsReadyStatus.length - 1 ? '1px solid #f1f5f9' : 'none' }}>
+                            <td style={{ padding: '0.75rem', fontSize: '0.875rem', letterSpacing: '-0.02em' }}>
+                              {index + 1}. {team.team_name}
+                            </td>
+                            <td style={{ padding: '0.75rem', textAlign: 'center' }}>
+                              <span style={{
+                                fontSize: '0.875rem',
+                                color: team.is_ready ? '#00798c' : '#6b7280',
+                                fontWeight: team.is_ready ? '700' : '400',
+                                letterSpacing: '-0.02em'
+                              }}>
+                                {team.is_ready ? 'Ready' : 'Not Ready'}
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
                   </CardContent>
                 </Card>
-              ))}
-            </div>
+              </div>
+            )}
+
             {currentRoundOrders.length === 0 && (
               <Card>
-                <CardContent className="py-12 text-center">
-                  <p className="text-slate-500">No orders available for this round.</p>
+                <CardContent style={{ padding: '3rem', textAlign: 'center' }}>
+                  <p style={{ color: '#64748b', letterSpacing: '-0.02em' }}>No orders available for this round.</p>
                 </CardContent>
               </Card>
             )}
           </div>
         )}
+
       </main>
+
+      {/* Footer - 4 Buttons: Refresh, End Session, Start Round, Instructions Guide */}
+      <footer style={{ backgroundColor: '#ffffff', padding: '1rem 2rem', borderTop: '1px solid #e2e8f0', position: 'sticky', bottom: 0 }}>
+        <div style={{ display: 'flex', justifyContent: 'center', gap: '1rem', maxWidth: '1200px', margin: '0 auto', flexWrap: 'wrap' }}>
+          <Button
+            onClick={loadData}
+            style={{
+              backgroundColor: '#f3f4f6',
+              color: '#374151',
+              border: '1px solid #d1d5db',
+              borderRadius: '0.5rem',
+              padding: '0.75rem 1.5rem',
+              fontSize: '0.875rem',
+              fontWeight: '500',
+              cursor: 'pointer',
+              letterSpacing: '-0.02em'
+            }}
+          >
+            <RefreshCw className="h-4 w-4 mr-2" />
+            Refresh
+          </Button>
+          {sessionName && (
+            <Button
+              onClick={handleEndSession}
+              style={{
+                backgroundColor: '#dc2626',
+                color: '#ffffff',
+                border: 'none',
+                borderRadius: '0.5rem',
+                padding: '0.75rem 1.5rem',
+                fontSize: '0.875rem',
+                fontWeight: '500',
+                cursor: 'pointer',
+                letterSpacing: '-0.02em'
+              }}
+            >
+              <X className="h-4 w-4 mr-2" />
+              End Session
+            </Button>
+          )}
+          {!roundStarted && !roundEnded && (
+            <Button
+              onClick={handleStartRound}
+              style={{
+                backgroundColor: '#16a34a',
+                color: '#ffffff',
+                border: 'none',
+                borderRadius: '0.5rem',
+                padding: '0.75rem 1.5rem',
+                fontSize: '0.875rem',
+                fontWeight: '500',
+                cursor: 'pointer',
+                letterSpacing: '-0.02em'
+              }}
+            >
+              <Play className="h-4 w-4 mr-2" />
+              Start Round {currentRound}
+            </Button>
+          )}
+          {roundEnded && !showWinners && (
+            <Button
+              onClick={handleCalculateWinners}
+              disabled={calculatingWinners}
+              style={{
+                backgroundColor: calculatingWinners ? '#9ca3af' : '#16a34a',
+                color: '#ffffff',
+                border: 'none',
+                borderRadius: '0.5rem',
+                padding: '0.75rem 1.5rem',
+                fontSize: '0.875rem',
+                fontWeight: '500',
+                cursor: calculatingWinners ? 'not-allowed' : 'pointer',
+                letterSpacing: '-0.02em',
+                opacity: calculatingWinners ? 0.5 : 1
+              }}
+            >
+              <Trophy className="h-4 w-4 mr-2" />
+              {calculatingWinners ? "Calculating..." : "Calculate Winners"}
+            </Button>
+          )}
+          <Button
+            onClick={() => router.push("/admin/instructions?from=admin")}
+            style={{
+              backgroundColor: '#0f172a',
+              color: '#ffffff',
+              border: 'none',
+              borderRadius: '0.5rem',
+              padding: '0.75rem 1.5rem',
+              fontSize: '0.875rem',
+              fontWeight: '500',
+              cursor: 'pointer',
+              letterSpacing: '-0.02em'
+            }}
+          >
+            Instructor Guidance
+          </Button>
+        </div>
+      </footer>
     </div>
   )
 }

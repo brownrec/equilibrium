@@ -6,17 +6,17 @@ import { Badge } from "@/components/ui/badge"
 import { getOrderWinnersCount } from "@/lib/debrief-operations"
 import { Trophy } from "lucide-react"
 
-export default function OrderWinners({ gameMode }: { gameMode: string }) {
+export default function OrderWinners({ gameMode, sessionName }: { gameMode: string; sessionName?: string | null }) {
   const [winners, setWinners] = useState<Array<{ team_name: string; orders_won: number }>>([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     loadWinners()
-  }, [gameMode])
+  }, [gameMode, sessionName])
 
   const loadWinners = async () => {
     try {
-      const data = await getOrderWinnersCount(gameMode)
+      const data = await getOrderWinnersCount(gameMode, sessionName || undefined)
       setWinners(data)
     } catch (error) {
       console.error("Error loading order winners:", error)
@@ -30,52 +30,59 @@ export default function OrderWinners({ gameMode }: { gameMode: string }) {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Trophy className="h-6 w-6 text-amber-500" />
+    <Card style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1)', border: '1px solid #e2e8f0' }}>
+      <CardHeader style={{ padding: '1.5rem' }}>
+        <CardTitle style={{ fontSize: '1.5rem', fontWeight: '700', color: '#0f172a', letterSpacing: '-0.02em', marginBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <Trophy className="h-6 w-6" style={{ color: '#f59e0b' }} />
           Most Order Winners
         </CardTitle>
+        <p style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em' }}>
+          Teams ranked by total orders won.
+        </p>
       </CardHeader>
-      <CardContent>
-        <div className="space-y-3">
+      <CardContent style={{ padding: '0 1.5rem 1.5rem 1.5rem' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
           {winners.length === 0 ? (
-            <p className="text-center text-slate-500 py-4">No orders won yet</p>
+            <p style={{ textAlign: 'center', color: '#64748b', padding: '1rem', letterSpacing: '-0.02em' }}>No orders won yet</p>
           ) : (
-            winners.map((winner, index) => (
-              <div
-                key={index}
-                className={`flex items-center justify-between p-3 rounded-lg border ${
-                  index === 0
-                    ? "border-amber-300 bg-amber-50"
-                    : index === 1
-                    ? "border-slate-300 bg-slate-50"
-                    : index === 2
-                    ? "border-orange-300 bg-orange-50"
-                    : "border-slate-200 bg-white"
-                }`}
-              >
-                <div className="flex items-center gap-3">
-                  <div
-                    className={`flex h-8 w-8 items-center justify-center rounded-full font-bold text-sm ${
-                      index === 0
-                        ? "bg-amber-400 text-white"
-                        : index === 1
-                        ? "bg-slate-300 text-white"
-                        : index === 2
-                        ? "bg-orange-300 text-white"
-                        : "bg-slate-200 text-slate-700"
-                    }`}
-                  >
-                    {index + 1}
-                  </div>
-                  <span className="font-medium text-slate-800">{winner.team_name}</span>
-                </div>
-                <Badge variant="secondary" className="bg-blue-100 text-blue-700">
-                  {winner.orders_won} {winner.orders_won === 1 ? "Order" : "Orders"}
-                </Badge>
-              </div>
-            ))
+            winners.map((winner, index) => {
+              const isTop3 = index < 3
+              return (
+                <Card
+                  key={index}
+                  style={{
+                    backgroundColor: isTop3 ? (index === 0 ? '#fef3c7' : index === 1 ? '#f3f4f6' : '#fed7aa') : '#ffffff',
+                    border: `2px solid ${isTop3 ? (index === 0 ? '#fbbf24' : index === 1 ? '#9ca3af' : '#fb923c') : '#e2e8f0'}`,
+                    borderRadius: '0.5rem',
+                    boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1)'
+                  }}
+                >
+                  <CardContent style={{ padding: '1rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                      <div style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        width: '2rem',
+                        height: '2rem',
+                        borderRadius: '9999px',
+                        backgroundColor: isTop3 ? (index === 0 ? '#fbbf24' : index === 1 ? '#9ca3af' : '#fb923c') : '#e2e8f0',
+                        color: '#ffffff',
+                        fontWeight: '700',
+                        fontSize: '0.875rem',
+                        letterSpacing: '-0.02em'
+                      }}>
+                        {index + 1}
+                      </div>
+                      <span style={{ fontWeight: '500', color: '#0f172a', letterSpacing: '-0.02em' }}>{winner.team_name}</span>
+                    </div>
+                    <Badge style={{ backgroundColor: '#fef3c7', color: '#92400e', padding: '0.25rem 0.75rem', fontSize: '0.875rem', fontWeight: '600', letterSpacing: '-0.02em' }}>
+                      {winner.orders_won} {winner.orders_won === 1 ? "Order" : "Orders"} Won
+                    </Badge>
+                  </CardContent>
+                </Card>
+              )
+            })
           )}
         </div>
       </CardContent>

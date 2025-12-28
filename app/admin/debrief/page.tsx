@@ -6,7 +6,7 @@ import { ArrowLeft, BarChart3, TrendingUp, Award } from "lucide-react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { getAllTeams } from "@/lib/team-operations"
+import { getAllTeams, getGameState } from "@/lib/team-operations"
 import { getOrderWinnersCount } from "@/lib/debrief-operations"
 import { isLargeCohortGame, getGameLength, isLongGame } from "@/lib/game-mode-utils"
 import scenariosData from "@/data/scenarios.json"
@@ -20,6 +20,7 @@ export default function DebriefPage() {
   const [selectedScenario, setSelectedScenario] = useState<string | null>(null)
   const [selectedMetric, setSelectedMetric] = useState<"eco" | "env" | "soc">("eco")
   const [gameMode, setGameMode] = useState<string>("executive")
+  const [sessionName, setSessionName] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
@@ -28,6 +29,11 @@ export default function DebriefPage() {
 
   const loadGameMode = async () => {
     try {
+      const gameState = await getGameState()
+      if (gameState?.session_name) {
+        setSessionName(gameState.session_name)
+      }
+      
       const teams = await getAllTeams()
       if (teams.length > 0) {
         // Get most common game mode
@@ -186,8 +192,8 @@ export default function DebriefPage() {
               Back to Menu
             </Button>
             
-            <MainLeaderboard gameMode={gameMode} />
-            <OrderWinners gameMode={gameMode} />
+            <MainLeaderboard gameMode={gameMode} sessionName={sessionName} />
+            <OrderWinners gameMode={gameMode} sessionName={sessionName} />
           </div>
         ) : (
           /* Scenario Analysis View - Direct navigation from button */
@@ -239,6 +245,7 @@ export default function DebriefPage() {
                 gameMode={gameMode}
                 metric={selectedMetric}
                 gameLength={gameLength}
+                sessionName={sessionName}
               />
             </div>
           ) : (

@@ -25,11 +25,13 @@ export default function ScenarioAnalysis({
   gameMode,
   metric,
   gameLength,
+  sessionName,
 }: {
   scenarioId: string
   gameMode: string
   metric: Metric
   gameLength: number
+  sessionName?: string | null
 }) {
   const [scenario, setScenario] = useState<any>(null)
   const [loading, setLoading] = useState(true)
@@ -48,7 +50,7 @@ export default function ScenarioAnalysis({
         const teamDist = getScenarioTeamDistribution(scenario, gameMode)
         if (Array.isArray(teamDist) && teamDist.length > 0) {
           try {
-            const teamsData = await getTeamsByNumbers(gameMode, teamDist)
+            const teamsData = await getTeamsByNumbers(gameMode, teamDist, sessionName || undefined)
             const names = teamsData.map(t => t.team_name)
             setTeamNames(names)
           } catch (error) {
@@ -106,7 +108,7 @@ export default function ScenarioAnalysis({
         const beforeRounds = isLong ? [1, 2] : [1, 2]
         const afterRounds = isLong ? [3, 4, 5] : [3, 4, 5]
         
-        const affectedTeamsData = await getTeamsByNumbers(gameMode, affectedTeams)
+        const affectedTeamsData = await getTeamsByNumbers(gameMode, affectedTeams, sessionName || undefined)
         const withinTeamData = affectedTeamsData.map(team => ({
           name: team.team_name,
           "Before Scenario": getAverageMetricValue(team.stats, beforeRounds),
@@ -117,7 +119,7 @@ export default function ScenarioAnalysis({
         }
 
         // Between teams: Teams 1,2 vs affected teams
-        const controlTeamsData = await getTeamsByNumbers(gameMode, controlTeams)
+        const controlTeamsData = await getTeamsByNumbers(gameMode, controlTeams, sessionName || undefined)
         const allTeamsForComparison = [...controlTeamsData, ...affectedTeamsData]
         
         // Create line chart data
@@ -151,7 +153,7 @@ export default function ScenarioAnalysis({
         const beforeRounds = [1, 2]
         const afterRounds = isLong ? [3, 4, 5] : [3, 4, 5]
         
-        const affectedTeamsData = await getTeamsByNumbers(gameMode, affectedTeams)
+        const affectedTeamsData = await getTeamsByNumbers(gameMode, affectedTeams, sessionName || undefined)
         const withinTeamData = affectedTeamsData.map(team => ({
           name: team.team_name,
           "Before Scenario": getAverageMetricValue(team.stats, beforeRounds),
@@ -162,7 +164,7 @@ export default function ScenarioAnalysis({
         }
 
         // Between teams: Teams 1,2 vs affected teams
-        const controlTeamsData = await getTeamsByNumbers(gameMode, controlTeams)
+        const controlTeamsData = await getTeamsByNumbers(gameMode, controlTeams, sessionName || undefined)
         const allTeamsForComparison = [...controlTeamsData, ...affectedTeamsData]
         
         const maxRound = isLong ? 5 : gameLength
@@ -186,7 +188,7 @@ export default function ScenarioAnalysis({
         }
 
         // All three: Teams 1,2 vs other teams vs affected teams
-        const otherTeamsData = await getTeamsByNumbers(gameMode, otherTeams)
+        const otherTeamsData = await getTeamsByNumbers(gameMode, otherTeams, sessionName || undefined)
         const maxRound2 = isLong ? 5 : gameLength
         const lineData2: any[] = []
         for (let r = 1; r <= maxRound2; r++) {
@@ -293,7 +295,7 @@ export default function ScenarioAnalysis({
 
         // All teams comparison (if applicable)
         if (isLong) {
-          const otherTeamsData = await getTeamsByNumbers(gameMode, otherTeams)
+          const otherTeamsData = await getTeamsByNumbers(gameMode, otherTeams, sessionName || undefined)
           const lineData2: any[] = []
           for (let r = 1; r <= gameLength; r++) {
             const roundData: any = { round: r }
@@ -320,8 +322,8 @@ export default function ScenarioAnalysis({
       } else if (scenarioData.id === "3") {
         // Scenario 3: Media (Promise Checks)
         // Part 1: Opt-in vs NOT
-        const badgePathTeams = await getBadgePathTeams(gameMode)
-        const nonBadgePathTeams = await getNonBadgePathTeams(gameMode)
+        const badgePathTeams = await getBadgePathTeams(gameMode, sessionName || undefined)
+        const nonBadgePathTeams = await getNonBadgePathTeams(gameMode, sessionName || undefined)
         
         // Between teams: Opt-in vs NOT - Full game
         const lineData1: any[] = []
@@ -351,7 +353,7 @@ export default function ScenarioAnalysis({
         }
 
         // Within team (Penalized): Rounds 1-5 VS 6-8 (short) or 6-11 (long)
-        const penalizedTeams = await getBadgePathPenalizedTeams(gameMode)
+        const penalizedTeams = await getBadgePathPenalizedTeams(gameMode, sessionName || undefined)
         const beforeRounds = [1, 2, 3, 4, 5]
         const afterRounds = isLong ? [6, 7, 8, 9, 10, 11] : [6, 7, 8]
         
@@ -397,8 +399,8 @@ export default function ScenarioAnalysis({
         }
 
         // Part 2: Threatening vs Incentivizing
-        const threateningTeams = await getBadgePathTeamsByGroup(gameMode, "threatening")
-        const incentivizingTeams = await getBadgePathTeamsByGroup(gameMode, "incentivizing")
+        const threateningTeams = await getBadgePathTeamsByGroup(gameMode, "threatening", sessionName || undefined)
+        const incentivizingTeams = await getBadgePathTeamsByGroup(gameMode, "incentivizing", sessionName || undefined)
         
         // Within team (Threatened): Rounds 1-5 VS 6-8/6-11
         const threatenedData = threateningTeams.map(team => ({

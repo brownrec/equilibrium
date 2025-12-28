@@ -2,6 +2,7 @@
 
 import { useState, useEffect, Suspense } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
+import Image from "next/image"
 import { Users, ArrowRight, Loader2, Clock, CheckCircle2 } from "lucide-react"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -230,9 +231,14 @@ function LobbyPageContent() {
         {/* Header */}
         <div className="flex items-center justify-between bg-white rounded-lg shadow-sm" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#ffffff', borderRadius: '0.5rem', boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)', padding: '0.5rem', border: '1px solid #e5e7eb', width: '100%' }}>
           <div className="flex items-center gap-3" style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            <div className="h-10 w-10 bg-emerald-600 rounded-lg flex items-center justify-center" style={{ height: '2.5rem', width: '2.5rem', backgroundColor: '#059669', borderRadius: '0.5rem', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <Users className="h-6 w-6 text-white" style={{ width: '1.5rem', height: '1.5rem', color: '#ffffff' }} />
-            </div>
+            <Image
+              src="/equilibrium-logo-small.png"
+              alt="Equilibrium Logo"
+              width={40}
+              height={40}
+              style={{ objectFit: 'contain' }}
+              priority
+            />
             <div>
               <h1 className="text-2xl font-bold text-gray-900" style={{ fontSize: '1.5rem', fontWeight: '700', color: '#111827', letterSpacing: '-0.02em' }}>Game Lobby</h1>
               <p className="text-sm text-gray-600" style={{ fontSize: '0.875rem', color: '#4b5563', letterSpacing: '-0.02em' }}>

@@ -1,28 +1,26 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useMemo } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { getAllTeams } from "@/lib/team-operations"
 import { TeamData } from "@/lib/team-operations"
-import { ArrowUpDown } from "lucide-react"
+import { LineChart, Trophy } from "lucide-react"
 
-type SortField = "credits" | "eco_points" | "env_points" | "soc_points"
-
-export default function MainLeaderboard({ gameMode }: { gameMode: string }) {
+export default function MainLeaderboard({ gameMode, sessionName }: { gameMode: string; sessionName?: string | null }) {
   const [teams, setTeams] = useState<TeamData[]>([])
-  const [sortField, setSortField] = useState<SortField>("credits")
+  const [sortField, setSortField] = useState<"eco" | "env" | "soc" | "credits">("eco")
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("desc")
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     loadTeams()
-  }, [gameMode])
+  }, [gameMode, sessionName])
 
   const loadTeams = async () => {
     try {
-      const allTeams = await getAllTeams(gameMode)
+      const allTeams = await getAllTeams(gameMode, undefined, sessionName || undefined)
       setTeams(allTeams)
     } catch (error) {
       console.error("Error loading teams:", error)
@@ -31,7 +29,7 @@ export default function MainLeaderboard({ gameMode }: { gameMode: string }) {
     }
   }
 
-  const handleSort = (field: SortField) => {
+  const handleSort = (field: "eco" | "env" | "soc" | "credits") => {
     if (sortField === field) {
       setSortDirection(sortDirection === "asc" ? "desc" : "asc")
     } else {
@@ -40,113 +38,132 @@ export default function MainLeaderboard({ gameMode }: { gameMode: string }) {
     }
   }
 
-  const sortedTeams = [...teams].sort((a, b) => {
-    const aValue = a[sortField] || 0
-    const bValue = b[sortField] || 0
-    return sortDirection === "asc" ? aValue - bValue : bValue - aValue
-  })
+  const sortedTeams = useMemo(() => {
+    return [...teams].sort((a, b) => {
+      if (sortField === "eco") {
+        // Primary sort by Eco, secondary by Env
+        if (a.eco_points !== b.eco_points) {
+          return sortDirection === "desc" ? b.eco_points - a.eco_points : a.eco_points - b.eco_points
+        }
+        return sortDirection === "desc" ? b.env_points - a.env_points : a.env_points - b.env_points
+      }
+      
+      let aVal = 0, bVal = 0
+      if (sortField === "env") {
+        aVal = a.env_points
+        bVal = b.env_points
+      } else if (sortField === "soc") {
+        aVal = a.soc_points
+        bVal = b.soc_points
+      } else {
+        aVal = a.credits
+        bVal = b.credits
+      }
+      
+      return sortDirection === "desc" ? bVal - aVal : aVal - bVal
+    })
+  }, [teams, sortField, sortDirection])
 
   if (loading) {
-    return <Card><CardContent className="py-8 text-center text-slate-500">Loading...</CardContent></Card>
+    return <Card><CardContent style={{ padding: '2rem', textAlign: 'center', color: '#64748b', letterSpacing: '-0.02em' }}>Loading...</CardContent></Card>
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center justify-between">
-          <span>Main Leaderboard</span>
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => handleSort("eco_points")}
-              className={sortField === "eco_points" ? "bg-blue-50" : ""}
-            >
-              <ArrowUpDown className="h-3 w-3 mr-1" />
-              Eco
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => handleSort("env_points")}
-              className={sortField === "env_points" ? "bg-green-50" : ""}
-            >
-              <ArrowUpDown className="h-3 w-3 mr-1" />
-              Env
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => handleSort("soc_points")}
-              className={sortField === "soc_points" ? "bg-purple-50" : ""}
-            >
-              <ArrowUpDown className="h-3 w-3 mr-1" />
-              Soc
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => handleSort("credits")}
-              className={sortField === "credits" ? "bg-amber-50" : ""}
-            >
-              <ArrowUpDown className="h-3 w-3 mr-1" />
-              Credits
-            </Button>
-          </div>
+    <Card style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1)', border: '1px solid #e2e8f0' }}>
+      <CardHeader style={{ padding: '1.5rem' }}>
+        <CardTitle style={{ fontSize: '1.5rem', fontWeight: '700', color: '#0f172a', letterSpacing: '-0.02em', marginBottom: '0.5rem' }}>
+          Main Leaderboard
         </CardTitle>
-      </CardHeader>
-      <CardContent>
-        <div className="space-y-2">
-          {sortedTeams.map((team, index) => (
-            <div
-              key={team.id}
-              className={`flex items-center justify-between p-4 rounded-lg border-2 ${
-                index === 0
-                  ? "border-amber-400 bg-amber-50"
-                  : index === 1
-                  ? "border-slate-300 bg-slate-50"
-                  : index === 2
-                  ? "border-orange-300 bg-orange-50"
-                  : "border-slate-200 bg-white"
-              }`}
+        <p style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em' }}>
+          Sortable by Eco, Env, Soc, and Credits.
+        </p>
+        <div style={{ display: 'flex', gap: '0.5rem', marginTop: '1rem', flexWrap: 'wrap' }}>
+          {(['eco', 'env', 'soc', 'credits'] as const).map((field) => (
+            <Button
+              key={field}
+              onClick={() => handleSort(field)}
+              style={{
+                backgroundColor: sortField === field ? '#0f172a' : '#f3f4f6',
+                color: sortField === field ? '#ffffff' : '#374151',
+                border: '1px solid #d1d5db',
+                borderRadius: '0.5rem',
+                padding: '0.5rem 1rem',
+                fontSize: '0.875rem',
+                fontWeight: '500',
+                cursor: 'pointer',
+                letterSpacing: '-0.02em',
+                textTransform: 'capitalize',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.5rem'
+              }}
             >
-              <div className="flex items-center gap-4">
-                <div
-                  className={`flex h-10 w-10 items-center justify-center rounded-full font-bold ${
-                    index === 0
-                      ? "bg-amber-400 text-white"
-                      : index === 1
-                      ? "bg-slate-300 text-white"
-                      : index === 2
-                      ? "bg-orange-300 text-white"
-                      : "bg-slate-200 text-slate-700"
-                  }`}
-                >
-                  {index + 1}
-                </div>
-                <div>
-                  <h3 className="font-semibold text-slate-800">{team.team_name}</h3>
-                  <div className="flex items-center gap-3 mt-1 text-sm">
-                    <Badge variant="secondary" className="bg-amber-100 text-amber-700">
-                      {team.credits.toFixed(1)} Cr
-                    </Badge>
-                    <span className="text-emerald-600 font-medium">
-                      Eco: {team.eco_points}
-                    </span>
-                    <span className="text-sky-600 font-medium">
-                      Env: {team.env_points}
-                    </span>
-                    <span className="text-violet-600 font-medium">
-                      Soc: {team.soc_points}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
+              <LineChart className="h-4 w-4" />
+              {field}
+            </Button>
           ))}
+        </div>
+      </CardHeader>
+      <CardContent style={{ padding: '0 1.5rem 1.5rem 1.5rem' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+          {sortedTeams.map((team, index) => {
+            const isTop3 = index < 3
+            return (
+              <Card
+                key={team.id}
+                style={{
+                  backgroundColor: isTop3 ? (index === 0 ? '#fef3c7' : index === 1 ? '#f3f4f6' : '#fed7aa') : '#ffffff',
+                  border: `2px solid ${isTop3 ? (index === 0 ? '#fbbf24' : index === 1 ? '#9ca3af' : '#fb923c') : '#e2e8f0'}`,
+                  borderRadius: '0.5rem',
+                  boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1)'
+                }}
+              >
+                <CardContent style={{ padding: '1rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+                    <div style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      width: '2.5rem',
+                      height: '2.5rem',
+                      borderRadius: '9999px',
+                      backgroundColor: isTop3 ? (index === 0 ? '#fbbf24' : index === 1 ? '#9ca3af' : '#fb923c') : '#e2e8f0',
+                      color: '#ffffff',
+                      fontWeight: '700',
+                      fontSize: '1rem',
+                      letterSpacing: '-0.02em'
+                    }}>
+                      {index + 1}
+                    </div>
+                    <div>
+                      <h3 style={{ fontSize: '1rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', marginBottom: '0.25rem' }}>
+                        {team.team_name}
+                      </h3>
+                      <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                        <Badge style={{ backgroundColor: '#fef3c7', color: '#92400e', padding: '0.25rem 0.5rem', fontSize: '0.75rem', letterSpacing: '-0.02em' }}>
+                          Eco: {team.eco_points}
+                        </Badge>
+                        <Badge style={{ backgroundColor: '#b6e4d6', color: '#075985', padding: '0.25rem 0.5rem', fontSize: '0.75rem', letterSpacing: '-0.02em' }}>
+                          Env: {team.env_points}
+                        </Badge>
+                        <Badge style={{ backgroundColor: '#fce7f3', color: '#991b1b', padding: '0.25rem 0.5rem', fontSize: '0.75rem', letterSpacing: '-0.02em' }}>
+                          Soc: {team.soc_points}
+                        </Badge>
+                        <Badge style={{ backgroundColor: '#374151', color: '#ffffff', padding: '0.25rem 0.5rem', fontSize: '0.75rem', letterSpacing: '-0.02em' }}>
+                          {team.credits.toFixed(1)} Cr
+                        </Badge>
+                      </div>
+                    </div>
+                  </div>
+                  {isTop3 && (
+                    <Trophy className={`h-6 w-6 ${index === 0 ? 'text-yellow-500' : index === 1 ? 'text-gray-400' : 'text-orange-400'}`} />
+                  )}
+                </CardContent>
+              </Card>
+            )
+          })}
         </div>
       </CardContent>
     </Card>
   )
 }
-

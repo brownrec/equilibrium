@@ -2,11 +2,12 @@
 
 import { useState, useEffect } from "react"
 import { useRouter, useParams } from "next/navigation"
+import Image from "next/image"
 import { QRCodeSVG } from "qrcode.react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { Users, ArrowLeft, RefreshCw, Copy, Check } from "lucide-react"
+import { Users, RefreshCw, Copy, Check } from "lucide-react"
 import { supabase } from "@/lib/supabase"
 import { isLargeCohortGame, getUniverseDisplay } from "@/lib/game-mode-utils"
 import { allocateTeamsToUniverses, getGameState } from "@/lib/team-operations"
@@ -18,19 +19,25 @@ const GAME_MODE_NAMES: Record<string, string> = {
   "executive-series": "Executive Series",
 }
 
+const GAME_MODE_COLORS: Record<string, string> = {
+  executive: "#219ebc",
+  educative: "#ffb703",
+  "champions-league": "#fb8500",
+  "executive-series": "#023047",
+}
+
 export default function GameModePage() {
   const router = useRouter()
   const params = useParams()
   const gameMode = params.gameMode as string
   const gameModeName = GAME_MODE_NAMES[gameMode] || gameMode
+  const gameModeColor = GAME_MODE_COLORS[gameMode] || "#0f172a"
 
   const [teams, setTeams] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [copied, setCopied] = useState(false)
   const [allocatingUniverses, setAllocatingUniverses] = useState(false)
-  const [showAllocationConfirm, setShowAllocationConfirm] = useState(false)
 
-  // Get the full URL for QR code
   const getLobbyUrl = () => {
     if (typeof window !== "undefined") {
       const baseUrl = window.location.origin
@@ -41,10 +48,8 @@ export default function GameModePage() {
 
   const lobbyUrl = getLobbyUrl()
 
-  // Load teams for this game mode
   useEffect(() => {
     loadTeams()
-    // Poll for team updates every 2 seconds
     const interval = setInterval(loadTeams, 2000)
     return () => clearInterval(interval)
   }, [gameMode])
@@ -52,14 +57,12 @@ export default function GameModePage() {
   const loadTeams = async () => {
     try {
       setLoading(true)
-      // Get current active session (has name and hasn't ended)
       const gameState = await getGameState()
       const currentSessionName = (gameState?.session_name && !gameState?.session_end_time) 
         ? gameState.session_name 
         : null
       
       if (!currentSessionName) {
-        // No active session - show empty list
         setTeams([])
         setLoading(false)
         return
@@ -69,7 +72,7 @@ export default function GameModePage() {
         .from("teams")
         .select("*")
         .eq("game_mode", gameMode)
-        .eq("session_name", currentSessionName) // Only teams from this active session
+        .eq("session_name", currentSessionName)
       
       query = query.order("created_at", { ascending: true })
 
@@ -106,7 +109,6 @@ export default function GameModePage() {
       return
     }
 
-    // Check if teams already have universes assigned
     const teamsWithUniverses = teams.filter(t => t.universe)
     if (teamsWithUniverses.length > 0) {
       const confirmed = window.confirm(
@@ -120,7 +122,7 @@ export default function GameModePage() {
       const success = await allocateTeamsToUniverses(gameMode)
       if (success) {
         alert("Teams have been successfully allocated to universes!")
-        await loadTeams() // Refresh the teams list
+        await loadTeams()
       } else {
         alert("Failed to allocate teams to universes. Please try again.")
       }
@@ -129,45 +131,54 @@ export default function GameModePage() {
       alert("An error occurred while allocating teams to universes.")
     } finally {
       setAllocatingUniverses(false)
-      setShowAllocationConfirm(false)
     }
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 p-8">
-      <div className="max-w-6xl mx-auto">
-        {/* Header */}
-        <div className="mb-6">
-          <Button
-            variant="outline"
-            onClick={() => router.push("/admin/lobby")}
-            className="mb-4"
-          >
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            Back to Game Modes
-          </Button>
-          <h1 className="text-4xl font-bold text-slate-800 mb-2">
-            {gameModeName} Game Mode
+    <div style={{ minHeight: '100vh', backgroundColor: '#f8fafc' }}>
+      {/* Header */}
+      <header style={{ backgroundColor: '#ffffff', padding: '1rem 2rem', borderBottom: '1px solid #e2e8f0' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.75rem' }}>
+          <Image
+            src="/equilibrium-logo-small.png"
+            alt="Equilibrium Logo"
+            width={140}
+            height={50}
+            style={{ objectFit: 'contain' }}
+            priority
+          />
+          <h1 style={{ 
+            fontSize: '1.875rem', 
+            fontWeight: '700', 
+            color: gameModeColor, 
+            letterSpacing: '-0.02em',
+            margin: 0
+          }}>
+            {gameModeName} Game
           </h1>
-          <p className="text-lg text-slate-600">
-            Teams can scan the QR code below to join this game
-          </p>
         </div>
+      </header>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      {/* Main Content */}
+      <main style={{ maxWidth: '48rem', marginLeft: 'auto', marginRight: 'auto', padding: '2rem' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '1.5rem' }}>
           {/* QR Code Card */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <QRCodeSVG value={lobbyUrl} className="h-6 w-6" />
+          <Card style={{ 
+            backgroundColor: '#ffffff', 
+            borderRadius: '0.5rem', 
+            boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06)', 
+            border: '1px solid #e2e8f0' 
+          }}>
+            <CardHeader style={{ padding: '1.5rem' }}>
+              <CardTitle style={{ fontSize: '1.125rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em' }}>
                 QR Code for Teams
               </CardTitle>
-              <CardDescription>
+              <CardDescription style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em', marginTop: '0.5rem' }}>
                 Scan this code to join the {gameModeName} game
               </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="flex justify-center p-6 bg-white rounded-lg border-2 border-slate-200">
+            <CardContent style={{ padding: '0 1.5rem 1.5rem 1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'center', padding: '1.5rem', backgroundColor: '#ffffff', borderRadius: '0.5rem' }}>
                 <QRCodeSVG
                   value={lobbyUrl}
                   size={256}
@@ -177,177 +188,296 @@ export default function GameModePage() {
               </div>
 
               {/* URL Display */}
-              <div className="space-y-2">
-                <label className="text-sm font-medium text-slate-700">
-                  Join URL
-                </label>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    value={lobbyUrl}
-                    readOnly
-                    className="flex-1 px-3 py-2 border border-slate-300 rounded-md bg-white text-sm"
-                  />
-                  <Button
-                    onClick={copyToClipboard}
-                    variant="outline"
-                    size="sm"
-                    className="whitespace-nowrap"
-                  >
-                    {copied ? (
-                      <>
-                        <Check className="mr-2 h-4 w-4" />
-                        Copied!
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="mr-2 h-4 w-4" />
-                        Copy
-                      </>
-                    )}
-                  </Button>
-                </div>
+              <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                <input
+                  type="text"
+                  value={lobbyUrl}
+                  readOnly
+                  style={{
+                    flex: 1,
+                    padding: '0.5rem 0.75rem',
+                    border: '1px solid #e2e8f0',
+                    borderRadius: '0.5rem',
+                    backgroundColor: '#ffffff',
+                    fontSize: '0.875rem',
+                    letterSpacing: '-0.02em'
+                  }}
+                />
+                <Button
+                  onClick={copyToClipboard}
+                  variant="outline"
+                  size="sm"
+                  style={{
+                    whiteSpace: 'nowrap',
+                    letterSpacing: '-0.02em'
+                  }}
+                >
+                  {copied ? (
+                    <>
+                      <Check className="mr-2 h-4 w-4" />
+                      Copied!
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="mr-2 h-4 w-4" />
+                      Copy
+                    </>
+                  )}
+                </Button>
               </div>
 
-              <Button
-                onClick={loadTeams}
-                variant="outline"
-                className="w-full"
-                disabled={loading}
-              >
-                <RefreshCw className={`mr-2 h-4 w-4 ${loading ? "animate-spin" : ""}`} />
-                Refresh Teams
-              </Button>
+              {/* Refresh Teams Button - Centered, Narrow, Black */}
+              <div style={{ display: 'flex', justifyContent: 'center', marginTop: '0.5rem' }}>
+                <Button
+                  onClick={loadTeams}
+                  disabled={loading}
+                  style={{
+                    backgroundColor: '#0f172a',
+                    color: '#ffffff',
+                    border: 'none',
+                    borderRadius: '0.5rem',
+                    padding: '0.5rem 1rem',
+                    fontSize: '0.875rem',
+                    fontWeight: '500',
+                    cursor: loading ? 'not-allowed' : 'pointer',
+                    letterSpacing: '-0.02em',
+                    width: 'auto',
+                    minWidth: '150px',
+                    opacity: loading ? 0.5 : 1
+                  }}
+                  onMouseEnter={(e) => {
+                    if (!loading) {
+                      e.currentTarget.style.backgroundColor = '#1e293b'
+                    }
+                  }}
+                  onMouseLeave={(e) => {
+                    if (!loading) {
+                      e.currentTarget.style.backgroundColor = '#0f172a'
+                    }
+                  }}
+                >
+                  <RefreshCw className={`mr-2 h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+                  Refresh Teams
+                </Button>
+              </div>
             </CardContent>
           </Card>
 
           {/* Teams List Card */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Users className="h-6 w-6" />
+          <Card style={{ 
+            backgroundColor: '#ffffff', 
+            borderRadius: '0.5rem', 
+            boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06)', 
+            border: '1px solid #e2e8f0' 
+          }}>
+            <CardHeader style={{ padding: '1.5rem' }}>
+              <CardTitle style={{ fontSize: '1.125rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <Users className="h-5 w-5" />
                 Joined Teams
-                <Badge variant="secondary" className="ml-2">
+                <Badge variant="secondary" style={{ marginLeft: '0.5rem', letterSpacing: '-0.02em' }}>
                   {teams.length}
                 </Badge>
               </CardTitle>
-              <CardDescription>
+              <CardDescription style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em', marginTop: '0.5rem' }}>
                 Teams that have joined this game mode
               </CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent style={{ padding: '0 1.5rem 1.5rem 1.5rem' }}>
               {loading && teams.length === 0 ? (
-                <div className="text-center py-8 text-slate-500">
+                <div style={{ textAlign: 'center', padding: '2rem', color: '#64748b' }}>
                   <RefreshCw className="h-8 w-8 animate-spin mx-auto mb-2" />
-                  <p>Loading teams...</p>
+                  <p style={{ letterSpacing: '-0.02em' }}>Loading teams...</p>
                 </div>
               ) : teams.length === 0 ? (
-                <div className="text-center py-8 text-slate-500">
-                  <Users className="h-12 w-12 mx-auto mb-4 text-slate-300" />
-                  <p className="text-lg font-medium">No teams joined yet</p>
-                  <p className="text-sm">Teams will appear here when they scan the QR code</p>
+                <div style={{ textAlign: 'center', padding: '2rem', color: '#64748b' }}>
+                  <Users className="h-12 w-12 mx-auto mb-4" style={{ color: '#cbd5e1' }} />
+                  <p style={{ fontSize: '1.125rem', fontWeight: '500', marginBottom: '0.5rem', letterSpacing: '-0.02em' }}>No teams joined yet</p>
+                  <p style={{ fontSize: '0.875rem', letterSpacing: '-0.02em' }}>Teams will appear here when they scan the QR code</p>
                 </div>
               ) : (
-                <div className="space-y-2 max-h-96 overflow-y-auto">
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', maxHeight: '24rem', overflowY: 'auto' }}>
                   {teams.map((team, index) => (
                     <div
                       key={team.id}
-                      className="flex items-center justify-between p-3 rounded-lg bg-slate-50 border border-slate-200 hover:bg-slate-100 transition-colors"
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        padding: '0.75rem',
+                        borderRadius: '0.5rem',
+                        backgroundColor: '#f8fafc',
+                        border: '1px solid #e2e8f0'
+                      }}
                     >
-                      <div className="flex items-center gap-3">
-                        <div className="flex items-center justify-center w-8 h-8 rounded-full bg-blue-500 text-white font-semibold">
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                        <div style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          width: '2rem',
+                          height: '2rem',
+                          borderRadius: '9999px',
+                          backgroundColor: gameModeColor,
+                          color: '#ffffff',
+                          fontWeight: '600',
+                          fontSize: '0.875rem',
+                          letterSpacing: '-0.02em'
+                        }}>
                           {index + 1}
                         </div>
-                      <div>
-                        <p className="font-medium text-slate-800">{team.team_name}</p>
-                        <p className="text-xs text-slate-500">
-                          Joined {new Date(team.created_at).toLocaleTimeString()}
-                        </p>
+                        <div>
+                          <p style={{ fontWeight: '500', color: '#0f172a', letterSpacing: '-0.02em' }}>{team.team_name}</p>
+                          <p style={{ fontSize: '0.75rem', color: '#64748b', letterSpacing: '-0.02em' }}>
+                            Joined {new Date(team.created_at).toLocaleTimeString()}
+                          </p>
+                        </div>
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                        {isLargeCohortGame(gameMode) && (
+                          <Badge 
+                            variant={team.universe ? "default" : "outline"} 
+                            style={{
+                              backgroundColor: team.universe ? gameModeColor : 'transparent',
+                              borderColor: team.universe ? gameModeColor : '#f59e0b',
+                              color: team.universe ? '#ffffff' : '#f59e0b',
+                              letterSpacing: '-0.02em'
+                            }}
+                          >
+                            {team.universe ? getUniverseDisplay(team.universe) : "Unassigned"}
+                          </Badge>
+                        )}
+                        <Badge variant="outline" style={{ fontSize: '0.75rem', letterSpacing: '-0.02em' }}>
+                          Ready
+                        </Badge>
                       </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      {isLargeCohortGame(gameMode) && (
-                        <Badge 
-                          variant={team.universe ? "default" : "outline"} 
-                          className={team.universe ? "bg-blue-500" : "border-yellow-500 text-yellow-600"}
-                        >
-                          {team.universe ? getUniverseDisplay(team.universe) : "Unassigned"}
-                        </Badge>
-                      )}
-                      <Badge variant="outline" className="text-xs">
-                        Ready
-                      </Badge>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
 
-      {/* Universe Allocation Button (only for large cohort games) */}
-      {isLargeCohortGame(gameMode) && teams.length > 0 && (
-        <Card className="mt-6 border-2 border-blue-200 bg-blue-50">
-          <CardHeader>
-            <CardTitle className="text-xl text-blue-800">Universe Allocation</CardTitle>
-            <CardDescription>
-              Allocate all teams to universes. Teams will be randomly distributed with 7-11 teams per universe (ideally 10).
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
-              <div className="bg-white p-4 rounded-lg border border-blue-200">
-                <p className="text-sm text-slate-700 mb-2">
-                  <strong>Total Teams:</strong> {teams.length}
-                </p>
-                <p className="text-sm text-slate-700 mb-2">
-                  <strong>Teams with Universe:</strong> {teams.filter(t => t.universe).length}
-                </p>
-                <p className="text-sm text-slate-700">
-                  <strong>Unassigned Teams:</strong> {teams.filter(t => !t.universe).length}
-                </p>
+        {/* Universe Allocation Button (only for large cohort games) */}
+        {isLargeCohortGame(gameMode) && teams.length > 0 && (
+          <Card style={{ 
+            marginTop: '1.5rem',
+            border: '2px solid #bfdbfe', 
+            backgroundColor: '#eff6ff',
+            borderRadius: '0.5rem',
+            boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06)'
+          }}>
+            <CardHeader style={{ padding: '1.5rem' }}>
+              <CardTitle style={{ fontSize: '1.25rem', color: '#1e40af', letterSpacing: '-0.02em' }}>Universe Allocation</CardTitle>
+              <CardDescription style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em', marginTop: '0.5rem' }}>
+                Allocate all teams to universes. Teams will be randomly distributed with 7-11 teams per universe (ideally 10).
+              </CardDescription>
+            </CardHeader>
+            <CardContent style={{ padding: '0 1.5rem 1.5rem 1.5rem' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                <div style={{ backgroundColor: '#ffffff', padding: '1rem', borderRadius: '0.5rem', border: '1px solid #bfdbfe' }}>
+                  <p style={{ fontSize: '0.875rem', color: '#374151', marginBottom: '0.5rem', letterSpacing: '-0.02em' }}>
+                    <strong>Total Teams:</strong> {teams.length}
+                  </p>
+                  <p style={{ fontSize: '0.875rem', color: '#374151', marginBottom: '0.5rem', letterSpacing: '-0.02em' }}>
+                    <strong>Teams with Universe:</strong> {teams.filter(t => t.universe).length}
+                  </p>
+                  <p style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em' }}>
+                    <strong>Unassigned Teams:</strong> {teams.filter(t => !t.universe).length}
+                  </p>
+                </div>
+                <Button
+                  onClick={handleAllocateUniverses}
+                  disabled={allocatingUniverses || teams.length === 0}
+                  style={{
+                    width: '100%',
+                    backgroundColor: '#3b82f6',
+                    color: '#ffffff',
+                    border: 'none',
+                    borderRadius: '0.5rem',
+                    padding: '0.75rem 1.5rem',
+                    fontSize: '0.875rem',
+                    fontWeight: '500',
+                    cursor: (allocatingUniverses || teams.length === 0) ? 'not-allowed' : 'pointer',
+                    letterSpacing: '-0.02em',
+                    opacity: (allocatingUniverses || teams.length === 0) ? 0.5 : 1
+                  }}
+                  onMouseEnter={(e) => {
+                    if (!allocatingUniverses && teams.length > 0) {
+                      e.currentTarget.style.backgroundColor = '#2563eb'
+                    }
+                  }}
+                  onMouseLeave={(e) => {
+                    if (!allocatingUniverses && teams.length > 0) {
+                      e.currentTarget.style.backgroundColor = '#3b82f6'
+                    }
+                  }}
+                >
+                  {allocatingUniverses ? (
+                    <>
+                      <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
+                      Allocating Teams...
+                    </>
+                  ) : (
+                    <>
+                      <Users className="mr-2 h-4 w-4" />
+                      Allocate Teams to Universes
+                    </>
+                  )}
+                </Button>
               </div>
-              <Button
-                onClick={handleAllocateUniverses}
-                disabled={allocatingUniverses || teams.length === 0}
-                className="w-full bg-blue-600 hover:bg-blue-700 text-white"
-                size="lg"
-              >
-                {allocatingUniverses ? (
-                  <>
-                    <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
-                    Allocating Teams...
-                  </>
-                ) : (
-                  <>
-                    <Users className="mr-2 h-4 w-4" />
-                    Allocate Teams to Universes
-                  </>
-                )}
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      )}
+            </CardContent>
+          </Card>
+        )}
 
         {/* Action Buttons */}
-        <div className="mt-6 flex gap-4 justify-center">
+        <div style={{ display: 'flex', gap: '1rem', justifyContent: 'center', marginTop: '2rem' }}>
           <Button
             onClick={() => router.push(`/admin`)}
-            variant="outline"
+            style={{
+              backgroundColor: '#0f172a',
+              color: '#ffffff',
+              border: 'none',
+              borderRadius: '0.5rem',
+              padding: '0.75rem 1.5rem',
+              fontSize: '0.875rem',
+              fontWeight: '500',
+              cursor: 'pointer',
+              letterSpacing: '-0.02em'
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.backgroundColor = '#1e293b'
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.backgroundColor = '#0f172a'
+            }}
           >
             Go to Control Room
           </Button>
           <Button
             onClick={() => router.push("/admin/lobby")}
-            variant="default"
+            style={{
+              backgroundColor: '#0f172a',
+              color: '#ffffff',
+              border: 'none',
+              borderRadius: '0.5rem',
+              padding: '0.75rem 1.5rem',
+              fontSize: '0.875rem',
+              fontWeight: '500',
+              cursor: 'pointer',
+              letterSpacing: '-0.02em'
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.backgroundColor = '#1e293b'
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.backgroundColor = '#0f172a'
+            }}
           >
             Back to Game Modes
           </Button>
         </div>
-      </div>
+      </main>
     </div>
   )
 }
-

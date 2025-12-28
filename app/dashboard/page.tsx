@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from "react"
 import { useRouter } from "next/navigation"
+import Image from "next/image"
 import { Leaf, Droplet, Users, RefreshCw, Coins, CheckCircle2, XCircle, Briefcase, Trophy, DollarSign, Star } from "lucide-react"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -2302,11 +2303,9 @@ export default function DashboardPage() {
                   }).filter((item): item is { order: Order; round: number; revenue: number } => item !== null)
                   setPortfolioWonOrders(wonOrdersWithDetails)
                 }}
-                className="h-10 w-10 bg-emerald-600 rounded-lg flex items-center justify-center flex-shrink-0 hover:bg-emerald-700 transition-colors cursor-pointer"
                 style={{ 
                   height: '2.5rem', 
                   width: '2.5rem', 
-                  backgroundColor: '#059669', 
                   borderRadius: '0.5rem', 
                   display: 'flex', 
                   alignItems: 'center', 
@@ -2314,16 +2313,18 @@ export default function DashboardPage() {
                   flexShrink: 0,
                   border: 'none',
                   cursor: 'pointer',
-                  transition: 'background-color 0.2s ease'
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.backgroundColor = '#047857'
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.backgroundColor = '#059669'
+                  backgroundColor: 'transparent',
+                  padding: 0
                 }}
               >
-                <span className="text-white font-bold text-lg" style={{ color: '#ffffff', fontWeight: 'bold', fontSize: '1.125rem' }}>{teamName.substring(0, 2).toUpperCase()}</span>
+                <Image
+                  src="/equilibrium-logo-small.png"
+                  alt="Equilibrium Logo"
+                  width={40}
+                  height={40}
+                  style={{ objectFit: 'contain' }}
+                  priority
+                />
               </button>
               <span className="font-bold text-gray-900 text-lg whitespace-nowrap" style={{ fontWeight: 'bold', color: '#111827', fontSize: '1.125rem', whiteSpace: 'nowrap' }}>{teamName}</span>
             </div>
