@@ -1175,13 +1175,11 @@ export default function AdminPage() {
                     }}
                   >
                     <CardHeader style={{ padding: '1rem', paddingBottom: '0.75rem' }}>
-                      <div style={{ display: 'flex', alignItems: 'start', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
+                      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '0.5rem', gap: '0.5rem' }}>
                         <CardTitle style={{ fontSize: '1rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', flex: 1 }}>
                           {order.id}. {order.name}
                         </CardTitle>
-                      </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', flexWrap: 'nowrap', alignSelf: 'flex-start' }}>
-                        <Badge style={{ backgroundColor: '#16a34a', color: '#ffffff', padding: '0.25rem 0.5rem', fontSize: '0.75rem', letterSpacing: '-0.02em', borderRadius: '0.375rem', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center' }}>
+                        <Badge style={{ backgroundColor: '#4ade80', color: '#ffffff', padding: '0.25rem 0.5rem', fontSize: '0.75rem', letterSpacing: '-0.02em', borderRadius: '0.375rem', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', flexShrink: 0, alignSelf: 'flex-start' }}>
                           {order.revenue} Cr
                         </Badge>
                       </div>
@@ -1236,16 +1234,16 @@ export default function AdminPage() {
                   boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1)'
                 }}>
                   <CardHeader style={{ padding: '1rem' }}>
-                    <CardTitle style={{ fontSize: '1.125rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em' }}>
+                    <CardTitle style={{ fontSize: '1.125rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', textAlign: 'center' }}>
                       Team Status
                     </CardTitle>
                   </CardHeader>
                   <CardContent style={{ padding: '0 1rem 1rem 1rem' }}>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+                    <div style={{ display: 'flex', justifyContent: 'center', gap: '2rem', padding: '0 1rem' }}>
                       {/* First Half - Left Column */}
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', flex: '0 0 auto', textAlign: 'left' }}>
                         {teamsReadyStatus.slice(0, Math.ceil(teamsReadyStatus.length / 2)).map((team, index) => (
-                          <div key={team.team_id} style={{ fontSize: '0.875rem', letterSpacing: '-0.02em' }}>
+                          <div key={team.team_id} style={{ fontSize: '0.875rem', letterSpacing: '-0.02em', textAlign: 'left' }}>
                             <span style={{
                               color: team.is_ready ? '#00798c' : '#6b7280',
                               fontWeight: team.is_ready ? '700' : '400'
@@ -1256,9 +1254,9 @@ export default function AdminPage() {
                         ))}
                       </div>
                       {/* Second Half - Right Column */}
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', flex: '0 0 auto', textAlign: 'left' }}>
                         {teamsReadyStatus.slice(Math.ceil(teamsReadyStatus.length / 2)).map((team, index) => (
-                          <div key={team.team_id} style={{ fontSize: '0.875rem', letterSpacing: '-0.02em' }}>
+                          <div key={team.team_id} style={{ fontSize: '0.875rem', letterSpacing: '-0.02em', textAlign: 'left' }}>
                             <span style={{
                               color: team.is_ready ? '#00798c' : '#6b7280',
                               fontWeight: team.is_ready ? '700' : '400'
