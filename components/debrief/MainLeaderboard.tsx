@@ -149,9 +149,9 @@ export default function MainLeaderboard({ gameMode, sessionName }: { gameMode: s
                     </h3>
                   </div>
                   <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center', marginLeft: 'calc(2.5rem + 0.75rem)' }}>
-                    <Badge style={{ backgroundColor: '#fef3c7', color: '#92400e', padding: '0.25rem 0.5rem', fontSize: '0.75rem', letterSpacing: '-0.02em', borderRadius: '0.375rem' }}>
+                    <span style={{ fontSize: '0.75rem', color: '#0f172a', letterSpacing: '-0.02em' }}>
                       Eco: {team.eco_points}
-                    </Badge>
+                    </span>
                     <Badge style={{ backgroundColor: '#b6e4d6', color: '#075985', padding: '0.25rem 0.5rem', fontSize: '0.75rem', letterSpacing: '-0.02em', borderRadius: '0.375rem' }}>
                       Env: {team.env_points}
                     </Badge>
