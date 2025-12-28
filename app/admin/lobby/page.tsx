@@ -157,9 +157,6 @@ export default function AdminLobbyPage() {
               <CardTitle style={{ fontSize: '1.125rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em' }}>
                 Session Management
               </CardTitle>
-              <CardDescription style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em', marginTop: '0.5rem' }}>
-                Set a session name to track this game session
-              </CardDescription>
             </CardHeader>
             <CardContent style={{ padding: '0 1.5rem 1.5rem 1.5rem' }}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
@@ -176,9 +173,9 @@ export default function AdminLobbyPage() {
                         router.push("/admin")
                       }}
                       style={{
-                        backgroundColor: '#0f172a',
-                        color: '#ffffff',
-                        border: 'none',
+                        backgroundColor: '#ffffff',
+                        color: '#0f172a',
+                        border: '1px solid #e2e8f0',
                         borderRadius: '0.5rem',
                         padding: '0.5rem 1.5rem',
                         fontSize: '0.875rem',
@@ -197,11 +194,16 @@ export default function AdminLobbyPage() {
                   </div>
                 )}
                 
+                {/* Horizontal Line Separator */}
+                {currentSessionName && (
+                  <div style={{ borderTop: '1px solid #e2e8f0', margin: '0.5rem 0' }} />
+                )}
+                
                 {/* Start New Session Row */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
                   <Input
                     type="text"
-                    placeholder="write session name"
+                    placeholder="Write Session Name"
                     value={sessionName || ""}
                     onChange={(e) => setSessionName(e.target.value)}
                     style={{
@@ -228,7 +230,7 @@ export default function AdminLobbyPage() {
                     onClick={handleSetSessionName}
                     disabled={!sessionName || !sessionName.trim() || sessionName.trim().length === 0}
                     style={{
-                      backgroundColor: '#0f172a',
+                      backgroundColor: '#edae49',
                       color: '#ffffff',
                       border: 'none',
                       borderRadius: '0.5rem',
