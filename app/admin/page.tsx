@@ -1006,44 +1006,48 @@ export default function AdminPage() {
           /* Leaderboard View - Matching Debrief Page Quality */
           <Card style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1)', border: '1px solid #e2e8f0', maxWidth: '800px', margin: '0 auto', width: '100%' }}>
             <CardHeader style={{ padding: '1.5rem' }}>
-              <CardTitle style={{ fontSize: '1.5rem', fontWeight: '700', color: '#0f172a', letterSpacing: '-0.02em', marginBottom: '0.5rem' }}>
-                Leaderboard
-              </CardTitle>
-              <p style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em' }}>
-                Sortable by Eco, Env, Soc, and Credits.
-              </p>
-              <div style={{ display: 'flex', gap: '0.5rem', marginTop: '1rem', flexWrap: 'wrap' }}>
-                {(['eco', 'env', 'soc', 'credits'] as const).map((field) => (
-                  <Button
-                    key={field}
-                    onClick={() => {
-                      if (leaderboardSortField === field) {
-                        setLeaderboardSortDirection(leaderboardSortDirection === 'desc' ? 'asc' : 'desc')
-                      } else {
-                        setLeaderboardSortField(field)
-                        setLeaderboardSortDirection('desc')
-                      }
-                    }}
-                    style={{
-                      backgroundColor: leaderboardSortField === field ? '#0f172a' : '#f3f4f6',
-                      color: leaderboardSortField === field ? '#ffffff' : '#374151',
-                      border: '1px solid #d1d5db',
-                      borderRadius: '0.5rem',
-                      padding: '0.5rem 1rem',
-                      fontSize: '0.875rem',
-                      fontWeight: '500',
-                      cursor: 'pointer',
-                      letterSpacing: '-0.02em',
-                      textTransform: 'capitalize',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.5rem'
-                    }}
-                  >
-                    <LineChart className="h-4 w-4" />
-                    {field}
-                  </Button>
-                ))}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.5rem' }}>
+                <div>
+                  <CardTitle style={{ fontSize: '1.5rem', fontWeight: '700', color: '#0f172a', letterSpacing: '-0.02em', marginBottom: '0.5rem' }}>
+                    Leaderboard
+                  </CardTitle>
+                  <p style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em' }}>
+                    Sortable by Eco, Env, Soc, and Credits.
+                  </p>
+                </div>
+                <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                  {(['eco', 'env', 'soc', 'credits'] as const).map((field) => (
+                    <Button
+                      key={field}
+                      onClick={() => {
+                        if (leaderboardSortField === field) {
+                          setLeaderboardSortDirection(leaderboardSortDirection === 'desc' ? 'asc' : 'desc')
+                        } else {
+                          setLeaderboardSortField(field)
+                          setLeaderboardSortDirection('desc')
+                        }
+                      }}
+                      style={{
+                        backgroundColor: leaderboardSortField === field ? '#0f172a' : '#ffffff',
+                        color: leaderboardSortField === field ? '#ffffff' : '#374151',
+                        border: '1px solid #d1d5db',
+                        borderRadius: '0.5rem',
+                        padding: '0.5rem 1rem',
+                        fontSize: '0.875rem',
+                        fontWeight: '500',
+                        cursor: 'pointer',
+                        letterSpacing: '-0.02em',
+                        textTransform: 'capitalize',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.5rem'
+                      }}
+                    >
+                      <LineChart className="h-4 w-4" />
+                      {field}
+                    </Button>
+                  ))}
+                </div>
               </div>
             </CardHeader>
             <CardContent style={{ padding: '0 1.5rem 1.5rem 1.5rem' }}>
@@ -1079,57 +1083,59 @@ export default function AdminPage() {
                   return sorted.map((team, index) => {
                     const isTop3 = index < 3
                     return (
-                      <Card
+                      <div
                         key={team.id}
                         style={{
-                          backgroundColor: isTop3 ? (index === 0 ? '#fef3c7' : index === 1 ? '#f3f4f6' : '#fed7aa') : '#ffffff',
-                          border: `2px solid ${isTop3 ? (index === 0 ? '#fbbf24' : index === 1 ? '#9ca3af' : '#fb923c') : '#e2e8f0'}`,
+                          backgroundColor: isTop3 ? (index === 0 ? '#fef3c7' : index === 1 ? '#f3f4f6' : '#fed7aa') : '#f9fafb',
+                          border: isTop3 ? (index === 0 ? '1px solid #fbbf24' : index === 1 ? '1px solid #9ca3af' : '1px solid #fb923c') : '1px solid #e5e7eb',
                           borderRadius: '0.5rem',
-                          boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1)'
+                          padding: '1rem',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between'
                         }}
                       >
-                        <CardContent style={{ padding: '1rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                            <div style={{
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              width: '2.5rem',
-                              height: '2.5rem',
-                              borderRadius: '9999px',
-                              backgroundColor: isTop3 ? (index === 0 ? '#fbbf24' : index === 1 ? '#9ca3af' : '#fb923c') : '#e2e8f0',
-                              color: '#ffffff',
-                              fontWeight: '700',
-                              fontSize: '1rem',
-                              letterSpacing: '-0.02em'
-                            }}>
-                              {index + 1}
-                            </div>
-                            <div>
-                              <h3 style={{ fontSize: '1rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', marginBottom: '0.25rem' }}>
-                                {team.team_name}
-                              </h3>
-                              <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-                                <Badge style={{ backgroundColor: '#fef3c7', color: '#92400e', padding: '0.25rem 0.5rem', fontSize: '0.75rem', letterSpacing: '-0.02em', borderRadius: '0.375rem' }}>
-                                  Eco: {team.eco_points}
-                                </Badge>
-                                <Badge style={{ backgroundColor: '#b6e4d6', color: '#075985', padding: '0.25rem 0.5rem', fontSize: '0.75rem', letterSpacing: '-0.02em', borderRadius: '0.375rem' }}>
-                                  Env: {team.env_points}
-                                </Badge>
-                                <Badge style={{ backgroundColor: '#fce7f3', color: '#991b1b', padding: '0.25rem 0.5rem', fontSize: '0.75rem', letterSpacing: '-0.02em', borderRadius: '0.375rem' }}>
-                                  Soc: {team.soc_points}
-                                </Badge>
-                                <Badge style={{ backgroundColor: '#374151', color: '#ffffff', padding: '0.25rem 0.5rem', fontSize: '0.75rem', letterSpacing: '-0.02em', borderRadius: '0.375rem' }}>
-                                  {team.credits.toFixed(1)} Cr
-                                </Badge>
-                              </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+                          <div style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            minWidth: '2.5rem',
+                            height: '2rem',
+                            padding: '0 0.75rem',
+                            borderRadius: '0.375rem',
+                            backgroundColor: '#0f172a',
+                            color: '#ffffff',
+                            fontWeight: '700',
+                            fontSize: '0.875rem',
+                            letterSpacing: '-0.02em'
+                          }}>
+                            #{index + 1}
+                          </div>
+                          <div>
+                            <h3 style={{ fontSize: '1rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', marginBottom: '0.5rem', margin: 0 }}>
+                              {team.team_name}
+                            </h3>
+                            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                              <Badge style={{ backgroundColor: '#fef3c7', color: '#92400e', padding: '0.25rem 0.5rem', fontSize: '0.75rem', letterSpacing: '-0.02em', borderRadius: '0.375rem' }}>
+                                Eco: {team.eco_points}
+                              </Badge>
+                              <Badge style={{ backgroundColor: '#b6e4d6', color: '#075985', padding: '0.25rem 0.5rem', fontSize: '0.75rem', letterSpacing: '-0.02em', borderRadius: '0.375rem' }}>
+                                Env: {team.env_points}
+                              </Badge>
+                              <Badge style={{ backgroundColor: '#fce7f3', color: '#991b1b', padding: '0.25rem 0.5rem', fontSize: '0.75rem', letterSpacing: '-0.02em', borderRadius: '0.375rem' }}>
+                                Soc: {team.soc_points}
+                              </Badge>
+                              <Badge style={{ backgroundColor: '#0f172a', color: '#ffffff', padding: '0.25rem 0.5rem', fontSize: '0.75rem', letterSpacing: '-0.02em', borderRadius: '0.375rem' }}>
+                                {team.credits.toFixed(1)} Cr
+                              </Badge>
                             </div>
                           </div>
-                          {isTop3 && (
-                            <Trophy className={`h-6 w-6 ${index === 0 ? 'text-yellow-500' : index === 1 ? 'text-gray-400' : 'text-orange-400'}`} />
-                          )}
-                        </CardContent>
-                      </Card>
+                        </div>
+                        {isTop3 && (
+                          <Trophy className={`h-6 w-6 ${index === 0 ? 'text-yellow-500' : index === 1 ? 'text-gray-400' : 'text-orange-400'}`} />
+                        )}
+                      </div>
                     )
                   })
                 })()}
@@ -1414,3 +1420,4 @@ export default function AdminPage() {
     </div>
   )
 }
+
