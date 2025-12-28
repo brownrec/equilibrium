@@ -25,10 +25,40 @@ export default function DebriefPage() {
   const [sessionName, setSessionName] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [scenarioTeamNames, setScenarioTeamNames] = useState<Record<string, string[]>>({})
+  const [allTeams, setAllTeams] = useState<any[]>([])
 
   useEffect(() => {
     loadGameMode()
   }, [])
+
+  useEffect(() => {
+    if (gameMode && sessionName) {
+      loadTeamNames()
+    }
+  }, [gameMode, sessionName])
+
+  const loadTeamNames = async () => {
+    try {
+      const teams = await getAllTeams(gameMode, undefined, sessionName || undefined)
+      setAllTeams(teams)
+      
+      // Map team numbers to team names for each scenario
+      const teamNameMap: Record<string, string[]> = {}
+      availableScenarios.forEach((scenario: any) => {
+        const teamDist = isLong ? scenario.teamDistribution?.long : scenario.teamDistribution?.short
+        if (Array.isArray(teamDist)) {
+          const names = teamDist.map((teamNum: number) => {
+            const team = teams.find(t => t.team_number === teamNum)
+            return team ? team.team_name : `Team ${teamNum}`
+          })
+          teamNameMap[scenario.id] = names
+        }
+      })
+      setScenarioTeamNames(teamNameMap)
+    } catch (error) {
+      console.error("Error loading team names:", error)
+    }
+  }
 
   const loadGameMode = async () => {
     try {
@@ -123,12 +153,9 @@ export default function DebriefPage() {
             <TabsTrigger 
               value="main" 
               onClick={() => setSelectedView("main")}
-              className="bg-white text-[#0f172a] border border-[#e2e8f0] rounded-lg px-4 py-2 text-sm font-medium data-[state=active]:bg-white data-[state=active]:text-[#0f172a] data-[state=active]:shadow-sm data-[state=inactive]:bg-white data-[state=inactive]:text-[#64748b]"
+              className="bg-white text-[#64748b] border border-[#e2e8f0] rounded-lg px-4 py-2 text-sm font-medium data-[state=active]:bg-white data-[state=active]:text-[#0f172a] data-[state=active]:border-[#0f172a] data-[state=active]:border-2 data-[state=active]:font-semibold data-[state=active]:shadow-sm data-[state=inactive]:bg-white data-[state=inactive]:text-[#64748b]"
               style={{ 
                 letterSpacing: '-0.02em',
-                backgroundColor: '#ffffff',
-                color: '#0f172a',
-                border: '1px solid #e2e8f0',
                 borderRadius: '0.5rem',
                 padding: '0.5rem 1rem',
                 fontSize: '0.875rem',
@@ -140,12 +167,9 @@ export default function DebriefPage() {
             <TabsTrigger 
               value="scenario" 
               onClick={() => setSelectedView("scenario")}
-              className="bg-white text-[#0f172a] border border-[#e2e8f0] rounded-lg px-4 py-2 text-sm font-medium data-[state=active]:bg-white data-[state=active]:text-[#0f172a] data-[state=active]:shadow-sm data-[state=inactive]:bg-white data-[state=inactive]:text-[#64748b]"
+              className="bg-white text-[#64748b] border border-[#e2e8f0] rounded-lg px-4 py-2 text-sm font-medium data-[state=active]:bg-white data-[state=active]:text-[#0f172a] data-[state=active]:border-[#0f172a] data-[state=active]:border-2 data-[state=active]:font-semibold data-[state=active]:shadow-sm data-[state=inactive]:bg-white data-[state=inactive]:text-[#64748b]"
               style={{ 
                 letterSpacing: '-0.02em',
-                backgroundColor: '#ffffff',
-                color: '#0f172a',
-                border: '1px solid #e2e8f0',
                 borderRadius: '0.5rem',
                 padding: '0.5rem 1rem',
                 fontSize: '0.875rem',
@@ -171,6 +195,8 @@ export default function DebriefPage() {
                   const teamDist = isLong ? scenario.teamDistribution?.long : scenario.teamDistribution?.short
                   const round = isLong ? (scenario.roundLong || scenario.round) : scenario.round
                   const affectedRounds = isLong ? (scenario.affectedRoundsLong || scenario.affectedRounds) : scenario.affectedRounds
+                  const teamNames = scenarioTeamNames[scenario.id] || []
+                  const teamsDisplay = teamNames.length > 0 ? teamNames.join(", ") : (Array.isArray(teamDist) ? teamDist.map((n: number) => `Team ${n}`).join(", ") : (teamDist || "All"))
                   
                   return (
                     <Card
@@ -195,7 +221,7 @@ export default function DebriefPage() {
                       }}
                     >
                       <CardHeader style={{ padding: '1.5rem' }}>
-                        <CardTitle style={{ fontSize: '1.125rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}>
+                        <CardTitle style={{ fontSize: '1.125rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', marginBottom: '0.5rem' }}>
                           {scenario.name}
                         </CardTitle>
                         <CardDescription style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em' }}>
@@ -203,25 +229,8 @@ export default function DebriefPage() {
                         </CardDescription>
                       </CardHeader>
                       <CardContent style={{ padding: '0 1.5rem 1.5rem 1.5rem' }}>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em' }}>
-                          <p><strong>Round:</strong> {round}</p>
-                          <p><strong>Affected Rounds:</strong> {affectedRounds?.join(", ") || "N/A"}</p>
-                          <p><strong>Teams:</strong> {Array.isArray(teamDist) ? teamDist.join(", ") : teamDist || "All"}</p>
-                        </div>
-                        <div style={{ marginTop: '0.75rem' }}>
-                          <Badge 
-                            variant="outline" 
-                            style={{
-                              borderColor: '#d1d5db',
-                              color: '#6b7280',
-                              padding: '0.25rem 0.5rem',
-                              fontSize: '0.75rem',
-                              letterSpacing: '-0.02em',
-                              borderRadius: '0.375rem'
-                            }}
-                          >
-                            {scenario.id}
-                          </Badge>
+                        <div style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em' }}>
+                          <p>Round {round} • Teams: {teamsDisplay}</p>
                         </div>
                       </CardContent>
                     </Card>
