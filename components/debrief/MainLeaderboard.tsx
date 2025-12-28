@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { getAllTeams } from "@/lib/team-operations"
 import { TeamData } from "@/lib/team-operations"
-import { LineChart, Trophy } from "lucide-react"
+import { TrendingUp, Trophy } from "lucide-react"
 
 export default function MainLeaderboard({ gameMode, sessionName }: { gameMode: string; sessionName?: string | null }) {
   const [teams, setTeams] = useState<TeamData[]>([])
@@ -101,8 +101,8 @@ export default function MainLeaderboard({ gameMode, sessionName }: { gameMode: s
                   gap: '0.5rem'
                 }}
               >
-                <LineChart className="h-4 w-4" />
-                {field}
+              <TrendingUp className="h-4 w-4" />
+              {field}
               </Button>
             ))}
           </div>
@@ -116,55 +116,54 @@ export default function MainLeaderboard({ gameMode, sessionName }: { gameMode: s
               <div
                 key={team.id}
                 style={{
-                  backgroundColor: isTop3 ? (index === 0 ? '#fef3c7' : index === 1 ? '#f3f4f6' : '#fed7aa') : '#f9fafb',
-                  border: isTop3 ? (index === 0 ? '1px solid #fbbf24' : index === 1 ? '1px solid #9ca3af' : '1px solid #fb923c') : '1px solid #e5e7eb',
+                  backgroundColor: isTop3 ? (index === 0 ? '#fef3c7' : index === 1 ? '#f3f4f6' : '#fed7aa') : '#f1f5f9',
+                  border: isTop3 ? (index === 0 ? '1px solid #fbbf24' : index === 1 ? '1px solid #9ca3af' : '1px solid #fb923c') : '1px solid #e2e8f0',
                   borderRadius: '0.5rem',
                   padding: '1rem',
                   display: 'flex',
                   alignItems: 'center',
-                  justifyContent: 'space-between'
+                  justifyContent: 'space-between',
+                  gap: '1rem'
                 }}
               >
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', flex: 1 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                    <div style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      minWidth: '2.5rem',
-                      height: '2rem',
-                      padding: '0 0.75rem',
-                      borderRadius: '0.375rem',
-                      backgroundColor: '#0f172a',
-                      color: '#ffffff',
-                      fontWeight: '700',
-                      fontSize: '0.875rem',
-                      letterSpacing: '-0.02em',
-                      flexShrink: 0
-                    }}>
-                      #{index + 1}
-                    </div>
-                    <h3 style={{ fontSize: '1rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', margin: 0 }}>
-                      {team.team_name}
-                    </h3>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flex: 1 }}>
+                  <div style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    minWidth: '3rem',
+                    height: '2.5rem',
+                    padding: '0 0.75rem',
+                    borderRadius: '0.375rem',
+                    backgroundColor: '#000000',
+                    color: '#ffffff',
+                    fontWeight: '700',
+                    fontSize: '1rem',
+                    letterSpacing: '-0.02em',
+                    flexShrink: 0
+                  }}>
+                    #{index + 1}
                   </div>
-                  <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center', marginLeft: 'calc(2.5rem + 0.75rem)' }}>
-                    <span style={{ fontSize: '0.75rem', color: '#374151', letterSpacing: '-0.02em', fontWeight: '400' }}>
-                      Eco: {team.eco_points}
-                    </span>
-                    <Badge style={{ backgroundColor: '#b6e4d6', color: '#075985', padding: '0.25rem 0.5rem', fontSize: '0.75rem', letterSpacing: '-0.02em', borderRadius: '9999px' }}>
-                      Env: {team.env_points}
-                    </Badge>
-                    <Badge style={{ backgroundColor: '#fce7f3', color: '#991b1b', padding: '0.25rem 0.5rem', fontSize: '0.75rem', letterSpacing: '-0.02em', borderRadius: '9999px' }}>
-                      Soc: {team.soc_points}
-                    </Badge>
-                    <Badge style={{ backgroundColor: '#0f172a', color: '#ffffff', padding: '0.25rem 0.5rem', fontSize: '0.75rem', letterSpacing: '-0.02em', borderRadius: '9999px' }}>
-                      {team.credits.toFixed(1)} Cr
-                    </Badge>
-                  </div>
+                  <h3 style={{ fontSize: '1rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', margin: 0 }}>
+                    {team.team_name}
+                  </h3>
+                </div>
+                <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'nowrap' }}>
+                  <span style={{ fontSize: '0.75rem', color: '#374151', letterSpacing: '-0.02em', fontWeight: '400', whiteSpace: 'nowrap' }}>
+                    Eco: {team.eco_points}
+                  </span>
+                  <Badge style={{ backgroundColor: '#b6e4d6', color: '#075985', padding: '0.25rem 0.5rem', fontSize: '0.75rem', letterSpacing: '-0.02em', borderRadius: '9999px', whiteSpace: 'nowrap' }}>
+                    Env: {team.env_points}
+                  </Badge>
+                  <Badge style={{ backgroundColor: '#fce7f3', color: '#991b1b', padding: '0.25rem 0.5rem', fontSize: '0.75rem', letterSpacing: '-0.02em', borderRadius: '9999px', whiteSpace: 'nowrap' }}>
+                    Soc: {team.soc_points}
+                  </Badge>
+                  <Badge style={{ backgroundColor: '#0f172a', color: '#ffffff', padding: '0.25rem 0.5rem', fontSize: '0.75rem', letterSpacing: '-0.02em', borderRadius: '9999px', whiteSpace: 'nowrap' }}>
+                    {team.credits.toFixed(1)} Cr
+                  </Badge>
                 </div>
                 {isTop3 && (
-                  <Trophy className={`h-6 w-6 ${index === 0 ? 'text-yellow-500' : index === 1 ? 'text-gray-400' : 'text-orange-400'}`} />
+                  <Trophy className={`h-6 w-6 ${index === 0 ? 'text-yellow-500' : index === 1 ? 'text-gray-400' : 'text-orange-400'}`} style={{ flexShrink: 0 }} />
                 )}
               </div>
             )
