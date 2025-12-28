@@ -71,16 +71,11 @@ export default function MainLeaderboard({ gameMode, sessionName }: { gameMode: s
   return (
     <Card style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1)', border: '1px solid #e2e8f0' }}>
       <CardHeader style={{ padding: '1.5rem' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.5rem' }}>
-          <div>
-            <CardTitle style={{ fontSize: '1.5rem', fontWeight: '700', color: '#0f172a', letterSpacing: '-0.02em', marginBottom: '0.5rem' }}>
-              Main Leaderboard
-            </CardTitle>
-            <p style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em' }}>
-              Sortable by Eco, Env, Soc, and Credits.
-            </p>
-          </div>
-          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1rem' }}>
+          <CardTitle style={{ fontSize: '1.5rem', fontWeight: '700', color: '#0f172a', letterSpacing: '-0.02em', textAlign: 'center' }}>
+            Main Leaderboard
+          </CardTitle>
+          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', justifyContent: 'center' }}>
             {(['eco', 'env', 'soc', 'credits'] as const).map((field) => (
               <Button
                 key={field}
@@ -101,8 +96,8 @@ export default function MainLeaderboard({ gameMode, sessionName }: { gameMode: s
                   gap: '0.5rem'
                 }}
               >
-              <TrendingUp className="h-4 w-4" />
-              {field}
+                <TrendingUp className="h-4 w-4" />
+                {field}
               </Button>
             ))}
           </div>
@@ -111,13 +106,12 @@ export default function MainLeaderboard({ gameMode, sessionName }: { gameMode: s
       <CardContent style={{ padding: '0 1.5rem 1.5rem 1.5rem' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
           {sortedTeams.map((team, index) => {
-            const isTop3 = index < 3
             return (
               <div
                 key={team.id}
                 style={{
-                  backgroundColor: isTop3 ? (index === 0 ? '#fef3c7' : index === 1 ? '#f3f4f6' : '#fed7aa') : '#f1f5f9',
-                  border: isTop3 ? (index === 0 ? '1px solid #fbbf24' : index === 1 ? '1px solid #9ca3af' : '1px solid #fb923c') : '1px solid #e2e8f0',
+                  backgroundColor: '#f1f5f9',
+                  border: '1px solid #e2e8f0',
                   borderRadius: '0.5rem',
                   padding: '1rem',
                   display: 'flex',
@@ -152,19 +146,16 @@ export default function MainLeaderboard({ gameMode, sessionName }: { gameMode: s
                   <span style={{ fontSize: '0.75rem', color: '#374151', letterSpacing: '-0.02em', fontWeight: '400', whiteSpace: 'nowrap' }}>
                     Eco: {team.eco_points}
                   </span>
-                  <Badge style={{ backgroundColor: '#b6e4d6', color: '#075985', padding: '0.25rem 0.5rem', fontSize: '0.75rem', letterSpacing: '-0.02em', borderRadius: '9999px', whiteSpace: 'nowrap' }}>
+                  <Badge style={{ backgroundColor: '#b6e4d6', color: '#00798c', padding: '0.25rem 0.5rem', fontSize: '0.75rem', letterSpacing: '-0.02em', borderRadius: '9999px', whiteSpace: 'nowrap' }}>
                     Env: {team.env_points}
                   </Badge>
-                  <Badge style={{ backgroundColor: '#fce7f3', color: '#991b1b', padding: '0.25rem 0.5rem', fontSize: '0.75rem', letterSpacing: '-0.02em', borderRadius: '9999px', whiteSpace: 'nowrap' }}>
+                  <Badge style={{ backgroundColor: '#fce7f3', color: '#d1495b', padding: '0.25rem 0.5rem', fontSize: '0.75rem', letterSpacing: '-0.02em', borderRadius: '9999px', whiteSpace: 'nowrap' }}>
                     Soc: {team.soc_points}
                   </Badge>
                   <Badge style={{ backgroundColor: '#0f172a', color: '#ffffff', padding: '0.25rem 0.5rem', fontSize: '0.75rem', letterSpacing: '-0.02em', borderRadius: '9999px', whiteSpace: 'nowrap' }}>
                     {team.credits.toFixed(1)} Cr
                   </Badge>
                 </div>
-                {isTop3 && (
-                  <Trophy className={`h-6 w-6 ${index === 0 ? 'text-yellow-500' : index === 1 ? 'text-gray-400' : 'text-orange-400'}`} style={{ flexShrink: 0 }} />
-                )}
               </div>
             )
           })}
