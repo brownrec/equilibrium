@@ -160,7 +160,7 @@ export default function GameModePage() {
       </header>
 
       {/* Main Content */}
-      <main style={{ maxWidth: '48rem', marginLeft: 'auto', marginRight: 'auto', padding: '2rem' }}>
+      <main style={{ maxWidth: '24rem', marginLeft: 'auto', marginRight: 'auto', padding: '2rem' }}>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '1.5rem' }}>
           {/* QR Code Card */}
           <Card style={{ 
@@ -169,7 +169,7 @@ export default function GameModePage() {
             boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06)', 
             border: '1px solid #e2e8f0' 
           }}>
-            <CardHeader style={{ padding: '1.5rem' }}>
+            <CardHeader style={{ padding: '1.5rem', textAlign: 'center' }}>
               <CardTitle style={{ fontSize: '1.125rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em' }}>
                 QR Code for Teams
               </CardTitle>
@@ -226,40 +226,6 @@ export default function GameModePage() {
                 </Button>
               </div>
 
-              {/* Refresh Teams Button - Centered, Narrow, Black */}
-              <div style={{ display: 'flex', justifyContent: 'center', marginTop: '0.5rem' }}>
-                <Button
-                  onClick={loadTeams}
-                  disabled={loading}
-                  style={{
-                    backgroundColor: '#0f172a',
-                    color: '#ffffff',
-                    border: 'none',
-                    borderRadius: '0.5rem',
-                    padding: '0.5rem 1rem',
-                    fontSize: '0.875rem',
-                    fontWeight: '500',
-                    cursor: loading ? 'not-allowed' : 'pointer',
-                    letterSpacing: '-0.02em',
-                    width: 'auto',
-                    minWidth: '150px',
-                    opacity: loading ? 0.5 : 1
-                  }}
-                  onMouseEnter={(e) => {
-                    if (!loading) {
-                      e.currentTarget.style.backgroundColor = '#1e293b'
-                    }
-                  }}
-                  onMouseLeave={(e) => {
-                    if (!loading) {
-                      e.currentTarget.style.backgroundColor = '#0f172a'
-                    }
-                  }}
-                >
-                  <RefreshCw className={`mr-2 h-4 w-4 ${loading ? "animate-spin" : ""}`} />
-                  Refresh Teams
-                </Button>
-              </div>
             </CardContent>
           </Card>
 
@@ -295,64 +261,100 @@ export default function GameModePage() {
                   <p style={{ fontSize: '0.875rem', letterSpacing: '-0.02em' }}>Teams will appear here when they scan the QR code</p>
                 </div>
               ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', maxHeight: '24rem', overflowY: 'auto' }}>
-                  {teams.map((team, index) => (
-                    <div
-                      key={team.id}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        padding: '0.75rem',
-                        borderRadius: '0.5rem',
-                        backgroundColor: '#f8fafc',
-                        border: '1px solid #e2e8f0'
-                      }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                        <div style={{
+                <>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', maxHeight: '20rem', overflowY: 'auto', paddingRight: '0.5rem' }}>
+                    {teams.map((team, index) => (
+                      <div
+                        key={team.id}
+                        style={{
                           display: 'flex',
                           alignItems: 'center',
-                          justifyContent: 'center',
-                          width: '2rem',
-                          height: '2rem',
-                          borderRadius: '9999px',
-                          backgroundColor: gameModeColor,
-                          color: '#ffffff',
-                          fontWeight: '600',
-                          fontSize: '0.875rem',
-                          letterSpacing: '-0.02em'
-                        }}>
-                          {index + 1}
+                          justifyContent: 'space-between',
+                          padding: '0.75rem',
+                          borderRadius: '0.5rem',
+                          backgroundColor: '#f8fafc',
+                          border: '1px solid #e2e8f0'
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                          <div style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            width: '2rem',
+                            height: '2rem',
+                            borderRadius: '9999px',
+                            backgroundColor: gameModeColor,
+                            color: '#ffffff',
+                            fontWeight: '600',
+                            fontSize: '0.875rem',
+                            letterSpacing: '-0.02em'
+                          }}>
+                            {index + 1}
+                          </div>
+                          <div>
+                            <p style={{ fontWeight: '500', color: '#0f172a', letterSpacing: '-0.02em' }}>{team.team_name}</p>
+                            <p style={{ fontSize: '0.75rem', color: '#64748b', letterSpacing: '-0.02em' }}>
+                              Joined {new Date(team.created_at).toLocaleTimeString()}
+                            </p>
+                          </div>
                         </div>
-                        <div>
-                          <p style={{ fontWeight: '500', color: '#0f172a', letterSpacing: '-0.02em' }}>{team.team_name}</p>
-                          <p style={{ fontSize: '0.75rem', color: '#64748b', letterSpacing: '-0.02em' }}>
-                            Joined {new Date(team.created_at).toLocaleTimeString()}
-                          </p>
-                        </div>
-                      </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                        {isLargeCohortGame(gameMode) && (
-                          <Badge 
-                            variant={team.universe ? "default" : "outline"} 
-                            style={{
-                              backgroundColor: team.universe ? gameModeColor : 'transparent',
-                              borderColor: team.universe ? gameModeColor : '#f59e0b',
-                              color: team.universe ? '#ffffff' : '#f59e0b',
-                              letterSpacing: '-0.02em'
-                            }}
-                          >
-                            {team.universe ? getUniverseDisplay(team.universe) : "Unassigned"}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                          {isLargeCohortGame(gameMode) && (
+                            <Badge 
+                              variant={team.universe ? "default" : "outline"} 
+                              style={{
+                                backgroundColor: team.universe ? gameModeColor : 'transparent',
+                                borderColor: team.universe ? gameModeColor : '#f59e0b',
+                                color: team.universe ? '#ffffff' : '#f59e0b',
+                                letterSpacing: '-0.02em'
+                              }}
+                            >
+                              {team.universe ? getUniverseDisplay(team.universe) : "Unassigned"}
+                            </Badge>
+                          )}
+                          <Badge variant="outline" style={{ fontSize: '0.75rem', letterSpacing: '-0.02em' }}>
+                            Ready
                           </Badge>
-                        )}
-                        <Badge variant="outline" style={{ fontSize: '0.75rem', letterSpacing: '-0.02em' }}>
-                          Ready
-                        </Badge>
+                        </div>
                       </div>
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                  {/* Refresh Teams Button - Below Teams List */}
+                  <div style={{ display: 'flex', justifyContent: 'center', marginTop: '1rem' }}>
+                    <Button
+                      onClick={loadTeams}
+                      disabled={loading}
+                      style={{
+                        backgroundColor: '#0f172a',
+                        color: '#ffffff',
+                        border: 'none',
+                        borderRadius: '0.5rem',
+                        padding: '0.5rem 1rem',
+                        fontSize: '0.875rem',
+                        fontWeight: '500',
+                        cursor: loading ? 'not-allowed' : 'pointer',
+                        letterSpacing: '-0.02em',
+                        width: 'auto',
+                        minWidth: '150px',
+                        opacity: loading ? 0.5 : 1
+                      }}
+                      onMouseEnter={(e) => {
+                        if (!loading) {
+                          e.currentTarget.style.backgroundColor = '#1e293b'
+                        }
+                      }}
+                      onMouseLeave={(e) => {
+                        if (!loading) {
+                          e.currentTarget.style.backgroundColor = '#0f172a'
+                        }
+                      }}
+                    >
+                      <RefreshCw className={`mr-2 h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+                      Refresh Teams
+                    </Button>
+                  </div>
+                </>
               )}
             </CardContent>
           </Card>
