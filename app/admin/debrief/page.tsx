@@ -116,10 +116,14 @@ export default function DebriefPage() {
         </div>
 
         <Tabs defaultValue="main" className="w-full">
-          <TabsList style={{ marginBottom: '1.5rem', backgroundColor: 'transparent', border: 'none', borderRadius: '0', padding: 0, gap: '0.5rem' }}>
+          <TabsList 
+            className="bg-transparent border-none p-0 gap-2 mb-6"
+            style={{ marginBottom: '1.5rem', backgroundColor: 'transparent', border: 'none', borderRadius: '0', padding: 0, gap: '0.5rem', display: 'flex' }}
+          >
             <TabsTrigger 
               value="main" 
               onClick={() => setSelectedView("main")}
+              className="bg-white text-[#0f172a] border border-[#e2e8f0] rounded-lg px-4 py-2 text-sm font-medium data-[state=active]:bg-white data-[state=active]:text-[#0f172a] data-[state=active]:shadow-sm data-[state=inactive]:bg-white data-[state=inactive]:text-[#64748b]"
               style={{ 
                 letterSpacing: '-0.02em',
                 backgroundColor: '#ffffff',
@@ -130,13 +134,13 @@ export default function DebriefPage() {
                 fontSize: '0.875rem',
                 fontWeight: '500'
               }}
-              className="data-[state=active]:bg-white data-[state=active]:text-[#0f172a] data-[state=active]:shadow-sm"
             >
               Main Analyses
             </TabsTrigger>
             <TabsTrigger 
               value="scenario" 
               onClick={() => setSelectedView("scenario")}
+              className="bg-white text-[#0f172a] border border-[#e2e8f0] rounded-lg px-4 py-2 text-sm font-medium data-[state=active]:bg-white data-[state=active]:text-[#0f172a] data-[state=active]:shadow-sm data-[state=inactive]:bg-white data-[state=inactive]:text-[#64748b]"
               style={{ 
                 letterSpacing: '-0.02em',
                 backgroundColor: '#ffffff',
@@ -147,7 +151,6 @@ export default function DebriefPage() {
                 fontSize: '0.875rem',
                 fontWeight: '500'
               }}
-              className="data-[state=active]:bg-white data-[state=active]:text-[#0f172a] data-[state=active]:shadow-sm"
             >
               Scenario-Based Analyses
             </TabsTrigger>
