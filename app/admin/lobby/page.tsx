@@ -134,8 +134,8 @@ export default function AdminLobbyPage() {
           <Image
             src="/equilibrium-logo.png"
             alt="Equilibrium Logo"
-            width={200}
-            height={60}
+            width={300}
+            height={90}
             style={{ objectFit: 'contain' }}
             priority
           />
@@ -162,68 +162,67 @@ export default function AdminLobbyPage() {
               </CardDescription>
             </CardHeader>
             <CardContent style={{ padding: '0 1.5rem 1.5rem 1.5rem' }}>
-              {currentSessionName ? (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                  <div style={{ backgroundColor: '#f8fafc', padding: '1rem', borderRadius: '0.5rem', border: '1px solid #e2e8f0' }}>
-                    <p style={{ fontSize: '0.875rem', color: '#64748b', marginBottom: '0.5rem', letterSpacing: '-0.02em' }}>Current Session:</p>
-                    <p style={{ fontSize: '1.125rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em' }}>{currentSessionName}</p>
-                    {sessionStartedAt && (
-                      <p style={{ fontSize: '0.75rem', color: '#94a3b8', marginTop: '0.5rem', letterSpacing: '-0.02em' }}>
-                        Started: {new Date(sessionStartedAt).toLocaleString()}
-                      </p>
-                    )}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                {/* Continue Current Session Row */}
+                {currentSessionName && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+                    <span style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', flex: 1 }}>
+                      Continue current session
+                    </span>
+                    <Button
+                      type="button"
+                      onClick={() => {
+                        // Continue with current session - navigate to admin page
+                        router.push("/admin")
+                      }}
+                      style={{
+                        backgroundColor: '#0f172a',
+                        color: '#ffffff',
+                        border: 'none',
+                        borderRadius: '0.5rem',
+                        padding: '0.5rem 1.5rem',
+                        fontSize: '0.875rem',
+                        fontWeight: '500',
+                        cursor: 'pointer',
+                        letterSpacing: '-0.02em',
+                        width: '140px',
+                        height: '38px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center'
+                      }}
+                    >
+                      {currentSessionName}
+                    </Button>
                   </div>
-                  <Button
-                    variant="outline"
-                    onClick={() => {
-                      setCurrentSessionName(null)
-                      setSessionName("")
-                      setSessionStartedAt(null)
-                    }}
+                )}
+                
+                {/* Start New Session Row */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+                  <Input
+                    type="text"
+                    placeholder="write session name"
+                    value={sessionName || ""}
+                    onChange={(e) => setSessionName(e.target.value)}
                     style={{
+                      flex: 1,
                       backgroundColor: '#ffffff',
-                      color: '#374151',
                       border: '1px solid #e2e8f0',
                       borderRadius: '0.5rem',
-                      padding: '0.75rem 1.5rem',
+                      padding: '0.5rem 0.75rem',
                       fontSize: '0.875rem',
-                      fontWeight: '500',
-                      cursor: 'pointer',
-                      letterSpacing: '-0.02em'
+                      letterSpacing: '-0.02em',
+                      height: '38px',
+                      boxSizing: 'border-box'
                     }}
-                  >
-                    Start New Session
-                  </Button>
-                </div>
-              ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                  <div>
-                    <label style={{ fontSize: '0.875rem', fontWeight: '500', color: '#374151', marginBottom: '0.5rem', display: 'block', letterSpacing: '-0.02em' }}>
-                      Session Name
-                    </label>
-                    <Input
-                      type="text"
-                      placeholder="e.g., d9"
-                      value={sessionName || ""}
-                      onChange={(e) => setSessionName(e.target.value)}
-                      style={{
-                        width: '33.333%',
-                        backgroundColor: '#ffffff',
-                        border: '1px solid #e2e8f0',
-                        borderRadius: '0.5rem',
-                        padding: '0.5rem 0.75rem',
-                        fontSize: '0.875rem',
-                        letterSpacing: '-0.02em'
-                      }}
-                      maxLength={100}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" && sessionName && sessionName.trim().length > 0) {
-                          e.preventDefault()
-                          handleSetSessionName()
-                        }
-                      }}
-                    />
-                  </div>
+                    maxLength={100}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && sessionName && sessionName.trim().length > 0) {
+                        e.preventDefault()
+                        handleSetSessionName()
+                      }
+                    }}
+                  />
                   <Button
                     type="button"
                     onClick={handleSetSessionName}
@@ -233,18 +232,23 @@ export default function AdminLobbyPage() {
                       color: '#ffffff',
                       border: 'none',
                       borderRadius: '0.5rem',
-                      padding: '0.75rem 1.5rem',
+                      padding: '0.5rem 1.5rem',
                       fontSize: '0.875rem',
                       fontWeight: '500',
                       cursor: (!sessionName || !sessionName.trim()) ? 'not-allowed' : 'pointer',
                       letterSpacing: '-0.02em',
-                      opacity: (!sessionName || !sessionName.trim()) ? 0.5 : 1
+                      opacity: (!sessionName || !sessionName.trim()) ? 0.5 : 1,
+                      width: '140px',
+                      height: '38px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center'
                     }}
                   >
                     Start New Session
                   </Button>
                 </div>
-              )}
+              </div>
             </CardContent>
           </Card>
         </div>
