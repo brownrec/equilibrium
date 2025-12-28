@@ -30,7 +30,7 @@ export default function OrderWinners({ gameMode, sessionName }: { gameMode: stri
   }
 
   return (
-    <Card style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1)', border: '1px solid #e2e8f0' }}>
+    <Card style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1)', border: '1px solid #e2e8f0', maxWidth: '560px', margin: '0 auto', width: '70%' }}>
       <CardHeader style={{ padding: '1.5rem' }}>
         <CardTitle style={{ fontSize: '1.5rem', fontWeight: '700', color: '#0f172a', letterSpacing: '-0.02em', marginBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
           <Trophy className="h-6 w-6" style={{ color: '#f59e0b' }} />
@@ -41,46 +41,46 @@ export default function OrderWinners({ gameMode, sessionName }: { gameMode: stri
         </p>
       </CardHeader>
       <CardContent style={{ padding: '0 1.5rem 1.5rem 1.5rem' }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
           {winners.length === 0 ? (
             <p style={{ textAlign: 'center', color: '#64748b', padding: '1rem', letterSpacing: '-0.02em' }}>No orders won yet</p>
           ) : (
             winners.map((winner, index) => {
-              const isTop3 = index < 3
               return (
-                <Card
+                <div
                   key={index}
                   style={{
-                    backgroundColor: isTop3 ? (index === 0 ? '#fef3c7' : index === 1 ? '#f3f4f6' : '#fed7aa') : '#ffffff',
-                    border: `2px solid ${isTop3 ? (index === 0 ? '#fbbf24' : index === 1 ? '#9ca3af' : '#fb923c') : '#e2e8f0'}`,
+                    backgroundColor: '#f1f5f9',
+                    border: '1px solid #e2e8f0',
                     borderRadius: '0.5rem',
-                    boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1)'
+                    padding: '1rem',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between'
                   }}
                 >
-                  <CardContent style={{ padding: '1rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                      <div style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        width: '2rem',
-                        height: '2rem',
-                        borderRadius: '9999px',
-                        backgroundColor: isTop3 ? (index === 0 ? '#fbbf24' : index === 1 ? '#9ca3af' : '#fb923c') : '#e2e8f0',
-                        color: '#ffffff',
-                        fontWeight: '700',
-                        fontSize: '0.875rem',
-                        letterSpacing: '-0.02em'
-                      }}>
-                        {index + 1}
-                      </div>
-                      <span style={{ fontWeight: '500', color: '#0f172a', letterSpacing: '-0.02em' }}>{winner.team_name}</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                    <div style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      minWidth: '3rem',
+                      height: '2.5rem',
+                      borderRadius: '0.375rem',
+                      backgroundColor: '#000000',
+                      color: '#ffffff',
+                      fontWeight: '700',
+                      fontSize: '1rem',
+                      letterSpacing: '-0.02em'
+                    }}>
+                      #{index + 1}
                     </div>
-                    <Badge style={{ backgroundColor: '#fef3c7', color: '#92400e', padding: '0.25rem 0.75rem', fontSize: '0.875rem', fontWeight: '600', letterSpacing: '-0.02em', borderRadius: '0.375rem' }}>
-                      {winner.orders_won} {winner.orders_won === 1 ? "Order" : "Orders"} Won
-                    </Badge>
-                  </CardContent>
-                </Card>
+                    <span style={{ fontWeight: '500', color: '#0f172a', letterSpacing: '-0.02em', fontSize: '0.875rem' }}>{winner.team_name}</span>
+                  </div>
+                  <Badge style={{ backgroundColor: '#fef3c7', color: '#edae49', padding: '0.375rem 0.75rem', fontSize: '0.875rem', fontWeight: '600', letterSpacing: '-0.02em', borderRadius: '9999px' }}>
+                    {winner.orders_won} {winner.orders_won === 1 ? "Order" : "Orders"} Won
+                  </Badge>
+                </div>
               )
             })
           )}

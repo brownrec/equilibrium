@@ -116,18 +116,38 @@ export default function DebriefPage() {
         </div>
 
         <Tabs defaultValue="main" className="w-full">
-          <TabsList style={{ marginBottom: '1.5rem', backgroundColor: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '0.5rem' }}>
+          <TabsList style={{ marginBottom: '1.5rem', backgroundColor: 'transparent', border: 'none', borderRadius: '0', padding: 0, gap: '0.5rem' }}>
             <TabsTrigger 
               value="main" 
               onClick={() => setSelectedView("main")}
-              style={{ letterSpacing: '-0.02em' }}
+              style={{ 
+                letterSpacing: '-0.02em',
+                backgroundColor: '#ffffff',
+                color: '#0f172a',
+                border: '1px solid #e2e8f0',
+                borderRadius: '0.5rem',
+                padding: '0.5rem 1rem',
+                fontSize: '0.875rem',
+                fontWeight: '500'
+              }}
+              className="data-[state=active]:bg-white data-[state=active]:text-[#0f172a] data-[state=active]:shadow-sm"
             >
               Main Analyses
             </TabsTrigger>
             <TabsTrigger 
               value="scenario" 
               onClick={() => setSelectedView("scenario")}
-              style={{ letterSpacing: '-0.02em' }}
+              style={{ 
+                letterSpacing: '-0.02em',
+                backgroundColor: '#ffffff',
+                color: '#0f172a',
+                border: '1px solid #e2e8f0',
+                borderRadius: '0.5rem',
+                padding: '0.5rem 1rem',
+                fontSize: '0.875rem',
+                fontWeight: '500'
+              }}
+              className="data-[state=active]:bg-white data-[state=active]:text-[#0f172a] data-[state=active]:shadow-sm"
             >
               Scenario-Based Analyses
             </TabsTrigger>
