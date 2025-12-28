@@ -151,12 +151,12 @@ export default function DebriefPage() {
         <Tabs defaultValue="main" className="w-full">
           <TabsList 
             className="bg-transparent border-none p-0 gap-2 mb-6"
-            style={{ marginBottom: '1.5rem', backgroundColor: 'transparent', border: 'none', borderRadius: '0', padding: 0, gap: '0.5rem', display: 'flex' }}
+            style={{ marginBottom: '1.5rem', backgroundColor: 'transparent', border: 'none', borderRadius: '0', padding: 0, gap: '0.5rem', display: 'flex', justifyContent: 'center' }}
           >
             <TabsTrigger 
               value="main" 
               onClick={() => setSelectedView("main")}
-              className="bg-white text-[#64748b] border border-[#e2e8f0] rounded-lg px-4 py-2 text-sm font-medium data-[state=active]:bg-white data-[state=active]:text-[#0f172a] data-[state=active]:border-[#0f172a] data-[state=active]:border-2 data-[state=active]:font-semibold data-[state=active]:shadow-sm data-[state=inactive]:bg-white data-[state=inactive]:text-[#64748b]"
+              className="bg-white border border-[#e2e8f0] rounded-lg px-4 py-2 text-sm font-medium data-[state=active]:bg-white data-[state=active]:text-[#0f172a] data-[state=active]:shadow-sm data-[state=inactive]:bg-white data-[state=inactive]:text-[#64748b]"
               style={{ 
                 letterSpacing: '-0.02em',
                 borderRadius: '0.5rem',
@@ -170,7 +170,7 @@ export default function DebriefPage() {
             <TabsTrigger 
               value="scenario" 
               onClick={() => setSelectedView("scenario")}
-              className="bg-white text-[#64748b] border border-[#e2e8f0] rounded-lg px-4 py-2 text-sm font-medium data-[state=active]:bg-white data-[state=active]:text-[#0f172a] data-[state=active]:border-[#0f172a] data-[state=active]:border-2 data-[state=active]:font-semibold data-[state=active]:shadow-sm data-[state=inactive]:bg-white data-[state=inactive]:text-[#64748b]"
+              className="bg-white border border-[#e2e8f0] rounded-lg px-4 py-2 text-sm font-medium data-[state=active]:bg-white data-[state=active]:text-[#0f172a] data-[state=active]:shadow-sm data-[state=inactive]:bg-white data-[state=inactive]:text-[#64748b]"
               style={{ 
                 letterSpacing: '-0.02em',
                 borderRadius: '0.5rem',
@@ -193,7 +193,7 @@ export default function DebriefPage() {
           <TabsContent value="scenario">
             {!selectedScenario ? (
               /* Scenario Selection Grid */
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '1rem' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '1rem', maxWidth: '50%', margin: '0 auto' }}>
                 {availableScenarios.map((scenario: any) => {
                   const teamDist = isLong ? scenario.teamDistribution?.long : scenario.teamDistribution?.short
                   const round = isLong ? (scenario.roundLong || scenario.round) : scenario.round
@@ -224,18 +224,18 @@ export default function DebriefPage() {
                       }}
                     >
                       <CardHeader style={{ padding: '1.5rem' }}>
-                        <CardTitle style={{ fontSize: '1.125rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', marginBottom: '0.5rem' }}>
+                        <CardTitle style={{ fontSize: '1.125rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', marginBottom: '0.75rem' }}>
                           {scenario.name}
                         </CardTitle>
-                        <CardDescription style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em' }}>
-                          {scenario.headline}
-                        </CardDescription>
-                      </CardHeader>
-                      <CardContent style={{ padding: '0 1.5rem 1.5rem 1.5rem' }}>
+                        <div style={{ backgroundColor: '#f1f5f9', borderRadius: '0.375rem', padding: '0.75rem', marginBottom: '0.75rem' }}>
+                          <CardDescription style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em', margin: 0 }}>
+                            {scenario.headline}
+                          </CardDescription>
+                        </div>
                         <div style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em' }}>
                           <p>Round {round} • Teams: {teamsDisplay}</p>
                         </div>
-                      </CardContent>
+                      </CardHeader>
                     </Card>
                   )
                 })}
