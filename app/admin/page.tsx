@@ -1245,11 +1245,11 @@ export default function AdminPage() {
                     </CardTitle>
                   </CardHeader>
                   <CardContent style={{ padding: '0 1rem 1rem 1rem' }}>
-                    <div style={{ display: 'flex', justifyContent: 'center', gap: '2rem', padding: '0 1rem' }}>
+                    <div style={{ display: 'flex', width: '100%' }}>
                       {/* First Half - Left Column */}
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', flex: '0 0 auto', textAlign: 'left' }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', flex: '1', alignItems: 'center' }}>
                         {teamsReadyStatus.slice(0, Math.ceil(teamsReadyStatus.length / 2)).map((team, index) => (
-                          <div key={team.team_id} style={{ fontSize: '0.875rem', letterSpacing: '-0.02em', textAlign: 'left' }}>
+                          <div key={team.team_id} style={{ fontSize: '0.875rem', letterSpacing: '-0.02em', textAlign: 'center', width: '100%' }}>
                             <span style={{
                               color: team.is_ready ? '#00798c' : '#6b7280',
                               fontWeight: team.is_ready ? '700' : '400'
@@ -1260,9 +1260,9 @@ export default function AdminPage() {
                         ))}
                       </div>
                       {/* Second Half - Right Column */}
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', flex: '0 0 auto', textAlign: 'left' }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', flex: '1', alignItems: 'center' }}>
                         {teamsReadyStatus.slice(Math.ceil(teamsReadyStatus.length / 2)).map((team, index) => (
-                          <div key={team.team_id} style={{ fontSize: '0.875rem', letterSpacing: '-0.02em', textAlign: 'left' }}>
+                          <div key={team.team_id} style={{ fontSize: '0.875rem', letterSpacing: '-0.02em', textAlign: 'center', width: '100%' }}>
                             <span style={{
                               color: team.is_ready ? '#00798c' : '#6b7280',
                               fontWeight: team.is_ready ? '700' : '400'
