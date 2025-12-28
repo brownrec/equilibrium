@@ -250,8 +250,7 @@ export default function AdminLobbyPage() {
         </div>
 
         {/* Game Modes Section */}
-        {currentSessionName && (
-          <div style={{ marginBottom: '2rem' }}>
+        <div style={{ marginBottom: '2rem' }}>
             <div style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
               <h2 style={{ fontSize: '1.5rem', fontWeight: '700', color: '#0f172a', marginBottom: '0.5rem', letterSpacing: '-0.02em' }}>
                 Game Modes

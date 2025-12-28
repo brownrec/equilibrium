@@ -985,8 +985,9 @@ export default function DashboardPage() {
     const inputValue = bidInputs[orderId] || ""
     const bidAmount = parseFloat(inputValue)
     
-    // Check minimum bid (must be at least equal to minimum)
-    if (!inputValue || isNaN(bidAmount) || bidAmount < minBid) {
+    // Check minimum bid (must be at least equal to minimum, rounded up)
+    const roundedBidAmount = Math.ceil(bidAmount)
+    if (!inputValue || isNaN(bidAmount) || roundedBidAmount < minBid) {
       setErrorMessage(`Bid must be at least ${minBid} credits (minimum is ${minBid})`)
       return
     }
@@ -1055,9 +1056,9 @@ export default function DashboardPage() {
       return
     }
 
-    // All validations passed - show confirmation modal
+    // All validations passed - show confirmation modal (use rounded amount)
     setPendingBidOrder(order)
-    setPendingBidAmount(bidAmount)
+    setPendingBidAmount(roundedBidAmount)
     setPendingMinBid(minBid)
     setShowBidConfirm(true)
   }

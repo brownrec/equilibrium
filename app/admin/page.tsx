@@ -965,10 +965,15 @@ export default function AdminPage() {
               fontSize: '0.875rem',
               fontWeight: '500',
               cursor: 'pointer',
-              letterSpacing: '-0.02em'
+              letterSpacing: '-0.02em',
+              width: '200px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '0.5rem'
             }}
           >
-            <Trophy className="h-4 w-4 mr-2" />
+            <Trophy className="h-4 w-4" />
             {showLeaderboard ? 'Hide Leaderboard' : 'Show Leaderboard'}
           </Button>
           <Button
@@ -982,10 +987,15 @@ export default function AdminPage() {
               fontSize: '0.875rem',
               fontWeight: '500',
               cursor: 'pointer',
-              letterSpacing: '-0.02em'
+              letterSpacing: '-0.02em',
+              width: '200px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '0.5rem'
             }}
           >
-            <BarChart3 className="h-4 w-4 mr-2" />
+            <BarChart3 className="h-4 w-4" />
             Debrief
           </Button>
         </div>
@@ -1036,7 +1046,7 @@ export default function AdminPage() {
 
             {/* Sorted Teams */}
             <div style={{ maxWidth: '800px', margin: '0 auto', width: '100%' }}>
-              {useMemo(() => {
+              {(() => {
                 const sorted = [...teams].sort((a, b) => {
                   let aVal = 0, bVal = 0
                   if (leaderboardSortField === 'eco') {
@@ -1121,7 +1131,7 @@ export default function AdminPage() {
                     </Card>
                   )
                 })
-              }, [teams, leaderboardSortField, leaderboardSortDirection])}
+              })()}
               {teams.length === 0 && (
                 <Card>
                   <CardContent style={{ padding: '3rem', textAlign: 'center' }}>
@@ -1134,15 +1144,15 @@ export default function AdminPage() {
         ) : (
           /* Current Round Orders View */
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-            {/* Order Cards - 5 in One Line */}
+            {/* Order Cards - 5 in One Line, No Scroll */}
             <div style={{ 
               display: 'flex', 
               flexWrap: 'nowrap', 
               gap: '0.75rem', 
               justifyContent: 'center',
               alignItems: 'flex-start',
-              overflowX: 'auto',
-              paddingBottom: '0.5rem'
+              width: '100%',
+              overflow: 'hidden'
             }}>
               {currentRoundOrders.map((order, index) => {
                 const isP1 = order.id === 'P1'
@@ -1151,7 +1161,6 @@ export default function AdminPage() {
                     key={order.id} 
                     style={{ 
                       width: 'calc(20% - 0.6rem)',
-                      minWidth: '200px',
                       flexShrink: 0,
                       minHeight: '320px',
                       height: 'auto',
@@ -1159,32 +1168,40 @@ export default function AdminPage() {
                       border: isP1 ? '2px solid #fbbf24' : '1px solid #e2e8f0',
                       borderRadius: '0.5rem',
                       boxShadow: isP1 ? '0 4px 6px -1px rgba(0, 0, 0, 0.1)' : '0 1px 3px 0 rgba(0, 0, 0, 0.1)',
-                      background: isP1 ? 'linear-gradient(135deg, #fef3c7 0%, #fde68a 50%, #fcd34d 100%)' : undefined
+                      background: isP1 ? 'linear-gradient(135deg, #fef3c7 0%, #fde68a 50%, #fcd34d 100%)' : undefined,
+                      display: 'flex',
+                      flexDirection: 'column'
                     }}
                   >
                     <CardHeader style={{ padding: '1rem', paddingBottom: '0.75rem' }}>
-                      <div style={{ display: 'flex', alignItems: 'start', justifyContent: 'space-between' }}>
-                        <CardTitle style={{ fontSize: '1rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em' }}>
+                      <div style={{ display: 'flex', alignItems: 'start', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
+                        <CardTitle style={{ fontSize: '1rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', flex: 1 }}>
                           {order.id}. {order.name}
                         </CardTitle>
-                        <Badge style={{ backgroundColor: '#16a34a', color: '#ffffff', padding: '0.25rem 0.5rem', fontSize: '0.75rem', letterSpacing: '-0.02em' }}>
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', flexWrap: 'nowrap' }}>
+                        <Badge style={{ backgroundColor: '#16a34a', color: '#ffffff', padding: '0.25rem 0.5rem', fontSize: '0.75rem', letterSpacing: '-0.02em', borderRadius: '0.375rem', whiteSpace: 'nowrap' }}>
                           {order.revenue} Cr
                         </Badge>
                       </div>
                     </CardHeader>
-                    <CardContent style={{ padding: '0 1rem 1rem 1rem', display: 'flex', flexDirection: 'column', gap: '1rem', flex: 1 }}>
-                      <CardDescription style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em', lineHeight: '1.5' }}>
-                        {order.description}
-                      </CardDescription>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                        <span style={{ fontSize: '0.875rem', fontWeight: '500', color: '#374151', letterSpacing: '-0.02em' }}>Requirements</span>
-                        <Badge variant="outline" style={{ borderColor: '#d1d5db', color: '#6b7280', padding: '0.25rem 0.5rem', fontSize: '0.75rem', letterSpacing: '-0.02em', width: 'fit-content' }}>
-                          {getRequirementDisplay(order)}
-                        </Badge>
+                    <CardContent style={{ padding: '0 1rem 1rem 1rem', display: 'flex', flexDirection: 'column', gap: '1rem', flex: 1, justifyContent: 'space-between' }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                        <CardDescription style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em', lineHeight: '1.5' }}>
+                          {order.description}
+                        </CardDescription>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                          <span style={{ fontSize: '0.875rem', fontWeight: '500', color: '#374151', letterSpacing: '-0.02em' }}>Requirements</span>
+                          <Badge variant="outline" style={{ borderColor: '#d1d5db', color: '#6b7280', padding: '0.25rem 0.5rem', fontSize: '0.75rem', letterSpacing: '-0.02em', width: 'fit-content', borderRadius: '0.375rem' }}>
+                            {getRequirementDisplay(order)}
+                          </Badge>
+                        </div>
                       </div>
-                      <div style={{ paddingTop: '0.5rem', borderTop: '1px solid #e5e7eb', marginTop: 'auto' }}>
-                        <span style={{ fontSize: '0.875rem', color: '#6b7280', letterSpacing: '-0.02em' }}>Min Bid: </span>
-                        <span style={{ fontSize: '0.875rem', fontWeight: '600', color: '#374151', letterSpacing: '-0.02em' }}>{order.min_bid} Cr</span>
+                      <div style={{ paddingTop: '0.75rem', borderTop: '1px solid #e5e7eb', marginTop: 'auto' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', flexWrap: 'nowrap' }}>
+                          <span style={{ fontSize: '0.875rem', color: '#6b7280', letterSpacing: '-0.02em' }}>Min Bid: </span>
+                          <span style={{ fontSize: '0.875rem', fontWeight: '600', color: '#374151', letterSpacing: '-0.02em' }}>{Math.ceil(order.min_bid)} Cr</span>
+                        </div>
                       </div>
                       {/* Winner Display - Show when round ends */}
                       {roundEnded && winnersData.length > 0 && (() => {
@@ -1206,7 +1223,7 @@ export default function AdminPage() {
               })}
             </div>
 
-            {/* Team Status Table */}
+            {/* Team Status Box - Two Columns */}
             {teamsReadyStatus.length > 0 && (
               <div style={{ display: 'flex', justifyContent: 'center', marginTop: '1.5rem' }}>
                 <Card style={{
@@ -1222,33 +1239,34 @@ export default function AdminPage() {
                     </CardTitle>
                   </CardHeader>
                   <CardContent style={{ padding: '0 1rem 1rem 1rem' }}>
-                    <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                      <thead>
-                        <tr style={{ borderBottom: '1px solid #e2e8f0' }}>
-                          <th style={{ padding: '0.75rem', textAlign: 'left', fontSize: '0.875rem', fontWeight: '600', color: '#374151', letterSpacing: '-0.02em' }}>Team Name</th>
-                          <th style={{ padding: '0.75rem', textAlign: 'center', fontSize: '0.875rem', fontWeight: '600', color: '#374151', letterSpacing: '-0.02em' }}>Status</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {teamsReadyStatus.map((team, index) => (
-                          <tr key={team.team_id} style={{ borderBottom: index < teamsReadyStatus.length - 1 ? '1px solid #f1f5f9' : 'none' }}>
-                            <td style={{ padding: '0.75rem', fontSize: '0.875rem', letterSpacing: '-0.02em' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+                      {/* First Half - Left Column */}
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                        {teamsReadyStatus.slice(0, Math.ceil(teamsReadyStatus.length / 2)).map((team, index) => (
+                          <div key={team.team_id} style={{ fontSize: '0.875rem', letterSpacing: '-0.02em' }}>
+                            <span style={{
+                              color: team.is_ready ? '#00798c' : '#6b7280',
+                              fontWeight: team.is_ready ? '700' : '400'
+                            }}>
                               {index + 1}. {team.team_name}
-                            </td>
-                            <td style={{ padding: '0.75rem', textAlign: 'center' }}>
-                              <span style={{
-                                fontSize: '0.875rem',
-                                color: team.is_ready ? '#00798c' : '#6b7280',
-                                fontWeight: team.is_ready ? '700' : '400',
-                                letterSpacing: '-0.02em'
-                              }}>
-                                {team.is_ready ? 'Ready' : 'Not Ready'}
-                              </span>
-                            </td>
-                          </tr>
+                            </span>
+                          </div>
                         ))}
-                      </tbody>
-                    </table>
+                      </div>
+                      {/* Second Half - Right Column */}
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                        {teamsReadyStatus.slice(Math.ceil(teamsReadyStatus.length / 2)).map((team, index) => (
+                          <div key={team.team_id} style={{ fontSize: '0.875rem', letterSpacing: '-0.02em' }}>
+                            <span style={{
+                              color: team.is_ready ? '#00798c' : '#6b7280',
+                              fontWeight: team.is_ready ? '700' : '400'
+                            }}>
+                              {Math.ceil(teamsReadyStatus.length / 2) + index + 1}. {team.team_name}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
                   </CardContent>
                 </Card>
               </div>
@@ -1280,10 +1298,15 @@ export default function AdminPage() {
               fontSize: '0.875rem',
               fontWeight: '500',
               cursor: 'pointer',
-              letterSpacing: '-0.02em'
+              letterSpacing: '-0.02em',
+              width: '180px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '0.5rem'
             }}
           >
-            <RefreshCw className="h-4 w-4 mr-2" />
+            <RefreshCw className="h-4 w-4" />
             Refresh
           </Button>
           {sessionName && (
@@ -1298,10 +1321,15 @@ export default function AdminPage() {
                 fontSize: '0.875rem',
                 fontWeight: '500',
                 cursor: 'pointer',
-                letterSpacing: '-0.02em'
+                letterSpacing: '-0.02em',
+                width: '180px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '0.5rem'
               }}
             >
-              <X className="h-4 w-4 mr-2" />
+              <X className="h-4 w-4" />
               End Session
             </Button>
           )}
@@ -1317,10 +1345,15 @@ export default function AdminPage() {
                 fontSize: '0.875rem',
                 fontWeight: '500',
                 cursor: 'pointer',
-                letterSpacing: '-0.02em'
+                letterSpacing: '-0.02em',
+                width: '180px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '0.5rem'
               }}
             >
-              <Play className="h-4 w-4 mr-2" />
+              <Play className="h-4 w-4" />
               Start Round {currentRound}
             </Button>
           )}
@@ -1338,10 +1371,15 @@ export default function AdminPage() {
                 fontWeight: '500',
                 cursor: calculatingWinners ? 'not-allowed' : 'pointer',
                 letterSpacing: '-0.02em',
-                opacity: calculatingWinners ? 0.5 : 1
+                opacity: calculatingWinners ? 0.5 : 1,
+                width: '180px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '0.5rem'
               }}
             >
-              <Trophy className="h-4 w-4 mr-2" />
+              <Trophy className="h-4 w-4" />
               {calculatingWinners ? "Calculating..." : "Calculate Winners"}
             </Button>
           )}
@@ -1356,7 +1394,12 @@ export default function AdminPage() {
               fontSize: '0.875rem',
               fontWeight: '500',
               cursor: 'pointer',
-              letterSpacing: '-0.02em'
+              letterSpacing: '-0.02em',
+              width: '180px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '0.5rem'
             }}
           >
             Instructor Guidance
