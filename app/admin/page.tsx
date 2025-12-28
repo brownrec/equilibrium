@@ -1095,41 +1095,42 @@ export default function AdminPage() {
                           justifyContent: 'space-between'
                         }}
                       >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                          <div style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            minWidth: '2.5rem',
-                            height: '2rem',
-                            padding: '0 0.75rem',
-                            borderRadius: '0.375rem',
-                            backgroundColor: '#0f172a',
-                            color: '#ffffff',
-                            fontWeight: '700',
-                            fontSize: '0.875rem',
-                            letterSpacing: '-0.02em'
-                          }}>
-                            #{index + 1}
-                          </div>
-                          <div>
-                            <h3 style={{ fontSize: '1rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', marginBottom: '0.5rem', margin: 0 }}>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', flex: 1 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                            <div style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              minWidth: '2.5rem',
+                              height: '2rem',
+                              padding: '0 0.75rem',
+                              borderRadius: '0.375rem',
+                              backgroundColor: '#0f172a',
+                              color: '#ffffff',
+                              fontWeight: '700',
+                              fontSize: '0.875rem',
+                              letterSpacing: '-0.02em',
+                              flexShrink: 0
+                            }}>
+                              #{index + 1}
+                            </div>
+                            <h3 style={{ fontSize: '1rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', margin: 0 }}>
                               {team.team_name}
                             </h3>
-                            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
-                              <Badge style={{ backgroundColor: '#fef3c7', color: '#92400e', padding: '0.25rem 0.5rem', fontSize: '0.75rem', letterSpacing: '-0.02em', borderRadius: '0.375rem' }}>
-                                Eco: {team.eco_points}
-                              </Badge>
-                              <Badge style={{ backgroundColor: '#b6e4d6', color: '#075985', padding: '0.25rem 0.5rem', fontSize: '0.75rem', letterSpacing: '-0.02em', borderRadius: '0.375rem' }}>
-                                Env: {team.env_points}
-                              </Badge>
-                              <Badge style={{ backgroundColor: '#fce7f3', color: '#991b1b', padding: '0.25rem 0.5rem', fontSize: '0.75rem', letterSpacing: '-0.02em', borderRadius: '0.375rem' }}>
-                                Soc: {team.soc_points}
-                              </Badge>
-                              <Badge style={{ backgroundColor: '#0f172a', color: '#ffffff', padding: '0.25rem 0.5rem', fontSize: '0.75rem', letterSpacing: '-0.02em', borderRadius: '0.375rem' }}>
-                                {team.credits.toFixed(1)} Cr
-                              </Badge>
-                            </div>
+                          </div>
+                          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center', marginLeft: 'calc(2.5rem + 0.75rem)' }}>
+                            <Badge style={{ backgroundColor: '#fef3c7', color: '#92400e', padding: '0.25rem 0.5rem', fontSize: '0.75rem', letterSpacing: '-0.02em', borderRadius: '0.375rem' }}>
+                              Eco: {team.eco_points}
+                            </Badge>
+                            <Badge style={{ backgroundColor: '#b6e4d6', color: '#075985', padding: '0.25rem 0.5rem', fontSize: '0.75rem', letterSpacing: '-0.02em', borderRadius: '0.375rem' }}>
+                              Env: {team.env_points}
+                            </Badge>
+                            <Badge style={{ backgroundColor: '#fce7f3', color: '#991b1b', padding: '0.25rem 0.5rem', fontSize: '0.75rem', letterSpacing: '-0.02em', borderRadius: '0.375rem' }}>
+                              Soc: {team.soc_points}
+                            </Badge>
+                            <Badge style={{ backgroundColor: '#0f172a', color: '#ffffff', padding: '0.25rem 0.5rem', fontSize: '0.75rem', letterSpacing: '-0.02em', borderRadius: '0.375rem' }}>
+                              {team.credits.toFixed(1)} Cr
+                            </Badge>
                           </div>
                         </div>
                         {isTop3 && (
