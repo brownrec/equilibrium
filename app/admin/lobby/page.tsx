@@ -331,7 +331,6 @@ export default function AdminLobbyPage() {
               })}
             </div>
           </div>
-        )}
 
         {/* Instructor Guidance Button - Bottom */}
         <div style={{ display: 'flex', justifyContent: 'center', marginTop: '3rem', marginBottom: '2rem' }}>
