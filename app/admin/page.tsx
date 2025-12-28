@@ -558,8 +558,15 @@ export default function AdminPage() {
     }
   }
 
-  // Advance to next round
+  // Advance to next round or start current round
   const handleNextRound = async () => {
+    // If round hasn't started yet, start it
+    if (!roundStarted && !roundEnded) {
+      await handleStartRound()
+      return
+    }
+
+    // Otherwise, advance to next round
     const gameLength = getGameLength(adminGameMode)
     if (currentRound < gameLength) {
       const nextRound = currentRound + 1
@@ -639,8 +646,8 @@ export default function AdminPage() {
 
       if (remaining === 0) {
         setRoundStarted(false)
-        updateGameState({ round_ended: true })
         setRoundEnded(true)
+        updateGameState({ round_ended: true })
       }
     }, 1000)
 
@@ -1059,7 +1066,7 @@ export default function AdminPage() {
               boxSizing: 'border-box'
             }}>
               {currentRoundOrders.map((order, index) => {
-                const isP1 = order.id === 'P1'
+                const isPremium = order.id === 'P1' || order.id === 'P2' || order.id === 'P3'
                 return (
                   <Card 
                     key={order.id} 
@@ -1068,11 +1075,11 @@ export default function AdminPage() {
                       minWidth: '0',
                       flexShrink: 0,
                       height: '380px',
-                      backgroundColor: isP1 ? '#ffffff' : '#ffffff',
-                      border: isP1 ? '2px solid #fbbf24' : '1px solid #e2e8f0',
+                      backgroundColor: isPremium ? '#ffffff' : '#ffffff',
+                      border: isPremium ? '2px solid #fbbf24' : '1px solid #e2e8f0',
                       borderRadius: '0.5rem',
-                      boxShadow: isP1 ? '0 4px 6px -1px rgba(0, 0, 0, 0.1)' : '0 1px 3px 0 rgba(0, 0, 0, 0.1)',
-                      background: isP1 ? 'linear-gradient(135deg, #fef3c7 0%, #fde68a 50%, #fcd34d 100%)' : undefined,
+                      boxShadow: isPremium ? '0 4px 6px -1px rgba(0, 0, 0, 0.1)' : '0 1px 3px 0 rgba(0, 0, 0, 0.1)',
+                      background: isPremium ? 'linear-gradient(135deg, #fef3c7 0%, #fde68a 50%, #fcd34d 100%)' : undefined,
                       display: 'flex',
                       flexDirection: 'column'
                     }}
@@ -1238,7 +1245,7 @@ export default function AdminPage() {
               End Round
             </Button>
           )}
-          {roundEnded && winnersData.length > 0 && (
+          {((!roundStarted && !roundEnded) || (roundEnded && winnersData.length > 0)) && (
             <Button
               onClick={handleNextRound}
               style={{
@@ -1260,7 +1267,7 @@ export default function AdminPage() {
               }}
             >
               <Play className="h-4 w-4" />
-              Next Round
+              {!roundStarted && !roundEnded ? `Start Round ${currentRound}` : 'Next Round'}
             </Button>
           )}
           {sessionName && (
@@ -1286,31 +1293,6 @@ export default function AdminPage() {
             >
               <X className="h-4 w-4" />
               End Session
-            </Button>
-          )}
-          {!roundStarted && !roundEnded && (
-            <Button
-              onClick={handleStartRound}
-              style={{
-                backgroundColor: '#16a34a',
-                color: '#ffffff',
-                border: 'none',
-                borderRadius: '0.5rem',
-                padding: '0.5rem 1.5rem',
-                fontSize: '0.875rem',
-                fontWeight: '500',
-                cursor: 'pointer',
-                letterSpacing: '-0.02em',
-                width: '180px',
-                height: 'auto',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '0.5rem'
-              }}
-            >
-              <Play className="h-4 w-4" />
-              Start Round {currentRound}
             </Button>
           )}
           <Button
