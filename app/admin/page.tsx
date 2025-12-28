@@ -35,7 +35,6 @@ export default function AdminPage() {
   const [roundEnded, setRoundEnded] = useState(false)
   const [timeRemaining, setTimeRemaining] = useState(240) // 4 minutes in seconds
   const [calculatingWinners, setCalculatingWinners] = useState(false)
-  const [showWinners, setShowWinners] = useState(false)
   const [winnersData, setWinnersData] = useState<Array<{
     orderName: string
     winnerTeam: string
@@ -444,9 +443,9 @@ export default function AdminPage() {
       setRoundEnded(true)
       setRoundStarted(false)
 
-      // Show winners screen
+      // Set winners data to display under order cards
       setWinnersData(winners)
-      setShowWinners(true)
+      setWinnersCalculatedForRound(currentRound)
 
       // Reload data to update leaderboard and refresh won orders
       await loadData()
@@ -455,12 +454,6 @@ export default function AdminPage() {
       const wonOrdersData = await getAllWonOrders()
       const wonOrderIds = new Set(wonOrdersData.map(w => w.order_id))
       setAllWonOrders(wonOrderIds)
-      
-      // Set winners data to display under orders
-      setWinnersData(winners)
-      setWinnersCalculatedForRound(currentRound)
-      // Also show winners modal
-      setShowWinners(true)
     } catch (error) {
       console.error("Error calculating winners:", error)
       alert("Error calculating winners. Please try again.")
