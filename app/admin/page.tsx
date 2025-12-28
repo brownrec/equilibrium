@@ -1004,7 +1004,7 @@ export default function AdminPage() {
 
         {showLeaderboard ? (
           /* Leaderboard View - Matching Debrief Page Quality */
-          <Card style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1)', border: '1px solid #e2e8f0', maxWidth: '800px', margin: '0 auto', width: '100%' }}>
+          <Card style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1)', border: '1px solid #e2e8f0', maxWidth: '560px', margin: '0 auto', width: '70%' }}>
             <CardHeader style={{ padding: '1.5rem' }}>
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1rem' }}>
                 <CardTitle style={{ fontSize: '1.5rem', fontWeight: '700', color: '#0f172a', letterSpacing: '-0.02em', textAlign: 'center' }}>
@@ -1112,17 +1112,17 @@ export default function AdminPage() {
                             {team.team_name}
                           </h3>
                         </div>
-                        <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'nowrap' }}>
-                          <Badge style={{ backgroundColor: '#fef3c7', color: '#92400e', padding: '0.25rem 0.5rem', fontSize: '0.75rem', letterSpacing: '-0.02em', borderRadius: '9999px', whiteSpace: 'nowrap' }}>
+                        <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'nowrap' }}>
+                          <Badge style={{ backgroundColor: '#fef3c7', color: '#92400e', padding: '0.375rem 0.75rem', fontSize: '0.875rem', letterSpacing: '-0.02em', borderRadius: '9999px', whiteSpace: 'nowrap' }}>
                             Eco: {team.eco_points}
                           </Badge>
-                          <Badge style={{ backgroundColor: '#b6e4d6', color: '#00798c', padding: '0.25rem 0.5rem', fontSize: '0.75rem', letterSpacing: '-0.02em', borderRadius: '9999px', whiteSpace: 'nowrap' }}>
+                          <Badge style={{ backgroundColor: '#b6e4d6', color: '#00798c', padding: '0.375rem 0.75rem', fontSize: '0.875rem', letterSpacing: '-0.02em', borderRadius: '9999px', whiteSpace: 'nowrap' }}>
                             Env: {team.env_points}
                           </Badge>
-                          <Badge style={{ backgroundColor: '#fce7f3', color: '#d1495b', padding: '0.25rem 0.5rem', fontSize: '0.75rem', letterSpacing: '-0.02em', borderRadius: '9999px', whiteSpace: 'nowrap' }}>
+                          <Badge style={{ backgroundColor: '#fce7f3', color: '#d1495b', padding: '0.375rem 0.75rem', fontSize: '0.875rem', letterSpacing: '-0.02em', borderRadius: '9999px', whiteSpace: 'nowrap' }}>
                             Soc: {team.soc_points}
                           </Badge>
-                          <Badge style={{ backgroundColor: '#0f172a', color: '#ffffff', padding: '0.25rem 0.5rem', fontSize: '0.75rem', letterSpacing: '-0.02em', borderRadius: '9999px', whiteSpace: 'nowrap' }}>
+                          <Badge style={{ backgroundColor: '#0f172a', color: '#ffffff', padding: '0.375rem 0.75rem', fontSize: '0.875rem', letterSpacing: '-0.02em', borderRadius: '9999px', whiteSpace: 'nowrap' }}>
                             {team.credits.toFixed(1)} Cr
                           </Badge>
                         </div>
