@@ -1,4 +1,4 @@
-# Apparel Sustainability Game
+# Equilibrium - Apparel Sustainability Game
 
 A multiplayer web-based game for teaching sustainable supply chain management in the apparel industry.
 
@@ -30,8 +30,8 @@ A multiplayer web-based game for teaching sustainable supply chain management in
 
 1. Clone the repository:
 ```bash
-git clone https://github.com/YOUR_USERNAME/sustainable-apparel-game.git
-cd sustainable-apparel-game
+git clone https://github.com/brownrec/equilibrium.git
+cd equilibrium
 ```
 
 2. Install dependencies:
@@ -81,4 +81,3 @@ See [DEPLOYMENT.md](./DEPLOYMENT.md) for detailed deployment instructions to Ver
 ## License
 
 [Add your license here]
-
