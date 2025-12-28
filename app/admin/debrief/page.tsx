@@ -156,28 +156,34 @@ export default function DebriefPage() {
             <TabsTrigger 
               value="main" 
               onClick={() => setSelectedView("main")}
-              className="bg-white border border-[#e2e8f0] rounded-lg px-4 py-2 text-sm font-medium data-[state=active]:bg-white data-[state=active]:text-[#0f172a] data-[state=active]:shadow-sm data-[state=inactive]:bg-white data-[state=inactive]:text-[#64748b]"
               style={{ 
                 letterSpacing: '-0.02em',
                 borderRadius: '0.5rem',
                 padding: '0.5rem 1rem',
                 fontSize: '0.875rem',
-                fontWeight: '500'
+                fontWeight: '500',
+                backgroundColor: '#ffffff',
+                border: '1px solid #e2e8f0',
+                color: '#64748b'
               }}
+              className="data-[state=active]:!text-[#0f172a] data-[state=active]:!border-[#0f172a] data-[state=active]:!border-2 data-[state=active]:!font-semibold data-[state=active]:!shadow-sm data-[state=inactive]:!text-[#64748b]"
             >
               Main Analyses
             </TabsTrigger>
             <TabsTrigger 
               value="scenario" 
               onClick={() => setSelectedView("scenario")}
-              className="bg-white border border-[#e2e8f0] rounded-lg px-4 py-2 text-sm font-medium data-[state=active]:bg-white data-[state=active]:text-[#0f172a] data-[state=active]:shadow-sm data-[state=inactive]:bg-white data-[state=inactive]:text-[#64748b]"
               style={{ 
                 letterSpacing: '-0.02em',
                 borderRadius: '0.5rem',
                 padding: '0.5rem 1rem',
                 fontSize: '0.875rem',
-                fontWeight: '500'
+                fontWeight: '500',
+                backgroundColor: '#ffffff',
+                border: '1px solid #e2e8f0',
+                color: '#64748b'
               }}
+              className="data-[state=active]:!text-[#0f172a] data-[state=active]:!border-[#0f172a] data-[state=active]:!border-2 data-[state=active]:!font-semibold data-[state=active]:!shadow-sm data-[state=inactive]:!text-[#64748b]"
             >
               Scenario-Based Analyses
             </TabsTrigger>
