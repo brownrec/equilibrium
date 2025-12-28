@@ -517,12 +517,22 @@ export default function AdminPage() {
 
   // Manually end the round early
   const handleEndRoundEarly = async () => {
-    if (confirm("Are you sure you want to end the round early? All teams should have finished their decisions.")) {
-      await updateGameState({ round_ended: true })
-      setRoundEnded(true)
-      setRoundStarted(false)
-      setTimeRemaining(0)
-      setRoundStartTime(null)
+    if (allTeamsReady) {
+      if (confirm("All teams are ready. Are you sure you want to end the round early?")) {
+        await updateGameState({ round_ended: true })
+        setRoundEnded(true)
+        setRoundStarted(false)
+        setTimeRemaining(0)
+        setRoundStartTime(null)
+      }
+    } else {
+      if (confirm("Are you sure you want to end the round early? All teams should have finished their decisions.")) {
+        await updateGameState({ round_ended: true })
+        setRoundEnded(true)
+        setRoundStarted(false)
+        setTimeRemaining(0)
+        setRoundStartTime(null)
+      }
     }
   }
 
@@ -799,92 +809,6 @@ export default function AdminPage() {
         </div>
       )}
 
-      {/* Winners Screen */}
-      {showWinners && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-          <Card className="w-full max-w-4xl max-h-[90vh] overflow-y-auto">
-            <CardHeader>
-              <CardTitle className="text-2xl flex items-center gap-2">
-                <Trophy className="h-6 w-6 text-amber-500" />
-                Round {currentRound} Winners
-              </CardTitle>
-              <CardDescription>Results for all orders this round</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {winnersData.length === 0 ? (
-                <div className="text-center py-12">
-                  <Trophy className="h-12 w-12 text-slate-300 mx-auto mb-4" />
-                  <p className="text-slate-600 text-lg mb-2">No winners to display</p>
-                  <p className="text-slate-500 text-sm">
-                    No bids were submitted for any orders in this round.
-                  </p>
-                </div>
-              ) : (
-                winnersData.map((winner, index) => (
-                  <div key={index} className="space-y-2">
-                    {isLargeCohortGame(adminGameMode) && winner.universe && (
-                      <div className="mb-1">
-                        <Badge variant="outline" className="text-xs font-semibold">
-                          Universe {winner.universe}
-                        </Badge>
-                      </div>
-                    )}
-                    <Card
-                      className={`border-2 ${
-                        winner.winnerTeam !== "No bids" && winner.winnerTeam !== "No eligible winner"
-                          ? "border-emerald-200 bg-emerald-50"
-                          : "border-slate-200 bg-slate-50"
-                      }`}
-                    >
-                      <CardContent className="py-4">
-                        <div className="flex items-center justify-between">
-                          <div className="flex-1">
-                            <h3 className="font-semibold text-slate-800 text-lg mb-2">{winner.orderName}</h3>
-                            {winner.winnerTeam !== "No bids" && winner.winnerTeam !== "No eligible winner" ? (
-                              <div className="flex items-center gap-4">
-                                <Badge className="bg-emerald-600 text-white">
-                                  Winner: {winner.winnerTeam}
-                                </Badge>
-                                <Badge variant="secondary" className="bg-amber-100 text-amber-700">
-                                  Bid Amount: {winner.bidAmount.toFixed(1)} Cr
-                                </Badge>
-                              </div>
-                            ) : (
-                              <Badge variant="outline" className="border-slate-300 text-slate-500">
-                                {winner.winnerTeam}
-                              </Badge>
-                            )}
-                          </div>
-                          {winner.winnerTeam !== "No bids" && winner.winnerTeam !== "No eligible winner" && (
-                            <CheckCircle className="h-6 w-6 text-emerald-600" />
-                          )}
-                        </div>
-                      </CardContent>
-                    </Card>
-                  </div>
-                ))
-              )}
-            </CardContent>
-            <CardFooter className="flex justify-end gap-2">
-              <Button
-                onClick={() => setShowWinners(false)}
-                variant="outline"
-              >
-                Close
-              </Button>
-              <Button
-                onClick={() => {
-                  setShowWinners(false)
-                  handleNextRound()
-                }}
-                className="bg-emerald-600 hover:bg-emerald-700"
-              >
-                Next Round
-              </Button>
-            </CardFooter>
-          </Card>
-        </div>
-      )}
 
       {/* Header - Only Logo, Game Name, Round Info */}
       <header style={{ backgroundColor: '#ffffff', padding: '1rem 2rem', borderBottom: '1px solid #e2e8f0' }}>
@@ -924,18 +848,36 @@ export default function AdminPage() {
               Round {currentRound} of {getGameLength(adminGameMode)}
             </div>
             {roundStarted && !roundEnded && (
-              <div style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.5rem',
-                paddingLeft: '1rem',
-                paddingRight: '1rem',
-                paddingTop: '0.5rem',
-                paddingBottom: '0.5rem',
-                backgroundColor: timeRemaining <= 30 ? '#fee2e2' : timeRemaining <= 60 ? '#fef3c7' : '#dbeafe',
-                border: `1px solid ${timeRemaining <= 30 ? '#fecaca' : timeRemaining <= 60 ? '#fde68a' : '#bfdbfe'}`,
-                borderRadius: '0.5rem'
-              }}>
+              <div 
+                onClick={allTeamsReady && roundStarted && !roundEnded ? handleEndRoundEarly : undefined}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.5rem',
+                  paddingLeft: '1rem',
+                  paddingRight: '1rem',
+                  paddingTop: '0.5rem',
+                  paddingBottom: '0.5rem',
+                  backgroundColor: timeRemaining <= 30 ? '#fee2e2' : timeRemaining <= 60 ? '#fef3c7' : '#dbeafe',
+                  border: `1px solid ${timeRemaining <= 30 ? '#fecaca' : timeRemaining <= 60 ? '#fde68a' : '#bfdbfe'}`,
+                  borderRadius: '0.5rem',
+                  cursor: allTeamsReady && roundStarted && !roundEnded ? 'pointer' : 'default',
+                  transition: allTeamsReady && roundStarted && !roundEnded ? 'all 0.2s ease-in-out' : 'none',
+                  opacity: allTeamsReady && roundStarted && !roundEnded ? 1 : 1
+                }}
+                onMouseEnter={(e) => {
+                  if (allTeamsReady && roundStarted && !roundEnded) {
+                    e.currentTarget.style.opacity = '0.8'
+                    e.currentTarget.style.transform = 'scale(1.05)'
+                  }
+                }}
+                onMouseLeave={(e) => {
+                  if (allTeamsReady && roundStarted && !roundEnded) {
+                    e.currentTarget.style.opacity = '1'
+                    e.currentTarget.style.transform = 'scale(1)'
+                  }
+                }}
+              >
                 <Clock className={`h-4 w-4 ${timeRemaining <= 30 ? 'text-red-600' : timeRemaining <= 60 ? 'text-yellow-600' : 'text-blue-600'}`} />
                 <span style={{
                   fontSize: '0.875rem',
@@ -945,6 +887,11 @@ export default function AdminPage() {
                 }}>
                   {timeString}
                 </span>
+                {allTeamsReady && roundStarted && !roundEnded && (
+                  <span style={{ fontSize: '0.75rem', color: '#64748b', marginLeft: '0.25rem' }}>
+                    (Click to end early)
+                  </span>
+                )}
               </div>
             )}
           </div>
@@ -1307,6 +1254,31 @@ export default function AdminPage() {
             <RefreshCw className="h-4 w-4" />
             Refresh
           </Button>
+          {roundEnded && winnersData.length > 0 && (
+            <Button
+              onClick={handleNextRound}
+              style={{
+                backgroundColor: '#16a34a',
+                color: '#ffffff',
+                border: 'none',
+                borderRadius: '0.5rem',
+                padding: '0.5rem 1.5rem',
+                fontSize: '0.875rem',
+                fontWeight: '500',
+                cursor: 'pointer',
+                letterSpacing: '-0.02em',
+                width: '180px',
+                height: 'auto',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '0.5rem'
+              }}
+            >
+              <Play className="h-4 w-4" />
+              Next Round
+            </Button>
+          )}
           {sessionName && (
             <Button
               onClick={handleEndSession}
@@ -1355,33 +1327,6 @@ export default function AdminPage() {
             >
               <Play className="h-4 w-4" />
               Start Round {currentRound}
-            </Button>
-          )}
-          {roundEnded && !showWinners && (
-            <Button
-              onClick={handleCalculateWinners}
-              disabled={calculatingWinners}
-              style={{
-                backgroundColor: calculatingWinners ? '#9ca3af' : '#16a34a',
-                color: '#ffffff',
-                border: 'none',
-                borderRadius: '0.5rem',
-                padding: '0.5rem 1.5rem',
-                fontSize: '0.875rem',
-                fontWeight: '500',
-                cursor: calculatingWinners ? 'not-allowed' : 'pointer',
-                letterSpacing: '-0.02em',
-                opacity: calculatingWinners ? 0.5 : 1,
-                width: '180px',
-                height: 'auto',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '0.5rem'
-              }}
-            >
-              <Trophy className="h-4 w-4" />
-              {calculatingWinners ? "Calculating..." : "Calculate Winners"}
             </Button>
           )}
           <Button
