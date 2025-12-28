@@ -614,7 +614,6 @@ export default function AdminPage() {
         setRoundStarted(false)
         setTimeRemaining(240)
         setRoundStartTime(null)
-        setShowWinners(false)
         setWinnersData([])
         setWinnersCalculatedForRound(null)
         setAllTeamsReady(false)
