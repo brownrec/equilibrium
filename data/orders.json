@@ -1,0 +1,263 @@
+[
+  {
+    "id": "1A",
+    "round": 1,
+    "name": "Bulk Discount Retailer",
+    "description": "High-volume basic t-shirts, cost focus.",
+    "revenue": 12,
+    "requirement_type": "eco_points",
+    "requirement_value": 5.0,
+    "min_bid": 9.6
+  },
+  {
+    "id": "1B",
+    "round": 1,
+    "name": "Local Charity",
+    "description": "Branded polo shirts for fundraising.",
+    "revenue": 14,
+    "requirement_type": "soc_points",
+    "requirement_value": "5",
+    "min_bid": 11.2
+  },
+  {
+    "id": "1C",
+    "round": 1,
+    "name": "Eco Startup",
+    "description": "Accessories in plastic-free packaging.",
+    "revenue": 15,
+    "requirement_type": "env_points",
+    "requirement_value": "4",
+    "min_bid": 12.0
+  },
+  {
+    "id": "1D",
+    "round": 1,
+    "name": "Small Online Store",
+    "description": "Standard run of unbranded hoodies.",
+    "revenue": 10,
+    "requirement_type": "min_investments",
+    "requirement_value": "None",
+    "min_bid": 8.0
+  },
+  {
+    "id": "P1",
+    "round": 1,
+    "name": "Local Hero Partnership",
+    "description": "Long-term partner for local community brands.",
+    "revenue": 30,
+    "requirement_type": "soc_points",
+    "requirement_value": "30",
+    "min_bid": 24.0
+  },
+  {
+    "id": "2A",
+    "round": 2,
+    "name": "Fast-Fashion Giant",
+    "description": "Urgent, low-margin trendy tops.",
+    "revenue": 18,
+    "requirement_type": "eco_points",
+    "requirement_value": 15.0,
+    "min_bid": 14.4
+  },
+  {
+    "id": "2B",
+    "round": 2,
+    "name": "Ethical Brand",
+    "description": "Blouses from certified ethical sources.",
+    "revenue": 16,
+    "requirement_type": "soc_points",
+    "requirement_value": "8",
+    "min_bid": 12.8
+  },
+  {
+    "id": "2C",
+    "round": 2,
+    "name": "Industrial Uniform Co",
+    "description": "Factory workwear, safety focus.",
+    "revenue": 17,
+    "requirement_type": "soc_points",
+    "requirement_value": "5",
+    "min_bid": 13.6
+  },
+  {
+    "id": "2D",
+    "round": 2,
+    "name": "Athleisure Brand",
+    "description": "Leggings from recycled polyester.",
+    "revenue": 18,
+    "requirement_type": "env_points",
+    "requirement_value": "10",
+    "min_bid": 14.4
+  },
+  {
+    "id": "3A",
+    "round": 3,
+    "name": "Global E-commerce Platform",
+    "description": "Robust cybersecurity required.",
+    "revenue": 20,
+    "requirement_type": "min_investments",
+    "requirement_value": "None",
+    "min_bid": 16.0
+  },
+  {
+    "id": "3B",
+    "round": 3,
+    "name": "EU Regulator",
+    "description": "Government uniforms, energy audits required.",
+    "revenue": 19,
+    "requirement_type": "env_points",
+    "requirement_value": "8",
+    "min_bid": 15.2
+  },
+  {
+    "id": "3C",
+    "round": 3,
+    "name": "Socially-Conscious Retailer",
+    "description": "Children's clothes, education sponsorship.",
+    "revenue": 18,
+    "requirement_type": "soc_points",
+    "requirement_value": "15",
+    "min_bid": 14.4
+  },
+  {
+    "id": "3D",
+    "round": 3,
+    "name": "Wholesaler",
+    "description": "Price-driven volume order.",
+    "revenue": 16,
+    "requirement_type": "eco_points",
+    "requirement_value": 20.0,
+    "min_bid": 12.8
+  },
+  {
+    "id": "4A",
+    "round": 4,
+    "name": "Japanese Auto Manufacturer",
+    "description": "Uniforms, lean manufacturing required.",
+    "revenue": 25,
+    "requirement_type": "env_points",
+    "requirement_value": "20",
+    "min_bid": 20.0
+  },
+  {
+    "id": "4B",
+    "round": 4,
+    "name": "High-End Department Store",
+    "description": "Premium shirts, organic cotton.",
+    "revenue": 28,
+    "requirement_type": "env_points",
+    "requirement_value": "25",
+    "min_bid": 22.4
+  },
+  {
+    "id": "4C",
+    "round": 4,
+    "name": "Transparency Activist Brand",
+    "description": "Jackets, audit proof required.",
+    "revenue": 22,
+    "requirement_type": "soc_points",
+    "requirement_value": "25",
+    "min_bid": 17.6
+  },
+  {
+    "id": "4D",
+    "round": 4,
+    "name": "Eco-Hotel Chain",
+    "description": "Uniforms, energy-efficient lighting.",
+    "revenue": 26,
+    "requirement_type": "eco_points",
+    "requirement_value": 35.0,
+    "min_bid": 20.8
+  },
+  {
+    "id": "5A",
+    "round": 5,
+    "name": "Direct-to-Consumer Brand",
+    "description": "New product line, customer focus.",
+    "revenue": 24,
+    "requirement_type": "soc_points",
+    "requirement_value": "30",
+    "min_bid": 19.2
+  },
+  {
+    "id": "5B",
+    "round": 5,
+    "name": "Global Logistics Firm",
+    "description": "Uniforms, contingency plans required.",
+    "revenue": 30,
+    "requirement_type": "soc_points",
+    "requirement_value": "35",
+    "min_bid": 24.0
+  },
+  {
+    "id": "5C",
+    "round": 5,
+    "name": "Zero-Waste Grocery Chain",
+    "description": "Aprons, compostable waste.",
+    "revenue": 28,
+    "requirement_type": "env_points",
+    "requirement_value": "30",
+    "min_bid": 22.4
+  },
+  {
+    "id": "5D",
+    "round": 5,
+    "name": "Big-Box Retailer",
+    "description": "Major contract, efficiency focus.",
+    "revenue": 25,
+    "requirement_type": "eco_points",
+    "requirement_value": 40.0,
+    "min_bid": 20.0
+  },
+  {
+    "id": "P2",
+    "round": 5,
+    "name": "Eco-Innovator Grant",
+    "description": "Innovation fund for green materials.",
+    "revenue": 45,
+    "requirement_type": "env_points",
+    "requirement_value": "45",
+    "min_bid": 36.0
+  },
+  {
+    "id": "6A",
+    "round": 6,
+    "name": "Climate-Pledge Brand",
+    "description": "Carbon-neutral clothing line.",
+    "revenue": 32,
+    "requirement_type": "env_points",
+    "requirement_value": "MAX",
+    "min_bid": 25.6
+  },
+  {
+    "id": "6B",
+    "round": 6,
+    "name": "Subscription Box Service",
+    "description": "Curated apparel, lean production.",
+    "revenue": 28,
+    "requirement_type": "eco_points",
+    "requirement_value": 45.0,
+    "min_bid": 22.4
+  },
+  {
+    "id": "6C",
+    "round": 6,
+    "name": "Fair-Trade Foundation",
+    "description": "Scarves, ethical auditing.",
+    "revenue": 30,
+    "requirement_type": "soc_points",
+    "requirement_value": "40",
+    "min_bid": 24.0
+  },
+  {
+    "id": "6D",
+    "round": 6,
+    "name": "Online Marketplace",
+    "description": "High volume basic apparel.",
+    "revenue": 26,
+    "requirement_type": "eco_points",
+    "requirement_value": 45.0,
+    "min_bid": 20.8
+  }
+]
+

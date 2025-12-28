@@ -1,0 +1,125 @@
+[
+  {
+    "id": "1a",
+    "name": "Coercive Pressure",
+    "headline": "AGCA Apparel Mandates Organic Cotton Sourcing (C1)",
+    "round": 3,
+    "affectedRounds": [3, 4],
+    "teamDistribution": {
+      "short": [3, 4],
+      "long": [3, 5, 7, 9]
+    },
+    "briefing": "As part of a major sustainability push, your customer - AGCA Apparel - now requires all suppliers to use certified organic cotton. This is a key requirement for all future business.\n\nFor the next 2 rounds, all C & D Order Cards will have a new, non-negotiable requirement: \"Organic Cotton Certified (C1)\" Teams without this specific investment cannot bid on these orders.",
+    "effects": {
+      "orderTypes": ["C", "D"],
+      "requiredInvestment": "C2",
+      "duration": 2
+    }
+  },
+  {
+    "id": "1b",
+    "name": "Mimetic Pressure",
+    "headline": "AGCA Apparel to Rank Suppliers on Environmental Efficiency",
+    "round": 3,
+    "affectedRounds": [3, 4],
+    "teamDistribution": {
+      "short": [5, 6],
+      "long": [4, 6, 8, 10]
+    },
+    "briefing": "AGCA is launching a new supplier ranking system based on environmental efficiency. Top-ranked suppliers will be prioritised for future orders as part of their new sustainability showcase.\n\nFor any C & D orders for 2 rounds, bidding teams from this \"Environmental Efficiency Leaderboard\" will be prioritised.",
+    "effects": {
+      "orderTypes": ["C", "D"],
+      "prioritizationType": "env_points",
+      "duration": 2,
+      "showLeaderboard": true
+    }
+  },
+  {
+    "id": "2a",
+    "name": "Normative/Public Goods Pressure",
+    "headline": "Industry Coalition Calls for Collective Action to Support Sustainable Farming",
+    "round": 3,
+    "affectedRounds": [3],
+    "teamDistribution": {
+      "short": [7, 8],
+      "long": [3, 5, 7, 9]
+    },
+    "roundLong": 9,
+    "affectedRoundsLong": [9],
+    "briefing": "A coalition of brands is launching an initiative to fund farmer training programs. While voluntary, we believe collective action is key to long-term progress and will enhance reputational value for all involved.\n\nIn this special, one-round \"Fund Farmer Training\" project, all teams are expected to contribute voluntarily. If all teams' total contribution reaches 30 credits, every team in the market receives +10 Social Score bonus. If the target is not met, all contributed credits are lost.\n\nPlease state how much you want to contribute?",
+    "effects": {
+      "type": "collectiveAction",
+      "targetCredits": 30,
+      "bonusPoints": 10,
+      "bonusType": "soc_points",
+      "duration": 1
+    }
+  },
+  {
+    "id": "2b",
+    "name": "Reward Pooling",
+    "headline": "New Reward Pool Created to Incentivise Carbon Reduction",
+    "round": 3,
+    "affectedRounds": [3],
+    "teamDistribution": {
+      "short": [9, 10],
+      "long": [4, 6, 8, 10]
+    },
+    "roundLong": 9,
+    "affectedRoundsLong": [9],
+    "rewardRoundLong": 10,
+    "briefing": "A dedicated reward pool has been created to offer financial bonuses and public recognition to suppliers who take meaningful steps towards lowering their carbon footprint.\n\nThis Carbon Bonus Pool has 45 credits, and it will be distributed among the top 3 teams with the highest Environmental Score at the end of Round 5 (short games) or Round 10 (long games). (1st:25Cr / 2nd:20Cr / 3rd:15Cr)\n\nIf you aim to get a share from the Carbon Bonus Pool, you are encouraged to boost your Eco points by your investments.",
+    "effects": {
+      "type": "rewardPool",
+      "rewardRound": 5,
+      "poolCredits": 45,
+      "rewards": [
+        { "rank": 1, "credits": 25 },
+        { "rank": 2, "credits": 20 },
+        { "rank": 3, "credits": 15 }
+      ],
+      "scoreType": "env_points"
+    }
+  },
+  {
+    "id": "3",
+    "name": "Promise Checks",
+    "headline": "Flash News! Investigative Report Audits Supplier Sustainability Claims!",
+    "round": 6,
+    "affectedRounds": [6],
+    "roundLong": 7,
+    "affectedRoundsLong": [7],
+    "teamDistribution": {
+      "short": "all",
+      "long": "all"
+    },
+    "briefing": "An independent media group is running a surprise audit on the apparel industry, comparing suppliers' public sustainability investments with their operational practices to expose 'greenwashing'.\n\nAs a result of the audits, following firms are suspected for 'greenwashing' due to their contradicting activities like investing in \"Provide Fair Wages\" while they also do \"Aggressive Cost-Cutting\". These firms are penalised with -10 Social Score and are blocked from bidding on orders from \"Ethical Brands\" (Ds) for the next round.",
+    "effects": {
+      "type": "greenwashingPenalty",
+      "contradictoryInvestments": ["A4", "N1"],
+      "penaltyPoints": -10,
+      "penaltyType": "soc_points",
+      "blockedOrderTypes": ["D"],
+      "duration": 1
+    }
+  },
+  {
+    "id": "3-badge",
+    "name": "Verified Ethical Badge Path",
+    "headline": "Optional \"Verified Ethical Badge\" Path",
+    "round": 1,
+    "affectedRounds": [1],
+    "teamDistribution": {
+      "short": "all",
+      "long": "all"
+    },
+    "briefing": "You are selected as one of the candidates for BCorp's social sustainability programme. If you end the game with minimum 40 Social Scores, you will be provided a \"Verified Ethical\" Badge. This will support your firm's reputation and social score!\n\nIf you want to be included in this path, please check the box!",
+    "effects": {
+      "type": "badgePath",
+      "targetScore": 40,
+      "bonusPoints": 5,
+      "penaltyPoints": -5
+    }
+  }
+]
+

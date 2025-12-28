@@ -1,0 +1,2797 @@
+"use client"
+
+import React, { useState, useEffect, useRef } from "react"
+import { useRouter } from "next/navigation"
+import { Leaf, Droplet, Users, RefreshCw, Coins, CheckCircle2, XCircle, Briefcase, Trophy, DollarSign, Star } from "lucide-react"
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Badge } from "@/components/ui/badge"
+import { Order, Investment, Bid, calculateOrderWinner, getRequirementDisplay } from "@/lib/game-utils"
+import ordersData from "@/data/orders.json"
+import investmentsData from "@/data/investments.json"
+import {
+  getGameLength,
+  shouldShowInvestment,
+  shouldShowPremiumOrder,
+  getScenarioRound,
+  getScenarioAffectedRounds,
+  getScenarioTeamDistribution,
+  getRewardRound,
+} from "@/lib/game-mode-utils"
+import {
+  loadTeamData,
+  updateTeamStats,
+  purchaseInvestment,
+  removeInvestment,
+  getPurchasedInvestments,
+  submitBid,
+  getTeamBid,
+  recordWonOrder,
+  getGameState,
+  updateGameState,
+  getAllBidsForRound,
+  getAllTeams,
+  getTeamWonOrders,
+  getAllWonOrders,
+  optIntoBadgePath,
+  getBadgePathStatus,
+  submitContribution,
+  getTeamContribution,
+  getAllContributions,
+  processCollectiveAction,
+  markTeamReady,
+  getTeamReadyStatus,
+  TeamData,
+} from "@/lib/team-operations"
+
+export default function DashboardPage() {
+  const router = useRouter()
+  
+  // Team identification
+  const [teamId, setTeamId] = useState<string | null>(null)
+  const [teamName, setTeamName] = useState<string>("Team")
+  const [loading, setLoading] = useState(true)
+  
+  // Game State
+  const [currentRound, setCurrentRound] = useState(1)
+  const [credits, setCredits] = useState(20)
+  const [ecoPoints, setEcoPoints] = useState(0)
+  const [envPoints, setEnvPoints] = useState(0)
+  const [socPoints, setSocPoints] = useState(0)
+  
+  // Game Data
+  const [purchasedInvestments, setPurchasedInvestments] = useState<Set<string>>(new Set())
+  const [submittedBids, setSubmittedBids] = useState<Record<string, number>>({}) // orderId -> bidAmount
+  const [bidInputs, setBidInputs] = useState<Record<string, string>>({}) // orderId -> input value (string)
+  const [wonOrders, setWonOrders] = useState<Set<string>>(new Set())
+  const [allWonOrders, setAllWonOrders] = useState<Set<string>>(new Set()) // Track all won orders across all teams (for premium orders)
+  const [roundEnded, setRoundEnded] = useState(false)
+  const [showScenario, setShowScenario] = useState(false)
+  const [currentScenario, setCurrentScenario] = useState<any>(null)
+  const [activeScenarios, setActiveScenarios] = useState<any[]>([])
+  const [scenariosShownForRound, setScenariosShownForRound] = useState<Set<number>>(new Set())
+  const [environmentalLeaderboard, setEnvironmentalLeaderboard] = useState<TeamData[]>([])
+  const scenariosShownRef = useRef<Set<number>>(new Set())
+  const [contributionAmount, setContributionAmount] = useState<string>("")
+  const [myContribution, setMyContribution] = useState<number | null>(null)
+  const [totalContributions, setTotalContributions] = useState<number>(0)
+  const [contributionProgress, setContributionProgress] = useState<Array<{ team_name: string; amount: number }>>([])
+  const [showContributionModal, setShowContributionModal] = useState(false)
+  const [showContributionResult, setShowContributionResult] = useState(false)
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [infoMessage, setInfoMessage] = useState<string | null>(null)
+  const [contributionResult, setContributionResult] = useState<{ targetReached: boolean; bonusAwarded: boolean } | null>(null)
+  const [showContributionPrompt, setShowContributionPrompt] = useState(false)
+  const [showRewardPoolResult, setShowRewardPoolResult] = useState(false)
+  const [rewardPoolResult, setRewardPoolResult] = useState<{ rank: number; credits: number; score: number } | null>(null)
+  const [isReady, setIsReady] = useState(false)
+  const [badgePathOptedIn, setBadgePathOptedIn] = useState(false)
+  const [showBadgePathOptIn, setShowBadgePathOptIn] = useState(false)
+  const [showBadgePathReminder, setShowBadgePathReminder] = useState(false)
+  const [badgePathReminderMessage, setBadgePathReminderMessage] = useState<string>("")
+  const [greenwashingBlocked, setGreenwashingBlocked] = useState(false) // Block D orders if penalized
+  const [showInvestmentConfirm, setShowInvestmentConfirm] = useState(false)
+  const [pendingInvestment, setPendingInvestment] = useState<Investment | null>(null)
+  const [showBidConfirm, setShowBidConfirm] = useState(false)
+  const [pendingBidOrder, setPendingBidOrder] = useState<Order | null>(null)
+  const [pendingBidAmount, setPendingBidAmount] = useState<number | null>(null)
+  const [pendingMinBid, setPendingMinBid] = useState<number>(0)
+  const [showResults, setShowResults] = useState(false)
+  const [roundResults, setRoundResults] = useState<Array<{
+    orderId: string
+    orderName: string
+    bidAmount: number
+    won: boolean
+  }>>([])
+  const [resultsCreditsBefore, setResultsCreditsBefore] = useState(0)
+  const [resultsCreditsAfter, setResultsCreditsAfter] = useState(0)
+  const [showPortfolio, setShowPortfolio] = useState(false)
+  const [portfolioInvestments, setPortfolioInvestments] = useState<Investment[]>([])
+  const [portfolioWonOrders, setPortfolioWonOrders] = useState<Array<{
+    order: Order
+    round: number
+    revenue: number
+  }>>([])
+  const [isBankrupt, setIsBankrupt] = useState(false)
+  const [showBankruptcy, setShowBankruptcy] = useState(false)
+  const [investmentsPurchasedThisRound, setInvestmentsPurchasedThisRound] = useState(0)
+  const [timeRemaining, setTimeRemaining] = useState(240)
+  const [showCountdown, setShowCountdown] = useState(false)
+  const [lastBeepSecond, setLastBeepSecond] = useState(-1)
+  const [countdownJustStarted, setCountdownJustStarted] = useState(false)
+  const [activeTab, setActiveTab] = useState("investments")
+
+  // Load contribution data for collective action scenarios
+  const loadContributionData = async () => {
+    if (!teamId || !currentScenario || currentScenario.effects?.type !== "collectiveAction") return
+    
+    try {
+      // Load my contribution
+      const myContrib = await getTeamContribution(teamId, currentScenario.id, currentRound)
+      setMyContribution(myContrib)
+      
+      // Load all contributions
+      const allContribs = await getAllContributions(currentScenario.id, currentRound)
+      const total = allContribs.reduce((sum, c) => sum + c.contribution_amount, 0)
+      setTotalContributions(total)
+      
+      // Get team names for contributions (filter by universe for large cohort games)
+      const gameMode = typeof window !== "undefined" ? (localStorage.getItem("gameMode") || "executive") : "executive"
+      const universe = typeof window !== "undefined" ? parseInt(localStorage.getItem("universe") || "1") : 1
+      let currentSessionName: string | null = null
+      try {
+        const gameState = await getGameState()
+        currentSessionName = (gameState?.session_name && !gameState?.session_end_time) ? gameState.session_name : null
+      } catch (error) {
+        console.error("Error getting game state for contributions:", error)
+      }
+      const allTeams = await getAllTeams(gameMode, universe, currentSessionName)
+      const progress = allContribs.map(c => {
+        const team = allTeams.find(t => t.id === c.team_id)
+        return {
+          team_name: team?.team_name || "Unknown",
+          amount: c.contribution_amount
+        }
+      })
+      setContributionProgress(progress)
+    } catch (error) {
+      console.error("Error loading contribution data:", error)
+    }
+  }
+
+  // Function to check scenarios for a specific round (called 30 seconds after round start)
+  const checkScenariosForRound = async (round: number, teamIdToCheck: string) => {
+    if (!teamIdToCheck) return
+    
+    // Don't show if already shown for this round (use ref to avoid closure issues)
+    if (scenariosShownRef.current.has(round)) return
+    
+    try {
+      // Get all teams for this game mode to determine team number
+      const gameMode = typeof window !== "undefined" ? (localStorage.getItem("gameMode") || "executive") : "executive"
+      const universe = typeof window !== "undefined" ? parseInt(localStorage.getItem("universe") || "1") : 1
+      let currentSessionName: string | null = null
+      try {
+        const gameState = await getGameState()
+        currentSessionName = (gameState?.session_name && !gameState?.session_end_time) ? gameState.session_name : null
+      } catch (error) {
+        console.error("Error getting game state for scenarios:", error)
+      }
+      const allTeams = await getAllTeams(gameMode, universe, currentSessionName)
+      const gameModeTeams = allTeams
+        .sort((a, b) => new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime())
+      
+      const currentTeam = gameModeTeams.find(t => t.id === teamIdToCheck)
+      if (!currentTeam) return
+      
+      const teamNumber = gameModeTeams.indexOf(currentTeam) + 1
+      
+      // Check for scenarios that should trigger this round (using game mode utilities)
+      const scenariosDataModule = await import("@/data/scenarios.json")
+      const scenariosData = scenariosDataModule.default
+      const scenariosForRound = (scenariosData as any[]).filter((scenario: any) => {
+        const scenarioRound = getScenarioRound(scenario, gameMode)
+        return scenarioRound === round
+      })
+      
+      // Check if this team should see any scenario
+      for (const scenario of scenariosForRound) {
+        const affectedTeams = getScenarioTeamDistribution(scenario, gameMode)
+        if (affectedTeams === "all" || (Array.isArray(affectedTeams) && affectedTeams.includes(teamNumber))) {
+          setCurrentScenario(scenario)
+          setShowScenario(true)
+          // Mark scenario as shown for this round (update both state and ref)
+          scenariosShownRef.current.add(round)
+          setScenariosShownForRound(prev => new Set(prev).add(round))
+          // Mark scenario as active
+          setActiveScenarios(prev => {
+            if (!prev.find(s => s.id === scenario.id)) {
+              return [...prev, scenario]
+            }
+            return prev
+          })
+          
+          // Load leaderboard if scenario requires it
+          if (scenario.effects?.showLeaderboard) {
+            const gameModeTeamsForLeaderboard = [...gameModeTeams]
+              .sort((a, b) => (b.env_points || 0) - (a.env_points || 0))
+            setEnvironmentalLeaderboard(gameModeTeamsForLeaderboard)
+          }
+          
+          // Load contribution data if collective action scenario
+          if (scenario.effects?.type === "collectiveAction") {
+            await loadContributionData()
+          }
+          
+          break
+        }
+      }
+      
+      // Update active scenarios based on affected rounds (always update, even if no popup)
+      const scenariosDataForActive = await import("@/data/scenarios.json")
+      const active = (scenariosDataForActive.default as any[]).filter((scenario: any) => {
+        const affectedRounds = getScenarioAffectedRounds(scenario, gameMode)
+        if (affectedRounds && affectedRounds.includes(round)) {
+          const affectedTeams = getScenarioTeamDistribution(scenario, gameMode)
+          return affectedTeams === "all" || (Array.isArray(affectedTeams) && affectedTeams.includes(teamNumber))
+        }
+        return false
+      })
+      setActiveScenarios(active)
+    } catch (error) {
+      console.error("Error checking scenarios:", error)
+    }
+  }
+
+  // Load team data on mount
+  useEffect(() => {
+    let isMounted = true
+    let loadingCompleted = false
+    
+    const loadTeam = async () => {
+      console.log("Starting loadTeam...")
+      
+      // Set a maximum timeout to ensure loading always completes
+      const maxTimeout = setTimeout(() => {
+        if (!loadingCompleted && isMounted) {
+          console.log("Max timeout reached: forcing loading to false")
+          setLoading(false)
+          loadingCompleted = true
+        }
+      }, 20000) // 20 second max timeout
+      
+      try {
+        const storedTeamId = localStorage.getItem("teamId")
+        const storedTeamName = localStorage.getItem("teamName")
+        
+        if (!storedTeamId) {
+          console.log("No teamId found, redirecting to lobby")
+          router.push("/lobby")
+          if (isMounted) {
+            setLoading(false)
+            loadingCompleted = true
+          }
+          clearTimeout(maxTimeout)
+          return
+        }
+
+        console.log("Team ID found:", storedTeamId)
+        if (isMounted) {
+          setTeamId(storedTeamId)
+          setTeamName(storedTeamName || "Team")
+        }
+
+        // Load team data from Supabase with timeout
+        let teamData = null
+        try {
+          console.log("Loading team data...")
+          const teamDataPromise = loadTeamData(storedTeamId)
+          const timeoutPromise = new Promise((_, reject) => 
+            setTimeout(() => reject(new Error("Timeout loading team data")), 30000)
+          )
+          teamData = await Promise.race([teamDataPromise, timeoutPromise]) as any
+          console.log("Team data loaded:", teamData)
+          if (teamData && isMounted) {
+            setCredits(teamData.credits)
+            setEcoPoints(teamData.eco_points)
+            setEnvPoints(teamData.env_points)
+            setSocPoints(teamData.soc_points)
+            setCurrentRound(teamData.current_round)
+            if (teamData.is_bankrupt) {
+              setIsBankrupt(true)
+            }
+          }
+        } catch (error) {
+          console.error("Error loading team data:", error)
+        }
+
+        // Load purchased investments with timeout
+        try {
+          console.log("Loading investments...")
+          const investmentsPromise = getPurchasedInvestments(storedTeamId)
+          const timeoutPromise = new Promise((_, reject) => 
+            setTimeout(() => reject(new Error("Timeout loading investments")), 30000)
+          )
+          const investments = await Promise.race([investmentsPromise, timeoutPromise]) as string[]
+          console.log("Investments loaded:", investments)
+          if (isMounted) {
+            setPurchasedInvestments(new Set(investments))
+          }
+        } catch (error) {
+          console.error("Error loading investments:", error)
+          if (isMounted) {
+            setPurchasedInvestments(new Set())
+          }
+        }
+
+        // Load game state with timeout
+        let gameState = null
+        try {
+          console.log("Loading game state...")
+          const gameStatePromise = getGameState()
+          const timeoutPromise = new Promise((_, reject) => 
+            setTimeout(() => reject(new Error("Timeout loading game state")), 30000)
+          )
+          gameState = await Promise.race([gameStatePromise, timeoutPromise]) as any
+          console.log("Game state loaded:", gameState)
+          if (gameState && isMounted) {
+            const previousRound = currentRound
+            setCurrentRound(gameState.current_round)
+            setRoundEnded(gameState.round_ended || false)
+            
+            // Reset scenarios shown when round changes
+            if (previousRound !== gameState.current_round) {
+              scenariosShownRef.current = new Set()
+              setScenariosShownForRound(new Set())
+              setShowScenario(false)
+              setCurrentScenario(null)
+            }
+            
+            // Calculate time remaining if round is active
+            if (gameState.round_start_time && !gameState.round_ended) {
+              const startTime = new Date(gameState.round_start_time).getTime()
+              const now = Date.now()
+              const elapsed = Math.floor((now - startTime) / 1000)
+              const duration = gameState.round_duration_seconds || 240
+              const remaining = Math.max(0, duration - elapsed)
+              setTimeRemaining(remaining)
+              
+              // Only show countdown in last 30 seconds
+              const shouldShow = remaining <= 30 && remaining > 0
+              if (shouldShow && !showCountdown) {
+                setShowCountdown(true)
+                setCountdownJustStarted(true)
+                // Play initial beep when countdown appears (only if round is actually active)
+                if (gameState.current_round > 0 && !gameState.round_ended) {
+                  setTimeout(() => playBeep(), 100)
+                }
+              } else if (remaining === 0 || remaining > 30) {
+                setShowCountdown(false)
+                setCountdownJustStarted(false)
+              }
+            } else {
+              setTimeRemaining(240)
+              setShowCountdown(false)
+              setCountdownJustStarted(false)
+            }
+          }
+        } catch (error) {
+          console.error("Error loading game state:", error)
+        }
+
+        // Load submitted bid for current round with timeout
+        try {
+          console.log("Loading bid...")
+          // Use the round from gameState if available, otherwise from teamData
+          const roundToCheck = gameState?.current_round || teamData?.current_round || 1
+          const bidPromise = getTeamBid(storedTeamId, roundToCheck)
+          const timeoutPromise = new Promise((_, reject) => 
+            setTimeout(() => reject(new Error("Timeout loading bid")), 10000)
+          )
+          const bid = await Promise.race([bidPromise, timeoutPromise]) as any
+          console.log("Bid loaded:", bid)
+          if (bid && isMounted) {
+            setSubmittedBids({ [bid.order_id]: bid.bid_amount })
+          }
+        } catch (error) {
+          console.error("Error loading bid:", error)
+        }
+
+        // Check for contribution results from previous round
+        try {
+          const scenariosData = await import("@/data/scenarios.json").then(m => m.default)
+          const previousRound = (gameState?.current_round || teamData?.current_round || 1) - 1
+          if (previousRound > 0 && isMounted) {
+            const collectiveActionScenarios = (scenariosData as any[]).filter((s: any) => 
+              s.effects?.type === "collectiveAction" && s.affectedRounds?.includes(previousRound)
+            )
+            
+            for (const scenario of collectiveActionScenarios) {
+              const allContribs = await getAllContributions(scenario.id, previousRound)
+              const total = allContribs.reduce((sum, c) => sum + c.contribution_amount, 0)
+              const targetReached = total >= scenario.effects.targetCredits
+              
+              // Check if bonus was awarded by checking current soc_points vs expected
+              const currentTeamData = await loadTeamData(storedTeamId)
+              const bonusAwarded = targetReached // Simplified check
+              
+              if (isMounted) {
+                setContributionResult({ targetReached, bonusAwarded })
+                setShowContributionResult(true)
+              }
+              break // Only show one result
+            }
+          }
+        } catch (error) {
+          console.error("Error checking contribution results:", error)
+        }
+
+        // Check for badge path opt-in (Round 1 - show immediately)
+        try {
+          if (isMounted && storedTeamId) {
+            const currentRoundNum = gameState?.current_round || teamData?.current_round || 1
+            if (currentRoundNum === 1) {
+              try {
+                const badgeStatus = await getBadgePathStatus(storedTeamId)
+                if (badgeStatus && !badgeStatus.opted_in) {
+                  // Check if badge path scenario exists for round 1
+                  const scenariosData = await import("@/data/scenarios.json").then(m => m.default)
+                  const badgeScenario = (scenariosData as any[]).find((s: any) => s.id === "3-badge")
+                  if (badgeScenario) {
+                    setCurrentScenario(badgeScenario)
+                    setShowBadgePathOptIn(true)
+                  }
+                } else if (badgeStatus?.opted_in) {
+                  setBadgePathOptedIn(true)
+                }
+              } catch (badgeError) {
+                // If badge path table doesn't exist yet, just skip this check
+                console.warn("Badge path check skipped (table may not exist):", badgeError)
+              }
+            }
+          }
+        } catch (error) {
+          console.error("Error checking badge path opt-in:", error)
+        }
+
+        // Check for badge path reminder (Round 6 for short, Round 7 for long - at 30 seconds)
+        try {
+          if (isMounted && storedTeamId) {
+            const currentRoundNum = gameState?.current_round || teamData?.current_round || 1
+            const gameMode = typeof window !== "undefined" ? (localStorage.getItem("gameMode") || "executive") : "executive"
+            const gameLength = getGameLength(gameMode)
+            // Check if this is the scenario 3 round (6 for short, 7 for long)
+            const scenariosData = await import("@/data/scenarios.json").then(m => m.default)
+            const scenario3 = (scenariosData as any[]).find((s: any) => s.id === "3")
+            const scenario3Round = scenario3 ? getScenarioRound(scenario3, gameMode) : 6
+            
+            if (currentRoundNum === scenario3Round) {
+              try {
+                const badgeStatus = await getBadgePathStatus(storedTeamId)
+                if (badgeStatus?.opted_in && badgeStatus?.group_type) {
+                  // Will be shown at 30 seconds after round start
+                  // Store the message based on group type
+                  if (badgeStatus.group_type === "threatening") {
+                    setBadgePathReminderMessage(`Reminder for your "Verified Ethical Badge" path: If you cannot reach your target Social Score of 40 by the end of the game (Round ${gameLength}), you will lose 5 points of your Social Scores, and this will be announced to whole market.`)
+                  } else if (badgeStatus.group_type === "incentivizing") {
+                    if (badgeStatus.greenwashing_penalized) {
+                      setBadgePathReminderMessage("Though you had this greenwashing issue, don't forget you're in the verified ethical badge path. If you reach the target of 30 social score, you will be added 5 more points back.")
+                    } else {
+                      setBadgePathReminderMessage(`Reminder for your "Verified Ethical Badge" path: If you reach your target Social Score of 40 by the end of the game (Round ${gameLength}), you earn an additional 5 Social points and your badge will be announced to whole market.`)
+                    }
+                  }
+                }
+                
+                // Check if team was penalized for greenwashing (block D orders)
+                if (badgeStatus?.greenwashing_penalized) {
+                  setGreenwashingBlocked(true)
+                }
+              } catch (badgeError) {
+                // If badge path table doesn't exist yet, just skip this check
+                console.warn("Badge path reminder check skipped (table may not exist):", badgeError)
+              }
+            }
+          }
+        } catch (error) {
+          console.error("Error checking badge path reminder:", error)
+        }
+
+        // Check for reward pool results from previous round
+        try {
+          const scenariosData = await import("@/data/scenarios.json").then(m => m.default)
+          const previousRound = (gameState?.current_round || teamData?.current_round || 1) - 1
+          const gameMode = typeof window !== "undefined" ? (localStorage.getItem("gameMode") || "executive") : "executive"
+          if (previousRound > 0 && isMounted && storedTeamId) {
+            const rewardPoolScenarios = (scenariosData as any[]).filter((s: any) => {
+              if (s.effects?.type === "rewardPool") {
+                const rewardRound = getRewardRound(s, gameMode)
+                return rewardRound === previousRound
+              }
+              return false
+            })
+            
+            if (rewardPoolScenarios.length > 0) {
+              // Get all teams and check if this team received a reward (filter by universe)
+              const { getAllTeams, getGameState } = await import("@/lib/team-operations")
+              const gameMode = typeof window !== "undefined" ? (localStorage.getItem("gameMode") || "executive") : "executive"
+              const universe = typeof window !== "undefined" ? (localStorage.getItem("universe") || "A") : "A"
+              let currentSessionName: string | null = null
+              try {
+                const gameState = await getGameState()
+                currentSessionName = (gameState?.session_name && !gameState?.session_end_time) ? gameState.session_name : null
+              } catch (error) {
+                console.error("Error getting game state for reward pool:", error)
+              }
+              const allTeams = await getAllTeams(gameMode, universe, currentSessionName)
+              const currentTeam = allTeams.find(t => t.id === storedTeamId)
+              
+              if (currentTeam) {
+                const scenario = rewardPoolScenarios[0]
+                const scoreType = scenario.effects.scoreType
+                const teamScore = scoreType === "eco_points" ? (currentTeam.eco_points || 0)
+                              : scoreType === "env_points" ? (currentTeam.env_points || 0)
+                              : (currentTeam.soc_points || 0)
+                
+                // Sort all teams by score to determine rank
+                const sortedTeams = [...allTeams].sort((a, b) => {
+                  const aScore = scoreType === "eco_points" ? (a.eco_points || 0)
+                               : scoreType === "env_points" ? (a.env_points || 0)
+                               : (a.soc_points || 0)
+                  const bScore = scoreType === "eco_points" ? (b.eco_points || 0)
+                               : scoreType === "env_points" ? (b.env_points || 0)
+                               : (b.soc_points || 0)
+                  return bScore - aScore
+                })
+                
+                const teamRank = sortedTeams.findIndex(t => t.id === storedTeamId) + 1
+                
+                // Check if team is in top 3 and received a reward
+                if (teamRank <= 3) {
+                  const reward = scenario.effects.rewards.find((r: any) => r.rank === teamRank)
+                  if (reward) {
+                    if (isMounted) {
+                      setRewardPoolResult({
+                        rank: teamRank,
+                        credits: reward.credits,
+                        score: teamScore
+                      })
+                      setShowRewardPoolResult(true)
+                    }
+                  }
+                }
+              }
+            }
+          }
+        } catch (error) {
+          console.error("Error checking reward pool results:", error)
+        }
+        
+        console.log("loadTeam completed successfully")
+        loadingCompleted = true
+      } catch (error) {
+        console.error("Error in loadTeam:", error)
+        loadingCompleted = true
+      } finally {
+        console.log("Setting loading to false")
+        clearTimeout(maxTimeout)
+        if (isMounted && !loadingCompleted) {
+          setLoading(false)
+          loadingCompleted = true
+        } else if (isMounted) {
+          setLoading(false)
+        }
+      }
+    }
+
+    loadTeam()
+    
+    return () => {
+      isMounted = false
+    }
+  }, [router]) // Only depend on router
+  
+  // Poll for game state updates every 1 second (for timer and scenario checks)
+  useEffect(() => {
+    if (!teamId) return
+    
+    const interval = setInterval(async () => {
+      if (teamId) {
+        const gameState = await getGameState()
+        if (gameState) {
+          const previousRound = currentRound
+          setCurrentRound(gameState.current_round)
+          setRoundEnded(gameState.round_ended || false)
+          
+          // Load all won orders to check if premium orders have been won
+          try {
+            const wonOrdersData = await getAllWonOrders()
+            const wonOrderIds = new Set(wonOrdersData.map(w => w.order_id))
+            setAllWonOrders(wonOrderIds)
+          } catch (error) {
+            console.error("Error loading all won orders:", error)
+          }
+          
+          // Reset scenarios shown when round changes
+          if (previousRound !== gameState.current_round) {
+            scenariosShownRef.current = new Set()
+            setScenariosShownForRound(new Set())
+            setShowScenario(false)
+            setCurrentScenario(null)
+            setIsReady(false) // Reset ready status when round changes
+          }
+          
+          // Update timer and check for scenarios
+          if (gameState.round_start_time && !gameState.round_ended) {
+            const startTime = new Date(gameState.round_start_time).getTime()
+            const now = Date.now()
+            const elapsed = Math.floor((now - startTime) / 1000)
+            const duration = gameState.round_duration_seconds || 240
+            const remaining = Math.max(0, duration - elapsed)
+            setTimeRemaining(remaining)
+            
+            // Check for scenarios 30 seconds after round start
+            if (elapsed >= 30 && teamId && !scenariosShownRef.current.has(gameState.current_round)) {
+              // Trigger scenario check after 30 seconds
+              checkScenariosForRound(gameState.current_round, teamId)
+              
+              // Also check for badge path reminder in scenario 3 round (6 for short, 7 for long)
+              if (typeof window !== "undefined") {
+                const gameMode = localStorage.getItem("gameMode") || "executive"
+                const scenariosData = await import("@/data/scenarios.json").then(m => m.default)
+                const scenario3 = (scenariosData as any[]).find((s: any) => s.id === "3")
+                const scenario3Round = scenario3 ? getScenarioRound(scenario3, gameMode) : 6
+                if (gameState.current_round === scenario3Round && badgePathReminderMessage) {
+                  setShowBadgePathReminder(true)
+                }
+              }
+            }
+            
+            // Only show countdown in last 30 seconds
+            const shouldShow = remaining <= 30 && remaining > 0
+            if (shouldShow && !showCountdown) {
+              setShowCountdown(true)
+              setCountdownJustStarted(true)
+              // Play initial beep when countdown appears (only if round is actually active)
+              if (gameState.current_round > 0 && !gameState.round_ended) {
+                setTimeout(() => playBeep(), 100)
+              }
+            } else if (remaining === 0 || remaining > 30) {
+              setShowCountdown(false)
+              setCountdownJustStarted(false)
+            }
+            
+            // Only play end sound if round actually ended (not just timer reached 0)
+            if (remaining === 0 && gameState.round_ended) {
+              playEndSound()
+            }
+          } else {
+            setTimeRemaining(240)
+            setShowCountdown(false)
+            setCountdownJustStarted(false)
+          }
+        }
+      }
+    }, 2000) // Changed from 1000ms to 2000ms to reduce polling frequency
+
+    return () => clearInterval(interval)
+  }, [teamId, currentRound])
+
+  // Poll for contribution updates when collective action scenario is active
+  useEffect(() => {
+    if (!teamId || !currentScenario || currentScenario.effects?.type !== "collectiveAction") return
+    
+    const interval = setInterval(() => {
+      loadContributionData()
+    }, 3000) // Update every 3 seconds
+    
+    return () => clearInterval(interval)
+  }, [teamId, currentScenario, currentRound])
+
+  // Sound functions
+  const playBeep = () => {
+    // Only play beep if we're actually in a round with countdown showing
+    if (!showCountdown || currentRound === 0 || roundEnded) {
+      return
+    }
+    
+    try {
+      const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)()
+      const oscillator = audioContext.createOscillator()
+      const gainNode = audioContext.createGain()
+      
+      oscillator.connect(gainNode)
+      gainNode.connect(audioContext.destination)
+      
+      oscillator.frequency.value = 800
+      oscillator.type = 'sine'
+      
+      gainNode.gain.setValueAtTime(0.3, audioContext.currentTime)
+      gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.1)
+      
+      oscillator.start(audioContext.currentTime)
+      oscillator.stop(audioContext.currentTime + 0.1)
+    } catch (error) {
+      // Silently fail if audio context can't be created
+      console.error("Error playing beep:", error)
+    }
+  }
+
+  const playEndSound = () => {
+    // Only play end sound if round actually ended
+    if (!roundEnded || currentRound === 0) {
+      return
+    }
+    
+    try {
+      const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)()
+      const oscillator = audioContext.createOscillator()
+      const gainNode = audioContext.createGain()
+      
+      oscillator.connect(gainNode)
+      gainNode.connect(audioContext.destination)
+      
+      oscillator.frequency.value = 400
+      oscillator.type = 'sine'
+      
+      gainNode.gain.setValueAtTime(0.5, audioContext.currentTime)
+      gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.5)
+      
+      oscillator.start(audioContext.currentTime)
+      oscillator.stop(audioContext.currentTime + 0.5)
+    } catch (error) {
+      // Silently fail if audio context can't be created
+      console.error("Error playing end sound:", error)
+    }
+  }
+
+  // Beep on last 10 seconds (but not on the initial countdown beep)
+  // Only beep if countdown is actually showing (to prevent beeps when not in a round)
+  useEffect(() => {
+    if (showCountdown && timeRemaining > 0 && timeRemaining <= 10 && timeRemaining !== lastBeepSecond && !countdownJustStarted) {
+      playBeep()
+      setLastBeepSecond(timeRemaining)
+    }
+    // Reset countdownJustStarted after first beep
+    if (countdownJustStarted && timeRemaining < 30) {
+      setCountdownJustStarted(false)
+    }
+    // Reset lastBeepSecond when countdown ends or is hidden
+    if (!showCountdown || timeRemaining === 0 || timeRemaining > 10) {
+      setLastBeepSecond(-1)
+    }
+  }, [timeRemaining, lastBeepSecond, countdownJustStarted, showCountdown])
+
+  // Get current round orders (limit to 5, including premium orders P1, P2, and P3 for long games)
+  // Apply scenario effects to orders
+  const getCurrentRoundOrders = () => {
+    try {
+      if (!currentRound) return []
+      const gameMode = typeof window !== "undefined" ? (localStorage.getItem("gameMode") || "executive") : "executive"
+      
+      let orders = (ordersData as Order[])
+        .filter((order) => {
+          // Regular orders: show if they match the current round
+          if (!order.id.startsWith("P")) {
+            return order.round === currentRound
+          }
+          // Premium orders: use game mode utility to determine visibility
+          // But only show if they haven't been won yet
+          if (shouldShowPremiumOrder(order.id, currentRound, gameMode)) {
+            return !allWonOrders.has(order.id) // Don't show if already won
+          }
+          return false
+        })
+        .slice(0, 5)
+      
+      // Apply active scenario effects
+      if (activeScenarios && activeScenarios.length > 0) {
+        for (const scenario of activeScenarios) {
+          const affectedRounds = getScenarioAffectedRounds(scenario, gameMode)
+          if (scenario?.effects && affectedRounds.includes(currentRound)) {
+            const orderTypes = scenario.effects.orderTypes || []
+            orders = orders.map(order => {
+              // Check if order ID ends with one of the affected types (C or D)
+              const orderType = order.id.slice(-1) // Get last character (C, D, etc.)
+              if (orderTypes.includes(orderType)) {
+                // Add scenario requirement to order
+                return {
+                  ...order,
+                  scenarioRequirement: scenario.effects.requiredInvestment,
+                  scenarioMessage: `Requires: ${scenario.effects.requiredInvestment}`
+                }
+              }
+              return order
+            })
+          }
+        }
+      }
+      
+      return orders
+    } catch (error) {
+      console.error("Error getting current round orders:", error)
+      // Return basic orders without scenario effects if there's an error
+      const gameMode = typeof window !== "undefined" ? (localStorage.getItem("gameMode") || "executive") : "executive"
+      return (ordersData as Order[])
+        .filter((order) => {
+          // Regular orders: show if they match the current round
+          if (!order.id.startsWith("P")) {
+            return order.round === currentRound
+          }
+          // Premium orders: use game mode utility
+          if (shouldShowPremiumOrder(order.id, currentRound, gameMode)) {
+            return !allWonOrders.has(order.id) // Don't show if already won
+          }
+          return false
+        })
+        .slice(0, 5)
+    }
+  }
+  
+  const currentRoundOrders = getCurrentRoundOrders()
+
+  // Get available investments (filter by tier and round based on game mode)
+  const gameMode = typeof window !== "undefined" ? (localStorage.getItem("gameMode") || "executive") : "executive"
+  const availableInvestments = (investmentsData as Investment[]).filter((inv) => {
+    // Filter by tier and round based on game mode
+    return shouldShowInvestment(inv, currentRound, gameMode)
+  })
+
+  // Handle investment purchase confirmation
+  const handlePurchaseInvestment = async (investment: Investment) => {
+    if (!teamId) return
+
+      if (isBankrupt) {
+      setErrorMessage("You cannot make investments while bankrupt.")
+      return
+    }
+
+    if (roundEnded) {
+      setErrorMessage("You cannot purchase or remove investments after the round has ended.")
+      return
+    }
+
+    // Check if trying to remove an investment after submitting a bid
+    const isPurchased = purchasedInvestments.has(investment.id)
+    if (isPurchased) {
+      const hasBid = Object.keys(submittedBids).length > 0
+      if (hasBid) {
+        setErrorMessage("You cannot cancel investments after submitting a bid. Your investments are locked for this round.")
+        return
+      }
+    }
+
+    // Show confirmation modal
+    setPendingInvestment(investment)
+    setShowInvestmentConfirm(true)
+  }
+
+  // Actually perform the purchase/removal after confirmation
+  const confirmPurchaseInvestment = async () => {
+    if (!teamId || !pendingInvestment) return
+
+    const investment = pendingInvestment
+    const isPurchased = purchasedInvestments.has(investment.id)
+
+    // If already purchased, remove it (undo purchase)
+    if (isPurchased) {
+      // Double-check: prevent removal if bid has been submitted
+      const hasBid = Object.keys(submittedBids).length > 0
+      if (hasBid) {
+        setErrorMessage("You cannot cancel investments after submitting a bid. Your investments are locked for this round.")
+        setShowInvestmentConfirm(false)
+        setPendingInvestment(null)
+        return
+      }
+      const success = await removeInvestment(teamId, investment.id)
+      if (!success) {
+        setErrorMessage("Error removing investment. Please try again.")
+        setShowInvestmentConfirm(false)
+        setPendingInvestment(null)
+        return
+      }
+
+      // Refund credits and remove stats
+      const newCredits = credits + investment.cost
+      const newEco = Math.max(0, ecoPoints - investment.eco_points)
+      const newEnv = Math.max(0, envPoints - investment.env_points)
+      const newSoc = Math.max(0, socPoints - investment.soc_points)
+
+      setCredits(newCredits)
+      setEcoPoints(newEco)
+      setEnvPoints(newEnv)
+      setSocPoints(newSoc)
+      setPurchasedInvestments((prev) => {
+        const newSet = new Set(prev)
+        newSet.delete(investment.id)
+        return newSet
+      })
+      setInvestmentsPurchasedThisRound(prev => Math.max(0, prev - 1)) // Decrease counter
+
+      // Update team stats in Supabase
+      await updateTeamStats(teamId, {
+        credits: newCredits,
+        eco_points: newEco,
+        env_points: newEnv,
+        soc_points: newSoc,
+      })
+      
+      setShowInvestmentConfirm(false)
+      setPendingInvestment(null)
+      return
+    }
+
+    // If not purchased, check if they have enough credits
+    if (credits < investment.cost) {
+      setErrorMessage("Insufficient credits")
+      setShowInvestmentConfirm(false)
+      setPendingInvestment(null)
+      return
+    }
+
+    // Purchase the investment
+    const success = await purchaseInvestment(teamId, investment.id)
+    if (!success) {
+        setErrorMessage("Error purchasing investment. Please try again.")
+      setShowInvestmentConfirm(false)
+      setPendingInvestment(null)
+      return
+    }
+
+    // Update local state
+    const newCredits = credits - investment.cost
+    const newEco = ecoPoints + investment.eco_points
+    const newEnv = envPoints + investment.env_points
+    const newSoc = socPoints + investment.soc_points
+
+    setCredits(newCredits)
+    setEcoPoints(newEco)
+    setEnvPoints(newEnv)
+    setSocPoints(newSoc)
+    setPurchasedInvestments((prev) => new Set(prev).add(investment.id))
+    setInvestmentsPurchasedThisRound(prev => prev + 1) // Track investments this round
+
+    // Update team stats in Supabase - reset consecutive rounds without progress since they made progress
+    await updateTeamStats(teamId, {
+      credits: newCredits,
+      eco_points: newEco,
+      env_points: newEnv,
+      soc_points: newSoc,
+      consecutive_rounds_without_progress: 0, // Reset since they made progress
+    })
+    
+    setShowInvestmentConfirm(false)
+    setPendingInvestment(null)
+  }
+
+  // Handle bid submission - validation and show confirmation
+  const handleSubmitBid = async (orderId: string, minBid: number) => {
+    if (!teamId) return
+
+    if (isBankrupt) {
+      setErrorMessage("You cannot submit bids while bankrupt.")
+      return
+    }
+
+    // Check if player has already submitted a bid this round
+    const hasExistingBid = Object.keys(submittedBids).length > 0
+    if (hasExistingBid) {
+      setErrorMessage("You can only submit one bid per round. Please end the round to continue.")
+      return
+    }
+
+    const inputValue = bidInputs[orderId] || ""
+    const bidAmount = parseFloat(inputValue)
+    
+    // Check minimum bid (must be at least equal to minimum)
+    if (!inputValue || isNaN(bidAmount) || bidAmount < minBid) {
+      setErrorMessage(`Bid must be at least ${minBid} credits (minimum is ${minBid})`)
+      return
+    }
+
+    // Check eligibility: must meet requirements
+    const order = currentRoundOrders.find(o => o.id === orderId)
+    if (!order) {
+      setErrorMessage("Order not found. Please try again.")
+      return
+    }
+
+    // Check if team is blocked from D orders due to greenwashing penalty
+    if (greenwashingBlocked && order.id.endsWith("D")) {
+      setErrorMessage("You are blocked from bidding on Ethical Brands (D orders) this round due to greenwashing penalty.")
+      setShowBidConfirm(false)
+      setPendingBidOrder(null)
+      return
+    }
+    
+    // Check scenario requirements first
+    if ((order as any).scenarioRequirement) {
+      const requiredInvestment = (order as any).scenarioRequirement
+      if (!purchasedInvestments.has(requiredInvestment)) {
+        setErrorMessage(`This order requires the investment: ${requiredInvestment}. You must purchase this investment before bidding.`)
+        return
+      }
+    }
+    
+    const { isBidEligible } = await import("@/lib/game-utils")
+    const eligible = isBidEligible(order, bidAmount, {
+      eco: ecoPoints,
+      env: envPoints,
+      soc: socPoints,
+    })
+    
+    if (!eligible) {
+      const reqValueStr = typeof order.requirement_value === "string" 
+        ? order.requirement_value.toUpperCase()
+        : order.requirement_value.toString();
+      
+      let reqMessage = ""
+      if (order.requirement_type === "eco_points") {
+        if (reqValueStr === "MAX") {
+          reqMessage = "This order requires the highest Eco points among all bidders."
+        } else {
+          const reqValue = parseFloat(reqValueStr);
+          reqMessage = `You need at least ${reqValue} Eco points. You have ${ecoPoints}.`
+        }
+      } else if (order.requirement_type === "env_points") {
+        if (reqValueStr === "MAX") {
+          reqMessage = "This order requires the highest Env points among all bidders."
+        } else {
+          const reqValue = parseFloat(reqValueStr);
+          reqMessage = `You need at least ${reqValue} Env points. You have ${envPoints}.`
+        }
+      } else if (order.requirement_type === "soc_points") {
+        if (reqValueStr === "MAX") {
+          reqMessage = "This order requires the highest Soc points among all bidders."
+        } else {
+          const reqValue = parseFloat(reqValueStr);
+          reqMessage = `You need at least ${reqValue} Soc points. You have ${socPoints}.`
+        }
+      }
+      
+      setErrorMessage(`Bid not eligible. ${reqMessage} Please meet the requirements first.`)
+      return
+    }
+
+    // All validations passed - show confirmation modal
+    setPendingBidOrder(order)
+    setPendingBidAmount(bidAmount)
+    setPendingMinBid(minBid)
+    setShowBidConfirm(true)
+  }
+
+  // Actually submit the bid after confirmation
+  const confirmSubmitBid = async () => {
+    if (!teamId || !pendingBidOrder || pendingBidAmount === null) return
+
+    const orderId = pendingBidOrder.id
+    const bidAmount = pendingBidAmount
+
+    // Save to Supabase
+    const success = await submitBid(teamId, orderId, currentRound, bidAmount)
+    if (!success) {
+        setErrorMessage("Error submitting bid. Please try again.")
+      setShowBidConfirm(false)
+      setPendingBidOrder(null)
+      setPendingBidAmount(null)
+      setPendingMinBid(0)
+      return
+    }
+
+    // Update local state
+    setSubmittedBids({ [orderId]: bidAmount })
+    setBidInputs({})
+    
+    setShowBidConfirm(false)
+    setPendingBidOrder(null)
+    setPendingBidAmount(null)
+    setPendingMinBid(0)
+    
+    setInfoMessage(`Bid of ${bidAmount} credits submitted for this order. You can now end the round.`)
+  }
+
+  // Handle bid amount change (just store the input string, don't submit)
+  const handleBidChange = (orderId: string, value: string) => {
+    setBidInputs((prev) => ({ ...prev, [orderId]: value }))
+  }
+
+  // Handle marking team as ready
+  const handleMarkReady = async () => {
+    if (!teamId) return
+    
+    if (isBankrupt) {
+      alert("You cannot mark ready while bankrupt.")
+      return
+    }
+
+    // Check for collective action scenario - must contribute first
+    const activeCollectiveAction = activeScenarios.find(s => s.effects?.type === "collectiveAction")
+    if (activeCollectiveAction && myContribution === null) {
+      alert("Please add your contribution to the Fund Farmer Training before marking ready.")
+      setShowContributionPrompt(true)
+      setCurrentScenario(activeCollectiveAction)
+      return
+    }
+
+    // Check if team has done any investments or bidding this round
+    const hasInvestments = purchasedInvestments.size > 0
+    const hasBids = Object.keys(submittedBids).length > 0
+    
+    // If no investments and no bids, show confirmation
+    if (!hasInvestments && !hasBids) {
+      const confirmed = window.confirm(
+        "You haven't made any investments or submitted any bids this round.\n\n" +
+        "Are you sure you want to mark yourself as ready?"
+      )
+      if (!confirmed) {
+        return
+      }
+    }
+
+    const success = await markTeamReady(teamId, currentRound)
+    if (success) {
+      setIsReady(true)
+      setInfoMessage("You have marked yourself as ready. Waiting for other teams...")
+    } else {
+        setErrorMessage("Error marking ready. Please try again.")
+    }
+  }
+
+  // End round - calculate winners and allocate rewards
+  const handleEndRound = async () => {
+    if (!teamId) return
+
+    if (roundEnded) {
+      // Check if there's an active collective action scenario and team hasn't contributed
+      const activeCollectiveAction = activeScenarios.find(s => s.effects?.type === "collectiveAction")
+      if (activeCollectiveAction && myContribution === null) {
+        setShowContributionPrompt(true)
+        setCurrentScenario(activeCollectiveAction)
+        return // Don't advance until contribution is made
+      }
+
+      // Advance to next round
+      const gameMode = typeof window !== "undefined" ? (localStorage.getItem("gameMode") || "executive") : "executive"
+      const gameLength = getGameLength(gameMode)
+      if (currentRound < gameLength) {
+        const nextRound = currentRound + 1
+        
+        // Check for contribution results from previous round
+        if (activeCollectiveAction && currentRound === activeCollectiveAction.affectedRounds[0]) {
+          // Check if target was reached
+          const allContribs = await getAllContributions(activeCollectiveAction.id, currentRound)
+          const total = allContribs.reduce((sum, c) => sum + c.contribution_amount, 0)
+          const targetReached = total >= activeCollectiveAction.effects.targetCredits
+          
+          // Check if bonus was awarded (by checking if soc_points increased)
+          const teamData = await loadTeamData(teamId)
+          const bonusAwarded = targetReached // Simplified - in reality, check if points increased
+          
+          setContributionResult({ targetReached, bonusAwarded })
+          setShowContributionResult(true)
+        }
+        
+        setCurrentRound(nextRound)
+        setRoundEnded(false)
+        setSubmittedBids({})
+        setBidInputs({})
+        setShowScenario(false) // Will be shown by scenario check
+        setMyContribution(null) // Reset for next round
+        
+        // Load current team data to check bankruptcy status
+        const currentTeamData = await loadTeamData(teamId)
+        const consecutiveRoundsWithoutProgress = currentTeamData?.consecutive_rounds_without_progress || 0
+        
+        // Bankruptcy logic: If 2+ consecutive rounds without progress, lose 5 credits instead of gaining 10
+        let newCredits = credits
+        if (consecutiveRoundsWithoutProgress >= 2) {
+          // Struggling: lose 5 credits
+          newCredits = credits - 5
+        } else {
+          // Normal: gain 10 credits
+          newCredits = credits + 10
+        }
+        
+        // Check for bankruptcy (credits <= 0)
+        if (newCredits <= 0) {
+          newCredits = 0
+          setIsBankrupt(true)
+          setShowBankruptcy(true)
+          await updateTeamStats(teamId, {
+            current_round: nextRound,
+            credits: newCredits,
+            is_bankrupt: true,
+          })
+        } else {
+          await updateTeamStats(teamId, {
+            current_round: nextRound,
+            credits: newCredits,
+          })
+        }
+        
+        setCredits(newCredits)
+        
+        await updateGameState({
+          current_round: nextRound,
+          round_ended: false,
+        })
+      } else {
+        alert("Game complete! You've finished all 8 rounds.")
+      }
+      return
+    }
+
+    // Calculate winners for each order (multiplayer logic)
+    // Only winners receive payment - they get the bid amount they bid
+    const newWonOrders = new Set<string>()
+    const results: Array<{
+      orderId: string
+      orderName: string
+      bidAmount: number
+      won: boolean
+    }> = []
+    const creditsBefore = credits
+
+    // Get all bids for this round from all teams (filter by universe)
+    const gameMode = typeof window !== "undefined" ? (localStorage.getItem("gameMode") || "executive") : "executive"
+    const universe = typeof window !== "undefined" ? parseInt(localStorage.getItem("universe") || "1") : 1
+    let currentSessionName: string | null = null
+    try {
+      const gameState = await getGameState()
+      currentSessionName = (gameState?.session_name && !gameState?.session_end_time) ? gameState.session_name : null
+    } catch (error) {
+      console.error("Error getting game state for winners:", error)
+    }
+    const allTeams = await getAllTeams(gameMode, universe, currentSessionName)
+    const teamIds = allTeams.map(t => t.id)
+    const allBids = await getAllBidsForRound(currentRound, teamIds.length > 0 ? teamIds : undefined)
+
+    for (const order of currentRoundOrders) {
+      // Get all bids for this order
+      const orderBids = allBids.filter(b => b.order_id === order.id)
+      
+      // Check if our team bid on this order
+      const ourBid = submittedBids[order.id]
+      if (ourBid) {
+        // Track this order in results
+        results.push({
+          orderId: order.id,
+          orderName: `${order.id}. ${order.name}`,
+          bidAmount: ourBid,
+          won: false, // Will update if we win
+        })
+      }
+      
+      if (orderBids.length === 0) continue
+
+      // Get team stats for each bidder
+      const bidsWithStats: Bid[] = orderBids.map(bid => {
+        const team = allTeams.find(t => t.id === bid.team_id)
+        return {
+          orderId: bid.order_id,
+          bidAmount: bid.bid_amount,
+          teamId: bid.team_id, // Include team ID for winner identification
+          teamStats: {
+            eco: team?.eco_points || 0,
+            env: team?.env_points || 0,
+            soc: team?.soc_points || 0,
+          },
+        }
+      })
+
+      // Calculate winner using the full protocol
+      const winner = calculateOrderWinner(order, bidsWithStats)
+      
+      if (winner && winner.teamId) {
+        const winningTeamId = winner.teamId
+        
+        // Record win in Supabase for the winning team
+        await recordWonOrder(winningTeamId, order.id, currentRound, order.revenue)
+        
+        // Update winning team's credits
+        // Only winners receive payment - they get the bid amount they bid
+        const winningTeam = allTeams.find(t => t.id === winningTeamId)
+        if (winningTeam) {
+          const winningBidAmount = winner.bidAmount
+          const newCredits = winningTeam.credits + winningBidAmount
+          await updateTeamStats(winningTeamId, { credits: newCredits })
+        }
+        
+        // If this is our team, update results
+        if (winningTeamId === teamId && submittedBids[order.id]) {
+          newWonOrders.add(order.id)
+          
+          // Update result to show win
+          const resultIndex = results.findIndex(r => r.orderId === order.id)
+          if (resultIndex !== -1) {
+            results[resultIndex].won = true
+          }
+        }
+      }
+    }
+
+    setWonOrders(newWonOrders)
+    
+    // Calculate final credits (after all wins/losses)
+    // Only winners receive payment - they get the bid amount they bid
+    let finalCredits = creditsBefore
+    for (const result of results) {
+      if (result.won) {
+        // Won: receive the bid amount you bid
+        finalCredits = finalCredits + result.bidAmount
+      }
+      // Lost: no payment (credits remain the same)
+    }
+    
+    // Update credits state once with the final amount
+    setCredits(finalCredits)
+    
+    // Check if team made progress this round (won orders OR purchased investments)
+    const madeProgress = newWonOrders.size > 0 || investmentsPurchasedThisRound > 0
+    
+    // Load current team data to get consecutive_rounds_without_progress
+    const currentTeamData = await loadTeamData(teamId)
+    const currentConsecutiveRounds = currentTeamData?.consecutive_rounds_without_progress || 0
+    
+    let newConsecutiveRounds = madeProgress ? 0 : currentConsecutiveRounds + 1
+    
+    // Update team stats in Supabase
+    await updateTeamStats(teamId, { 
+      credits: finalCredits,
+      consecutive_rounds_without_progress: newConsecutiveRounds,
+    })
+    
+    // Set results state and show modal
+    setRoundResults(results)
+    setResultsCreditsBefore(creditsBefore)
+    setResultsCreditsAfter(finalCredits)
+    setShowResults(true)
+    
+    // Reset investments counter for next round
+    setInvestmentsPurchasedThisRound(0)
+    
+    // Mark round as ended
+    setRoundEnded(true)
+    await updateGameState({ round_ended: true })
+  }
+
+  if (loading) {
+    console.log("Rendering loading screen, loading state:", loading)
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+        <div className="text-center">
+          <RefreshCw className="h-8 w-8 animate-spin text-emerald-600 mx-auto mb-4" />
+          <p className="text-slate-600">Loading game data...</p>
+          <p className="text-xs text-slate-400 mt-2">If this persists, check the browser console</p>
+        </div>
+      </div>
+    )
+  }
+  
+
+  const minutes = Math.floor(timeRemaining / 60)
+  const seconds = timeRemaining % 60
+  const timeString = `${minutes}:${seconds.toString().padStart(2, "0")}`
+
+  return (
+    <div className="min-h-screen bg-slate-50" style={{ backgroundColor: '#f8fafc', minHeight: '100vh' }}>
+      {/* Countdown Overlay */}
+      {showCountdown && !roundEnded && (
+        <div className="fixed inset-0 flex items-center justify-center" style={{ zIndex: 9999, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17, 24, 39, 0.7)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div className="text-center">
+            <div className={`text-9xl font-bold mb-4 ${
+              timeRemaining <= 10 ? 'text-red-500 animate-pulse' : 'text-yellow-400'
+            }`}>
+              {timeString}
+            </div>
+            {timeRemaining <= 30 && (
+              <p className="text-3xl text-white font-semibold">
+                Finalise your investments and bids!
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Badge Path Opt-In Popup (Round 1) */}
+      {showBadgePathOptIn && currentScenario && currentScenario.id === "3-badge" && (
+        <div className="fixed inset-0 flex items-center justify-center" style={{ zIndex: 9999, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17, 24, 39, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <Card className="max-h-[90vh] overflow-y-auto bg-white shadow-xl" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: '90%', maxWidth: '800px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative' }}>
+            <CardHeader>
+              <CardTitle className="text-2xl text-emerald-600">{currentScenario.headline}</CardTitle>
+              <CardDescription>Round {currentRound} - Optional Path</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="bg-slate-50 p-4 rounded-lg border border-slate-200">
+                <p className="text-slate-700 whitespace-pre-line leading-relaxed">
+                  {currentScenario.briefing}
+                </p>
+              </div>
+              <div className="flex items-center space-x-2">
+                <input
+                  type="checkbox"
+                  id="badgePathOptIn"
+                  checked={badgePathOptedIn}
+                  onChange={(e) => {
+                    setBadgePathOptedIn(e.target.checked)
+                  }}
+                  className="h-4 w-4 text-emerald-600 focus:ring-emerald-500 border-gray-300 rounded"
+                />
+                <label htmlFor="badgePathOptIn" className="text-sm font-medium text-slate-700">
+                  I want to be included in the "Verified Ethical Badge" path
+                </label>
+              </div>
+            </CardContent>
+            <CardFooter>
+              <Button
+                onClick={async () => {
+                  if (badgePathOptedIn && teamId) {
+                    await optIntoBadgePath(teamId)
+                  }
+                  setShowBadgePathOptIn(false)
+                  setCurrentScenario(null)
+                }}
+                className="w-full bg-emerald-600 hover:bg-emerald-700"
+                style={{ borderRadius: '0.375rem', padding: '0.5rem 1rem' }}
+              >
+                Continue
+              </Button>
+            </CardFooter>
+          </Card>
+        </div>
+      )}
+
+      {/* Badge Path Reminder Popup (Round 6 - 30 seconds) */}
+      {showBadgePathReminder && badgePathReminderMessage && (
+        <div className="fixed inset-0 flex items-center justify-center" style={{ zIndex: 9999, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17, 24, 39, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <Card className="max-h-[90vh] overflow-y-auto bg-white shadow-xl" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: '90%', maxWidth: '800px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative' }}>
+            <CardHeader>
+              <CardTitle className="text-2xl text-emerald-600">Verified Ethical Badge Path Reminder</CardTitle>
+              <CardDescription>Round {currentRound} - Important Update</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="bg-slate-50 p-4 rounded-lg border border-slate-200">
+                <p className="text-slate-700 whitespace-pre-line leading-relaxed">
+                  {badgePathReminderMessage}
+                </p>
+              </div>
+            </CardContent>
+            <CardFooter>
+              <Button
+                onClick={() => {
+                  setShowBadgePathReminder(false)
+                  setBadgePathReminderMessage("")
+                }}
+                className="w-full bg-emerald-600 hover:bg-emerald-700"
+                style={{ borderRadius: '0.375rem', padding: '0.5rem 1rem' }}
+              >
+                Understood
+              </Button>
+            </CardFooter>
+          </Card>
+        </div>
+      )}
+
+      {/* Scenario Popup */}
+      {showScenario && currentScenario && (
+        <div className="fixed inset-0 flex items-center justify-center" style={{ zIndex: 9999, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17, 24, 39, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <Card className="max-h-[90vh] overflow-y-auto bg-white shadow-xl" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: '90%', maxWidth: '800px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative' }}>
+            <CardHeader>
+              <CardTitle className="text-2xl text-red-600">{currentScenario.headline}</CardTitle>
+              <CardDescription>Round {currentRound} Scenario</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="bg-slate-50 p-4 rounded-lg border border-slate-200">
+                <p className="text-slate-700 whitespace-pre-line leading-relaxed">
+                  {currentScenario.briefing}
+                </p>
+              </div>
+              {currentScenario.effects && (
+                <div className="bg-amber-50 p-4 rounded-lg border border-amber-200">
+                  <p className="text-sm font-semibold text-amber-800 mb-2">Game Effect:</p>
+                  <p className="text-sm text-amber-700">
+                    {currentScenario.effects.requiredInvestment ? (
+                      <>For the next {currentScenario.effects.duration} rounds, all {currentScenario.effects.orderTypes.join(" & ")} orders require the investment: <strong>{currentScenario.effects.requiredInvestment}</strong></>
+                    ) : currentScenario.effects.type === "collectiveAction" ? (
+                      <>If all teams contribute a total of {currentScenario.effects.targetCredits} credits, everyone receives +{currentScenario.effects.bonusPoints} {currentScenario.effects.bonusType === "soc_points" ? "Social" : currentScenario.effects.bonusType === "env_points" ? "Environmental" : "Economic"} Points. If the target is not met, all contributions are lost.</>
+                    ) : (
+                      <>For the next {currentScenario.effects.duration} rounds, all {currentScenario.effects.orderTypes.join(" & ")} orders will prioritize teams with higher environmental efficiency scores.</>
+                    )}
+                  </p>
+                </div>
+              )}
+              {currentScenario.effects?.type === "collectiveAction" && (
+                <div className="bg-blue-50 p-4 rounded-lg border border-blue-200">
+                  <p className="text-sm font-semibold text-blue-800 mb-3">Fund Farmer Training - Contribution</p>
+                  
+                  {/* Contribution Button */}
+                  {myContribution === null ? (
+                    <Button
+                      onClick={() => setShowContributionModal(true)}
+                      className="w-full bg-blue-600 hover:bg-blue-700"
+                    >
+                      Add Contribution
+                    </Button>
+                  ) : (
+                    <div className="bg-green-50 p-3 rounded-lg border border-green-300">
+                      <p className="text-sm text-green-800 font-semibold">
+                        ✓ You have contributed {myContribution} credits
+                      </p>
+                      <Button
+                        onClick={() => setShowContributionModal(true)}
+                        variant="outline"
+                        size="sm"
+                        className="mt-2"
+                      >
+                        Change Contribution
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              )}
+              {currentScenario.effects?.showLeaderboard && environmentalLeaderboard.length > 0 && (
+                <div className="bg-green-50 p-4 rounded-lg border border-green-200">
+                  <p className="text-sm font-semibold text-green-800 mb-3">Environmental Efficiency Leaderboard</p>
+                  <div className="space-y-2">
+                    {environmentalLeaderboard.map((team, index) => (
+                      <div
+                        key={team.id}
+                        className={`flex items-center justify-between p-3 rounded-lg ${
+                          team.id === teamId
+                            ? "bg-green-100 border-2 border-green-400"
+                            : "bg-white border border-green-200"
+                        }`}
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className={`flex items-center justify-center w-8 h-8 rounded-full font-bold text-sm ${
+                            index === 0 ? "bg-yellow-400 text-yellow-900" :
+                            index === 1 ? "bg-gray-300 text-gray-700" :
+                            index === 2 ? "bg-amber-600 text-white" :
+                            "bg-slate-200 text-slate-700"
+                          }`}>
+                            {index + 1}
+                          </div>
+                          <div>
+                            <p className={`font-medium ${
+                              team.id === teamId ? "text-green-800 font-bold" : "text-slate-800"
+                            }`}>
+                              {team.team_name}
+                              {team.id === teamId && " (You)"}
+                            </p>
+                            <p className="text-xs text-slate-500">Environmental Points</p>
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <p className={`text-lg font-bold ${
+                            team.id === teamId ? "text-green-700" : "text-slate-700"
+                          }`}>
+                            {team.env_points || 0}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </CardContent>
+            <CardFooter>
+              <Button onClick={() => setShowScenario(false)} className="w-full" size="lg">
+                I Understand
+              </Button>
+            </CardFooter>
+          </Card>
+        </div>
+      )}
+
+      {/* Contribution Modal */}
+      {showContributionModal && currentScenario && (
+        <div className="fixed inset-0 flex items-center justify-center" style={{ zIndex: 9999, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17, 24, 39, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)' }}>
+          <Card className="bg-white shadow-xl" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: '33.333%', minWidth: '400px', maxWidth: '500px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative' }}>
+            <CardHeader>
+              <CardTitle className="text-xl">Fund Farmer Training - Add Contribution</CardTitle>
+              <CardDescription>Enter your contribution amount (0 to skip)</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div>
+                <label className="text-sm font-medium mb-2 block">Contribution Amount</label>
+                <Input
+                  type="number"
+                  min="0"
+                  max={credits}
+                  placeholder="Enter amount (0 to skip)"
+                  value={contributionAmount}
+                  onChange={(e) => setContributionAmount(e.target.value)}
+                />
+                <p className="text-xs text-slate-500 mt-1">
+                  You have {credits} credits available. Enter 0 if you don't want to contribute.
+                </p>
+              </div>
+            </CardContent>
+            <CardFooter className="flex gap-2">
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setShowContributionModal(false)
+                  setContributionAmount("")
+                }}
+                className="flex-1"
+              >
+                Cancel
+              </Button>
+              <Button
+                onClick={async () => {
+                  const amount = parseInt(contributionAmount) || 0
+                  if (amount < 0 || amount > credits) {
+                    alert("Please enter a valid amount (0-" + credits + " credits)")
+                    return
+                  }
+                  if (!teamId) return
+                  
+                  if (amount === 0) {
+                    // Submit 0 contribution
+                    const success = await submitContribution(teamId, currentScenario.id, currentRound, 0)
+                    if (success) {
+                      setMyContribution(0)
+                      setShowContributionModal(false)
+                      setContributionAmount("")
+                    }
+                  } else {
+                    const success = await submitContribution(teamId, currentScenario.id, currentRound, amount)
+                    if (success) {
+                      // Deduct credits immediately
+                      const newCredits = credits - amount
+                      setCredits(newCredits)
+                      await updateTeamStats(teamId, { credits: newCredits })
+                      setMyContribution(amount)
+                      setShowContributionModal(false)
+                      setContributionAmount("")
+                    } else {
+                      alert("Failed to submit contribution. Please try again.")
+                    }
+                  }
+                }}
+                className="flex-1"
+                disabled={contributionAmount === "" || parseInt(contributionAmount) < 0 || parseInt(contributionAmount) > credits}
+              >
+                Submit
+              </Button>
+            </CardFooter>
+          </Card>
+        </div>
+      )}
+
+      {/* Investment Confirmation Modal */}
+      {showInvestmentConfirm && pendingInvestment && (
+        <div className="fixed inset-0 flex items-center justify-center" style={{ zIndex: 9999, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17, 24, 39, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <Card className="bg-white shadow-xl relative" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: '33.333%', minWidth: '400px', maxWidth: '500px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative', padding: '16px' }}>
+            {/* Close Button */}
+            <button
+              onClick={() => {
+                setShowInvestmentConfirm(false)
+                setPendingInvestment(null)
+              }}
+              className="absolute top-3 right-3 p-1 hover:bg-gray-100 rounded-full transition-colors"
+              style={{ position: 'absolute', top: '0.75rem', right: '0.75rem', padding: '0.25rem', borderRadius: '9999px', border: 'none', background: 'transparent', cursor: 'pointer' }}
+            >
+              <XCircle className="h-5 w-5 text-gray-500 hover:text-gray-700" style={{ width: '1.25rem', height: '1.25rem', color: '#6b7280' }} />
+            </button>
+            <CardHeader style={{ padding: '0 0 12px 0', paddingRight: '2.5rem' }}>
+              <CardTitle className="text-xl" style={{ fontWeight: '600', color: '#111827', fontSize: '1.25rem', marginBottom: '4px' }}>
+                {purchasedInvestments.has(pendingInvestment.id) ? "Remove Investment?" : "Confirm Purchase?"}
+              </CardTitle>
+              <CardDescription style={{ color: '#6b7280', fontSize: '0.875rem' }}>
+                {purchasedInvestments.has(pendingInvestment.id)
+                  ? "Are you sure you want to remove this investment?"
+                  : "Are you sure you want to purchase this investment?"}
+              </CardDescription>
+            </CardHeader>
+            <div style={{ borderTop: '1px solid #e5e7eb', margin: '12px 0' }}></div>
+            <CardContent style={{ padding: '0' }}>
+              <h4 className="font-semibold text-slate-800 mb-3" style={{ fontWeight: '600', color: '#1e293b', fontSize: '0.875rem', marginBottom: '12px' }}>{pendingInvestment.id}. {pendingInvestment.name}</h4>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.875rem', color: '#475569', marginBottom: '12px' }}>
+                <p style={{ margin: 0, fontSize: '0.875rem' }}><span className="font-medium" style={{ fontWeight: '500' }}>Cost:</span> {pendingInvestment.cost} Credits</p>
+                {pendingInvestment.eco_points > 0 && (
+                  <p style={{ margin: 0, fontSize: '0.875rem' }}><span className="font-medium" style={{ fontWeight: '500' }}>+{pendingInvestment.eco_points} Points:</span> Eco</p>
+                )}
+                {pendingInvestment.env_points > 0 && (
+                  <p style={{ margin: 0, fontSize: '0.875rem' }}><span className="font-medium" style={{ fontWeight: '500' }}>+{pendingInvestment.env_points} Points:</span> Env</p>
+                )}
+                {pendingInvestment.soc_points > 0 && (
+                  <p style={{ margin: 0, fontSize: '0.875rem' }}><span className="font-medium" style={{ fontWeight: '500' }}>+{pendingInvestment.soc_points} Points:</span> Soc</p>
+                )}
+              </div>
+            </CardContent>
+            <div style={{ borderTop: '1px solid #e5e7eb', margin: '12px 0' }}></div>
+            <div style={{ padding: '0' }}>
+              {!purchasedInvestments.has(pendingInvestment.id) && (
+                <p style={{ fontSize: '0.75rem', color: '#475569', margin: 0 }}>
+                  Your current credits: <span className="font-semibold" style={{ fontWeight: '600' }}>{credits} Cr</span>
+                  {credits < pendingInvestment.cost && (
+                    <span className="text-red-600 ml-2" style={{ color: '#dc2626', marginLeft: '0.5rem' }}>(Insufficient credits)</span>
+                  )}
+                </p>
+              )}
+              {purchasedInvestments.has(pendingInvestment.id) && (
+                <p style={{ fontSize: '0.75rem', color: '#475569', margin: 0 }}>
+                  You will receive a refund of <span className="font-semibold" style={{ fontWeight: '600' }}>{pendingInvestment.cost} Credits</span> and lose the associated points.
+                </p>
+              )}
+            </div>
+            <CardFooter className="flex gap-2 justify-end" style={{ padding: '16px 0 0 0', display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '0.5rem' }}>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setShowInvestmentConfirm(false)
+                  setPendingInvestment(null)
+                }}
+                style={{ borderRadius: '0.375rem', padding: '0.5rem 1rem', border: '1px solid #d1d5db', backgroundColor: '#ffffff', color: '#374151' }}
+              >
+                Cancel
+              </Button>
+              <Button
+                onClick={confirmPurchaseInvestment}
+                disabled={!purchasedInvestments.has(pendingInvestment.id) && credits < pendingInvestment.cost}
+                style={{ borderRadius: '0.375rem', padding: '0.5rem 1rem', backgroundColor: '#1e293b', color: '#ffffff', border: 'none' }}
+              >
+                {purchasedInvestments.has(pendingInvestment.id) ? "Yes, Remove" : "Yes, Purchase"}
+              </Button>
+            </CardFooter>
+          </Card>
+        </div>
+      )}
+
+      {/* Bid Confirmation Modal */}
+      {showBidConfirm && pendingBidOrder && pendingBidAmount !== null && (
+        <div className="fixed inset-0 flex items-center justify-center" style={{ zIndex: 9999, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17, 24, 39, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <Card className="bg-white shadow-xl relative" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: '33.333%', minWidth: '400px', maxWidth: '500px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative', padding: '16px' }}>
+            {/* Close Button */}
+            <button
+              onClick={() => {
+                setShowBidConfirm(false)
+                setPendingBidOrder(null)
+                setPendingBidAmount(null)
+                setPendingMinBid(0)
+              }}
+              className="absolute top-3 right-3 p-1 hover:bg-gray-100 rounded-full transition-colors"
+              style={{ position: 'absolute', top: '0.75rem', right: '0.75rem', padding: '0.25rem', borderRadius: '9999px', border: 'none', background: 'transparent', cursor: 'pointer' }}
+            >
+              <XCircle className="h-5 w-5 text-gray-500 hover:text-gray-700" style={{ width: '1.25rem', height: '1.25rem', color: '#6b7280' }} />
+            </button>
+            <CardHeader style={{ padding: '0 0 12px 0', paddingRight: '2.5rem' }}>
+              <CardTitle className="text-xl" style={{ fontWeight: '600', color: '#111827', fontSize: '1.25rem', marginBottom: '4px' }}>Confirm Bid Submission?</CardTitle>
+              <CardDescription style={{ color: '#6b7280', fontSize: '0.875rem' }}>Are you sure you want to submit this bid?</CardDescription>
+            </CardHeader>
+            <div style={{ borderTop: '1px solid #e5e7eb', margin: '12px 0' }}></div>
+            <CardContent style={{ padding: '0' }}>
+              <h4 className="font-semibold text-slate-800 mb-3" style={{ fontWeight: '600', color: '#1e293b', fontSize: '0.875rem', marginBottom: '12px' }}>{pendingBidOrder.id}. {pendingBidOrder.name}</h4>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.875rem', color: '#475569', marginBottom: '12px' }}>
+                <p style={{ margin: 0, fontSize: '0.875rem' }}><span className="font-medium" style={{ fontWeight: '500' }}>Revenue:</span> {pendingBidOrder.revenue} Credits</p>
+                <p style={{ margin: 0, fontSize: '0.875rem' }}><span className="font-medium" style={{ fontWeight: '500' }}>Your Bid:</span> {pendingBidAmount} Credits</p>
+                <p style={{ margin: 0, fontSize: '0.875rem' }}><span className="font-medium" style={{ fontWeight: '500' }}>Minimum Bid:</span> {Math.ceil(pendingMinBid)} Credits</p>
+                {pendingBidOrder.requirement_type && (
+                  <p style={{ margin: 0, fontSize: '0.875rem' }}>
+                    <span className="font-medium" style={{ fontWeight: '500' }}>Requirement:</span>{" "}
+                    {getRequirementDisplay(pendingBidOrder)}
+                  </p>
+                )}
+              </div>
+            </CardContent>
+            <div style={{ borderTop: '1px solid #e5e7eb', margin: '12px 0' }}></div>
+            <div style={{ padding: '0' }}>
+              <div className="bg-blue-50 p-3 rounded-lg border border-blue-200" style={{ backgroundColor: '#eff6ff', padding: '0.75rem', borderRadius: '0.5rem', border: '1px solid #bfdbfe' }}>
+                <p style={{ fontSize: '0.75rem', color: '#1e40af', margin: 0 }}>
+                  <span className="font-semibold" style={{ fontWeight: '600' }}>Note:</span> You can only submit one bid per round. 
+                  If you win this order, you will receive {pendingBidAmount} credits as payment.
+                </p>
+              </div>
+            </div>
+            <CardFooter className="flex gap-2 justify-end" style={{ padding: '16px 0 0 0', display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '0.5rem' }}>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setShowBidConfirm(false)
+                  setPendingBidOrder(null)
+                  setPendingBidAmount(null)
+                  setPendingMinBid(0)
+                }}
+                style={{ borderRadius: '0.375rem', padding: '0.5rem 1rem', border: '1px solid #d1d5db', backgroundColor: '#ffffff', color: '#374151' }}
+              >
+                Cancel
+              </Button>
+              <Button
+                onClick={confirmSubmitBid}
+                style={{ borderRadius: '0.375rem', padding: '0.5rem 1rem', backgroundColor: '#1e293b', color: '#ffffff', border: 'none' }}
+              >
+                Yes, Submit Bid
+              </Button>
+            </CardFooter>
+          </Card>
+        </div>
+      )}
+
+      {/* Reward Pool Result Popup (shown at start of round after reward distribution) */}
+      {showRewardPoolResult && rewardPoolResult && (
+        <div className="fixed inset-0 flex items-center justify-center" style={{ zIndex: 9999, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17, 24, 39, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <Card className="bg-white shadow-xl" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: '33.333%', minWidth: '400px', maxWidth: '500px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative' }}>
+            <CardHeader>
+              <CardTitle className="text-xl flex items-center gap-2">
+                <Trophy className="h-6 w-6 text-yellow-500" /> Carbon Bonus Pool Results
+              </CardTitle>
+              <CardDescription>Reward Distribution</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="bg-yellow-50 p-4 rounded-lg border border-yellow-300">
+                <p className="text-yellow-800 font-semibold mb-2 text-lg">
+                  🎉 Congratulations! You ranked #{rewardPoolResult.rank}!
+                </p>
+                <p className="text-yellow-700 mb-2">
+                  Your Environmental Score: <span className="font-bold">{rewardPoolResult.score} points</span>
+                </p>
+                <p className="text-yellow-700">
+                  You have received <span className="font-bold text-yellow-900">{rewardPoolResult.credits} Credits</span> from the Carbon Bonus Pool!
+                </p>
+              </div>
+            </CardContent>
+            <CardFooter>
+              <Button onClick={() => setShowRewardPoolResult(false)} className="w-full" style={{ borderRadius: '0.375rem', padding: '0.5rem 1rem' }}>
+                OK
+              </Button>
+            </CardFooter>
+          </Card>
+        </div>
+      )}
+
+      {/* Contribution Result Popup (shown at start of next round) */}
+      {showContributionResult && contributionResult && (
+        <div className="fixed inset-0 flex items-center justify-center" style={{ zIndex: 9999, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17, 24, 39, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <Card className="bg-white shadow-xl" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: '33.333%', minWidth: '400px', maxWidth: '500px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative' }}>
+            <CardHeader>
+              <CardTitle className="text-xl">
+                {contributionResult.targetReached ? "✓ Target Reached!" : "✗ Target Not Met"}
+              </CardTitle>
+              <CardDescription>Fund Farmer Training Results</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {contributionResult.targetReached ? (
+                <div className="bg-green-50 p-4 rounded-lg border border-green-300">
+                  <p className="text-green-800 font-semibold mb-2">
+                    Congratulations! The collective target of 30 credits was reached.
+                  </p>
+                  <p className="text-green-700">
+                    All teams have received +10 Social Points as a bonus.
+                  </p>
+                </div>
+              ) : (
+                <div className="bg-red-50 p-4 rounded-lg border border-red-300">
+                  <p className="text-red-800 font-semibold mb-2">
+                    The collective target of 30 credits was not reached.
+                  </p>
+                  <p className="text-red-700">
+                    All contributed credits have been lost. No bonus points were awarded.
+                  </p>
+                </div>
+              )}
+            </CardContent>
+            <CardFooter>
+              <Button onClick={() => setShowContributionResult(false)} className="w-full" style={{ borderRadius: '0.375rem', padding: '0.5rem 1rem' }}>
+                Continue
+              </Button>
+            </CardFooter>
+          </Card>
+        </div>
+      )}
+
+      {/* Contribution Prompt (when trying to advance without contributing) */}
+      {showContributionPrompt && currentScenario && (
+        <div className="fixed inset-0 flex items-center justify-center" style={{ zIndex: 9999, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17, 24, 39, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <Card className="bg-white shadow-xl" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: '33.333%', minWidth: '400px', maxWidth: '500px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative' }}>
+            <CardHeader>
+              <CardTitle className="text-xl">Contribution Required</CardTitle>
+              <CardDescription>Fund Farmer Training</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <p className="text-slate-700 mb-4">
+                Do you want to add any contribution to the "Fund Farmer Training"? If no, please state 0.
+              </p>
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Contribution Amount</label>
+                <Input
+                  type="number"
+                  min="0"
+                  max={credits}
+                  placeholder="Enter amount (0 to skip)"
+                  value={contributionAmount}
+                  onChange={(e) => setContributionAmount(e.target.value)}
+                />
+              </div>
+            </CardContent>
+            <CardFooter className="flex gap-2">
+              <Button
+                variant="outline"
+                onClick={async () => {
+                  // Submit 0 if they click cancel
+                  if (!teamId) return
+                  await submitContribution(teamId, currentScenario.id, currentRound, 0)
+                  setMyContribution(0)
+                  setShowContributionPrompt(false)
+                  setContributionAmount("")
+                }}
+                className="flex-1"
+              >
+                No Contribution (0)
+              </Button>
+              <Button
+                onClick={async () => {
+                  const amount = parseInt(contributionAmount) || 0
+                  if (amount < 0 || amount > credits) {
+                    alert("Please enter a valid amount (0-" + credits + " credits)")
+                    return
+                  }
+                  if (!teamId) return
+                  
+                  const success = await submitContribution(teamId, currentScenario.id, currentRound, amount)
+                  if (success) {
+                    if (amount > 0) {
+                      const newCredits = credits - amount
+                      setCredits(newCredits)
+                      await updateTeamStats(teamId, { credits: newCredits })
+                    }
+                    setMyContribution(amount)
+                    setShowContributionPrompt(false)
+                    setContributionAmount("")
+                  } else {
+                    alert("Failed to submit contribution. Please try again.")
+                  }
+                }}
+                className="flex-1"
+                disabled={contributionAmount === "" || parseInt(contributionAmount) < 0 || parseInt(contributionAmount) > credits}
+              >
+                Submit
+              </Button>
+            </CardFooter>
+          </Card>
+        </div>
+      )}
+
+      {/* Team Portfolio Popup */}
+      {showPortfolio && (
+        <div className="fixed inset-0 flex items-center justify-center" style={{ zIndex: 9999, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17, 24, 39, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <Card className="max-h-[90vh] overflow-y-auto bg-white shadow-xl relative" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: 'fit-content', maxWidth: '500px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative', padding: '16px' }}>
+            {/* Close Button */}
+            <button
+              onClick={() => setShowPortfolio(false)}
+              className="absolute top-3 right-3 p-1 hover:bg-gray-100 rounded-full transition-colors"
+              style={{ position: 'absolute', top: '0.75rem', right: '0.75rem', padding: '0.25rem', borderRadius: '9999px', border: 'none', background: 'transparent', cursor: 'pointer' }}
+            >
+              <XCircle className="h-5 w-5 text-gray-500 hover:text-gray-700" style={{ width: '1.25rem', height: '1.25rem', color: '#6b7280' }} />
+            </button>
+            <CardHeader style={{ padding: '0 0 12px 0', paddingRight: '2.5rem' }}>
+              <CardTitle className="text-2xl" style={{ fontWeight: '600', color: '#111827', fontSize: '1.25rem', marginBottom: '4px' }}>
+                Team Portfolio
+              </CardTitle>
+              <CardDescription style={{ color: '#6b7280', fontSize: '0.875rem' }}>Your strategic investments and won orders</CardDescription>
+            </CardHeader>
+            <div style={{ borderTop: '1px solid #e5e7eb', margin: '12px 0' }}></div>
+            <CardContent className="space-y-6" style={{ padding: '0' }}>
+              {/* Investments Section */}
+              <div>
+                <h3 className="text-lg font-semibold text-slate-800 mb-3 flex items-center gap-2" style={{ fontWeight: '600', color: '#1e293b', fontSize: '0.875rem', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                  <Leaf className="h-4 w-4 text-emerald-600" style={{ width: '1rem', height: '1rem', color: '#10b981' }} />
+                  Strategic Investments ({portfolioInvestments.length})
+                </h3>
+                {portfolioInvestments.length === 0 ? (
+                  <p className="text-slate-500 py-4" style={{ fontSize: '0.875rem', color: '#64748b', paddingTop: '1rem', paddingBottom: '1rem' }}>No investments purchased yet.</p>
+                ) : (
+                  <div className="space-y-2" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', width: 'fit-content' }}>
+                    {portfolioInvestments.map((investment) => {
+                      const investmentColor = (investment as any).color || '#e2e8f0'
+                      return (
+                        <Card 
+                          key={investment.id} 
+                          className="border border-slate-200 bg-white shadow-sm relative"
+                          style={{ 
+                            border: `4px solid ${investmentColor}`, 
+                            backgroundColor: '#ffffff', 
+                            borderRadius: '0.5rem', 
+                            boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)',
+                            position: 'relative',
+                            padding: '0.75rem',
+                            width: 'fit-content',
+                            maxWidth: '100%'
+                          }}
+                        >
+                          <Star 
+                            className="absolute -top-2 -right-2 h-5 w-5 text-yellow-500 fill-yellow-400" 
+                            style={{ 
+                              position: 'absolute', 
+                              top: '-0.5rem', 
+                              right: '-0.5rem', 
+                              width: '1.25rem', 
+                              height: '1.25rem', 
+                              color: '#f59e0b',
+                              fill: '#fbbf24',
+                              zIndex: 10
+                            }} 
+                          />
+                          <CardContent style={{ padding: '0' }}>
+                            <h4 className="font-semibold text-slate-800 mb-2" style={{ fontWeight: '600', color: '#1e293b', fontSize: '0.875rem', marginBottom: '0.5rem' }}>{investment.id}. {investment.name}</h4>
+                            <div className="flex items-center gap-2 flex-wrap" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                              <Badge className="bg-emerald-600 text-white" style={{ backgroundColor: '#059669', color: '#ffffff', padding: '0.25rem 0.5rem', borderRadius: '9999px', fontSize: '0.75rem', fontWeight: '500' }}>
+                                {investment.cost} Cr
+                              </Badge>
+                              {investment.eco_points > 0 && (
+                                <Badge variant="secondary" className="bg-yellow-50 text-yellow-700" style={{ backgroundColor: '#fffbeb', color: '#a16207', padding: '0.25rem 0.5rem', borderRadius: '9999px', fontSize: '0.75rem', fontWeight: '500' }}>
+                                +{investment.eco_points} Eco
+                              </Badge>
+                              )}
+                              {investment.env_points > 0 && (
+                                <Badge variant="secondary" className="bg-emerald-50 text-emerald-700" style={{ backgroundColor: '#ecfdf5', color: '#047857', padding: '0.25rem 0.5rem', borderRadius: '9999px', fontSize: '0.75rem', fontWeight: '500' }}>
+                                  +{investment.env_points} Env
+                                </Badge>
+                              )}
+                              {investment.soc_points > 0 && (
+                                <Badge variant="secondary" className="bg-orange-50 text-orange-700" style={{ backgroundColor: '#fff7ed', color: '#c2410c', padding: '0.25rem 0.5rem', borderRadius: '9999px', fontSize: '0.75rem', fontWeight: '500' }}>
+                                  +{investment.soc_points} Soc
+                                </Badge>
+                              )}
+                            </div>
+                          </CardContent>
+                        </Card>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+
+              <div style={{ borderTop: '1px solid #e5e7eb', margin: '16px 0' }}></div>
+
+              {/* Won Orders Section */}
+              <div>
+                <h3 className="text-lg font-semibold text-slate-800 mb-3 flex items-center gap-2" style={{ fontWeight: '600', color: '#1e293b', fontSize: '0.875rem', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                  <CheckCircle2 className="h-4 w-4 text-emerald-600" style={{ width: '1rem', height: '1rem', color: '#10b981' }} />
+                  Won Orders ({portfolioWonOrders.length})
+                </h3>
+                {portfolioWonOrders.length === 0 ? (
+                  <p className="text-slate-500 py-4" style={{ fontSize: '0.875rem', color: '#64748b', paddingTop: '1rem', paddingBottom: '1rem' }}>No orders won yet.</p>
+                ) : (
+                  <div className="space-y-2" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', width: 'fit-content' }}>
+                    {portfolioWonOrders.map(({ order, round, revenue }) => {
+                      const isPremium = order.id.startsWith("P")
+                      let backgroundStyle: React.CSSProperties = {}
+                      if (isPremium) {
+                        backgroundStyle.background = 'linear-gradient(135deg, #fffbeb 0%, #fef3c7 25%, #fde68a 50%, #fef3c7 75%, #fffbeb 100%)'
+                        backgroundStyle.backgroundSize = '200% 200%'
+                        backgroundStyle.animation = 'shimmer 3s ease-in-out infinite'
+                      } else {
+                        backgroundStyle.backgroundColor = '#ffffff'
+                      }
+                      return (
+                        <Card 
+                          key={`${order.id}-${round}`} 
+                          className="border-emerald-200 bg-emerald-50 relative"
+                          style={{ 
+                            border: '1px solid #10b981', 
+                            ...backgroundStyle,
+                            borderRadius: '0.5rem', 
+                            boxShadow: isPremium ? '0 2px 4px 0 rgba(245, 158, 11, 0.2), 0 1px 2px 0 rgba(0, 0, 0, 0.1)' : '0 1px 2px 0 rgba(0, 0, 0, 0.05)',
+                            position: 'relative',
+                            padding: '0.75rem',
+                            width: 'fit-content',
+                            maxWidth: '100%'
+                          }}
+                        >
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.5rem' }}>
+                            <h4 className="font-semibold text-slate-800" style={{ fontWeight: '600', color: '#1e293b', fontSize: '0.875rem' }}>{order.id}. {order.name}</h4>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+                              <Badge variant="secondary" className="bg-slate-100 text-slate-700" style={{ backgroundColor: '#f1f5f9', color: '#475569', padding: '0.125rem 0.375rem', borderRadius: '9999px', fontSize: '0.625rem', fontWeight: '500' }}>
+                                Round {round}
+                              </Badge>
+                              <Star 
+                                className="h-4 w-4 text-yellow-500 fill-yellow-400" 
+                                style={{ 
+                                  width: '1rem', 
+                                  height: '1rem', 
+                                  color: '#f59e0b',
+                                  fill: '#fbbf24',
+                                  marginLeft: '0.25rem'
+                                }} 
+                              />
+                            </div>
+                          </div>
+                          <p className="text-xs text-slate-600 mb-2" style={{ fontSize: '0.75rem', color: '#475569', marginBottom: '0.5rem' }}>{order.description}</p>
+                          <div className="flex items-center gap-2 flex-wrap" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                            <Badge className="bg-emerald-600 text-white" style={{ backgroundColor: '#059669', color: '#ffffff', padding: '0.25rem 0.5rem', borderRadius: '9999px', fontSize: '0.75rem', fontWeight: '500' }}>
+                              {revenue} Cr
+                            </Badge>
+                            <Badge variant="outline" className="border-slate-300 text-slate-600" style={{ border: '1px solid #cbd5e1', color: '#475569', padding: '0.25rem 0.5rem', borderRadius: '9999px', fontSize: '0.75rem', fontWeight: '500', backgroundColor: 'transparent' }}>
+                              {getRequirementDisplay(order)}
+                            </Badge>
+                          </div>
+                        </Card>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+            </CardContent>
+            <CardFooter style={{ padding: '16px 0 0 0', display: 'flex', justifyContent: 'flex-end' }}>
+              <Button 
+                onClick={() => setShowPortfolio(false)} 
+                style={{ borderRadius: '0.375rem', padding: '0.5rem 1rem', backgroundColor: '#1e293b', color: '#ffffff', border: 'none' }}
+              >
+                Close
+              </Button>
+            </CardFooter>
+          </Card>
+        </div>
+      )}
+
+      {/* Bankruptcy Popup */}
+      {showBankruptcy && (
+        <div className="fixed inset-0 flex items-center justify-center" style={{ zIndex: 9999, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17, 24, 39, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)' }}>
+          <Card className="bg-white shadow-xl" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: '33.333%', minWidth: '400px', maxWidth: '500px', border: '3px solid #dc2626', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative' }}>
+            <CardHeader className="bg-red-50">
+              <CardTitle className="text-2xl text-red-700 flex items-center gap-2">
+                <XCircle className="h-6 w-6" />
+                Bankruptcy Declared
+              </CardTitle>
+              <CardDescription className="text-red-600">
+                Your team has run out of credits
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="py-6">
+              <div className="space-y-4">
+                <p className="text-slate-700">
+                  Your team has reached 0 or below 0 credits and has been declared bankrupt.
+                </p>
+                <p className="text-slate-600 text-sm">
+                  This happened because you went 2 or more consecutive rounds without:
+                </p>
+                <ul className="list-disc list-inside text-slate-600 text-sm space-y-1 ml-4">
+                  <li>Winning any orders</li>
+                  <li>Purchasing any investments</li>
+                </ul>
+                <p className="text-slate-700 font-semibold mt-4">
+                  Your current credits: <span className="text-red-600">{credits.toFixed(1)} Cr</span>
+                </p>
+              </div>
+            </CardContent>
+            <CardFooter>
+              <Button 
+                onClick={() => setShowBankruptcy(false)} 
+                className="w-full bg-red-600 hover:bg-red-700"
+                style={{ borderRadius: '0.375rem', padding: '0.5rem 1rem' }}
+              >
+                Acknowledge
+              </Button>
+            </CardFooter>
+          </Card>
+        </div>
+      )}
+
+      {/* Round Results Popup */}
+      {showResults && (
+        <div className="fixed inset-0 flex items-center justify-center" style={{ zIndex: 9999, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17, 24, 39, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)' }}>
+          <Card className="max-h-[90vh] overflow-y-auto bg-white shadow-xl" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: '70%', maxWidth: '700px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative' }}>
+            <CardHeader>
+              <CardTitle className="text-2xl">Round {currentRound} Results</CardTitle>
+              <CardDescription>Here are the results of your bids</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {roundResults.length === 0 ? (
+                <div className="text-center py-4">
+                  <p className="text-slate-600 mb-4">
+                    You did not submit any bids this round.
+                  </p>
+                  <div className="pt-4 border-t border-slate-200">
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-slate-600">Your credits:</span>
+                      <span className="font-semibold text-slate-800">{resultsCreditsBefore.toFixed(1)} Cr</span>
+                    </div>
+                    <p className="text-sm text-slate-500 mt-2">
+                      (No change - you didn't bid on any orders)
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  {roundResults.map((result) => (
+                    <div
+                      key={result.orderId}
+                      className={`p-4 rounded-lg border-2 ${
+                        result.won
+                          ? "bg-emerald-50 border-emerald-500"
+                          : "bg-red-50 border-red-500"
+                      }`}
+                    >
+                      <div className="flex items-start justify-between">
+                        <div className="flex items-start gap-3 flex-1">
+                          {result.won ? (
+                            <CheckCircle2 className="h-6 w-6 text-emerald-600 mt-0.5 flex-shrink-0" />
+                          ) : (
+                            <XCircle className="h-6 w-6 text-red-600 mt-0.5 flex-shrink-0" />
+                          )}
+                          <div className="flex-1">
+                            <h3 className="font-semibold text-slate-800 mb-1">
+                              {result.orderName}
+                            </h3>
+                            <div className="space-y-1">
+                              <p className="text-sm text-slate-600">
+                                Your bid: <span className="font-medium">{result.bidAmount} Cr</span>
+                              </p>
+                              {result.won ? (
+                                <p className="text-sm font-medium text-emerald-700">
+                                  ✓ Won! You received: <span className="font-bold">+{result.bidAmount} Cr</span> (your bid amount)
+                                </p>
+                              ) : (
+                                <p className="text-sm font-medium text-red-700">
+                                  ✗ Lost - Another team won this order. No payment received.
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                  
+                  <div className="mt-6 pt-4 border-t border-slate-200">
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-slate-600">Credits before round:</span>
+                      <span className="font-semibold text-slate-800">{resultsCreditsBefore.toFixed(1)} Cr</span>
+                    </div>
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-slate-600">Net change:</span>
+                      <span className={`font-semibold ${
+                        resultsCreditsAfter - resultsCreditsBefore >= 0
+                          ? "text-emerald-600"
+                          : "text-red-600"
+                      }`}>
+                        {resultsCreditsAfter - resultsCreditsBefore >= 0 ? "+" : ""}
+                        {(resultsCreditsAfter - resultsCreditsBefore).toFixed(1)} Cr
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between pt-2 border-t border-slate-200">
+                      <span className="text-lg font-semibold text-slate-800">New credits:</span>
+                      <span className="text-2xl font-bold text-emerald-600">
+                        {resultsCreditsAfter.toFixed(1)} Cr
+                      </span>
+                    </div>
+                  </div>
+                </>
+              )}
+            </CardContent>
+            <CardFooter>
+              <Button 
+                onClick={() => setShowResults(false)} 
+                className="w-full bg-emerald-600 hover:bg-emerald-700"
+              >
+                Continue
+              </Button>
+            </CardFooter>
+          </Card>
+        </div>
+      )}
+
+      {/* Header - Grid Layout */}
+      <header className="sticky top-0 z-40 bg-white py-4 px-6 border-b border-gray-200" style={{ backgroundColor: '#ffffff', paddingTop: '1rem', paddingBottom: '1rem', paddingLeft: '1.5rem', paddingRight: '1.5rem', borderBottom: '1px solid #e5e7eb', position: 'sticky', top: 0, zIndex: 40 }}>
+        <div className="grid grid-cols-3 items-center w-full" style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'center', width: '100%' }}>
+          {/* Left: Branding & Currency */}
+          <div className="flex items-center gap-6" style={{ display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
+            {/* Brand */}
+            <div className="flex items-center gap-3" style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+              <button
+                onClick={async () => {
+                  if (!teamId) return
+                  setShowPortfolio(true)
+                  const investmentIds = await getPurchasedInvestments(teamId)
+                  const investments = (investmentsData as Investment[]).filter(inv => 
+                    investmentIds.includes(inv.id)
+                  )
+                  setPortfolioInvestments(investments)
+                  
+                  const wonOrdersData = await getTeamWonOrders(teamId)
+                  const wonOrdersWithDetails = wonOrdersData.map(won => {
+                    const order = (ordersData as Order[]).find(o => o.id === won.order_id)
+                    return order ? {
+                      order,
+                      round: won.round,
+                      revenue: won.revenue
+                    } : null
+                  }).filter((item): item is { order: Order; round: number; revenue: number } => item !== null)
+                  setPortfolioWonOrders(wonOrdersWithDetails)
+                }}
+                className="h-10 w-10 bg-emerald-600 rounded-lg flex items-center justify-center flex-shrink-0 hover:bg-emerald-700 transition-colors cursor-pointer"
+                style={{ 
+                  height: '2.5rem', 
+                  width: '2.5rem', 
+                  backgroundColor: '#059669', 
+                  borderRadius: '0.5rem', 
+                  display: 'flex', 
+                  alignItems: 'center', 
+                  justifyContent: 'center', 
+                  flexShrink: 0,
+                  border: 'none',
+                  cursor: 'pointer',
+                  transition: 'background-color 0.2s ease'
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.backgroundColor = '#047857'
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.backgroundColor = '#059669'
+                }}
+              >
+                <span className="text-white font-bold text-lg" style={{ color: '#ffffff', fontWeight: 'bold', fontSize: '1.125rem' }}>{teamName.substring(0, 2).toUpperCase()}</span>
+              </button>
+              <span className="font-bold text-gray-900 text-lg whitespace-nowrap" style={{ fontWeight: 'bold', color: '#111827', fontSize: '1.125rem', whiteSpace: 'nowrap' }}>{teamName}</span>
+            </div>
+            
+            {/* Divider */}
+            <div className="h-10 w-px bg-gray-200 flex-shrink-0" style={{ height: '2.5rem', width: '1px', backgroundColor: '#e5e7eb', flexShrink: 0 }} />
+            
+            {/* Credits */}
+            <div className="flex items-center gap-3 flex-shrink-0" style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexShrink: 0 }}>
+              <div className="p-1.5 bg-orange-100 rounded-full flex-shrink-0" style={{ padding: '0.375rem', backgroundColor: '#ffedd5', borderRadius: '9999px', flexShrink: 0 }}>
+                <Coins className="w-6 h-6 text-orange-500" style={{ width: '1.5rem', height: '1.5rem', color: '#f97316' }} />
+              </div>
+              <div className="flex flex-col flex-shrink-0" style={{ display: 'flex', flexDirection: 'column', flexShrink: 0 }}>
+                <span className="text-xs font-bold text-gray-500 uppercase tracking-wide whitespace-nowrap" style={{ fontSize: '0.75rem', fontWeight: 'bold', color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.05em', whiteSpace: 'nowrap' }}>Credits:</span>
+                <span className={`text-2xl font-bold leading-none whitespace-nowrap ${isBankrupt ? 'text-red-600' : 'text-gray-900'}`} style={{ fontSize: '1.5rem', fontWeight: 'bold', lineHeight: '1', whiteSpace: 'nowrap', color: isBankrupt ? '#dc2626' : '#111827' }}>
+                  {Math.round(credits)}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Centre: Game Metrics */}
+          <div className="flex items-center justify-center gap-8" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '2rem' }}>
+            {/* Eco */}
+            <div className="flex items-center gap-2 whitespace-nowrap" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', whiteSpace: 'nowrap', padding: '0.5rem 0.75rem', backgroundColor: '#ffffff', borderRadius: '0.5rem', boxShadow: '0 2px 4px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06)' }}>
+              <DollarSign className="w-6 h-6 text-yellow-500 flex-shrink-0" style={{ width: '1.5rem', height: '1.5rem', color: '#eab308', flexShrink: 0, strokeWidth: 2.5 }} />
+              <span className="text-gray-600 font-medium" style={{ color: '#4b5563', fontWeight: '500' }}>Eco:</span>
+              <span className="text-yellow-500 font-bold text-lg" style={{ color: '#eab308', fontWeight: 'bold', fontSize: '1.125rem' }}>{ecoPoints}</span>
+            </div>
+
+            {/* Env */}
+            <div className="flex items-center gap-2 whitespace-nowrap" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', whiteSpace: 'nowrap', padding: '0.5rem 0.75rem', backgroundColor: '#ffffff', borderRadius: '0.5rem', boxShadow: '0 2px 4px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06)' }}>
+              <Leaf className="w-6 h-6 text-emerald-500 flex-shrink-0" style={{ width: '1.5rem', height: '1.5rem', color: '#10b981', flexShrink: 0, strokeWidth: 2.5 }} />
+              <span className="text-gray-600 font-medium" style={{ color: '#4b5563', fontWeight: '500' }}>Env:</span>
+              <span className="text-emerald-500 font-bold text-lg" style={{ color: '#10b981', fontWeight: 'bold', fontSize: '1.125rem' }}>{envPoints}</span>
+            </div>
+
+            {/* Soc */}
+            <div className="flex items-center gap-2 whitespace-nowrap" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', whiteSpace: 'nowrap', padding: '0.5rem 0.75rem', backgroundColor: '#ffffff', borderRadius: '0.5rem', boxShadow: '0 2px 4px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06)' }}>
+              <Users className="w-6 h-6 text-orange-500 flex-shrink-0" style={{ width: '1.5rem', height: '1.5rem', color: '#f97316', flexShrink: 0, strokeWidth: 2.5 }} />
+              <span className="text-gray-600 font-medium" style={{ color: '#4b5563', fontWeight: '500' }}>Soc:</span>
+              <span className="text-orange-500 font-bold text-lg" style={{ color: '#f97316', fontWeight: 'bold', fontSize: '1.125rem' }}>{socPoints}</span>
+            </div>
+          </div>
+
+          {/* Right: Game State & Actions */}
+          <div className="flex items-center justify-end gap-4" style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '1rem' }}>
+            {/* Round Info */}
+            <div className="px-4 py-2 bg-gray-100 rounded-full whitespace-nowrap flex-shrink-0" style={{ paddingLeft: '1rem', paddingRight: '1rem', paddingTop: '0.5rem', paddingBottom: '0.5rem', backgroundColor: '#f3f4f6', borderRadius: '9999px', whiteSpace: 'nowrap', flexShrink: 0 }}>
+              <span className="text-sm font-medium text-gray-700" style={{ fontSize: '0.875rem', fontWeight: '500', color: '#374151' }}>
+                Round {currentRound} of {typeof window !== "undefined" ? getGameLength(localStorage.getItem("gameMode") || "executive") : 8}
+              </span>
+            </div>
+
+            {/* I'm Ready Button */}
+            {!roundEnded && !isReady && (
+              <Button
+                onClick={handleMarkReady}
+                className="bg-green-600 hover:bg-green-700 text-white flex items-center gap-2 flex-shrink-0 whitespace-nowrap"
+                disabled={isBankrupt}
+                style={{ backgroundColor: '#16a34a', color: '#ffffff', display: 'flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0, whiteSpace: 'nowrap', padding: '0.5rem 1rem', borderRadius: '0.375rem', border: 'none', cursor: isBankrupt ? 'not-allowed' : 'pointer', opacity: isBankrupt ? 0.5 : 1 }}
+              >
+                <CheckCircle2 className="h-4 w-4" style={{ width: '1rem', height: '1rem' }} />
+                I'm Ready
+              </Button>
+            )}
+            {isReady && !roundEnded && (
+              <Badge className="bg-green-100 text-green-800 px-3 py-1.5 text-sm font-medium whitespace-nowrap flex-shrink-0" style={{ backgroundColor: '#dcfce7', color: '#166534', paddingLeft: '0.75rem', paddingRight: '0.75rem', paddingTop: '0.375rem', paddingBottom: '0.375rem', fontSize: '0.875rem', fontWeight: '500', whiteSpace: 'nowrap', flexShrink: 0, borderRadius: '0.375rem' }}>
+                ✓ Ready
+              </Badge>
+            )}
+            {roundEnded && (
+              <Badge className="bg-red-100 text-red-700 px-3 py-1.5 text-sm font-medium whitespace-nowrap flex-shrink-0" style={{ backgroundColor: '#fee2e2', color: '#b91c1c', paddingLeft: '0.75rem', paddingRight: '0.75rem', paddingTop: '0.375rem', paddingBottom: '0.375rem', fontSize: '0.875rem', fontWeight: '500', whiteSpace: 'nowrap', flexShrink: 0, borderRadius: '0.375rem' }}>
+                Round Ended
+              </Badge>
+            )}
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="mx-auto max-w-7xl px-6 py-8" style={{ margin: '0 auto', maxWidth: '80rem', paddingLeft: '1.5rem', paddingRight: '1.5rem', paddingTop: '2rem', paddingBottom: '2rem' }}>
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+          <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '1.5rem' }}>
+            <TabsList className="mb-6 grid w-full max-w-md grid-cols-2 h-auto bg-transparent p-0 rounded-none" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', width: '100%', maxWidth: '28rem', height: 'auto', backgroundColor: 'transparent', padding: 0, borderRadius: 0, gap: '0.5rem' }}>
+              <TabsTrigger 
+                value="investments"
+                className="rounded-none border-b-2 border-transparent data-[state=active]:border-slate-900 data-[state=active]:bg-transparent data-[state=active]:shadow-none bg-transparent"
+                style={{ 
+                  borderRadius: '0.5rem', 
+                  border: activeTab === 'investments' ? '1px solid #e2e8f0' : 'none', 
+                  backgroundColor: activeTab === 'investments' ? '#ffffff' : 'transparent', 
+                  padding: '0.75rem 1.5rem', 
+                  cursor: 'pointer', 
+                  color: activeTab === 'investments' ? '#111827' : '#9ca3af', 
+                  fontWeight: activeTab === 'investments' ? '600' : '400',
+                  boxShadow: activeTab === 'investments' ? '0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06)' : 'none',
+                  transition: 'all 0.2s ease-in-out'
+                }}
+              >
+                Strategic Investments
+              </TabsTrigger>
+              <TabsTrigger 
+                value="opportunities"
+                className="rounded-none border-b-2 border-transparent data-[state=active]:border-slate-900 data-[state=active]:bg-transparent data-[state=active]:shadow-none bg-transparent"
+                style={{ 
+                  borderRadius: '0.5rem', 
+                  border: activeTab === 'opportunities' ? '1px solid #e2e8f0' : 'none', 
+                  backgroundColor: activeTab === 'opportunities' ? '#ffffff' : 'transparent', 
+                  padding: '0.75rem 1.5rem', 
+                  cursor: 'pointer', 
+                  color: activeTab === 'opportunities' ? '#111827' : '#9ca3af', 
+                  fontWeight: activeTab === 'opportunities' ? '600' : '400',
+                  boxShadow: activeTab === 'opportunities' ? '0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06)' : 'none',
+                  transition: 'all 0.2s ease-in-out'
+                }}
+              >
+                Market Opportunities
+              </TabsTrigger>
+            </TabsList>
+          </div>
+
+          {/* Info Box - Appears in both tabs when bid is submitted */}
+          {Object.keys(submittedBids).length > 0 && (
+            <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '1.5rem' }}>
+              <div 
+                style={{ 
+                  backgroundColor: isReady ? '#6b7280' : '#ffffff',
+                  borderRadius: '0.5rem',
+                  padding: '0.75rem calc(1.5rem + 12px)',
+                  boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)',
+                  border: isReady ? 'none' : '1px solid #e5e7eb',
+                  textAlign: 'center',
+                  width: 'auto',
+                  display: 'inline-block'
+                }}
+              >
+                {isReady ? (
+                  <p style={{ 
+                    color: '#ffffff', 
+                    fontWeight: 'bold', 
+                    fontSize: '0.875rem', 
+                    margin: 0,
+                    lineHeight: '1.5',
+                    whiteSpace: 'nowrap'
+                  }}>
+                    Waiting for other teams!
+                  </p>
+                ) : (
+                  <p style={{ 
+                    color: '#475569', 
+                    fontSize: '0.875rem', 
+                    margin: 0,
+                    lineHeight: '1.5'
+                  }}>
+                    You have submitted a bid for this round. You can only bid on one order per round. Click on 'I'm Ready!' button and wait for the admin to end the round.
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Tab 1: Strategic Investments */}
+          <TabsContent value="investments">
+            {availableInvestments.length === 0 ? (
+              <div className="text-center py-12">
+                <Leaf className="h-12 w-12 text-slate-300 mx-auto mb-4" />
+                <p className="text-slate-600 text-lg mb-2">No investments available</p>
+                <p className="text-slate-500 text-sm">
+                  View your purchased investments in the{" "}
+                  <Button
+                    variant="link"
+                    className="p-0 h-auto text-emerald-600 underline"
+                    onClick={async () => {
+                      if (!teamId) return
+                      setShowPortfolio(true)
+                      const investmentIds = await getPurchasedInvestments(teamId)
+                      const investments = (investmentsData as Investment[]).filter(inv => 
+                        investmentIds.includes(inv.id)
+                      )
+                      setPortfolioInvestments(investments)
+                      
+                      const wonOrdersData = await getTeamWonOrders(teamId)
+                      const wonOrdersWithDetails = wonOrdersData.map(won => {
+                        const order = (ordersData as Order[]).find(o => o.id === won.order_id)
+                        return order ? {
+                          order,
+                          round: won.round,
+                          revenue: won.revenue
+                        } : null
+                      }).filter((item): item is { order: Order; round: number; revenue: number } => item !== null)
+                      setPortfolioWonOrders(wonOrdersWithDetails)
+                    }}
+                  >
+                    Team Portfolio
+                  </Button>
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1.5rem' }}>
+                {availableInvestments.map((investment) => {
+                  return (
+                    <Card 
+                      key={investment.id} 
+                      className="border border-slate-200 bg-white shadow-sm"
+                      style={{ 
+                        border: `4px solid ${(investment as any).color || '#e2e8f0'}`, 
+                        backgroundColor: '#ffffff', 
+                        borderRadius: '0.5rem', 
+                        boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)'
+                      }}
+                    >
+                      <CardContent className="flex items-center justify-between py-5" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: '1.25rem', paddingBottom: '1.25rem', paddingLeft: '1.5rem', paddingRight: '1.5rem' }}>
+                        <div className="flex items-center gap-6" style={{ display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
+                          <div>
+                            <div className="flex items-center gap-2" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                              <h3 className="font-semibold text-slate-800" style={{ fontWeight: '600', color: '#1e293b' }}>{investment.id}. {investment.name}</h3>
+                            </div>
+                            <div className="mt-1 flex items-center gap-3" style={{ marginTop: '0.25rem', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                              <span className="text-sm font-medium text-slate-500" style={{ fontSize: '0.875rem', fontWeight: '500', color: '#64748b' }}>{investment.cost} Cr</span>
+                              <div className="flex gap-2" style={{ display: 'flex', gap: '0.5rem' }}>
+                                {investment.eco_points > 0 && (
+                                  <Badge variant="secondary" className="bg-yellow-50 text-yellow-700" style={{ backgroundColor: '#fef9c3', color: '#a16207', padding: '0.25rem 0.5rem', borderRadius: '0.375rem', fontSize: '0.75rem', fontWeight: '500' }}>
+                                    +{investment.eco_points} Eco
+                                  </Badge>
+                                )}
+                                {investment.env_points > 0 && (
+                                  <Badge variant="secondary" className="bg-emerald-50 text-emerald-700" style={{ backgroundColor: '#ecfdf5', color: '#047857', padding: '0.25rem 0.5rem', borderRadius: '0.375rem', fontSize: '0.75rem', fontWeight: '500' }}>
+                                    +{investment.env_points} Env
+                                  </Badge>
+                                )}
+                                {investment.soc_points > 0 && (
+                                  <Badge variant="secondary" className="bg-orange-50 text-orange-700" style={{ backgroundColor: '#fff7ed', color: '#c2410c', padding: '0.25rem 0.5rem', borderRadius: '0.375rem', fontSize: '0.75rem', fontWeight: '500' }}>
+                                    +{investment.soc_points} Soc
+                                  </Badge>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                        <Button
+                          variant={purchasedInvestments.has(investment.id) ? "default" : "outline"}
+                          className={
+                            purchasedInvestments.has(investment.id)
+                              ? "bg-emerald-600 text-white hover:bg-emerald-700"
+                              : "border-emerald-600 text-emerald-600 hover:bg-emerald-50 bg-transparent"
+                          }
+                          onClick={() => handlePurchaseInvestment(investment)}
+                          disabled={
+                            isBankrupt || 
+                            roundEnded || 
+                            (!purchasedInvestments.has(investment.id) && credits < investment.cost) ||
+                            (purchasedInvestments.has(investment.id) && Object.keys(submittedBids).length > 0)
+                          }
+                          style={{
+                            backgroundColor: purchasedInvestments.has(investment.id) 
+                              ? '#059669' 
+                              : (isBankrupt || roundEnded || (!purchasedInvestments.has(investment.id) && credits < investment.cost) || (purchasedInvestments.has(investment.id) && Object.keys(submittedBids).length > 0))
+                              ? '#f3f4f6'
+                              : '#ffffff',
+                            color: purchasedInvestments.has(investment.id) 
+                              ? '#ffffff' 
+                              : (isBankrupt || roundEnded || (!purchasedInvestments.has(investment.id) && credits < investment.cost) || (purchasedInvestments.has(investment.id) && Object.keys(submittedBids).length > 0))
+                              ? '#4b5563'
+                              : '#059669',
+                            border: purchasedInvestments.has(investment.id) 
+                              ? 'none' 
+                              : (isBankrupt || roundEnded || (!purchasedInvestments.has(investment.id) && credits < investment.cost) || (purchasedInvestments.has(investment.id) && Object.keys(submittedBids).length > 0))
+                              ? 'none'
+                              : '1px solid #059669',
+                            padding: '0.5rem 1rem',
+                            borderRadius: '0.375rem',
+                            fontSize: '0.875rem',
+                            fontWeight: '500',
+                            cursor: (isBankrupt || roundEnded || (!purchasedInvestments.has(investment.id) && credits < investment.cost) || (purchasedInvestments.has(investment.id) && Object.keys(submittedBids).length > 0)) ? 'not-allowed' : 'pointer',
+                            opacity: (isBankrupt || roundEnded || (!purchasedInvestments.has(investment.id) && credits < investment.cost) || (purchasedInvestments.has(investment.id) && Object.keys(submittedBids).length > 0)) ? 1 : 1
+                          }}
+                        >
+                          {isBankrupt 
+                            ? "Bankrupt" 
+                            : roundEnded
+                            ? "Round Ended"
+                            : purchasedInvestments.has(investment.id) && Object.keys(submittedBids).length > 0
+                            ? "Locked (Bid Submitted)"
+                            : purchasedInvestments.has(investment.id) 
+                            ? "Purchased" 
+                            : "Purchase"}
+                        </Button>
+                      </CardContent>
+                    </Card>
+                  )
+                })}
+              </div>
+            )}
+          </TabsContent>
+
+          {/* Tab 2: Market Opportunities */}
+          <TabsContent value="opportunities">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1.5rem' }}>
+              {currentRoundOrders.map((order) => {
+                const hasBid = submittedBids[order.id] !== undefined
+                const hasWon = wonOrders.has(order.id)
+                const hasAnyBid = Object.keys(submittedBids).length > 0
+                const isDisabled = hasAnyBid || hasWon || roundEnded || isBankrupt
+                const isPremium = order.id.startsWith("P")
+                // Determine background: premium orders get shiny golden gradient, won/bid states override
+                let backgroundStyle: React.CSSProperties = {}
+                if (hasWon) {
+                  backgroundStyle.backgroundColor = '#ecfdf5'
+                } else if (hasBid) {
+                  backgroundStyle.backgroundColor = '#eff6ff'
+                } else if (isPremium) {
+                  // Shiny golden gradient for premium orders (lighter shades)
+                  backgroundStyle.background = 'linear-gradient(135deg, #fffbeb 0%, #fef3c7 25%, #fde68a 50%, #fef3c7 75%, #fffbeb 100%)'
+                  backgroundStyle.backgroundSize = '200% 200%'
+                  backgroundStyle.animation = 'shimmer 3s ease-in-out infinite'
+                } else {
+                  backgroundStyle.backgroundColor = '#ffffff'
+                }
+                return (
+                  <Card 
+                    key={order.id} 
+                    className={`border border-slate-200 bg-white shadow-sm ${
+                      hasWon ? 'border-emerald-500 bg-emerald-50' : 
+                      hasBid ? 'border-blue-500 bg-blue-50' : 
+                      hasAnyBid && !hasBid ? 'opacity-60' : ''
+                    }`}
+                    style={{ 
+                      border: hasWon ? '1px solid #10b981' : hasBid ? '1px solid #3b82f6' : isPremium ? '1px solid #f59e0b' : '1px solid #e2e8f0', 
+                      ...backgroundStyle,
+                      borderRadius: '0.5rem', 
+                      boxShadow: isPremium ? '0 2px 4px 0 rgba(245, 158, 11, 0.2), 0 1px 2px 0 rgba(0, 0, 0, 0.1)' : '0 1px 2px 0 rgba(0, 0, 0, 0.05)',
+                      opacity: hasAnyBid && !hasBid ? 0.6 : 1
+                    }}
+                  >
+                    <CardHeader className="pb-3" style={{ paddingBottom: '0.75rem', paddingTop: '1.5rem', paddingLeft: '1.5rem', paddingRight: '1.5rem' }}>
+                      <div className="flex items-start justify-between" style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
+                        <CardTitle className="text-lg text-slate-800" style={{ fontSize: '1.125rem', fontWeight: '600', color: '#1e293b', lineHeight: '1.5' }}>{order.id}. {order.name}</CardTitle>
+                        <Badge className="bg-emerald-100 text-emerald-700 hover:bg-emerald-100" style={{ backgroundColor: '#d1fae5', color: '#047857', padding: '0.375rem 0.75rem', borderRadius: '0.375rem', fontSize: '0.875rem', fontWeight: '500', whiteSpace: 'nowrap' }}>
+                          {order.revenue} Cr
+                        </Badge>
+                      </div>
+                    </CardHeader>
+                    <CardContent className="space-y-4" style={{ paddingLeft: '1.5rem', paddingRight: '1.5rem', paddingBottom: '1.5rem' }}>
+                      <CardDescription className="text-slate-600" style={{ color: '#475569', fontSize: '0.875rem', lineHeight: '1.5', marginBottom: '1rem' }}>{order.description}</CardDescription>
+                      <div className="space-y-2" style={{ marginBottom: '1rem' }}>
+                        <span className="text-sm font-medium text-slate-700" style={{ fontSize: '0.875rem', fontWeight: '500', color: '#334155', display: 'block', marginBottom: '0.5rem' }}>Requirements</span>
+                        <div className="flex flex-wrap gap-2" style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+                          <Badge variant="outline" className="border-slate-300 text-slate-600" style={{ border: '1px solid #cbd5e1', color: '#475569', padding: '0.25rem 0.75rem', borderRadius: '9999px', fontSize: '0.75rem', fontWeight: '500', backgroundColor: 'transparent' }}>
+                            {getRequirementDisplay(order)}
+                          </Badge>
+                          {(order as any).scenarioRequirement && (
+                            <Badge className="bg-red-600 text-white ml-2" style={{ backgroundColor: '#dc2626', color: '#ffffff', padding: '0.25rem 0.75rem', borderRadius: '9999px', fontSize: '0.75rem', fontWeight: '500', marginLeft: '0.5rem' }}>
+                              ⚠ Requires: {(order as any).scenarioRequirement}
+                            </Badge>
+                          )}
+                        </div>
+                      </div>
+                      {hasBid && (
+                        <Badge className="bg-blue-600 text-white" style={{ backgroundColor: '#2563eb', color: '#ffffff', padding: '0.375rem 0.75rem', borderRadius: '0.375rem', fontSize: '0.875rem', fontWeight: '500', display: 'inline-block', marginBottom: '0.5rem' }}>
+                          ✓ Bid Submitted: {submittedBids[order.id]} Cr
+                        </Badge>
+                      )}
+                      {hasWon && (
+                        <Badge className="bg-emerald-600 text-white" style={{ backgroundColor: '#059669', color: '#ffffff', padding: '0.375rem 0.75rem', borderRadius: '0.375rem', fontSize: '0.875rem', fontWeight: '500', display: 'inline-block', marginBottom: '0.5rem' }}>
+                          ✓ Won this order
+                        </Badge>
+                      )}
+                      {hasAnyBid && !hasBid && (
+                        <Badge variant="outline" className="border-slate-300 text-slate-500" style={{ border: '1px solid #cbd5e1', color: '#64748b', padding: '0.375rem 0.75rem', borderRadius: '0.375rem', fontSize: '0.875rem', fontWeight: '500', display: 'inline-block', marginBottom: '0.5rem', backgroundColor: 'transparent' }}>
+                          Bid already submitted for another order
+                        </Badge>
+                      )}
+                    </CardContent>
+                    <CardFooter className="flex items-center gap-4 border-t border-slate-100 pt-4" style={{ display: 'flex', alignItems: 'center', gap: '1rem', borderTop: '1px solid #f1f5f9', paddingTop: '1rem', paddingBottom: '1.5rem', paddingLeft: '1.5rem', paddingRight: '1.5rem' }}>
+                      <span className="text-sm text-slate-500" style={{ fontSize: '0.875rem', color: '#64748b' }}>Min Bid: {Math.ceil(order.min_bid)} Cr</span>
+                      <div className="flex flex-1 items-center gap-2" style={{ display: 'flex', flex: 1, alignItems: 'center', gap: '0.5rem' }}>
+                        <Input
+                          type="number"
+                          placeholder="Bid amount"
+                          className="h-9 w-24"
+                          value={bidInputs[order.id] || ""}
+                          onChange={(e) => handleBidChange(order.id, e.target.value)}
+                          disabled={isDisabled}
+                          style={{ height: '2.25rem', width: '6rem', padding: '0.5rem 0.75rem', border: '1px solid #e2e8f0', borderRadius: '0.375rem', fontSize: '0.875rem', backgroundColor: isDisabled ? '#f9fafb' : '#ffffff', color: isDisabled ? '#9ca3af' : '#111827' }}
+                        />
+                        <Button 
+                          size="sm" 
+                          className="bg-emerald-600 hover:bg-emerald-700"
+                          onClick={(e) => {
+                            e.preventDefault()
+                            e.stopPropagation()
+                            if (!isDisabled) {
+                              handleSubmitBid(order.id, order.min_bid)
+                            }
+                          }}
+                          disabled={isDisabled}
+                          style={{ backgroundColor: isDisabled ? '#9ca3af' : '#059669', color: '#ffffff', padding: '0.5rem 1rem', borderRadius: '0.375rem', fontSize: '0.875rem', fontWeight: '500', border: 'none', cursor: isDisabled ? 'not-allowed' : 'pointer', opacity: isDisabled ? 0.6 : 1 }}
+                        >
+                          {hasBid ? "Bid Submitted" : isBankrupt ? "Bankrupt" : "Submit Bid"}
+                        </Button>
+                      </div>
+                    </CardFooter>
+                  </Card>
+                )
+              })}
+            </div>
+          </TabsContent>
+        </Tabs>
+      </main>
+
+      {/* Error Message Modal */}
+      {errorMessage && (
+        <div className="fixed inset-0 flex items-center justify-center" style={{ zIndex: 9999, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17, 24, 39, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <Card className="bg-white shadow-xl relative" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: '33.333%', minWidth: '400px', maxWidth: '500px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative', padding: '16px' }}>
+            <button
+              onClick={() => setErrorMessage(null)}
+              className="absolute top-3 right-3 p-1 hover:bg-gray-100 rounded-full transition-colors"
+              style={{ position: 'absolute', top: '0.75rem', right: '0.75rem', padding: '0.25rem', borderRadius: '9999px', border: 'none', background: 'transparent', cursor: 'pointer' }}
+            >
+              <XCircle className="h-5 w-5 text-gray-500 hover:text-gray-700" style={{ width: '1.25rem', height: '1.25rem', color: '#6b7280' }} />
+            </button>
+            <CardHeader style={{ padding: '0 0 12px 0', paddingRight: '2.5rem' }}>
+              <CardTitle className="text-xl text-red-600" style={{ fontWeight: '600', color: '#dc2626', fontSize: '1.25rem' }}>Error</CardTitle>
+            </CardHeader>
+            <CardContent style={{ padding: '0' }}>
+              <p className="text-slate-700" style={{ fontSize: '0.875rem', color: '#475569', margin: 0 }}>{errorMessage}</p>
+            </CardContent>
+            <CardFooter style={{ padding: '16px 0 0 0', display: 'flex', justifyContent: 'flex-end' }}>
+              <Button
+                onClick={() => setErrorMessage(null)}
+                style={{ borderRadius: '0.375rem', padding: '0.5rem 1rem', backgroundColor: '#1e293b', color: '#ffffff', border: 'none' }}
+              >
+                OK
+              </Button>
+            </CardFooter>
+          </Card>
+        </div>
+      )}
+
+      {/* Info Message Modal */}
+      {infoMessage && (
+        <div className="fixed inset-0 flex items-center justify-center" style={{ zIndex: 9999, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17, 24, 39, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <Card className="bg-white shadow-xl relative" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: '33.333%', minWidth: '400px', maxWidth: '500px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative', padding: '16px' }}>
+            <button
+              onClick={() => setInfoMessage(null)}
+              className="absolute top-3 right-3 p-1 hover:bg-gray-100 rounded-full transition-colors"
+              style={{ position: 'absolute', top: '0.75rem', right: '0.75rem', padding: '0.25rem', borderRadius: '9999px', border: 'none', background: 'transparent', cursor: 'pointer' }}
+            >
+              <XCircle className="h-5 w-5 text-gray-500 hover:text-gray-700" style={{ width: '1.25rem', height: '1.25rem', color: '#6b7280' }} />
+            </button>
+            <CardHeader style={{ padding: '0 0 12px 0', paddingRight: '2.5rem' }}>
+              <CardTitle className="text-xl" style={{ fontWeight: '600', color: '#111827', fontSize: '1.25rem' }}>Information</CardTitle>
+            </CardHeader>
+            <CardContent style={{ padding: '0' }}>
+              <p className="text-slate-700" style={{ fontSize: '0.875rem', color: '#475569', margin: 0 }}>{infoMessage}</p>
+            </CardContent>
+            <CardFooter style={{ padding: '16px 0 0 0', display: 'flex', justifyContent: 'flex-end' }}>
+              <Button
+                onClick={() => setInfoMessage(null)}
+                style={{ borderRadius: '0.375rem', padding: '0.5rem 1rem', backgroundColor: '#1e293b', color: '#ffffff', border: 'none' }}
+              >
+                OK
+              </Button>
+            </CardFooter>
+          </Card>
+        </div>
+      )}
+    </div>
+  )
+}

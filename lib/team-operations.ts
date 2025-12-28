@@ -1,0 +1,1153 @@
+// Team operations for Supabase
+
+import { supabase } from "./supabase"
+import type { Order, Bid } from "./game-utils"
+
+export type TeamData = {
+  id: string
+  team_name: string
+  credits: number
+  eco_points: number
+  env_points: number
+  soc_points: number
+  current_round: number
+  consecutive_rounds_without_progress?: number
+  is_bankrupt?: boolean
+  game_mode?: string
+  universe?: string | null // Changed to string for letter-based universes (A, B, C, etc.)
+  session_name?: string | null // Session name to filter teams by session
+  created_at?: string
+}
+
+// Load team data
+export async function loadTeamData(teamId: string): Promise<TeamData | null> {
+  const { data, error } = await supabase
+    .from("teams")
+    .select("*")
+    .eq("id", teamId)
+    .single()
+
+  if (error) {
+    console.error("Error loading team:", error)
+    return null
+  }
+
+  return data
+}
+
+// Update team stats
+export async function updateTeamStats(
+  teamId: string,
+  updates: Partial<TeamData>
+): Promise<boolean> {
+  const { error } = await supabase
+    .from("teams")
+    .update({
+      ...updates,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", teamId)
+
+  if (error) {
+    console.error("Error updating team:", error)
+    return false
+  }
+
+  return true
+}
+
+// Purchase investment (or remove if already purchased - toggle)
+export async function purchaseInvestment(
+  teamId: string,
+  investmentId: string
+): Promise<boolean> {
+  const { error } = await supabase
+    .from("team_investments")
+    .insert({
+      team_id: teamId,
+      investment_id: investmentId,
+    })
+
+  if (error) {
+    console.error("Error purchasing investment:", error)
+    return false
+  }
+
+  return true
+}
+
+// Remove investment purchase
+export async function removeInvestment(
+  teamId: string,
+  investmentId: string
+): Promise<boolean> {
+  const { error } = await supabase
+    .from("team_investments")
+    .delete()
+    .eq("team_id", teamId)
+    .eq("investment_id", investmentId)
+
+  if (error) {
+    console.error("Error removing investment:", error)
+    return false
+  }
+
+  return true
+}
+
+// Get purchased investments for a team
+export async function getPurchasedInvestments(
+  teamId: string
+): Promise<string[]> {
+  const { data, error } = await supabase
+    .from("team_investments")
+    .select("investment_id")
+    .eq("team_id", teamId)
+
+  if (error) {
+    console.error("Error loading investments:", error)
+    return []
+  }
+
+  return data.map((item) => item.investment_id)
+}
+
+// Submit bid
+export async function submitBid(
+  teamId: string,
+  orderId: string,
+  round: number,
+  bidAmount: number
+): Promise<boolean> {
+  const { error } = await supabase
+    .from("team_bids")
+    .upsert({
+      team_id: teamId,
+      order_id: orderId,
+      round: round,
+      bid_amount: bidAmount,
+    }, {
+      onConflict: "team_id,order_id,round"
+    })
+
+  if (error) {
+    console.error("Error submitting bid:", error)
+    return false
+  }
+
+  return true
+}
+
+// Get team's bid for current round
+export async function getTeamBid(
+  teamId: string,
+  round: number
+): Promise<{ order_id: string; bid_amount: number } | null> {
+  const { data, error } = await supabase
+    .from("team_bids")
+    .select("order_id, bid_amount")
+    .eq("team_id", teamId)
+    .eq("round", round)
+    .single()
+
+  if (error || !data) {
+    return null
+  }
+
+  return data
+}
+
+// Get all bids for a round (for winner calculation)
+// Optionally filtered by universe (via team_ids)
+export async function getAllBidsForRound(
+  round: number,
+  teamIds?: string[]
+): Promise<Array<{ team_id: string; order_id: string; bid_amount: number }>> {
+  let query = supabase
+    .from("team_bids")
+    .select("team_id, order_id, bid_amount")
+    .eq("round", round)
+  
+  if (teamIds && teamIds.length > 0) {
+    query = query.in("team_id", teamIds)
+  }
+
+  const { data, error } = await query
+
+  if (error || !data) {
+    return []
+  }
+
+  return data
+}
+
+// Record won order
+export async function recordWonOrder(
+  teamId: string,
+  orderId: string,
+  round: number,
+  revenue: number
+): Promise<boolean> {
+  const { error } = await supabase
+    .from("team_won_orders")
+    .upsert({
+      team_id: teamId,
+      order_id: orderId,
+      round: round,
+      revenue: revenue,
+    }, {
+      onConflict: "team_id,order_id,round"
+    })
+
+  if (error) {
+    console.error("Error recording won order:", error)
+    return false
+  }
+
+  return true
+}
+
+// Get game state
+export async function getGameState(): Promise<{
+  current_round: number
+  game_phase: string
+  round_ended: boolean
+  round_start_time?: string
+  round_duration_seconds?: number
+  session_name?: string | null
+  session_started_at?: string | null
+  session_end_time?: string | null
+} | null> {
+  try {
+    // Use order by updated_at desc and limit 1 to get the most recent row
+    // This handles cases where there are multiple rows in the table
+    const { data, error } = await supabase
+      .from("game_state")
+      .select("*")
+      .order("updated_at", { ascending: false })
+      .limit(1)
+      .maybeSingle()
+
+    if (error) {
+      console.error("Error fetching game state:", error)
+      // If error is about multiple rows, try to get the first one
+      if (error.code === "PGRST116") {
+        const { data: allData } = await supabase
+          .from("game_state")
+          .select("*")
+          .order("updated_at", { ascending: false })
+          .limit(1)
+        
+        if (allData && allData.length > 0) {
+          return allData[0]
+        }
+      }
+      // Return default state if error (but log it for debugging)
+      return { 
+        current_round: 1, 
+        game_phase: "lobby", 
+        round_ended: false, 
+        round_duration_seconds: 240,
+        session_name: null,
+        session_started_at: null,
+        session_end_time: null
+      }
+    }
+
+    if (!data) {
+      // No game state exists yet - return default
+      return { 
+        current_round: 1, 
+        game_phase: "lobby", 
+        round_ended: false, 
+        round_duration_seconds: 240,
+        session_name: null,
+        session_started_at: null,
+        session_end_time: null
+      }
+    }
+
+    return data
+  } catch (err) {
+    console.error("Unexpected error in getGameState:", err)
+    return { 
+      current_round: 1, 
+      game_phase: "lobby", 
+      round_ended: false, 
+      round_duration_seconds: 240,
+      session_name: null,
+      session_started_at: null,
+      session_end_time: null
+    }
+  }
+}
+
+// Update game state
+export async function updateGameState(updates: {
+  current_round?: number
+  game_phase?: string
+  round_ended?: boolean
+  round_start_time?: string
+  round_duration_seconds?: number
+  session_name?: string | null
+  session_started_at?: string | null
+  session_end_time?: string | null
+}): Promise<boolean> {
+  try {
+    // Get current game state to preserve existing values
+    const { data: currentState } = await supabase
+      .from("game_state")
+      .select("*")
+      .limit(1)
+      .maybeSingle()
+
+    // Prepare the update object, merging with existing values
+    // Only include fields that exist in the schema to avoid errors
+    const updateData: any = {
+      current_round: updates.current_round !== undefined ? updates.current_round : (currentState?.current_round || 1),
+      game_phase: updates.game_phase !== undefined ? updates.game_phase : (currentState?.game_phase || "lobby"),
+      round_ended: updates.round_ended !== undefined ? updates.round_ended : (currentState?.round_ended || false),
+      updated_at: new Date().toISOString(),
+    }
+
+    // Only include timer fields if they're being updated (they might not exist in schema)
+    if (updates.round_start_time !== undefined || currentState?.round_start_time !== undefined) {
+      updateData.round_start_time = updates.round_start_time !== undefined ? updates.round_start_time : (currentState?.round_start_time || null)
+    }
+    if (updates.round_duration_seconds !== undefined || currentState?.round_duration_seconds !== undefined) {
+      updateData.round_duration_seconds = updates.round_duration_seconds !== undefined ? updates.round_duration_seconds : (currentState?.round_duration_seconds || 240)
+    }
+    
+    // Include session fields if they're being updated or exist
+    if (updates.session_name !== undefined || currentState?.session_name !== undefined) {
+      updateData.session_name = updates.session_name !== undefined ? updates.session_name : (currentState?.session_name || null)
+    }
+    if (updates.session_started_at !== undefined || currentState?.session_started_at !== undefined) {
+      updateData.session_started_at = updates.session_started_at !== undefined ? updates.session_started_at : (currentState?.session_started_at || null)
+    }
+    if (updates.session_end_time !== undefined || currentState?.session_end_time !== undefined) {
+      updateData.session_end_time = updates.session_end_time !== undefined ? updates.session_end_time : (currentState?.session_end_time || null)
+    }
+
+    if (currentState && currentState.id) {
+      // Update existing row
+      const { error, data } = await supabase
+        .from("game_state")
+        .update(updateData)
+        .eq("id", currentState.id)
+        .select()
+
+      if (error) {
+        console.error("Error updating game state:", error)
+        console.error("Error details:", JSON.stringify(error, null, 2))
+        return false
+      }
+      
+      if (!data || data.length === 0) {
+        console.error("Update succeeded but no rows were updated. This might be a RLS issue.")
+        return false
+      }
+    } else {
+      // No row exists, create one
+      const { error, data } = await supabase
+        .from("game_state")
+        .insert(updateData)
+        .select()
+
+      if (error) {
+        console.error("Error creating game state:", error)
+        console.error("Error details:", JSON.stringify(error, null, 2))
+        return false
+      }
+      
+      if (!data || data.length === 0) {
+        console.error("Insert succeeded but no rows were created. This might be a RLS issue.")
+        return false
+      }
+    }
+
+    return true
+  } catch (err) {
+    console.error("Unexpected error in updateGameState:", err)
+    return false
+  }
+}
+
+// Get all teams (optionally filtered by game mode, universe, and session)
+export async function getAllTeams(
+  gameMode?: string, 
+  universe?: string | number | "all",
+  sessionName?: string | null
+): Promise<TeamData[]> {
+  // If sessionName is provided, verify it's an active session
+  if (sessionName) {
+    try {
+      const gameState = await getGameState()
+      const sessionNameMatches = gameState?.session_name && String(gameState.session_name).trim() === String(sessionName).trim()
+      
+      // Session is ended only if session_end_time exists AND has a value
+      const hasEndTime = gameState?.session_end_time !== null && 
+                        gameState?.session_end_time !== undefined && 
+                        String(gameState.session_end_time).trim().length > 0
+      const isSessionEnded = hasEndTime
+      
+      const isSessionActive = sessionNameMatches && !isSessionEnded
+      
+      if (!isSessionActive) {
+        // Session doesn't exist, doesn't match, or has ended - return empty array
+        console.log(`Session "${sessionName}" is not active - matches: ${sessionNameMatches}, ended: ${isSessionEnded} - returning empty team list`)
+        return []
+      }
+    } catch (error) {
+      console.error("Error verifying session in getAllTeams:", error)
+      // If we can't verify the session, return empty array to be safe
+      return []
+    }
+  } else {
+    // No session name provided - don't show any teams (only show teams from active sessions)
+    return []
+  }
+  
+  let query = supabase
+    .from("teams")
+    .select("*")
+  
+  if (gameMode) {
+    query = query.eq("game_mode", gameMode)
+  }
+  
+  if (universe !== undefined && universe !== "all") {
+    // Convert number to letter if needed
+    const universeValue = typeof universe === "number" ? String.fromCharCode(64 + universe) : universe
+    query = query.eq("universe", universeValue)
+  }
+  
+  // Filter by active session name
+  if (sessionName) {
+    query = query.eq("session_name", sessionName)
+  }
+  
+  query = query.order("created_at", { ascending: true })
+
+  const { data, error } = await query
+
+  if (error || !data) {
+    return []
+  }
+
+  return data
+}
+
+// Get all universes for a game mode (returns letters: A, B, C, etc.)
+export async function getUniversesForGameMode(gameMode: string): Promise<string[]> {
+  const { data, error } = await supabase
+    .from("teams")
+    .select("universe")
+    .eq("game_mode", gameMode)
+    .not("universe", "is", null)
+    .order("universe", { ascending: true })
+
+  if (error || !data) {
+    return []
+  }
+
+  // Get unique universe letters
+  const universeSet = new Set((data || []).map(t => t.universe).filter((u): u is string => !!u))
+  const uniqueUniverses = Array.from(universeSet)
+  return uniqueUniverses.sort()
+}
+
+// Allocate teams to universes randomly with constraints
+// Target: 10 teams per universe, min 7-8, max 10-11
+export async function allocateTeamsToUniverses(gameMode: string): Promise<boolean> {
+  try {
+    // Get all teams for this game mode without universe assignment
+    const allTeams = await getAllTeams(gameMode)
+    
+    if (allTeams.length === 0) {
+      alert("No teams found for this game mode.")
+      return false
+    }
+
+    // Calculate number of universes needed
+    // Target: 10 teams per universe
+    const targetTeamsPerUniverse = 10
+    const minTeamsPerUniverse = 7
+    const maxTeamsPerUniverse = 11
+    
+    let numUniverses = Math.ceil(allTeams.length / targetTeamsPerUniverse)
+    
+    // Ensure we don't have too few teams per universe
+    if (allTeams.length / numUniverses < minTeamsPerUniverse) {
+      numUniverses = Math.floor(allTeams.length / minTeamsPerUniverse)
+    }
+    
+    // Ensure we don't have too many teams per universe
+    if (allTeams.length / numUniverses > maxTeamsPerUniverse) {
+      numUniverses = Math.ceil(allTeams.length / maxTeamsPerUniverse)
+    }
+    
+    // Shuffle teams randomly
+    const shuffledTeams = [...allTeams].sort(() => Math.random() - 0.5)
+    
+    // Allocate teams to universes
+    const universeLetters = Array.from({ length: numUniverses }, (_, i) => String.fromCharCode(65 + i)) // A, B, C, etc.
+    const teamsPerUniverse = Math.floor(shuffledTeams.length / numUniverses)
+    const remainder = shuffledTeams.length % numUniverses
+    
+    let teamIndex = 0
+    const updates: Array<{ id: string; universe: string }> = []
+    
+    for (let i = 0; i < numUniverses; i++) {
+      const universeLetter = universeLetters[i]
+      // Distribute remainder teams to first few universes
+      const teamsInThisUniverse = teamsPerUniverse + (i < remainder ? 1 : 0)
+      
+      for (let j = 0; j < teamsInThisUniverse; j++) {
+        if (teamIndex < shuffledTeams.length) {
+          updates.push({
+            id: shuffledTeams[teamIndex].id,
+            universe: universeLetter
+          })
+          teamIndex++
+        }
+      }
+    }
+    
+    // Update all teams in batch
+    for (const update of updates) {
+      const { error } = await supabase
+        .from("teams")
+        .update({ universe: update.universe })
+        .eq("id", update.id)
+      
+      if (error) {
+        console.error(`Error updating team ${update.id}:`, error)
+        return false
+      }
+    }
+    
+    return true
+  } catch (error) {
+    console.error("Error allocating teams to universes:", error)
+    return false
+  }
+}
+
+// Get all won orders for a team
+export async function getTeamWonOrders(
+  teamId: string
+): Promise<Array<{ order_id: string; round: number; revenue: number }>> {
+  const { data, error } = await supabase
+    .from("team_won_orders")
+    .select("order_id, round, revenue")
+    .eq("team_id", teamId)
+    .order("round", { ascending: true })
+
+  if (error || !data) {
+    return []
+  }
+
+  return data
+}
+
+// Get all won orders across all teams (to check if premium orders have been won)
+export async function getAllWonOrders(): Promise<Array<{ order_id: string; round: number }>> {
+  const { data, error } = await supabase
+    .from("team_won_orders")
+    .select("order_id, round")
+    .order("round", { ascending: true })
+
+  if (error || !data) {
+    return []
+  }
+
+  return data
+}
+
+// Admin function: Calculate winners for a round and update all teams
+// Optionally filtered by game mode and universe
+export async function calculateRoundWinners(
+  round: number, 
+  orders: Array<{ id: string; revenue: number }>,
+  gameMode?: string,
+  universe?: number
+): Promise<boolean> {
+  try {
+    // Import game utils
+    const { calculateOrderWinner } = await import("./game-utils")
+    
+    // Get teams filtered by game mode and universe
+    const allTeams = await getAllTeams(gameMode, universe)
+    const teamIds = allTeams.map(t => t.id)
+    
+    // Get all bids for this round (filtered by universe if specified)
+    const allBids = await getAllBidsForRound(round, teamIds.length > 0 ? teamIds : undefined)
+    
+    // Process each order
+    for (const order of orders) {
+      const orderBids = allBids.filter(b => b.order_id === order.id)
+      if (orderBids.length === 0) continue
+      
+      // Get team stats for each bidder
+      const bidsWithStats: Bid[] = orderBids.map(bid => {
+        const team = allTeams.find(t => t.id === bid.team_id)
+        return {
+          orderId: bid.order_id,
+          bidAmount: bid.bid_amount,
+          teamId: bid.team_id,
+          teamStats: {
+            eco: team?.eco_points || 0,
+            env: team?.env_points || 0,
+            soc: team?.soc_points || 0,
+          },
+        }
+      })
+      
+      // Get full order details for winner calculation
+      const fullOrder = orders.find(o => o.id === order.id) as Order
+      if (!fullOrder) continue
+      
+      // Calculate winner
+      const winner = calculateOrderWinner(fullOrder, bidsWithStats)
+      
+      if (winner && winner.teamId) {
+        // Record win
+        await recordWonOrder(winner.teamId, order.id, round, order.revenue)
+        
+        // Update winning team's credits
+        const winningTeam = allTeams.find(t => t.id === winner.teamId)
+        if (winningTeam) {
+          const newCredits = winningTeam.credits + winner.bidAmount
+          await updateTeamStats(winner.teamId, { credits: newCredits })
+        }
+      }
+    }
+    
+    // Update progress tracking for all teams
+    for (const team of allTeams) {
+      const wonOrders = await getTeamWonOrders(team.id)
+      const wonThisRound = wonOrders.some(w => w.round === round)
+      
+      const madeProgress = wonThisRound
+      const currentConsecutive = team.consecutive_rounds_without_progress || 0
+      const newConsecutive = madeProgress ? 0 : currentConsecutive + 1
+      
+      await updateTeamStats(team.id, {
+        consecutive_rounds_without_progress: newConsecutive,
+      })
+    }
+    
+    return true
+  } catch (error) {
+    console.error("Error calculating round winners:", error)
+    return false
+  }
+}
+
+// Submit contribution for collective action scenario
+export async function submitContribution(
+  teamId: string,
+  scenarioId: string,
+  round: number,
+  amount: number
+): Promise<boolean> {
+  try {
+    const { error } = await supabase
+      .from("scenario_contributions")
+      .upsert({
+        team_id: teamId,
+        scenario_id: scenarioId,
+        round: round,
+        contribution_amount: amount,
+      }, {
+        onConflict: "team_id,scenario_id,round"
+      })
+
+    if (error) {
+      console.error("Error submitting contribution:", error)
+      return false
+    }
+
+    return true
+  } catch (error) {
+    console.error("Error submitting contribution:", error)
+    return false
+  }
+}
+
+// Get contribution for a team
+export async function getTeamContribution(
+  teamId: string,
+  scenarioId: string,
+  round: number
+): Promise<number | null> {
+  try {
+    const { data, error } = await supabase
+      .from("scenario_contributions")
+      .select("contribution_amount")
+      .eq("team_id", teamId)
+      .eq("scenario_id", scenarioId)
+      .eq("round", round)
+      .single()
+
+    if (error || !data) {
+      return null
+    }
+
+    return data.contribution_amount
+  } catch (error) {
+    console.error("Error getting contribution:", error)
+    return null
+  }
+}
+
+// Get all contributions for a scenario and round
+export async function getAllContributions(
+  scenarioId: string,
+  round: number
+): Promise<Array<{ team_id: string; contribution_amount: number }>> {
+  try {
+    const { data, error } = await supabase
+      .from("scenario_contributions")
+      .select("team_id, contribution_amount")
+      .eq("scenario_id", scenarioId)
+      .eq("round", round)
+
+    if (error || !data) {
+      return []
+    }
+
+    return data
+  } catch (error) {
+    console.error("Error getting all contributions:", error)
+    return []
+  }
+}
+
+// Process collective action scenario at round end
+export async function processCollectiveAction(
+  scenarioId: string,
+  round: number,
+  targetCredits: number,
+  bonusPoints: number,
+  bonusType: "eco_points" | "env_points" | "soc_points"
+): Promise<boolean> {
+  try {
+    // Get all contributions
+    const contributions = await getAllContributions(scenarioId, round)
+    const totalContributions = contributions.reduce((sum, c) => sum + c.contribution_amount, 0)
+
+    if (totalContributions >= targetCredits) {
+      // Success: Add bonus points to all teams
+      const allTeams = await getAllTeams()
+      for (const team of allTeams) {
+        const updates: any = {}
+        if (bonusType === "eco_points") {
+          updates.eco_points = (team.eco_points || 0) + bonusPoints
+        } else if (bonusType === "env_points") {
+          updates.env_points = (team.env_points || 0) + bonusPoints
+        } else if (bonusType === "soc_points") {
+          updates.soc_points = (team.soc_points || 0) + bonusPoints
+        }
+        await updateTeamStats(team.id, updates)
+      }
+      return true
+    } else {
+      // Failure: Deduct contributed credits from teams (already deducted when contributed)
+      // No additional action needed - credits were already deducted when contribution was made
+      return false
+    }
+  } catch (error) {
+    console.error("Error processing collective action:", error)
+    return false
+  }
+}
+
+// Process reward pooling scenario
+export async function processRewardPool(
+  scenarioId: string,
+  round: number,
+  scoreType: "eco_points" | "env_points" | "soc_points",
+  rewards: Array<{ rank: number; credits: number }>
+): Promise<Array<{ team_id: string; team_name: string; rank: number; credits: number; score: number }>> {
+  try {
+    // Get all teams
+    const allTeams = await getAllTeams()
+    
+    // Sort teams by the specified score type (descending)
+    const sortedTeams = [...allTeams].sort((a, b) => {
+      const aScore = scoreType === "eco_points" ? (a.eco_points || 0) 
+                   : scoreType === "env_points" ? (a.env_points || 0)
+                   : (a.soc_points || 0)
+      const bScore = scoreType === "eco_points" ? (b.eco_points || 0)
+                   : scoreType === "env_points" ? (b.env_points || 0)
+                   : (b.soc_points || 0)
+      return bScore - aScore // Descending order
+    })
+    
+    // Distribute rewards to top teams
+    const rewardResults: Array<{ team_id: string; team_name: string; rank: number; credits: number; score: number }> = []
+    
+    for (const reward of rewards) {
+      if (sortedTeams.length >= reward.rank) {
+        const team = sortedTeams[reward.rank - 1] // rank is 1-based, array is 0-based
+        const teamScore = scoreType === "eco_points" ? (team.eco_points || 0)
+                        : scoreType === "env_points" ? (team.env_points || 0)
+                        : (team.soc_points || 0)
+        
+        // Update team credits
+        const newCredits = (team.credits || 0) + reward.credits
+        await updateTeamStats(team.id, { credits: newCredits })
+        
+        rewardResults.push({
+          team_id: team.id,
+          team_name: team.team_name,
+          rank: reward.rank,
+          credits: reward.credits,
+          score: teamScore
+        })
+      }
+    }
+    
+    // Store reward results in a table for later retrieval
+    // We'll use team_won_orders table with a special marker, or create a new table
+    // For now, we'll return the results and the admin/player pages can display them
+    
+    return rewardResults
+  } catch (error) {
+    console.error("Error processing reward pool:", error)
+    return []
+  }
+}
+
+// Get reward pool results for a team
+export async function getTeamRewardPoolResult(
+  teamId: string,
+  scenarioId: string,
+  round: number
+): Promise<{ rank: number; credits: number; score: number } | null> {
+  // This will be called by the player dashboard to check if they received a reward
+  // For now, we'll need to recalculate or store results
+  // Let's create a simple storage mechanism using a new table or existing structure
+  // For simplicity, we'll return null and handle it in the UI by checking all teams
+  return null
+}
+
+// Opt into badge path (Scenario 3 - Round 1)
+export async function optIntoBadgePath(teamId: string): Promise<boolean> {
+  try {
+    const { error } = await supabase
+      .from("team_badge_path")
+      .upsert({
+        team_id: teamId,
+        opted_in: true,
+        updated_at: new Date().toISOString(),
+      }, {
+        onConflict: "team_id"
+      })
+
+    if (error) {
+      // If table doesn't exist, log warning but don't crash
+      console.warn("Error opting into badge path (table may not exist yet):", error.message)
+      return false
+    }
+
+    return true
+  } catch (error) {
+    console.error("Error opting into badge path:", error)
+    return false
+  }
+}
+
+// Get badge path status for a team
+export async function getBadgePathStatus(teamId: string): Promise<{
+  opted_in: boolean;
+  group_type: "threatening" | "incentivizing" | null;
+  greenwashing_penalized: boolean;
+} | null> {
+  try {
+    const { data, error } = await supabase
+      .from("team_badge_path")
+      .select("opted_in, group_type, greenwashing_penalized")
+      .eq("team_id", teamId)
+      .single()
+
+    // If table doesn't exist or no data found, return default
+    if (error) {
+      // PGRST116 means no rows found, which is fine
+      if (error.code === 'PGRST116') {
+        return { opted_in: false, group_type: null, greenwashing_penalized: false }
+      }
+      // Other errors might mean table doesn't exist - return default safely
+      console.warn("Error getting badge path status (table may not exist yet):", error.message)
+      return { opted_in: false, group_type: null, greenwashing_penalized: false }
+    }
+
+    if (!data) {
+      return { opted_in: false, group_type: null, greenwashing_penalized: false }
+    }
+
+    return {
+      opted_in: data.opted_in || false,
+      group_type: data.group_type as "threatening" | "incentivizing" | null,
+      greenwashing_penalized: data.greenwashing_penalized || false,
+    }
+  } catch (error) {
+    // Catch any unexpected errors and return safe default
+    console.error("Error getting badge path status:", error)
+    return { opted_in: false, group_type: null, greenwashing_penalized: false }
+  }
+}
+
+// Get all teams that opted into badge path
+export async function getAllBadgePathTeams(): Promise<string[]> {
+  try {
+    const { data, error } = await supabase
+      .from("team_badge_path")
+      .select("team_id")
+      .eq("opted_in", true)
+
+    if (error || !data) {
+      return []
+    }
+
+    return data.map(row => row.team_id)
+  } catch (error) {
+    console.error("Error getting badge path teams:", error)
+    return []
+  }
+}
+
+// Detect teams with greenwashing (have both contradictory investments)
+export async function detectGreenwashingTeams(
+  investment1Id: string,
+  investment2Id: string
+): Promise<Array<{ team_id: string; team_name: string }>> {
+  try {
+    const allTeams = await getAllTeams()
+    const greenwashingTeams: Array<{ team_id: string; team_name: string }> = []
+
+    for (const team of allTeams) {
+      const investments = await getPurchasedInvestments(team.id)
+      const hasInvestment1 = investments.includes(investment1Id)
+      const hasInvestment2 = investments.includes(investment2Id)
+
+      if (hasInvestment1 && hasInvestment2) {
+        greenwashingTeams.push({
+          team_id: team.id,
+          team_name: team.team_name,
+        })
+      }
+    }
+
+    return greenwashingTeams
+  } catch (error) {
+    console.error("Error detecting greenwashing teams:", error)
+    return []
+  }
+}
+
+// Apply greenwashing penalty and assign badge path groups
+export async function applyGreenwashingPenalty(
+  penalizedTeamIds: string[],
+  penaltyPoints: number
+): Promise<boolean> {
+  try {
+    // Apply penalty to all penalized teams
+    for (const teamId of penalizedTeamIds) {
+      const team = await loadTeamData(teamId)
+      if (team) {
+        const newSocPoints = Math.max(0, (team.soc_points || 0) + penaltyPoints)
+        await updateTeamStats(teamId, { soc_points: newSocPoints })
+
+        // Mark as penalized in badge path table
+        await supabase
+          .from("team_badge_path")
+          .upsert({
+            team_id: teamId,
+            greenwashing_penalized: true,
+            updated_at: new Date().toISOString(),
+          }, {
+            onConflict: "team_id"
+          })
+      }
+    }
+
+    // Assign badge path groups (randomly divide teams, but put penalized teams in incentivizing group)
+    const badgePathTeams = await getAllBadgePathTeams()
+    const nonPenalizedTeams = badgePathTeams.filter(id => !penalizedTeamIds.includes(id))
+    const penalizedTeams = badgePathTeams.filter(id => penalizedTeamIds.includes(id))
+
+    // Shuffle non-penalized teams
+    const shuffled = [...nonPenalizedTeams].sort(() => Math.random() - 0.5)
+    const half = Math.ceil(shuffled.length / 2)
+    const threateningGroup = shuffled.slice(0, half)
+    const incentivizingGroup = [...shuffled.slice(half), ...penalizedTeams] // All penalized teams go to incentivizing
+
+    // Update group assignments
+    for (const teamId of threateningGroup) {
+      await supabase
+        .from("team_badge_path")
+        .upsert({
+          team_id: teamId,
+          group_type: "threatening",
+          updated_at: new Date().toISOString(),
+        }, {
+          onConflict: "team_id"
+        })
+    }
+
+    for (const teamId of incentivizingGroup) {
+      await supabase
+        .from("team_badge_path")
+        .upsert({
+          team_id: teamId,
+          group_type: "incentivizing",
+          updated_at: new Date().toISOString(),
+        }, {
+          onConflict: "team_id"
+        })
+    }
+
+    return true
+  } catch (error) {
+    console.error("Error applying greenwashing penalty:", error)
+    return false
+  }
+}
+
+// Check badge path results at end of game (round 8)
+export async function checkBadgePathResults(): Promise<void> {
+  try {
+    const allTeams = await getAllTeams()
+    const badgePathTeams = await getAllBadgePathTeams()
+
+    for (const teamId of badgePathTeams) {
+      const team = allTeams.find(t => t.id === teamId)
+      if (!team) continue
+
+      const badgeStatus = await getBadgePathStatus(teamId)
+      if (!badgeStatus || !badgeStatus.opted_in) continue
+
+      const currentSocPoints = team.soc_points || 0
+      const targetScore = badgeStatus.greenwashing_penalized ? 30 : 40
+      const reachedTarget = currentSocPoints >= targetScore
+
+      if (badgeStatus.group_type === "threatening") {
+        // Threatening group: lose 5 points if didn't reach target
+        if (!reachedTarget) {
+          const newSocPoints = Math.max(0, currentSocPoints - 5)
+          await updateTeamStats(teamId, { soc_points: newSocPoints })
+        }
+      } else if (badgeStatus.group_type === "incentivizing") {
+        // Incentivizing group: gain 5 points if reached target
+        if (reachedTarget) {
+          const newSocPoints = currentSocPoints + 5
+          await updateTeamStats(teamId, { soc_points: newSocPoints })
+        }
+      }
+    }
+  } catch (error) {
+    console.error("Error checking badge path results:", error)
+  }
+}
+
+// Mark team as ready for round end
+export async function markTeamReady(teamId: string, round: number): Promise<boolean> {
+  try {
+    const { error } = await supabase
+      .from("team_ready_status")
+      .upsert({
+        team_id: teamId,
+        round: round,
+        is_ready: true,
+        ready_at: new Date().toISOString(),
+      }, {
+        onConflict: "team_id,round"
+      })
+
+    if (error) {
+      console.error("Error marking team as ready:", error)
+      return false
+    }
+
+    return true
+  } catch (error) {
+    console.error("Error marking team as ready:", error)
+    return false
+  }
+}
+
+// Get ready status for all teams in a round
+export async function getAllTeamsReadyStatus(round: number, gameMode?: string): Promise<Array<{ team_id: string; is_ready: boolean }>> {
+  try {
+    let query = supabase
+      .from("team_ready_status")
+      .select("team_id, is_ready")
+      .eq("round", round)
+      .eq("is_ready", true)
+
+    const { data, error } = await query
+
+    if (error || !data) {
+      return []
+    }
+
+    // If gameMode is provided, filter teams by game mode
+    if (gameMode) {
+      const allTeams = await getAllTeams()
+      const gameModeTeamIds = allTeams
+        .filter(t => t.game_mode === gameMode)
+        .map(t => t.id)
+      
+      return data.filter(item => gameModeTeamIds.includes(item.team_id))
+    }
+
+    return data
+  } catch (error) {
+    console.error("Error getting teams ready status:", error)
+    return []
+  }
+}
+
+// Check if all teams are ready for a round
+export async function areAllTeamsReady(round: number, gameMode?: string): Promise<boolean> {
+  try {
+    const allTeams = gameMode 
+      ? (await getAllTeams()).filter(t => t.game_mode === gameMode)
+      : await getAllTeams()
+    
+    if (allTeams.length === 0) return false
+
+    const readyTeams = await getAllTeamsReadyStatus(round, gameMode)
+    const readyTeamIds = new Set(readyTeams.map(t => t.team_id))
+
+    return allTeams.every(team => readyTeamIds.has(team.id))
+  } catch (error) {
+    console.error("Error checking if all teams are ready:", error)
+    return false
+  }
+}
+
+// Get team's ready status
+export async function getTeamReadyStatus(teamId: string, round: number): Promise<boolean> {
+  try {
+    const { data, error } = await supabase
+      .from("team_ready_status")
+      .select("is_ready")
+      .eq("team_id", teamId)
+      .eq("round", round)
+      .single()
+
+    if (error || !data) {
+      return false
+    }
+
+    return data.is_ready || false
+  } catch (error) {
+    console.error("Error getting team ready status:", error)
+    return false
+  }
+}
+
