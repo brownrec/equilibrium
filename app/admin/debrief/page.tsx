@@ -161,12 +161,9 @@ export default function DebriefPage() {
                 borderRadius: '0.5rem',
                 padding: '0.5rem 1rem',
                 fontSize: '0.875rem',
-                fontWeight: '500',
-                backgroundColor: '#ffffff',
-                border: '1px solid #e2e8f0',
-                color: '#64748b'
+                fontWeight: '500'
               }}
-              className="data-[state=active]:!text-[#0f172a] data-[state=active]:!border-[#0f172a] data-[state=active]:!border-2 data-[state=active]:!font-semibold data-[state=active]:!shadow-sm data-[state=inactive]:!text-[#64748b]"
+              className="data-[state=active]:!bg-white data-[state=active]:!text-[#0f172a] data-[state=active]:!border-[#0f172a] data-[state=active]:!border-2 data-[state=active]:!font-semibold data-[state=active]:!shadow-sm data-[state=inactive]:!bg-[#f1f5f9] data-[state=inactive]:!text-[#64748b] data-[state=inactive]:!border-[#e2e8f0] data-[state=inactive]:!border"
             >
               Main Analyses
             </TabsTrigger>
@@ -178,12 +175,9 @@ export default function DebriefPage() {
                 borderRadius: '0.5rem',
                 padding: '0.5rem 1rem',
                 fontSize: '0.875rem',
-                fontWeight: '500',
-                backgroundColor: '#ffffff',
-                border: '1px solid #e2e8f0',
-                color: '#64748b'
+                fontWeight: '500'
               }}
-              className="data-[state=active]:!text-[#0f172a] data-[state=active]:!border-[#0f172a] data-[state=active]:!border-2 data-[state=active]:!font-semibold data-[state=active]:!shadow-sm data-[state=inactive]:!text-[#64748b]"
+              className="data-[state=active]:!bg-white data-[state=active]:!text-[#0f172a] data-[state=active]:!border-[#0f172a] data-[state=active]:!border-2 data-[state=active]:!font-semibold data-[state=active]:!shadow-sm data-[state=inactive]:!bg-[#f1f5f9] data-[state=inactive]:!text-[#64748b] data-[state=inactive]:!border-[#e2e8f0] data-[state=inactive]:!border"
             >
               Scenario-Based Analyses
             </TabsTrigger>
