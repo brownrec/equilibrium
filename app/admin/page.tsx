@@ -510,22 +510,12 @@ export default function AdminPage() {
 
   // Manually end the round early
   const handleEndRoundEarly = async () => {
-    if (allTeamsReady) {
-      if (confirm("All teams are ready. Are you sure you want to end the round early?")) {
-        await updateGameState({ round_ended: true })
-        setRoundEnded(true)
-        setRoundStarted(false)
-        setTimeRemaining(0)
-        setRoundStartTime(null)
-      }
-    } else {
-      if (confirm("Are you sure you want to end the round early? All teams should have finished their decisions.")) {
-        await updateGameState({ round_ended: true })
-        setRoundEnded(true)
-        setRoundStarted(false)
-        setTimeRemaining(0)
-        setRoundStartTime(null)
-      }
+    if (confirm("Are you sure you want to end the round early? This will calculate winners for all orders in this round.")) {
+      await updateGameState({ round_ended: true })
+      setRoundEnded(true)
+      setRoundStarted(false)
+      setTimeRemaining(0)
+      setRoundStartTime(null)
     }
   }
 
@@ -840,36 +830,18 @@ export default function AdminPage() {
               Round {currentRound} of {getGameLength(adminGameMode)}
             </div>
             {roundStarted && !roundEnded && (
-              <div 
-                onClick={allTeamsReady && roundStarted && !roundEnded ? handleEndRoundEarly : undefined}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.5rem',
-                  paddingLeft: '1rem',
-                  paddingRight: '1rem',
-                  paddingTop: '0.5rem',
-                  paddingBottom: '0.5rem',
-                  backgroundColor: timeRemaining <= 30 ? '#fee2e2' : timeRemaining <= 60 ? '#fef3c7' : '#dbeafe',
-                  border: `1px solid ${timeRemaining <= 30 ? '#fecaca' : timeRemaining <= 60 ? '#fde68a' : '#bfdbfe'}`,
-                  borderRadius: '0.5rem',
-                  cursor: allTeamsReady && roundStarted && !roundEnded ? 'pointer' : 'default',
-                  transition: allTeamsReady && roundStarted && !roundEnded ? 'all 0.2s ease-in-out' : 'none',
-                  opacity: allTeamsReady && roundStarted && !roundEnded ? 1 : 1
-                }}
-                onMouseEnter={(e) => {
-                  if (allTeamsReady && roundStarted && !roundEnded) {
-                    e.currentTarget.style.opacity = '0.8'
-                    e.currentTarget.style.transform = 'scale(1.05)'
-                  }
-                }}
-                onMouseLeave={(e) => {
-                  if (allTeamsReady && roundStarted && !roundEnded) {
-                    e.currentTarget.style.opacity = '1'
-                    e.currentTarget.style.transform = 'scale(1)'
-                  }
-                }}
-              >
+              <div style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.5rem',
+                paddingLeft: '1rem',
+                paddingRight: '1rem',
+                paddingTop: '0.5rem',
+                paddingBottom: '0.5rem',
+                backgroundColor: timeRemaining <= 30 ? '#fee2e2' : timeRemaining <= 60 ? '#fef3c7' : '#dbeafe',
+                border: `1px solid ${timeRemaining <= 30 ? '#fecaca' : timeRemaining <= 60 ? '#fde68a' : '#bfdbfe'}`,
+                borderRadius: '0.5rem'
+              }}>
                 <Clock className={`h-4 w-4 ${timeRemaining <= 30 ? 'text-red-600' : timeRemaining <= 60 ? 'text-yellow-600' : 'text-blue-600'}`} />
                 <span style={{
                   fontSize: '0.875rem',
@@ -879,11 +851,6 @@ export default function AdminPage() {
                 }}>
                   {timeString}
                 </span>
-                {allTeamsReady && roundStarted && !roundEnded && (
-                  <span style={{ fontSize: '0.75rem', color: '#64748b', marginLeft: '0.25rem' }}>
-                    (Click to end early)
-                  </span>
-                )}
               </div>
             )}
           </div>
@@ -1246,6 +1213,31 @@ export default function AdminPage() {
             <RefreshCw className="h-4 w-4" />
             Refresh
           </Button>
+          {roundStarted && !roundEnded && (
+            <Button
+              onClick={handleEndRoundEarly}
+              style={{
+                backgroundColor: '#f472b6',
+                color: '#ffffff',
+                border: 'none',
+                borderRadius: '0.5rem',
+                padding: '0.5rem 1.5rem',
+                fontSize: '0.875rem',
+                fontWeight: '500',
+                cursor: 'pointer',
+                letterSpacing: '-0.02em',
+                width: '180px',
+                height: 'auto',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '0.5rem'
+              }}
+            >
+              <Clock className="h-4 w-4" />
+              End Round
+            </Button>
+          )}
           {roundEnded && winnersData.length > 0 && (
             <Button
               onClick={handleNextRound}
