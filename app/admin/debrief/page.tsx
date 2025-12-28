@@ -43,12 +43,15 @@ export default function DebriefPage() {
       setAllTeams(teams)
       
       // Map team numbers to team names for each scenario
+      // Team numbers in scenarios are 1-indexed positions in the teams array
       const teamNameMap: Record<string, string[]> = {}
       availableScenarios.forEach((scenario: any) => {
         const teamDist = isLong ? scenario.teamDistribution?.long : scenario.teamDistribution?.short
         if (Array.isArray(teamDist)) {
           const names = teamDist.map((teamNum: number) => {
-            const team = teams.find(t => t.team_number === teamNum)
+            // Team numbers are 1-indexed, so subtract 1 for array index
+            const teamIndex = teamNum - 1
+            const team = teams[teamIndex]
             return team ? team.team_name : `Team ${teamNum}`
           })
           teamNameMap[scenario.id] = names
