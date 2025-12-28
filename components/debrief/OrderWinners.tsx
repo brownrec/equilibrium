@@ -76,7 +76,7 @@ export default function OrderWinners({ gameMode, sessionName }: { gameMode: stri
                       </div>
                       <span style={{ fontWeight: '500', color: '#0f172a', letterSpacing: '-0.02em' }}>{winner.team_name}</span>
                     </div>
-                    <Badge style={{ backgroundColor: '#fef3c7', color: '#92400e', padding: '0.25rem 0.75rem', fontSize: '0.875rem', fontWeight: '600', letterSpacing: '-0.02em' }}>
+                    <Badge style={{ backgroundColor: '#fef3c7', color: '#92400e', padding: '0.25rem 0.75rem', fontSize: '0.875rem', fontWeight: '600', letterSpacing: '-0.02em', borderRadius: '0.375rem' }}>
                       {winner.orders_won} {winner.orders_won === 1 ? "Order" : "Orders"} Won
                     </Badge>
                   </CardContent>

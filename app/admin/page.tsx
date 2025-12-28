@@ -961,12 +961,13 @@ export default function AdminPage() {
               color: '#ffffff',
               border: 'none',
               borderRadius: '0.5rem',
-              padding: '0.75rem 1.5rem',
+              padding: '0.5rem 1.5rem',
               fontSize: '0.875rem',
               fontWeight: '500',
               cursor: 'pointer',
               letterSpacing: '-0.02em',
               width: '200px',
+              height: 'auto',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -983,12 +984,13 @@ export default function AdminPage() {
               color: '#ffffff',
               border: 'none',
               borderRadius: '0.5rem',
-              padding: '0.75rem 1.5rem',
+              padding: '0.5rem 1.5rem',
               fontSize: '0.875rem',
               fontWeight: '500',
               cursor: 'pointer',
               letterSpacing: '-0.02em',
               width: '200px',
+              height: 'auto',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -1150,7 +1152,8 @@ export default function AdminPage() {
               justifyContent: 'center',
               alignItems: 'flex-start',
               width: '100%',
-              overflow: 'hidden'
+              padding: '0 1rem',
+              boxSizing: 'border-box'
             }}>
               {currentRoundOrders.map((order, index) => {
                 const isP1 = order.id === 'P1'
@@ -1158,7 +1161,8 @@ export default function AdminPage() {
                   <Card 
                     key={order.id} 
                     style={{ 
-                      width: 'calc(20% - 0.6rem)',
+                      width: 'calc((100% - 3rem) / 5)',
+                      minWidth: '0',
                       flexShrink: 0,
                       height: '380px',
                       backgroundColor: isP1 ? '#ffffff' : '#ffffff',
@@ -1176,8 +1180,8 @@ export default function AdminPage() {
                           {order.id}. {order.name}
                         </CardTitle>
                       </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', flexWrap: 'nowrap' }}>
-                        <Badge style={{ backgroundColor: '#16a34a', color: '#ffffff', padding: '0.25rem 0.5rem', fontSize: '0.75rem', letterSpacing: '-0.02em', borderRadius: '0.375rem', whiteSpace: 'nowrap' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', flexWrap: 'nowrap', alignSelf: 'flex-start' }}>
+                        <Badge style={{ backgroundColor: '#16a34a', color: '#ffffff', padding: '0.25rem 0.5rem', fontSize: '0.75rem', letterSpacing: '-0.02em', borderRadius: '0.375rem', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center' }}>
                           {order.revenue} Cr
                         </Badge>
                       </div>
@@ -1292,12 +1296,13 @@ export default function AdminPage() {
               color: '#374151',
               border: '1px solid #d1d5db',
               borderRadius: '0.5rem',
-              padding: '0.75rem 1.5rem',
+              padding: '0.5rem 1.5rem',
               fontSize: '0.875rem',
               fontWeight: '500',
               cursor: 'pointer',
               letterSpacing: '-0.02em',
               width: '180px',
+              height: 'auto',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -1315,12 +1320,13 @@ export default function AdminPage() {
                 color: '#ffffff',
                 border: 'none',
                 borderRadius: '0.5rem',
-                padding: '0.75rem 1.5rem',
+                padding: '0.5rem 1.5rem',
                 fontSize: '0.875rem',
                 fontWeight: '500',
                 cursor: 'pointer',
                 letterSpacing: '-0.02em',
                 width: '180px',
+                height: 'auto',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -1339,12 +1345,13 @@ export default function AdminPage() {
                 color: '#ffffff',
                 border: 'none',
                 borderRadius: '0.5rem',
-                padding: '0.75rem 1.5rem',
+                padding: '0.5rem 1.5rem',
                 fontSize: '0.875rem',
                 fontWeight: '500',
                 cursor: 'pointer',
                 letterSpacing: '-0.02em',
                 width: '180px',
+                height: 'auto',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -1364,13 +1371,14 @@ export default function AdminPage() {
                 color: '#ffffff',
                 border: 'none',
                 borderRadius: '0.5rem',
-                padding: '0.75rem 1.5rem',
+                padding: '0.5rem 1.5rem',
                 fontSize: '0.875rem',
                 fontWeight: '500',
                 cursor: calculatingWinners ? 'not-allowed' : 'pointer',
                 letterSpacing: '-0.02em',
                 opacity: calculatingWinners ? 0.5 : 1,
                 width: '180px',
+                height: 'auto',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -1388,12 +1396,13 @@ export default function AdminPage() {
               color: '#ffffff',
               border: 'none',
               borderRadius: '0.5rem',
-              padding: '0.75rem 1.5rem',
+              padding: '0.5rem 1.5rem',
               fontSize: '0.875rem',
               fontWeight: '500',
               cursor: 'pointer',
               letterSpacing: '-0.02em',
               width: '180px',
+              height: 'auto',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
