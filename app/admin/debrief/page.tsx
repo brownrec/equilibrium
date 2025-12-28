@@ -104,9 +104,11 @@ export default function DebriefPage() {
             <div style={{ width: '2.5rem', height: '2.5rem', backgroundColor: '#f59e0b', borderRadius: '0.5rem', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <BarChart3 className="h-6 w-6" style={{ color: '#ffffff' }} />
             </div>
-            <h1 style={{ fontSize: '2rem', fontWeight: '700', color: '#0f172a', letterSpacing: '-0.02em', margin: 0 }}>
-              Game Debrief
-            </h1>
+            <div>
+              <h1 style={{ fontSize: '2rem', fontWeight: '700', color: '#0f172a', letterSpacing: '-0.02em', margin: 0, marginBottom: '0.25rem' }}>
+                Game Debrief
+              </h1>
+            </div>
           </div>
           <p style={{ fontSize: '1.125rem', color: '#64748b', letterSpacing: '-0.02em' }}>
             Comprehensive analysis of game performance and scenario impacts
