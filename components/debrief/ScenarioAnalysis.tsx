@@ -862,8 +862,12 @@ export default function ScenarioAnalysis({
         if (lineData1.length > 0) {
           newCharts.push({ 
             type: "line", 
-            title: "Between Teams: Teams Opt-in VS NOT - Full Game", 
-            data: lineData1 
+            title: "Opting in", 
+            data: lineData1,
+            teamGroups: {
+              control: ["Opt-in Teams (Avg)"],
+              affected: ["Non Opt-in Teams (Avg)"]
+            }
           })
         }
 
@@ -880,7 +884,7 @@ export default function ScenarioAnalysis({
         if (penalizedData.length > 0) {
           newCharts.push({ 
             type: "bar", 
-            title: `Within Team (Penalized): Rounds 1-5 VS ${afterRounds[0]}-${afterRounds[afterRounds.length - 1]}`, 
+            title: "Penalties", 
             data: penalizedData 
           })
         }
@@ -908,8 +912,12 @@ export default function ScenarioAnalysis({
         if (lineData2.length > 0) {
           newCharts.push({ 
             type: "line", 
-            title: "Between Teams Incentivised: Teams Penalised vs NOT - Full Game", 
-            data: lineData2 
+            title: "Penalties", 
+            data: lineData2,
+            teamGroups: {
+              control: ["Penalized Teams (Avg)"],
+              affected: ["Non-Penalized Teams (Avg)"]
+            }
           })
         }
 
@@ -926,7 +934,7 @@ export default function ScenarioAnalysis({
         if (threatenedData.length > 0) {
           newCharts.push({ 
             type: "bar", 
-            title: `Within Team (Threatened): Rounds 1-5 VS ${afterRounds[0]}-${afterRounds[afterRounds.length - 1]}`, 
+            title: "Incentivisation", 
             data: threatenedData 
           })
         }
@@ -940,7 +948,7 @@ export default function ScenarioAnalysis({
         if (incentivizedData.length > 0) {
           newCharts.push({ 
             type: "bar", 
-            title: `Within Team (Incentivised): Rounds 1-5 VS ${afterRounds[0]}-${afterRounds[afterRounds.length - 1]}`, 
+            title: "Incentivisation", 
             data: incentivizedData 
           })
         }
@@ -965,8 +973,12 @@ export default function ScenarioAnalysis({
         if (lineData3.length > 0) {
           newCharts.push({ 
             type: "line", 
-            title: "Between Teams Opt-in: Teams Threatened vs Incentivised - Full Game", 
-            data: lineData3 
+            title: "Incentivisation", 
+            data: lineData3,
+            teamGroups: {
+              control: ["Threatened Teams (Avg)"],
+              affected: ["Incentivized Teams (Avg)"]
+            }
           })
         }
 
@@ -997,8 +1009,12 @@ export default function ScenarioAnalysis({
         if (lineData4.length > 0) {
           newCharts.push({ 
             type: "line", 
-            title: "All Teams: Opt-out Penalised vs Opt-in Penalised vs Opt-in Threatened vs Opt-in Incentivised - Full Game", 
-            data: lineData4 
+            title: "Alltogether", 
+            data: lineData4,
+            teamGroups: {
+              control: ["Opt-out (Avg)"],
+              affected: ["Opt-in Penalized (Avg)", "Opt-in Threatened (Avg)", "Opt-in Incentivized (Avg)"]
+            }
           })
         }
       }
@@ -1023,10 +1039,10 @@ export default function ScenarioAnalysis({
       return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
           <div>
-            <strong>Within-Team:</strong> How does the introduction of mandatory compliance (Rounds 3-5) shift supplier behaviour compared to the initial voluntary period (Rounds 1-2)?
+            <strong>1. Within-Team:</strong> How does the introduction of mandatory compliance (Rounds 3-5) shift supplier behaviour compared to the initial voluntary period (Rounds 1-2)?
           </div>
           <div>
-            <strong>Between-Teams:</strong> Does top-down coercive pressure produce higher compliance levels than the organic behaviour observed in the control group?
+            <strong>2. Between-Teams:</strong> Does top-down coercive pressure produce higher compliance levels than the organic behaviour observed in the control group?
           </div>
         </div>
       )
@@ -1038,10 +1054,10 @@ export default function ScenarioAnalysis({
       return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
           <div>
-            <strong>Within-Team:</strong> To what extent does the visibility of "best practice" or peer performance in later rounds trigger a convergence in strategy compared to early-game isolation?
+            <strong>1. Within-Team:</strong> To what extent does the visibility of "best practice" or peer performance in later rounds trigger a convergence in strategy compared to early-game isolation?
           </div>
           <div>
-            <strong>Between-Teams:</strong> Is peer-imitation (mimetic) a more effective driver of performance than the control, and how does it compare to the enforcement-heavy coercive model?
+            <strong>2. Between-Teams:</strong> Is peer-imitation (mimetic) a more effective driver of performance than the control, and how does it compare to the enforcement-heavy coercive model?
           </div>
         </div>
       )
@@ -1053,10 +1069,10 @@ export default function ScenarioAnalysis({
       return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
           <div>
-            <strong>Within-Team:</strong> Does the realization of shared benefits in later rounds mitigate the "free-rider" problem observed in the initial stages?
+            <strong>1. Within-Team:</strong> Does the realization of shared benefits in later rounds mitigate the "free-rider" problem observed in the initial stages?
           </div>
           <div>
-            <strong>Between-Teams:</strong> Does a pooled-benefit structure yield higher collective investment than the individualistic approach of the control group?
+            <strong>2. Between-Teams:</strong> Does a pooled-benefit structure yield higher collective investment than the individualistic approach of the control group?
           </div>
         </div>
       )
@@ -1068,10 +1084,10 @@ export default function ScenarioAnalysis({
       return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
           <div>
-            <strong>Within-Team:</strong> How does the prospect of a performance-based reward pool alter risk-taking and investment from the baseline to the final rounds?
+            <strong>1. Within-Team:</strong> How does the prospect of a performance-based reward pool alter risk-taking and investment from the baseline to the final rounds?
           </div>
           <div>
-            <strong>Between-Teams:</strong> Does a competitive reward structure outperform a cooperative public goods structure and the control in driving total output?
+            <strong>2. Between-Teams:</strong> Does a competitive reward structure outperform a cooperative public goods structure and the control in driving total output?
           </div>
         </div>
       )
@@ -1079,22 +1095,22 @@ export default function ScenarioAnalysis({
       return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
           <div>
-            <strong>Between (Opt-in):</strong> Does the act of "opting in" to media transparency serve as a reliable signal of superior performance compared to those who remain opaque?
+            <strong>1. Between (Opt-in):</strong> Does the act of "opting in" to media transparency serve as a reliable signal of superior performance compared to those who remain opaque?
           </div>
           <div>
-            <strong>Within (Penalised):</strong> What is the immediate behavioral correction—or "reputation repair" effort—following a public media penalty in the latter half of the game?
+            <strong>2. Within (Penalised):</strong> What is the immediate behavioral correction—or "reputation repair" effort—following a public media penalty in the latter half of the game?
           </div>
           <div>
-            <strong>Between (Incentivised):</strong> Do penalties act as a more effective deterrent for transparent teams compared to those who face no public consequences?
+            <strong>3. Between (Incentivised):</strong> Do penalties act as a more effective deterrent for transparent teams compared to those who face no public consequences?
           </div>
           <div>
-            <strong>Within (Threatened):</strong> Does the fear of media exposure (Rounds 6-8) create a significant shift in compliance compared to the pre-threat baseline?
+            <strong>4. Within (Threatened):</strong> Does the fear of media exposure (Rounds 6-8) create a significant shift in compliance compared to the pre-threat baseline?
           </div>
           <div>
-            <strong>Within (Incentivised):</strong> Does the promise of positive media coverage drive higher engagement than the pre-incentive rounds?
+            <strong>5. Within (Incentivised):</strong> Does the promise of positive media coverage drive higher engagement than the pre-incentive rounds?
           </div>
           <div>
-            <strong>Between (Opt-in Comparison):</strong> Is the "stick" (threat of exposure) or the "carrot" (incentive for coverage) more effective at governing the behaviour of teams who have chosen transparency?
+            <strong>6. Between (Opt-in Comparison):</strong> Is the "stick" (threat of exposure) or the "carrot" (incentive for coverage) more effective at governing the behaviour of teams who have chosen transparency?
           </div>
         </div>
       )

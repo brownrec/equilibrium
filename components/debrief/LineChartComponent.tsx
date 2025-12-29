@@ -56,8 +56,25 @@ export default function LineChartComponent({
     return numA - numB
   })
   
+  // Check if this is a Promise Check scenario (has keys like "Opt-in Teams (Avg)", "Non Opt-in Teams (Avg)", etc.)
+  const isPromiseCheckScenario = teamKeys.some(key => 
+    key.includes("Opt-in") || key.includes("Non Opt-in") || 
+    key.includes("Penalized") || key.includes("Non-Penalized") ||
+    key.includes("Threatened") || key.includes("Incentivized") ||
+    key.includes("Opt-out")
+  )
+  
   // Team color mapping
-  const getTeamColor = (key: string): string => {
+  const getTeamColor = (key: string, index?: number): string => {
+    // For Promise Check scenario, use specific colors based on number of groups
+    if (isPromiseCheckScenario) {
+      const promiseCheckColors = ["#3b82f6", "#ef4444", "#10b981", "#f59e0b"] // blue, red, green, yellow/orange
+      // Get the index of this key in the sorted team keys
+      const keyIndex = index !== undefined ? index : sortedTeamKeys.indexOf(key)
+      return promiseCheckColors[keyIndex % promiseCheckColors.length]
+    }
+    
+    // For other scenarios, use team number-based colors
     const teamNum = getTeamNumber(key)
     const teamColors: Record<number, string> = {
       1: "#000000", // black
@@ -119,6 +136,7 @@ export default function LineChartComponent({
           {/* Custom Legend - Group teams by category with group names on left */}
           {(() => {
             // Determine group name from key (Control, Coercive, Mimetic, Public Goods, Reward Pooling)
+            // For Promise Check scenario, don't use "Other" group
             const getGroupName = (key: string): string => {
               if (key.includes('(Control)')) return 'Control'
               if (key.includes('(Coercive)')) return 'Coercive'
@@ -126,6 +144,15 @@ export default function LineChartComponent({
               if (key.includes('(Public Goods)')) return 'Public Goods'
               if (key.includes('(Reward Pooling)')) return 'Reward Pooling'
               if (key.includes('(Affected)')) return 'Affected'
+              // For Promise Check scenario keys, return appropriate group name
+              if (key.includes('Opt-in Teams') || key.includes('Opt-in Penalized') || key.includes('Opt-in Threatened') || key.includes('Opt-in Incentivized')) return 'Opt-in'
+              if (key.includes('Non Opt-in') || key.includes('Opt-out')) return 'Non Opt-in'
+              if (key.includes('Penalized')) return 'Penalized'
+              if (key.includes('Non-Penalized')) return 'Non-Penalized'
+              if (key.includes('Threatened')) return 'Threatened'
+              if (key.includes('Incentivized')) return 'Incentivized'
+              // Don't return "Other" for Promise Check scenario
+              if (isPromiseCheckScenario) return ''
               return 'Other'
             }
             
@@ -194,15 +221,21 @@ export default function LineChartComponent({
                       const key = p.dataKey || p.value || ''
                       if (key && key !== 'round') {
                         const category = getGroupName(key)
-                        if (!groupedByCategory[category]) {
-                          groupedByCategory[category] = []
+                        // Skip empty categories (for Promise Check scenario)
+                        if (category && category !== 'Other') {
+                          if (!groupedByCategory[category]) {
+                            groupedByCategory[category] = []
+                          }
+                          groupedByCategory[category].push(key)
                         }
-                        groupedByCategory[category].push(key)
                       }
                     })
                     
                     // Define order for categories
-                    const categoryOrder = ['Control', 'Coercive', 'Mimetic', 'Public Goods', 'Reward Pooling', 'Affected', 'Other']
+                    // For Promise Check scenario, use different order
+                    const categoryOrder = isPromiseCheckScenario
+                      ? ['Opt-in', 'Non Opt-in', 'Penalized', 'Non-Penalized', 'Threatened', 'Incentivized']
+                      : ['Control', 'Coercive', 'Mimetic', 'Public Goods', 'Reward Pooling', 'Affected']
                     const orderedCategories = categoryOrder.filter(cat => groupedByCategory[cat] && groupedByCategory[cat].length > 0)
                     
                     return (
@@ -279,7 +312,7 @@ export default function LineChartComponent({
                                   <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
                                     {sortedTeamKeys.map((teamKey: string, idx: number) => {
                                       const displayText = getDisplayName(teamKey)
-                                      const teamColor = payloadColorMap.get(teamKey) || getTeamColor(teamKey)
+                                      const teamColor = payloadColorMap.get(teamKey) || getTeamColor(teamKey, idx)
                                       return (
                                         <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                                           <div style={{ width: '20px', height: '3px', backgroundColor: teamColor }} />
@@ -299,8 +332,8 @@ export default function LineChartComponent({
                   verticalAlign="bottom"
                 />
                 {sortedTeamKeys.map((key, index) => {
-                  // Use specific team colors based on team number
-                  const color = getTeamColor(key)
+                  // Use specific team colors - for Promise Check, use index-based colors
+                  const color = getTeamColor(key, index)
                   
                   return (
                     <Line
