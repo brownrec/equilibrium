@@ -129,8 +129,11 @@ export default function ScenarioAnalysis({
     if (allTeamsMap.size === 0) {
       await loadAllTeams()
       // Wait a bit to ensure state is updated
-      await new Promise(resolve => setTimeout(resolve, 100))
+      await new Promise(resolve => setTimeout(resolve, 200))
     }
+    
+    // Reload allTeamsMap to ensure we have the latest data
+    await loadAllTeams()
     
     const isLong = isLongGame(gameMode)
     const teamDist = getScenarioTeamDistribution(scenarioData, gameMode)

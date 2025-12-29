@@ -202,7 +202,7 @@ export default function DebriefPage() {
           <TabsContent value="scenario">
             {!selectedScenario ? (
               /* Scenario Selection Grid - 3 in first row, 2 centered in second row */
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1rem', maxWidth: '75%', margin: '0 auto' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1rem', maxWidth: '75%', margin: '0 auto', justifyItems: 'stretch' }}>
                 {availableScenarios.map((scenario: any, index: number) => {
                   const teamDist = isLong ? scenario.teamDistribution?.long : scenario.teamDistribution?.short
                   const round = isLong ? (scenario.roundLong || scenario.round) : scenario.round
@@ -211,12 +211,12 @@ export default function DebriefPage() {
                   const teamsDisplay = teamNames.length > 0 ? teamNames.join(", ") : (Array.isArray(teamDist) ? teamDist.map((n: number) => `Team ${n}`).join(", ") : (teamDist || "All"))
                   
                   // Center the last 2 items (4th and 5th) in the second row
-                  // To center 2 items in a 3-column grid, place them in columns 2 and 3
-                  // This leaves column 1 empty on the left, which visually centers the pair better
+                  // Use grid-column to place them: 4th item spans columns 1-2 (centered), 5th item in column 3
+                  // Actually, better: place 4th in column 1, 5th in column 2, then use justify-content: center on a wrapper
+                  // Or: place both starting at column 2, with 4th spanning 1 column and 5th in column 3
                   const isLastTwo = index >= 3
                   const gridColumnStyle = isLastTwo ? { 
-                    gridColumnStart: index === 3 ? 2 : 3,
-                    gridColumnEnd: index === 3 ? 3 : 4
+                    gridColumn: index === 3 ? '2 / 3' : '3 / 4'
                   } : {}
                   
                   return (
@@ -237,102 +237,6 @@ export default function DebriefPage() {
                       onMouseLeave={(e) => {
                         e.currentTarget.style.boxShadow = '0 1px 3px 0 rgba(0, 0, 0, 0.1)'
                       }}
-                      onClick={() => {
-                        setSelectedScenario(scenario.id)
-                        setSelectedView("scenario")
-                      }}
-                    >
-                      <CardHeader style={{ padding: '1.5rem' }}>
-                        <CardTitle style={{ fontSize: '1.125rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', marginBottom: '0.75rem' }}>
-                          {scenario.name}
-                        </CardTitle>
-                        <div style={{ backgroundColor: '#f1f5f9', borderRadius: '0.375rem', padding: '0.75rem', marginBottom: '0.75rem' }}>
-                          <CardDescription style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em', margin: 0 }}>
-                            {scenario.headline}
-                          </CardDescription>
-                        </div>
-                        <div style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em' }}>
-                          <p>Round {round} • Teams: {teamsDisplay}</p>
-                        </div>
-                      </CardHeader>
-                    </Card>
-                  )
-                })}
-              </div>
-            ) : (
-              /* Scenario Analysis View */
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-                {/* Sticky Header with Navigation and Metric Selector */}
-                <div 
-                  style={{ 
-                    position: 'sticky',
-                    top: 0,
-                    zIndex: 100,
-                    backgroundColor: '#f8fafc',
-                    padding: '1rem 0',
-                    marginBottom: '1rem',
-                    borderBottom: '1px solid #e2e8f0',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between'
-                  }}
-                >
-                  <Button
-                    variant="outline"
-                    onClick={() => {
-                      setSelectedScenario(null)
-                    }}
-                    style={{
-                      backgroundColor: '#ffffff',
-                      color: '#374151',
-                      border: '1px solid #e2e8f0',
-                      borderRadius: '0.5rem',
-                      padding: '0.5rem 1rem',
-                      fontSize: '0.875rem',
-                      letterSpacing: '-0.02em',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.5rem'
-                    }}
-                  >
-                    <ArrowLeft className="h-4 w-4" />
-                    Back to Scenarios
-                  </Button>
-                  
-                  {/* Metric Selector */}
-                  <div style={{ display: 'flex', gap: '0.5rem' }}>
-                    {(['eco', 'env', 'soc'] as const).map((metric) => (
-                      <Button
-                        key={metric}
-                        variant={selectedMetric === metric ? "default" : "outline"}
-                        onClick={() => setSelectedMetric(metric)}
-                        size="sm"
-                        style={{
-                          backgroundColor: selectedMetric === metric ? (metric === 'eco' ? '#edae49' : metric === 'env' ? '#00798c' : '#d1495b') : '#ffffff',
-                          color: selectedMetric === metric ? '#ffffff' : '#374151',
-                          border: '1px solid #e2e8f0',
-                          borderRadius: '0.5rem',
-                          padding: '0.5rem 1rem',
-                          fontSize: '0.875rem',
-                          letterSpacing: '-0.02em',
-                          textTransform: 'capitalize'
-                        }}
-                      >
-                        {metric}
-                      </Button>
-                    ))}
-                  </div>
-                </div>
-                
-                <ScenarioAnalysis
-                  scenarioId={selectedScenario}
-                  gameMode={gameMode}
-                  metric={selectedMetric}
-                  gameLength={gameLength}
-                  sessionName={sessionName}
-                />
-              </div>
-            )}
           </TabsContent>
         </Tabs>
       </div>
