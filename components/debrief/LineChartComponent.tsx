@@ -131,40 +131,49 @@ export default function LineChartComponent({
             
             // Format team name as "Team 1 (a111)" or "Team 1" if no name
             const getDisplayName = (key: string): string => {
-              if (!key) return ''
+              if (!key || typeof key !== 'string') return key || ''
               
               // Remove group label first (e.g., "(Control)", "(Mimetic)", "(Affected)", "(Public Goods)", "(Reward Pooling)")
-              // The key format is like "1.a111 (Control)" or "Team 1 (Control)"
-              let withoutGroup = key.replace(/\s*\([^)]*\)$/, '').trim()
+              // The key format should be like "1.a111 (Control)" or "Team 1 (Control)"
+              // Try multiple patterns to remove the group label
+              let withoutGroup = key
+                .replace(/\s*\(Control\)\s*$/i, '')
+                .replace(/\s*\(Mimetic\)\s*$/i, '')
+                .replace(/\s*\(Coercive\)\s*$/i, '')
+                .replace(/\s*\(Affected\)\s*$/i, '')
+                .replace(/\s*\(Public Goods\)\s*$/i, '')
+                .replace(/\s*\(Reward Pooling\)\s*$/i, '')
+                .replace(/\s*\([^)]*\)\s*$/, '')
+                .trim()
               
-              // Check if format is "1.a111" (number dot name)
-              // This matches patterns like "1.a111" where 1 is the number and a111 is the name
+              // Check if format is "1.a111" (number dot name) - this is the expected format
+              // Examples: "1.a111", "2.a1212", etc.
               const numberNameMatch = withoutGroup.match(/^(\d+)\.(.+)$/)
-              if (numberNameMatch && numberNameMatch[1] && numberNameMatch[2]) {
+              if (numberNameMatch) {
                 const teamNum = numberNameMatch[1]
                 const teamName = numberNameMatch[2].trim()
-                // Only add name in brackets if it exists and is not empty
-                if (teamName && teamName.length > 0 && teamName !== 'Team') {
+                // Only add name in brackets if it exists, is not empty, and is not just "Team"
+                if (teamName && teamName.length > 0 && teamName.toLowerCase() !== 'team') {
                   return `Team ${teamNum} (${teamName})`
                 } else {
                   return `Team ${teamNum}`
                 }
               }
               
-              // Check if format is "Team 1" (already formatted, no name)
+              // Check if format is "Team 1" (already formatted, no name available)
               const teamNumberMatch = withoutGroup.match(/^Team\s+(\d+)$/i)
-              if (teamNumberMatch && teamNumberMatch[1]) {
+              if (teamNumberMatch) {
                 return withoutGroup
               }
               
-              // Try to extract just the number if it starts with a digit
+              // Try to extract just the number if it starts with a digit (fallback)
               const justNumberMatch = withoutGroup.match(/^(\d+)/)
-              if (justNumberMatch && justNumberMatch[1]) {
+              if (justNumberMatch) {
                 return `Team ${justNumberMatch[1]}`
               }
               
               // Fallback - return as is
-              return withoutGroup
+              return withoutGroup || key
             }
             
             // Group teams by category
