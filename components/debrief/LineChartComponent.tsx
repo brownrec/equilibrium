@@ -403,30 +403,38 @@ export default function LineChartComponent({
                                 {/* Team lines and names - split into two columns if more than 2 teams */}
                                 <div style={{ display: 'flex', gap: '2rem', alignItems: 'flex-start', margin: 0, padding: 0 }}>
                                   {sortedTeamKeys.length > 2 ? (
-                                    // Two columns layout with fixed widths for alignment
+                                    // Two columns layout with fixed widths for alignment - use table-like structure
                                     <>
-                                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', alignItems: 'flex-start', width: `${maxTeamColumn1Width}px`, flexShrink: 0, margin: 0, padding: 0 }}>
+                                      <div style={{ display: 'table', width: `${maxTeamColumn1Width}px`, margin: 0, padding: 0 }}>
                                         {column1Keys.map((teamKey: string, idx: number) => {
                                           const displayText = getDisplayName(teamKey)
                                           const originalIndex = sortedTeamKeys.indexOf(teamKey)
                                           const teamColor = payloadColorMap.get(teamKey) || getTeamColor(teamKey, originalIndex)
                                           return (
-                                            <div key={idx} style={{ display: 'flex', alignItems: 'center', width: '100%', minHeight: '1.5rem', margin: 0, padding: 0, boxSizing: 'border-box' }}>
-                                              <div style={{ width: '20px', height: '3px', backgroundColor: teamColor, flexShrink: 0, margin: 0, padding: 0, marginRight: '0.5rem' }} />
-                                              <span style={{ color: teamColor, whiteSpace: 'nowrap', margin: 0, padding: 0 }}>{displayText}</span>
+                                            <div key={idx} style={{ display: 'table-row', margin: 0, padding: 0, marginBottom: idx < column1Keys.length - 1 ? '0.5rem' : 0 }}>
+                                              <div style={{ display: 'table-cell', verticalAlign: 'middle', minHeight: '1.5rem', margin: 0, padding: 0 }}>
+                                                <div style={{ display: 'flex', alignItems: 'center', margin: 0, padding: 0 }}>
+                                                  <div style={{ width: '20px', height: '3px', backgroundColor: teamColor, flexShrink: 0, margin: 0, padding: 0, marginRight: '0.5rem' }} />
+                                                  <span style={{ color: teamColor, whiteSpace: 'nowrap', margin: 0, padding: 0 }}>{displayText}</span>
+                                                </div>
+                                              </div>
                                             </div>
                                           )
                                         })}
                                       </div>
-                                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', alignItems: 'flex-start', width: `${maxTeamColumn2Width}px`, flexShrink: 0, margin: 0, padding: 0 }}>
+                                      <div style={{ display: 'table', width: `${maxTeamColumn2Width}px`, margin: 0, padding: 0 }}>
                                         {column2Keys.map((teamKey: string, idx: number) => {
                                           const displayText = getDisplayName(teamKey)
                                           const originalIndex = sortedTeamKeys.indexOf(teamKey)
                                           const teamColor = payloadColorMap.get(teamKey) || getTeamColor(teamKey, originalIndex)
                                           return (
-                                            <div key={idx} style={{ display: 'flex', alignItems: 'center', width: '100%', minHeight: '1.5rem', margin: 0, padding: 0, boxSizing: 'border-box' }}>
-                                              <div style={{ width: '20px', height: '3px', backgroundColor: teamColor, flexShrink: 0, margin: 0, padding: 0, marginRight: '0.5rem' }} />
-                                              <span style={{ color: teamColor, whiteSpace: 'nowrap', margin: 0, padding: 0 }}>{displayText}</span>
+                                            <div key={idx} style={{ display: 'table-row', margin: 0, padding: 0, marginBottom: idx < column2Keys.length - 1 ? '0.5rem' : 0 }}>
+                                              <div style={{ display: 'table-cell', verticalAlign: 'middle', minHeight: '1.5rem', margin: 0, padding: 0 }}>
+                                                <div style={{ display: 'flex', alignItems: 'center', margin: 0, padding: 0 }}>
+                                                  <div style={{ width: '20px', height: '3px', backgroundColor: teamColor, flexShrink: 0, margin: 0, padding: 0, marginRight: '0.5rem' }} />
+                                                  <span style={{ color: teamColor, whiteSpace: 'nowrap', margin: 0, padding: 0 }}>{displayText}</span>
+                                                </div>
+                                              </div>
                                             </div>
                                           )
                                         })}
