@@ -762,11 +762,15 @@ export default function AdminPage() {
             >
               <XCircle className="h-5 w-5 text-gray-500 hover:text-gray-700" style={{ width: '1.25rem', height: '1.25rem', color: '#6b7280' }} />
             </button>
-            <CardHeader style={{ padding: '0 0 12px 0', paddingRight: '2.5rem' }}>
-              <CardTitle className="text-2xl" style={{ fontWeight: '600', color: '#111827', fontSize: '1.25rem', marginBottom: '4px' }}>
-                Flash News! Investigative Report Audits Supplier Sustainability Claims!
-              </CardTitle>
-              <CardDescription style={{ color: '#6b7280', fontSize: '0.875rem' }}>Round 6 - Greenwashing Penalties</CardDescription>
+            <CardHeader style={{ padding: '0 0 12px 0', paddingRight: '2.5rem', textAlign: 'center' }}>
+              <div style={{ marginBottom: '0.5rem' }}>
+                <CardTitle className="text-2xl" style={{ fontWeight: '700', color: '#dc2626', fontSize: '1.5rem', marginBottom: '0.5rem', textAlign: 'center' }}>
+                  Flash News!
+                </CardTitle>
+                <CardTitle className="text-xl" style={{ fontWeight: '600', color: '#111827', fontSize: '1rem', textAlign: 'center' }}>
+                  Investigative Report Audits Supplier Sustainability Claims!
+                </CardTitle>
+              </div>
             </CardHeader>
             <div style={{ borderTop: '1px solid #e5e7eb', margin: '12px 0' }}></div>
             <CardContent className="space-y-4" style={{ padding: '0' }}>
@@ -795,7 +799,7 @@ export default function AdminPage() {
                 </div>
               )}
             </CardContent>
-            <CardFooter className="flex justify-end gap-2" style={{ padding: '16px 0 0 0', display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
+            <CardFooter style={{ padding: '16px 0 0 0', display: 'flex', justifyContent: 'center', gap: '0.5rem' }}>
               <Button
                 onClick={async () => {
                   if (greenwashingTeams.length > 0) {
