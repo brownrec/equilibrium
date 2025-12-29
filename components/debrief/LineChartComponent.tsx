@@ -303,6 +303,11 @@ export default function LineChartComponent({
                       maxGroupNameWidth = Math.max(maxGroupNameWidth, 100) // Minimum 100px for group names
                       maxTeamColumn1Width = Math.max(maxTeamColumn1Width, 120) // Minimum 120px for team columns
                       maxTeamColumn2Width = Math.max(maxTeamColumn2Width, 120)
+                      
+                      // Use the same width for both columns to ensure perfect vertical alignment
+                      const maxTeamColumnWidth = Math.max(maxTeamColumn1Width, maxTeamColumn2Width)
+                      maxTeamColumn1Width = maxTeamColumnWidth
+                      maxTeamColumn2Width = maxTeamColumnWidth
                     }
                     
                     return (
