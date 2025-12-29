@@ -405,27 +405,27 @@ export default function LineChartComponent({
                                   {sortedTeamKeys.length > 2 ? (
                                     // Two columns layout with fixed widths for alignment
                                     <>
-                                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', alignItems: 'flex-start', width: `${maxTeamColumn1Width}px`, flexShrink: 0, margin: 0, padding: 0 }}>
+                                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', alignItems: 'stretch', width: `${maxTeamColumn1Width}px`, flexShrink: 0, margin: 0, padding: 0 }}>
                                         {column1Keys.map((teamKey: string, idx: number) => {
                                           const displayText = getDisplayName(teamKey)
                                           const originalIndex = sortedTeamKeys.indexOf(teamKey)
                                           const teamColor = payloadColorMap.get(teamKey) || getTeamColor(teamKey, originalIndex)
                                           return (
                                             <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', width: '100%', minHeight: '1.5rem', margin: 0, padding: 0, boxSizing: 'border-box' }}>
-                                              <div style={{ width: '20px', height: '3px', backgroundColor: teamColor, flexShrink: 0, margin: 0, padding: 0, display: 'block', position: 'relative' }} />
+                                              <div style={{ width: '20px', height: '3px', backgroundColor: teamColor, flexShrink: 0, margin: 0, padding: 0, display: 'block' }} />
                                               <span style={{ color: teamColor, whiteSpace: 'nowrap', margin: 0, padding: 0 }}>{displayText}</span>
                                             </div>
                                           )
                                         })}
                                       </div>
-                                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', alignItems: 'flex-start', width: `${maxTeamColumn2Width}px`, flexShrink: 0, margin: 0, padding: 0 }}>
+                                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', alignItems: 'stretch', width: `${maxTeamColumn2Width}px`, flexShrink: 0, margin: 0, padding: 0 }}>
                                         {column2Keys.map((teamKey: string, idx: number) => {
                                           const displayText = getDisplayName(teamKey)
                                           const originalIndex = sortedTeamKeys.indexOf(teamKey)
                                           const teamColor = payloadColorMap.get(teamKey) || getTeamColor(teamKey, originalIndex)
                                           return (
                                             <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', width: '100%', minHeight: '1.5rem', margin: 0, padding: 0, boxSizing: 'border-box' }}>
-                                              <div style={{ width: '20px', height: '3px', backgroundColor: teamColor, flexShrink: 0, margin: 0, padding: 0, display: 'block', position: 'relative' }} />
+                                              <div style={{ width: '20px', height: '3px', backgroundColor: teamColor, flexShrink: 0, margin: 0, padding: 0, display: 'block' }} />
                                               <span style={{ color: teamColor, whiteSpace: 'nowrap', margin: 0, padding: 0 }}>{displayText}</span>
                                             </div>
                                           )
