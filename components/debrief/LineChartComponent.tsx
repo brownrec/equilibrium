@@ -129,9 +129,25 @@ export default function LineChartComponent({
               return 'Other'
             }
             
-            // Remove group label from team name for display
+            // Format team name as "Team 1 (a111)" or "Team 1" if no name
             const getDisplayName = (key: string): string => {
-              return key.replace(/\s*\([^)]*\)$/, '') // Remove "(Control)", "(Mimetic)", etc.
+              // Remove group label first
+              const withoutGroup = key.replace(/\s*\([^)]*\)$/, '')
+              
+              // Extract team number and name
+              // Format could be "1.a111" or "Team 1"
+              const match = withoutGroup.match(/^(\d+)\.(.+)$/) || withoutGroup.match(/^Team\s+(\d+)$/)
+              
+              if (match && match[1] && match[2]) {
+                // Has format "1.a111" - extract number and name
+                return `Team ${match[1]} (${match[2]})`
+              } else if (match && match[1]) {
+                // Has format "Team 1" - just return as is
+                return withoutGroup
+              }
+              
+              // Fallback
+              return withoutGroup
             }
             
             // Group teams by category
