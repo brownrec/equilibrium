@@ -122,18 +122,28 @@ export default function ScenarioAnalysis({
         const controlTeamsData = await getTeamsByNumbers(gameMode, controlTeams, sessionName || undefined)
         const allTeamsForComparison = [...controlTeamsData, ...affectedTeamsData]
         
-        // Create line chart data
+        // Create line chart data - always create structure even if teams don't exist
         const maxRound = isLong ? 5 : gameLength
         const lineData: any[] = []
+        
+        // Get team names for labels (use fallback if teams don't exist)
+        const controlTeamLabels = controlTeams.map((num, idx) => 
+          controlTeamsData[idx]?.team_name || `Team ${num}`
+        )
+        const affectedTeamLabels = affectedTeams.map((num, idx) => 
+          affectedTeamsData[idx]?.team_name || `Team ${num}`
+        )
+        
         for (let r = 1; r <= maxRound; r++) {
           const roundData: any = { round: r }
-          controlTeamsData.forEach((team, idx) => {
-            const teamName = team.team_name || `Team ${controlTeams[idx]}`
-            roundData[`${teamName} (Control)`] = getMetricValue(team.stats, r)
+          // Always create keys for all expected teams, even if data doesn't exist
+          controlTeamLabels.forEach((teamName) => {
+            const teamData = controlTeamsData.find(t => (t.team_name || `Team ${controlTeams[controlTeamLabels.indexOf(teamName)]}`) === teamName)
+            roundData[`${teamName} (Control)`] = teamData ? getMetricValue(teamData.stats, r) : 0
           })
-          affectedTeamsData.forEach((team, idx) => {
-            const teamName = team.team_name || `Team ${affectedTeams[idx]}`
-            roundData[`${teamName} (Affected)`] = getMetricValue(team.stats, r)
+          affectedTeamLabels.forEach((teamName) => {
+            const teamData = affectedTeamsData.find(t => (t.team_name || `Team ${affectedTeams[affectedTeamLabels.indexOf(teamName)]}`) === teamName)
+            roundData[`${teamName} (Affected)`] = teamData ? getMetricValue(teamData.stats, r) : 0
           })
           lineData.push(roundData)
         }
@@ -171,15 +181,24 @@ export default function ScenarioAnalysis({
         
         const maxRound = isLong ? 5 : gameLength
         const lineData1: any[] = []
+        
+        // Get team names for labels (use fallback if teams don't exist)
+        const controlTeamLabels1 = controlTeams.map((num, idx) => 
+          controlTeamsData[idx]?.team_name || `Team ${num}`
+        )
+        const affectedTeamLabels1 = affectedTeams.map((num, idx) => 
+          affectedTeamsData[idx]?.team_name || `Team ${num}`
+        )
+        
         for (let r = 1; r <= maxRound; r++) {
           const roundData: any = { round: r }
-          controlTeamsData.forEach((team, idx) => {
-            const teamName = team.team_name || `Team ${controlTeams[idx]}`
-            roundData[`${teamName} (Control)`] = getMetricValue(team.stats, r)
+          controlTeamLabels1.forEach((teamName) => {
+            const teamData = controlTeamsData.find(t => (t.team_name || `Team ${controlTeams[controlTeamLabels1.indexOf(teamName)]}`) === teamName)
+            roundData[`${teamName} (Control)`] = teamData ? getMetricValue(teamData.stats, r) : 0
           })
-          affectedTeamsData.forEach((team, idx) => {
-            const teamName = team.team_name || `Team ${affectedTeams[idx]}`
-            roundData[`${teamName} (Affected)`] = getMetricValue(team.stats, r)
+          affectedTeamLabels1.forEach((teamName) => {
+            const teamData = affectedTeamsData.find(t => (t.team_name || `Team ${affectedTeams[affectedTeamLabels1.indexOf(teamName)]}`) === teamName)
+            roundData[`${teamName} (Affected)`] = teamData ? getMetricValue(teamData.stats, r) : 0
           })
           lineData1.push(roundData)
         }
@@ -195,19 +214,30 @@ export default function ScenarioAnalysis({
         const otherTeamsData = await getTeamsByNumbers(gameMode, otherTeams, sessionName || undefined)
         const maxRound2 = isLong ? 5 : gameLength
         const lineData2: any[] = []
+        
+        const controlTeamLabels2 = controlTeams.map((num, idx) => 
+          controlTeamsData[idx]?.team_name || `Team ${num}`
+        )
+        const otherTeamLabels = otherTeams.map((num, idx) => 
+          otherTeamsData[idx]?.team_name || `Team ${num}`
+        )
+        const affectedTeamLabels2 = affectedTeams.map((num, idx) => 
+          affectedTeamsData[idx]?.team_name || `Team ${num}`
+        )
+        
         for (let r = 1; r <= maxRound2; r++) {
           const roundData: any = { round: r }
-          controlTeamsData.forEach((team, idx) => {
-            const teamName = team.team_name || `Team ${controlTeams[idx]}`
-            roundData[`${teamName} (Control)`] = getMetricValue(team.stats, r)
+          controlTeamLabels2.forEach((teamName) => {
+            const teamData = controlTeamsData.find(t => (t.team_name || `Team ${controlTeams[controlTeamLabels2.indexOf(teamName)]}`) === teamName)
+            roundData[`${teamName} (Control)`] = teamData ? getMetricValue(teamData.stats, r) : 0
           })
-          otherTeamsData.forEach((team, idx) => {
-            const teamName = team.team_name || `Team ${otherTeams[idx]}`
-            roundData[`${teamName} (Other)`] = getMetricValue(team.stats, r)
+          otherTeamLabels.forEach((teamName) => {
+            const teamData = otherTeamsData.find(t => (t.team_name || `Team ${otherTeams[otherTeamLabels.indexOf(teamName)]}`) === teamName)
+            roundData[`${teamName} (Other)`] = teamData ? getMetricValue(teamData.stats, r) : 0
           })
-          affectedTeamsData.forEach((team, idx) => {
-            const teamName = team.team_name || `Team ${affectedTeams[idx]}`
-            roundData[`${teamName} (Affected)`] = getMetricValue(team.stats, r)
+          affectedTeamLabels2.forEach((teamName) => {
+            const teamData = affectedTeamsData.find(t => (t.team_name || `Team ${affectedTeams[affectedTeamLabels2.indexOf(teamName)]}`) === teamName)
+            roundData[`${teamName} (Affected)`] = teamData ? getMetricValue(teamData.stats, r) : 0
           })
           lineData2.push(roundData)
         }
@@ -241,15 +271,23 @@ export default function ScenarioAnalysis({
         // Between teams: Teams 1,2 vs affected teams - Full game
         const controlTeamsData = await getTeamsByNumbers(gameMode, controlTeams, sessionName || undefined)
         const lineData: any[] = []
+        
+        const controlTeamLabels3 = controlTeams.map((num, idx) => 
+          controlTeamsData[idx]?.team_name || `Team ${num}`
+        )
+        const affectedTeamLabels3 = affectedTeams.map((num, idx) => 
+          affectedTeamsData[idx]?.team_name || `Team ${num}`
+        )
+        
         for (let r = 1; r <= gameLength; r++) {
           const roundData: any = { round: r }
-          controlTeamsData.forEach((team, idx) => {
-            const teamName = team.team_name || `Team ${controlTeams[idx]}`
-            roundData[`${teamName} (Control)`] = getMetricValue(team.stats, r)
+          controlTeamLabels3.forEach((teamName) => {
+            const teamData = controlTeamsData.find(t => (t.team_name || `Team ${controlTeams[controlTeamLabels3.indexOf(teamName)]}`) === teamName)
+            roundData[`${teamName} (Control)`] = teamData ? getMetricValue(teamData.stats, r) : 0
           })
-          affectedTeamsData.forEach((team, idx) => {
-            const teamName = team.team_name || `Team ${affectedTeams[idx]}`
-            roundData[`${teamName} (Affected)`] = getMetricValue(team.stats, r)
+          affectedTeamLabels3.forEach((teamName) => {
+            const teamData = affectedTeamsData.find(t => (t.team_name || `Team ${affectedTeams[affectedTeamLabels3.indexOf(teamName)]}`) === teamName)
+            roundData[`${teamName} (Affected)`] = teamData ? getMetricValue(teamData.stats, r) : 0
           })
           lineData.push(roundData)
         }
@@ -284,15 +322,23 @@ export default function ScenarioAnalysis({
         // Between teams: Teams 1,2 vs affected teams
         const controlTeamsData = await getTeamsByNumbers(gameMode, controlTeams, sessionName || undefined)
         const lineData1: any[] = []
+        
+        const controlTeamLabels4 = controlTeams.map((num, idx) => 
+          controlTeamsData[idx]?.team_name || `Team ${num}`
+        )
+        const affectedTeamLabels4 = affectedTeams.map((num, idx) => 
+          affectedTeamsData[idx]?.team_name || `Team ${num}`
+        )
+        
         for (let r = 1; r <= gameLength; r++) {
           const roundData: any = { round: r }
-          controlTeamsData.forEach((team, idx) => {
-            const teamName = team.team_name || `Team ${controlTeams[idx]}`
-            roundData[`${teamName} (Control)`] = getMetricValue(team.stats, r)
+          controlTeamLabels4.forEach((teamName) => {
+            const teamData = controlTeamsData.find(t => (t.team_name || `Team ${controlTeams[controlTeamLabels4.indexOf(teamName)]}`) === teamName)
+            roundData[`${teamName} (Control)`] = teamData ? getMetricValue(teamData.stats, r) : 0
           })
-          affectedTeamsData.forEach((team, idx) => {
-            const teamName = team.team_name || `Team ${affectedTeams[idx]}`
-            roundData[`${teamName} (Affected)`] = getMetricValue(team.stats, r)
+          affectedTeamLabels4.forEach((teamName) => {
+            const teamData = affectedTeamsData.find(t => (t.team_name || `Team ${affectedTeams[affectedTeamLabels4.indexOf(teamName)]}`) === teamName)
+            roundData[`${teamName} (Affected)`] = teamData ? getMetricValue(teamData.stats, r) : 0
           })
           lineData1.push(roundData)
         }
