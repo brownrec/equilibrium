@@ -109,8 +109,8 @@ export default function ScenarioAnalysis({
         const afterRounds = isLong ? [3, 4, 5] : [3, 4, 5]
         
         const affectedTeamsData = await getTeamsByNumbers(gameMode, affectedTeams, sessionName || undefined)
-        const withinTeamData = affectedTeamsData.map(team => ({
-          name: team.team_name,
+        const withinTeamData = affectedTeamsData.map((team, idx) => ({
+          name: team.team_name || `Team ${affectedTeams[idx]}`,
           "Before Scenario": getAverageMetricValue(team.stats, beforeRounds),
           "After Scenario": getAverageMetricValue(team.stats, afterRounds),
         }))
@@ -127,11 +127,13 @@ export default function ScenarioAnalysis({
         const lineData: any[] = []
         for (let r = 1; r <= maxRound; r++) {
           const roundData: any = { round: r }
-          controlTeamsData.forEach(team => {
-            roundData[`${team.team_name} (Control)`] = getMetricValue(team.stats, r)
+          controlTeamsData.forEach((team, idx) => {
+            const teamName = team.team_name || `Team ${controlTeams[idx]}`
+            roundData[`${teamName} (Control)`] = getMetricValue(team.stats, r)
           })
-          affectedTeamsData.forEach(team => {
-            roundData[`${team.team_name} (Affected)`] = getMetricValue(team.stats, r)
+          affectedTeamsData.forEach((team, idx) => {
+            const teamName = team.team_name || `Team ${affectedTeams[idx]}`
+            roundData[`${teamName} (Affected)`] = getMetricValue(team.stats, r)
           })
           lineData.push(roundData)
         }
@@ -154,8 +156,8 @@ export default function ScenarioAnalysis({
         const afterRounds = isLong ? [3, 4, 5] : [3, 4, 5]
         
         const affectedTeamsData = await getTeamsByNumbers(gameMode, affectedTeams, sessionName || undefined)
-        const withinTeamData = affectedTeamsData.map(team => ({
-          name: team.team_name,
+        const withinTeamData = affectedTeamsData.map((team, idx) => ({
+          name: team.team_name || `Team ${affectedTeams[idx]}`,
           "Before Scenario": getAverageMetricValue(team.stats, beforeRounds),
           "After Scenario": getAverageMetricValue(team.stats, afterRounds),
         }))
@@ -171,11 +173,13 @@ export default function ScenarioAnalysis({
         const lineData1: any[] = []
         for (let r = 1; r <= maxRound; r++) {
           const roundData: any = { round: r }
-          controlTeamsData.forEach(team => {
-            roundData[`${team.team_name} (Control)`] = getMetricValue(team.stats, r)
+          controlTeamsData.forEach((team, idx) => {
+            const teamName = team.team_name || `Team ${controlTeams[idx]}`
+            roundData[`${teamName} (Control)`] = getMetricValue(team.stats, r)
           })
-          affectedTeamsData.forEach(team => {
-            roundData[`${team.team_name} (Affected)`] = getMetricValue(team.stats, r)
+          affectedTeamsData.forEach((team, idx) => {
+            const teamName = team.team_name || `Team ${affectedTeams[idx]}`
+            roundData[`${teamName} (Affected)`] = getMetricValue(team.stats, r)
           })
           lineData1.push(roundData)
         }
@@ -193,14 +197,17 @@ export default function ScenarioAnalysis({
         const lineData2: any[] = []
         for (let r = 1; r <= maxRound2; r++) {
           const roundData: any = { round: r }
-          controlTeamsData.forEach(team => {
-            roundData[`${team.team_name} (Control)`] = getMetricValue(team.stats, r)
+          controlTeamsData.forEach((team, idx) => {
+            const teamName = team.team_name || `Team ${controlTeams[idx]}`
+            roundData[`${teamName} (Control)`] = getMetricValue(team.stats, r)
           })
-          otherTeamsData.forEach(team => {
-            roundData[`${team.team_name} (Other)`] = getMetricValue(team.stats, r)
+          otherTeamsData.forEach((team, idx) => {
+            const teamName = team.team_name || `Team ${otherTeams[idx]}`
+            roundData[`${teamName} (Other)`] = getMetricValue(team.stats, r)
           })
-          affectedTeamsData.forEach(team => {
-            roundData[`${team.team_name} (Affected)`] = getMetricValue(team.stats, r)
+          affectedTeamsData.forEach((team, idx) => {
+            const teamName = team.team_name || `Team ${affectedTeams[idx]}`
+            roundData[`${teamName} (Affected)`] = getMetricValue(team.stats, r)
           })
           lineData2.push(roundData)
         }
@@ -221,9 +228,9 @@ export default function ScenarioAnalysis({
         const beforeRounds = [1, 2]
         const afterRounds = isLong ? [9, 10, 11] : [3, 4, 5]
         
-        const affectedTeamsData = await getTeamsByNumbers(gameMode, affectedTeams)
-        const withinTeamData = affectedTeamsData.map(team => ({
-          name: team.team_name,
+        const affectedTeamsData = await getTeamsByNumbers(gameMode, affectedTeams, sessionName || undefined)
+        const withinTeamData = affectedTeamsData.map((team, idx) => ({
+          name: team.team_name || `Team ${affectedTeams[idx]}`,
           "Before Scenario": getAverageMetricValue(team.stats, beforeRounds),
           "After Scenario": getAverageMetricValue(team.stats, afterRounds),
         }))
@@ -232,15 +239,17 @@ export default function ScenarioAnalysis({
         }
 
         // Between teams: Teams 1,2 vs affected teams - Full game
-        const controlTeamsData = await getTeamsByNumbers(gameMode, controlTeams)
+        const controlTeamsData = await getTeamsByNumbers(gameMode, controlTeams, sessionName || undefined)
         const lineData: any[] = []
         for (let r = 1; r <= gameLength; r++) {
           const roundData: any = { round: r }
-          controlTeamsData.forEach(team => {
-            roundData[`${team.team_name} (Control)`] = getMetricValue(team.stats, r)
+          controlTeamsData.forEach((team, idx) => {
+            const teamName = team.team_name || `Team ${controlTeams[idx]}`
+            roundData[`${teamName} (Control)`] = getMetricValue(team.stats, r)
           })
-          affectedTeamsData.forEach(team => {
-            roundData[`${team.team_name} (Affected)`] = getMetricValue(team.stats, r)
+          affectedTeamsData.forEach((team, idx) => {
+            const teamName = team.team_name || `Team ${affectedTeams[idx]}`
+            roundData[`${teamName} (Affected)`] = getMetricValue(team.stats, r)
           })
           lineData.push(roundData)
         }
@@ -262,9 +271,9 @@ export default function ScenarioAnalysis({
         const beforeRounds = [1, 2]
         const afterRounds = isLong ? [9, 10, 11] : [3, 4, 5]
         
-        const affectedTeamsData = await getTeamsByNumbers(gameMode, affectedTeams)
-        const withinTeamData = affectedTeamsData.map(team => ({
-          name: team.team_name,
+        const affectedTeamsData = await getTeamsByNumbers(gameMode, affectedTeams, sessionName || undefined)
+        const withinTeamData = affectedTeamsData.map((team, idx) => ({
+          name: team.team_name || `Team ${affectedTeams[idx]}`,
           "Before Scenario": getAverageMetricValue(team.stats, beforeRounds),
           "After Scenario": getAverageMetricValue(team.stats, afterRounds),
         }))
@@ -273,15 +282,17 @@ export default function ScenarioAnalysis({
         }
 
         // Between teams: Teams 1,2 vs affected teams
-        const controlTeamsData = await getTeamsByNumbers(gameMode, controlTeams)
+        const controlTeamsData = await getTeamsByNumbers(gameMode, controlTeams, sessionName || undefined)
         const lineData1: any[] = []
         for (let r = 1; r <= gameLength; r++) {
           const roundData: any = { round: r }
-          controlTeamsData.forEach(team => {
-            roundData[`${team.team_name} (Control)`] = getMetricValue(team.stats, r)
+          controlTeamsData.forEach((team, idx) => {
+            const teamName = team.team_name || `Team ${controlTeams[idx]}`
+            roundData[`${teamName} (Control)`] = getMetricValue(team.stats, r)
           })
-          affectedTeamsData.forEach(team => {
-            roundData[`${team.team_name} (Affected)`] = getMetricValue(team.stats, r)
+          affectedTeamsData.forEach((team, idx) => {
+            const teamName = team.team_name || `Team ${affectedTeams[idx]}`
+            roundData[`${teamName} (Affected)`] = getMetricValue(team.stats, r)
           })
           lineData1.push(roundData)
         }
@@ -299,14 +310,17 @@ export default function ScenarioAnalysis({
           const lineData2: any[] = []
           for (let r = 1; r <= gameLength; r++) {
             const roundData: any = { round: r }
-            controlTeamsData.forEach(team => {
-              roundData[`${team.team_name} (Control)`] = getMetricValue(team.stats, r)
+            controlTeamsData.forEach((team, idx) => {
+              const teamName = team.team_name || `Team ${controlTeams[idx]}`
+              roundData[`${teamName} (Control)`] = getMetricValue(team.stats, r)
             })
-            otherTeamsData.forEach(team => {
-              roundData[`${team.team_name} (Other)`] = getMetricValue(team.stats, r)
+            otherTeamsData.forEach((team, idx) => {
+              const teamName = team.team_name || `Team ${otherTeams[idx]}`
+              roundData[`${teamName} (Other)`] = getMetricValue(team.stats, r)
             })
-            affectedTeamsData.forEach(team => {
-              roundData[`${team.team_name} (Affected)`] = getMetricValue(team.stats, r)
+            affectedTeamsData.forEach((team, idx) => {
+              const teamName = team.team_name || `Team ${affectedTeams[idx]}`
+              roundData[`${teamName} (Affected)`] = getMetricValue(team.stats, r)
             })
             lineData2.push(roundData)
           }
@@ -357,8 +371,8 @@ export default function ScenarioAnalysis({
         const beforeRounds = [1, 2, 3, 4, 5]
         const afterRounds = isLong ? [6, 7, 8, 9, 10, 11] : [6, 7, 8]
         
-        const penalizedData = penalizedTeams.map(team => ({
-          name: team.team_name,
+        const penalizedData = penalizedTeams.map((team, idx) => ({
+          name: team.team_name || `Team ${idx + 1}`,
           "Before Penalty": getAverageMetricValue(team.stats, beforeRounds),
           "After Penalty": getAverageMetricValue(team.stats, afterRounds),
         }))
@@ -403,8 +417,8 @@ export default function ScenarioAnalysis({
         const incentivizingTeams = await getBadgePathTeamsByGroup(gameMode, "incentivizing", sessionName || undefined)
         
         // Within team (Threatened): Rounds 1-5 VS 6-8/6-11
-        const threatenedData = threateningTeams.map(team => ({
-          name: team.team_name,
+        const threatenedData = threateningTeams.map((team, idx) => ({
+          name: team.team_name || `Team ${idx + 1}`,
           "Before Reminder": getAverageMetricValue(team.stats, beforeRounds),
           "After Reminder": getAverageMetricValue(team.stats, afterRounds),
         }))
@@ -417,8 +431,8 @@ export default function ScenarioAnalysis({
         }
 
         // Within team (Incentivised): Rounds 1-5 VS 6-8/6-11
-        const incentivizedData = incentivizingTeams.map(team => ({
-          name: team.team_name,
+        const incentivizedData = incentivizingTeams.map((team, idx) => ({
+          name: team.team_name || `Team ${idx + 1}`,
           "Before Reminder": getAverageMetricValue(team.stats, beforeRounds),
           "After Reminder": getAverageMetricValue(team.stats, afterRounds),
         }))
