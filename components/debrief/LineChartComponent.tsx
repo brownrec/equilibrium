@@ -13,6 +13,7 @@ interface LineChartComponentProps {
   title: string
   colors?: string[]
   maxRounds?: number
+  teamGroups?: { control?: string[]; affected?: string[]; other?: string[] }
 }
 
 export default function LineChartComponent({ 
@@ -20,7 +21,8 @@ export default function LineChartComponent({
   metric, 
   title, 
   colors = ["#3b82f6", "#10b981", "#8b5cf6", "#f59e0b", "#ef4444", "#06b6d4", "#a855f7", "#ec4899", "#14b8a6", "#f97316", "#84cc16", "#6366f1"],
-  maxRounds
+  maxRounds,
+  teamGroups
 }: LineChartComponentProps) {
   const metricKey = `${metric}_points`
   const metricLabel = metric === "eco" ? "Eco Points" : metric === "env" ? "Env Points" : "Soc Points"
@@ -47,7 +49,7 @@ export default function LineChartComponent({
 
   return (
     <div className="space-y-4">
-      <div>
+      <div style={{ textAlign: 'center' }}>
         <h3 style={{ fontSize: '1rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', marginBottom: '0.25rem' }}>
           {mainTitle}
         </h3>
@@ -81,18 +83,41 @@ export default function LineChartComponent({
             verticalAlign="bottom"
             height={36}
           />
-          {teamKeys.map((key, index) => (
-            <Line
-              key={key}
-              type="monotone"
-              dataKey={key}
-              stroke={colors[index % colors.length]}
-              strokeWidth={3}
-              name={key}
-              dot={{ r: 5, fill: colors[index % colors.length] }}
-              activeDot={{ r: 7, fill: colors[index % colors.length] }}
-            />
-          ))}
+          {teamKeys.map((key, index) => {
+            // Determine color based on team group
+            let color = colors[index % colors.length]
+            if (teamGroups) {
+              if (teamGroups.control?.includes(key)) {
+                // Control teams: blue shades
+                const controlIndex = teamGroups.control.indexOf(key)
+                const blueShades = ["#3b82f6", "#2563eb", "#1d4ed8", "#1e40af"]
+                color = blueShades[controlIndex % blueShades.length]
+              } else if (teamGroups.affected?.includes(key)) {
+                // Affected teams: green shades
+                const affectedIndex = teamGroups.affected.indexOf(key)
+                const greenShades = ["#10b981", "#059669", "#047857", "#065f46"]
+                color = greenShades[affectedIndex % greenShades.length]
+              } else if (teamGroups.other?.includes(key)) {
+                // Other teams: purple shades
+                const otherIndex = teamGroups.other.indexOf(key)
+                const purpleShades = ["#8b5cf6", "#7c3aed", "#6d28d9", "#5b21b6"]
+                color = purpleShades[otherIndex % purpleShades.length]
+              }
+            }
+            
+            return (
+              <Line
+                key={key}
+                type="monotone"
+                dataKey={key}
+                stroke={color}
+                strokeWidth={3}
+                name={key}
+                dot={{ r: 5, fill: color }}
+                activeDot={{ r: 7, fill: color }}
+              />
+            )
+          })}
         </LineChart>
       </ResponsiveContainer>
     </div>

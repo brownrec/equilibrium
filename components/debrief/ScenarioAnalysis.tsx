@@ -13,6 +13,7 @@ import {
   getBadgePathPenalizedTeams,
   TeamRoundData
 } from "@/lib/debrief-operations"
+import { getAllTeams } from "@/lib/team-operations"
 import { getScenarioTeamDistribution, getScenarioRound, getScenarioAffectedRounds } from "@/lib/game-mode-utils"
 import { isLongGame } from "@/lib/game-mode-utils"
 import BarChartComponent from "./BarChartComponent"
@@ -35,12 +36,31 @@ export default function ScenarioAnalysis({
 }) {
   const [scenario, setScenario] = useState<any>(null)
   const [loading, setLoading] = useState(true)
-  const [charts, setCharts] = useState<Array<{ type: "bar" | "line"; title: string; data: any[] }>>([])
+  const [charts, setCharts] = useState<Array<{ type: "bar" | "line"; title: string; data: any[]; teamGroups?: { control?: string[]; affected?: string[]; other?: string[] } }>>([])
   const [teamNames, setTeamNames] = useState<string[]>([])
+  const [allTeamsMap, setAllTeamsMap] = useState<Map<number, string>>(new Map())
 
   useEffect(() => {
     loadScenario()
+    loadAllTeams()
   }, [scenarioId, gameMode, metric])
+
+  // Load all teams and create mapping from team number to team name
+  const loadAllTeams = async () => {
+    try {
+      const allTeams = await getAllTeams(gameMode, undefined, sessionName || undefined)
+      const sortedTeams = allTeams.sort((a, b) => 
+        new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime()
+      )
+      const teamMap = new Map<number, string>()
+      sortedTeams.forEach((team, index) => {
+        teamMap.set(index + 1, team.team_name) // Team numbers are 1-indexed
+      })
+      setAllTeamsMap(teamMap)
+    } catch (error) {
+      console.error("Error loading all teams:", error)
+    }
+  }
 
   // Load team names for display
   useEffect(() => {
@@ -63,7 +83,7 @@ export default function ScenarioAnalysis({
       }
     }
     loadTeamNames()
-  }, [scenario, gameMode])
+  }, [scenario, gameMode, allTeamsMap])
 
   const loadScenario = async () => {
     try {
@@ -148,10 +168,30 @@ export default function ScenarioAnalysis({
           lineData.push(roundData)
         }
         if (lineData.length > 0) {
+          // Get team names for groups - match the keys used in lineData
+          const controlKeys: string[] = []
+          const affectedKeys: string[] = []
+          
+          if (lineData.length > 0) {
+            Object.keys(lineData[0]).forEach(key => {
+              if (key !== 'round') {
+                if (key.includes('(Control)')) {
+                  controlKeys.push(key)
+                } else if (key.includes('(Affected)')) {
+                  affectedKeys.push(key)
+                }
+              }
+            })
+          }
+          
           newCharts.push({ 
             type: "line", 
             title: `Between Teams: Teams 1,2 vs ${affectedTeams.join(",")}`, 
-            data: lineData 
+            data: lineData,
+            teamGroups: {
+              control: controlKeys,
+              affected: affectedKeys
+            }
           })
         }
 
@@ -203,10 +243,29 @@ export default function ScenarioAnalysis({
           lineData1.push(roundData)
         }
         if (lineData1.length > 0) {
+          const controlKeys1: string[] = []
+          const affectedKeys1: string[] = []
+          
+          if (lineData1.length > 0) {
+            Object.keys(lineData1[0]).forEach(key => {
+              if (key !== 'round') {
+                if (key.includes('(Control)')) {
+                  controlKeys1.push(key)
+                } else if (key.includes('(Affected)')) {
+                  affectedKeys1.push(key)
+                }
+              }
+            })
+          }
+          
           newCharts.push({ 
             type: "line", 
             title: `Between Teams: Teams 1,2 vs ${affectedTeams.join(",")}`, 
-            data: lineData1 
+            data: lineData1,
+            teamGroups: {
+              control: controlKeys1,
+              affected: affectedKeys1
+            }
           })
         }
 
@@ -242,10 +301,33 @@ export default function ScenarioAnalysis({
           lineData2.push(roundData)
         }
         if (lineData2.length > 0) {
+          const controlKeys2: string[] = []
+          const otherKeys: string[] = []
+          const affectedKeys2: string[] = []
+          
+          if (lineData2.length > 0) {
+            Object.keys(lineData2[0]).forEach(key => {
+              if (key !== 'round') {
+                if (key.includes('(Control)')) {
+                  controlKeys2.push(key)
+                } else if (key.includes('(Other)')) {
+                  otherKeys.push(key)
+                } else if (key.includes('(Affected)')) {
+                  affectedKeys2.push(key)
+                }
+              }
+            })
+          }
+          
           newCharts.push({ 
             type: "line", 
             title: `All Three: Teams 1,2 vs ${otherTeams.join(",")} vs ${affectedTeams.join(",")}`, 
-            data: lineData2 
+            data: lineData2,
+            teamGroups: {
+              control: controlKeys2,
+              other: otherKeys,
+              affected: affectedKeys2
+            }
           })
         }
 
@@ -292,10 +374,29 @@ export default function ScenarioAnalysis({
           lineData.push(roundData)
         }
         if (lineData.length > 0) {
+          const controlKeys3: string[] = []
+          const affectedKeys3: string[] = []
+          
+          if (lineData.length > 0) {
+            Object.keys(lineData[0]).forEach(key => {
+              if (key !== 'round') {
+                if (key.includes('(Control)')) {
+                  controlKeys3.push(key)
+                } else if (key.includes('(Affected)')) {
+                  affectedKeys3.push(key)
+                }
+              }
+            })
+          }
+          
           newCharts.push({ 
             type: "line", 
             title: `Between Teams: Teams 1,2 vs ${affectedTeams.join(",")} - Full Game`, 
-            data: lineData 
+            data: lineData,
+            teamGroups: {
+              control: controlKeys3,
+              affected: affectedKeys3
+            }
           })
         }
 
@@ -343,10 +444,29 @@ export default function ScenarioAnalysis({
           lineData1.push(roundData)
         }
         if (lineData1.length > 0) {
+          const controlKeys4: string[] = []
+          const affectedKeys4: string[] = []
+          
+          if (lineData1.length > 0) {
+            Object.keys(lineData1[0]).forEach(key => {
+              if (key !== 'round') {
+                if (key.includes('(Control)')) {
+                  controlKeys4.push(key)
+                } else if (key.includes('(Affected)')) {
+                  affectedKeys4.push(key)
+                }
+              }
+            })
+          }
+          
           newCharts.push({ 
             type: "line", 
             title: `Between Teams: Teams 1,2 vs ${affectedTeams.join(",")}`, 
-            data: lineData1 
+            data: lineData1,
+            teamGroups: {
+              control: controlKeys4,
+              affected: affectedKeys4
+            }
           })
         }
 
@@ -554,6 +674,99 @@ export default function ScenarioAnalysis({
     }
   }
 
+  // Get research questions for a scenario
+  const getResearchQuestions = (scenarioId: string, teamDist: number[] | string, teamMap: Map<number, string>) => {
+    const getTeamNames = (teamNumbers: number[]) => {
+      return teamNumbers.map(num => teamMap.get(num) || `Team ${num}`).join(', ')
+    }
+
+    if (scenarioId === "1a") {
+      const affectedTeams = Array.isArray(teamDist) ? teamDist : []
+      const controlTeams = [1, 2]
+      const affectedNames = getTeamNames(affectedTeams)
+      const controlNames = getTeamNames(controlTeams)
+      return (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+          <div>
+            <strong>Within-Team:</strong> How does the introduction of mandatory compliance (Rounds 3-5) shift supplier behaviour compared to the initial voluntary period (Rounds 1-2)?
+          </div>
+          <div>
+            <strong>Between-Teams:</strong> Does top-down coercive pressure produce higher compliance levels than the organic behaviour observed in the control group?
+          </div>
+        </div>
+      )
+    } else if (scenarioId === "1b") {
+      const affectedTeams = Array.isArray(teamDist) ? teamDist : []
+      const controlTeams = [1, 2]
+      const affectedNames = getTeamNames(affectedTeams)
+      const controlNames = getTeamNames(controlTeams)
+      return (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+          <div>
+            <strong>Within-Team:</strong> To what extent does the visibility of "best practice" or peer performance in later rounds trigger a convergence in strategy compared to early-game isolation?
+          </div>
+          <div>
+            <strong>Between-Teams:</strong> Is peer-imitation (mimetic) a more effective driver of performance than the control, and how does it compare to the enforcement-heavy coercive model?
+          </div>
+        </div>
+      )
+    } else if (scenarioId === "2a") {
+      const affectedTeams = Array.isArray(teamDist) ? teamDist : []
+      const controlTeams = [1, 2]
+      const affectedNames = getTeamNames(affectedTeams)
+      const controlNames = getTeamNames(controlTeams)
+      return (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+          <div>
+            <strong>Within-Team:</strong> Does the realization of shared benefits in later rounds mitigate the "free-rider" problem observed in the initial stages?
+          </div>
+          <div>
+            <strong>Between-Teams:</strong> Does a pooled-benefit structure yield higher collective investment than the individualistic approach of the control group?
+          </div>
+        </div>
+      )
+    } else if (scenarioId === "2b") {
+      const affectedTeams = Array.isArray(teamDist) ? teamDist : []
+      const controlTeams = [1, 2]
+      const affectedNames = getTeamNames(affectedTeams)
+      const controlNames = getTeamNames(controlTeams)
+      return (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+          <div>
+            <strong>Within-Team:</strong> How does the prospect of a performance-based reward pool alter risk-taking and investment from the baseline to the final rounds?
+          </div>
+          <div>
+            <strong>Between-Teams:</strong> Does a competitive reward structure outperform a cooperative public goods structure and the control in driving total output?
+          </div>
+        </div>
+      )
+    } else if (scenarioId === "3") {
+      return (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+          <div>
+            <strong>Between (Opt-in):</strong> Does the act of "opting in" to media transparency serve as a reliable signal of superior performance compared to those who remain opaque?
+          </div>
+          <div>
+            <strong>Within (Penalised):</strong> What is the immediate behavioral correction—or "reputation repair" effort—following a public media penalty in the latter half of the game?
+          </div>
+          <div>
+            <strong>Between (Incentivised):</strong> Do penalties act as a more effective deterrent for transparent teams compared to those who face no public consequences?
+          </div>
+          <div>
+            <strong>Within (Threatened):</strong> Does the fear of media exposure (Rounds 6-8) create a significant shift in compliance compared to the pre-threat baseline?
+          </div>
+          <div>
+            <strong>Within (Incentivised):</strong> Does the promise of positive media coverage drive higher engagement than the pre-incentive rounds?
+          </div>
+          <div>
+            <strong>Between (Opt-in Comparison):</strong> Is the "stick" (threat of exposure) or the "carrot" (incentive for coverage) more effective at governing the behaviour of teams who have chosen transparency?
+          </div>
+        </div>
+      )
+    }
+    return null
+  }
+
   if (loading || !scenario) {
     return <Card><CardContent className="py-8 text-center text-slate-500">Loading scenario analysis...</CardContent></Card>
   }
@@ -590,19 +803,14 @@ export default function ScenarioAnalysis({
                 <span style={{ fontWeight: '500', color: '#0f172a' }}>Allocated Teams:</span>
                 <div style={{ marginTop: '0.5rem', display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
                   {Array.isArray(teamDist) && teamDist.length > 0 ? (
-                    teamNames.length > 0 ? (
-                      teamNames.map((name, idx) => (
-                        <span key={idx} style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em' }}>
-                          {name}{idx < teamNames.length - 1 ? ',' : ''}
-                        </span>
-                      ))
-                    ) : (
-                      teamDist.map((num: number, idx: number) => (
+                    teamDist.map((num: number, idx: number) => {
+                      const teamName = allTeamsMap.get(num) || `Team ${num}`
+                      return (
                         <span key={num} style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em' }}>
-                          Team {num}{idx < teamDist.length - 1 ? ',' : ''}
+                          {teamName}{idx < teamDist.length - 1 ? ',' : ''}
                         </span>
-                      ))
-                    )
+                      )
+                    })
                   ) : (
                     <span style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em' }}>All Teams</span>
                   )}
@@ -618,6 +826,16 @@ export default function ScenarioAnalysis({
               {scenario.briefing}
             </p>
           </div>
+
+          {/* Research Questions */}
+          {getResearchQuestions(scenario.id, teamDist, allTeamsMap) && (
+            <div style={{ backgroundColor: '#f1f5f9', borderRadius: '0.375rem', padding: '0.75rem', marginTop: '1rem' }}>
+              <h4 style={{ fontSize: '0.875rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', marginBottom: '0.5rem' }}>Research Questions</h4>
+              <div style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.75' }}>
+                {getResearchQuestions(scenario.id, teamDist, allTeamsMap)}
+              </div>
+            </div>
+          )}
         </CardContent>
       </Card>
 
@@ -640,6 +858,7 @@ export default function ScenarioAnalysis({
                   metric={metric} 
                   title={chart.title}
                   maxRounds={chart.title.includes("1-5") ? 5 : undefined}
+                  teamGroups={chart.teamGroups}
                 />
               )}
             </CardContent>
