@@ -63,7 +63,10 @@ export default function ScenarioAnalysis({
       )
       const teamMap = new Map<number, string>()
       sortedTeams.forEach((team, index) => {
-        teamMap.set(index + 1, team.team_name) // Team numbers are 1-indexed
+        // Only set team name if it exists and is not empty
+        if (team.team_name && team.team_name.trim() && team.team_name.trim().length > 0) {
+          teamMap.set(index + 1, team.team_name.trim()) // Team numbers are 1-indexed
+        }
       })
       setAllTeamsMap(teamMap)
     } catch (error) {
