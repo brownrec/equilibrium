@@ -131,36 +131,35 @@ export default function LineChartComponent({
             
             // Format team name as "Team 1 (a111)" or "Team 1" if no name
             const getDisplayName = (key: string): string => {
-              // Remove group label first (e.g., "(Control)", "(Mimetic)", "(Affected)")
+              if (!key) return ''
+              
+              // Remove group label first (e.g., "(Control)", "(Mimetic)", "(Affected)", "(Public Goods)", "(Reward Pooling)")
               // The key format is like "1.a111 (Control)" or "Team 1 (Control)"
               let withoutGroup = key.replace(/\s*\([^)]*\)$/, '').trim()
-              
-              // Debug: log the key to see what we're working with
-              // console.log('Original key:', key, 'Without group:', withoutGroup)
               
               // Check if format is "1.a111" (number dot name)
               // This matches patterns like "1.a111" where 1 is the number and a111 is the name
               const numberNameMatch = withoutGroup.match(/^(\d+)\.(.+)$/)
-              if (numberNameMatch) {
+              if (numberNameMatch && numberNameMatch[1] && numberNameMatch[2]) {
                 const teamNum = numberNameMatch[1]
                 const teamName = numberNameMatch[2].trim()
                 // Only add name in brackets if it exists and is not empty
-                if (teamName && teamName.length > 0) {
+                if (teamName && teamName.length > 0 && teamName !== 'Team') {
                   return `Team ${teamNum} (${teamName})`
                 } else {
                   return `Team ${teamNum}`
                 }
               }
               
-              // Check if format is "Team 1" (already formatted)
+              // Check if format is "Team 1" (already formatted, no name)
               const teamNumberMatch = withoutGroup.match(/^Team\s+(\d+)$/i)
-              if (teamNumberMatch) {
+              if (teamNumberMatch && teamNumberMatch[1]) {
                 return withoutGroup
               }
               
               // Try to extract just the number if it starts with a digit
               const justNumberMatch = withoutGroup.match(/^(\d+)/)
-              if (justNumberMatch) {
+              if (justNumberMatch && justNumberMatch[1]) {
                 return `Team ${justNumberMatch[1]}`
               }
               
