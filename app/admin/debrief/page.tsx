@@ -201,14 +201,18 @@ export default function DebriefPage() {
 
           <TabsContent value="scenario">
             {!selectedScenario ? (
-              /* Scenario Selection Grid */
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '1rem', maxWidth: '50%', margin: '0 auto' }}>
-                {availableScenarios.map((scenario: any) => {
+              /* Scenario Selection Grid - 3 in first row, 2 in second row */
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1rem', maxWidth: '75%', margin: '0 auto' }}>
+                {availableScenarios.map((scenario: any, index: number) => {
                   const teamDist = isLong ? scenario.teamDistribution?.long : scenario.teamDistribution?.short
                   const round = isLong ? (scenario.roundLong || scenario.round) : scenario.round
                   const affectedRounds = isLong ? (scenario.affectedRoundsLong || scenario.affectedRounds) : scenario.affectedRounds
                   const teamNames = scenarioTeamNames[scenario.id] || []
                   const teamsDisplay = teamNames.length > 0 ? teamNames.join(", ") : (Array.isArray(teamDist) ? teamDist.map((n: number) => `Team ${n}`).join(", ") : (teamDist || "All"))
+                  
+                  // Center the last 2 items (4th and 5th) in the second row
+                  const isLastTwo = index >= 3
+                  const gridColumnStyle = isLastTwo ? { gridColumnStart: index === 3 ? 2 : 3 } : {}
                   
                   return (
                     <Card
@@ -219,7 +223,8 @@ export default function DebriefPage() {
                         boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1)',
                         border: '1px solid #e2e8f0',
                         cursor: 'pointer',
-                        transition: 'box-shadow 0.2s'
+                        transition: 'box-shadow 0.2s',
+                        ...gridColumnStyle
                       }}
                       onMouseEnter={(e) => {
                         e.currentTarget.style.boxShadow = '0 4px 6px -1px rgba(0, 0, 0, 0.1)'
