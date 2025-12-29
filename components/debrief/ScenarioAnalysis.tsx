@@ -125,7 +125,16 @@ export default function ScenarioAnalysis({
     const teamDist = getScenarioTeamDistribution(scenarioData, gameMode)
     const round = getScenarioRound(scenarioData, gameMode)
     const affectedRounds = getScenarioAffectedRounds(scenarioData, gameMode)
-    const newCharts: Array<{ type: "bar" | "line"; title: string; data: any[] }> = []
+    const newCharts: Array<{ 
+      type: "bar" | "line"; 
+      title: string; 
+      data: any[]; 
+      teamGroups?: { 
+        control?: string[]; 
+        affected?: string[]; 
+        other?: string[] 
+      } 
+    }> = []
 
     try {
       if (scenarioData.id === "1a") {
