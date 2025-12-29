@@ -84,24 +84,62 @@ export default function LineChartComponent({
             height={36}
           />
           {teamKeys.map((key, index) => {
-            // Determine color based on team group
+            // Determine color based on team group and label type
             let color = colors[index % colors.length]
             if (teamGroups) {
               if (teamGroups.control?.includes(key)) {
-                // Control teams: blue shades
+                // Control teams: blue shades (darker and lighter for better differentiation)
                 const controlIndex = teamGroups.control.indexOf(key)
-                const blueShades = ["#3b82f6", "#2563eb", "#1d4ed8", "#1e40af"]
+                const blueShades = ["#1e40af", "#3b82f6"] // Dark blue, lighter blue
                 color = blueShades[controlIndex % blueShades.length]
               } else if (teamGroups.affected?.includes(key)) {
-                // Affected teams: green shades
+                // Affected teams: check label type to determine color
                 const affectedIndex = teamGroups.affected.indexOf(key)
-                const greenShades = ["#10b981", "#059669", "#047857", "#065f46"]
-                color = greenShades[affectedIndex % greenShades.length]
+                if (key.includes("(Coercive)")) {
+                  // Coercive: green tones
+                  const greenShades = ["#065f46", "#10b981"] // Dark green, lighter green
+                  color = greenShades[affectedIndex % greenShades.length]
+                } else if (key.includes("(Mimetic)")) {
+                  // Mimetic: orange tones
+                  const orangeShades = ["#c2410c", "#f97316"] // Dark orange, lighter orange
+                  color = orangeShades[affectedIndex % orangeShades.length]
+                } else if (key.includes("(Public Goods)")) {
+                  // Public Goods: purple tones
+                  const purpleShades = ["#5b21b6", "#8b5cf6"] // Dark purple, lighter purple
+                  color = purpleShades[affectedIndex % purpleShades.length]
+                } else if (key.includes("(Reward Pooling)")) {
+                  // Reward Pooling: blue tones
+                  const blueShades = ["#1e40af", "#3b82f6"] // Dark blue, lighter blue
+                  color = blueShades[affectedIndex % blueShades.length]
+                } else {
+                  // Default: green shades for affected (coercive)
+                  const greenShades = ["#065f46", "#10b981"] // Dark green, lighter green
+                  color = greenShades[affectedIndex % greenShades.length]
+                }
               } else if (teamGroups.other?.includes(key)) {
-                // Other teams: purple shades
+                // Other teams: check label type
                 const otherIndex = teamGroups.other.indexOf(key)
-                const purpleShades = ["#8b5cf6", "#7c3aed", "#6d28d9", "#5b21b6"]
-                color = purpleShades[otherIndex % purpleShades.length]
+                if (key.includes("(Coercive)")) {
+                  // Coercive: green tones
+                  const greenShades = ["#065f46", "#10b981"] // Dark green, lighter green
+                  color = greenShades[otherIndex % greenShades.length]
+                } else if (key.includes("(Mimetic)")) {
+                  // Mimetic: orange tones
+                  const orangeShades = ["#c2410c", "#f97316"] // Dark orange, lighter orange
+                  color = orangeShades[otherIndex % orangeShades.length]
+                } else if (key.includes("(Public Goods)")) {
+                  // Public Goods: purple tones
+                  const purpleShades = ["#5b21b6", "#8b5cf6"] // Dark purple, lighter purple
+                  color = purpleShades[otherIndex % purpleShades.length]
+                } else if (key.includes("(Reward Pooling)")) {
+                  // Reward Pooling: blue tones
+                  const blueShades = ["#1e40af", "#3b82f6"] // Dark blue, lighter blue
+                  color = blueShades[otherIndex % blueShades.length]
+                } else {
+                  // Default: purple shades
+                  const purpleShades = ["#5b21b6", "#8b5cf6"] // Dark purple, lighter purple
+                  color = purpleShades[otherIndex % purpleShades.length]
+                }
               }
             }
             

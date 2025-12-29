@@ -164,24 +164,34 @@ export default function ScenarioAnalysis({
         const maxRound = isLong ? 5 : gameLength
         const lineData: any[] = []
         
-        // Get team names for labels (use fallback if teams don't exist)
-        const controlTeamLabels = controlTeams.map((num, idx) => 
-          controlTeamsData[idx]?.team_name || `Team ${num}`
-        )
-        const affectedTeamLabels = affectedTeams.map((num, idx) => 
-          affectedTeamsData[idx]?.team_name || `Team ${num}`
-        )
+        // Get team names for labels (format: "1.a111" instead of "Team 1")
+        const controlTeamLabels = controlTeams.map((num, idx) => {
+          const teamName = controlTeamsData[idx]?.team_name
+          return teamName ? `${num}.${teamName}` : `Team ${num}`
+        })
+        const affectedTeamLabels = affectedTeams.map((num, idx) => {
+          const teamName = affectedTeamsData[idx]?.team_name
+          return teamName ? `${num}.${teamName}` : `Team ${num}`
+        })
         
         for (let r = 1; r <= maxRound; r++) {
           const roundData: any = { round: r }
           // Always create keys for all expected teams, even if data doesn't exist
-          controlTeamLabels.forEach((teamName) => {
-            const teamData = controlTeamsData.find(t => (t.team_name || `Team ${controlTeams[controlTeamLabels.indexOf(teamName)]}`) === teamName)
-            roundData[`${teamName} (Control)`] = teamData ? getMetricValue(teamData.stats, r) : 0
+          controlTeamLabels.forEach((teamLabel, idx) => {
+            const teamNum = controlTeams[idx]
+            const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
+            const teamData = teamName 
+              ? controlTeamsData.find(t => t.team_name === teamName)
+              : controlTeamsData[idx]
+            roundData[`${teamLabel} (Control)`] = teamData ? getMetricValue(teamData.stats, r) : 0
           })
-          affectedTeamLabels.forEach((teamName) => {
-            const teamData = affectedTeamsData.find(t => (t.team_name || `Team ${affectedTeams[affectedTeamLabels.indexOf(teamName)]}`) === teamName)
-            roundData[`${teamName} (Affected)`] = teamData ? getMetricValue(teamData.stats, r) : 0
+          affectedTeamLabels.forEach((teamLabel, idx) => {
+            const teamNum = affectedTeams[idx]
+            const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
+            const teamData = teamName 
+              ? affectedTeamsData.find(t => t.team_name === teamName)
+              : affectedTeamsData[idx]
+            roundData[`${teamLabel} (Affected)`] = teamData ? getMetricValue(teamData.stats, r) : 0
           })
           lineData.push(roundData)
         }
@@ -204,7 +214,7 @@ export default function ScenarioAnalysis({
           
           newCharts.push({ 
             type: "line", 
-            title: `Between Teams: Teams 1,2 vs ${affectedTeams.join(",")}`, 
+            title: "Coercive Pressured vs Control", 
             data: lineData,
             teamGroups: {
               control: controlKeys,
@@ -240,23 +250,31 @@ export default function ScenarioAnalysis({
         const maxRound = isLong ? 5 : gameLength
         const lineData1: any[] = []
         
-        // Get team names for labels (use fallback if teams don't exist)
-        const controlTeamLabels1 = controlTeams.map((num, idx) => 
-          controlTeamsData[idx]?.team_name || `Team ${num}`
-        )
-        const affectedTeamLabels1 = affectedTeams.map((num, idx) => 
-          affectedTeamsData[idx]?.team_name || `Team ${num}`
-        )
+        // Get team names for labels (format: "1.a111" instead of "Team 1")
+        const controlTeamLabels1 = controlTeams.map((num, idx) => {
+          const teamName = controlTeamsData[idx]?.team_name
+          return teamName ? `${num}.${teamName}` : `Team ${num}`
+        })
+        const affectedTeamLabels1 = affectedTeams.map((num, idx) => {
+          const teamName = affectedTeamsData[idx]?.team_name
+          return teamName ? `${num}.${teamName}` : `Team ${num}`
+        })
         
         for (let r = 1; r <= maxRound; r++) {
           const roundData: any = { round: r }
-          controlTeamLabels1.forEach((teamName) => {
-            const teamData = controlTeamsData.find(t => (t.team_name || `Team ${controlTeams[controlTeamLabels1.indexOf(teamName)]}`) === teamName)
-            roundData[`${teamName} (Control)`] = teamData ? getMetricValue(teamData.stats, r) : 0
+          controlTeamLabels1.forEach((teamLabel, idx) => {
+            const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
+            const teamData = teamName 
+              ? controlTeamsData.find(t => t.team_name === teamName)
+              : controlTeamsData[idx]
+            roundData[`${teamLabel} (Control)`] = teamData ? getMetricValue(teamData.stats, r) : 0
           })
-          affectedTeamLabels1.forEach((teamName) => {
-            const teamData = affectedTeamsData.find(t => (t.team_name || `Team ${affectedTeams[affectedTeamLabels1.indexOf(teamName)]}`) === teamName)
-            roundData[`${teamName} (Affected)`] = teamData ? getMetricValue(teamData.stats, r) : 0
+          affectedTeamLabels1.forEach((teamLabel, idx) => {
+            const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
+            const teamData = teamName 
+              ? affectedTeamsData.find(t => t.team_name === teamName)
+              : affectedTeamsData[idx]
+            roundData[`${teamLabel} (Affected)`] = teamData ? getMetricValue(teamData.stats, r) : 0
           })
           lineData1.push(roundData)
         }
@@ -278,7 +296,7 @@ export default function ScenarioAnalysis({
           
           newCharts.push({ 
             type: "line", 
-            title: `Between Teams: Teams 1,2 vs ${affectedTeams.join(",")}`, 
+            title: "Mimetic Pressured vs Control", 
             data: lineData1,
             teamGroups: {
               control: controlKeys1,
@@ -287,51 +305,63 @@ export default function ScenarioAnalysis({
           })
         }
 
-        // All three: Teams 1,2 vs other teams vs affected teams
+        // All three: Coercive vs Mimetic vs Control
         const otherTeamsData = await getTeamsByNumbers(gameMode, otherTeams, sessionName || undefined)
         const maxRound2 = isLong ? 5 : gameLength
         const lineData2: any[] = []
         
-        const controlTeamLabels2 = controlTeams.map((num, idx) => 
-          controlTeamsData[idx]?.team_name || `Team ${num}`
-        )
-        const otherTeamLabels = otherTeams.map((num, idx) => 
-          otherTeamsData[idx]?.team_name || `Team ${num}`
-        )
-        const affectedTeamLabels2 = affectedTeams.map((num, idx) => 
-          affectedTeamsData[idx]?.team_name || `Team ${num}`
-        )
+        const controlTeamLabels2 = controlTeams.map((num, idx) => {
+          const teamName = controlTeamsData[idx]?.team_name
+          return teamName ? `${num}.${teamName}` : `Team ${num}`
+        })
+        const otherTeamLabels = otherTeams.map((num, idx) => {
+          const teamName = otherTeamsData[idx]?.team_name
+          return teamName ? `${num}.${teamName}` : `Team ${num}`
+        })
+        const affectedTeamLabels2 = affectedTeams.map((num, idx) => {
+          const teamName = affectedTeamsData[idx]?.team_name
+          return teamName ? `${num}.${teamName}` : `Team ${num}`
+        })
         
         for (let r = 1; r <= maxRound2; r++) {
           const roundData: any = { round: r }
-          controlTeamLabels2.forEach((teamName) => {
-            const teamData = controlTeamsData.find(t => (t.team_name || `Team ${controlTeams[controlTeamLabels2.indexOf(teamName)]}`) === teamName)
-            roundData[`${teamName} (Control)`] = teamData ? getMetricValue(teamData.stats, r) : 0
+          controlTeamLabels2.forEach((teamLabel, idx) => {
+            const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
+            const teamData = teamName 
+              ? controlTeamsData.find(t => t.team_name === teamName)
+              : controlTeamsData[idx]
+            roundData[`${teamLabel} (Control)`] = teamData ? getMetricValue(teamData.stats, r) : 0
           })
-          otherTeamLabels.forEach((teamName) => {
-            const teamData = otherTeamsData.find(t => (t.team_name || `Team ${otherTeams[otherTeamLabels.indexOf(teamName)]}`) === teamName)
-            roundData[`${teamName} (Other)`] = teamData ? getMetricValue(teamData.stats, r) : 0
+          otherTeamLabels.forEach((teamLabel, idx) => {
+            const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
+            const teamData = teamName 
+              ? otherTeamsData.find(t => t.team_name === teamName)
+              : otherTeamsData[idx]
+            roundData[`${teamLabel} (Coercive)`] = teamData ? getMetricValue(teamData.stats, r) : 0
           })
-          affectedTeamLabels2.forEach((teamName) => {
-            const teamData = affectedTeamsData.find(t => (t.team_name || `Team ${affectedTeams[affectedTeamLabels2.indexOf(teamName)]}`) === teamName)
-            roundData[`${teamName} (Affected)`] = teamData ? getMetricValue(teamData.stats, r) : 0
+          affectedTeamLabels2.forEach((teamLabel, idx) => {
+            const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
+            const teamData = teamName 
+              ? affectedTeamsData.find(t => t.team_name === teamName)
+              : affectedTeamsData[idx]
+            roundData[`${teamLabel} (Mimetic)`] = teamData ? getMetricValue(teamData.stats, r) : 0
           })
           lineData2.push(roundData)
         }
         if (lineData2.length > 0) {
           const controlKeys2: string[] = []
-          const otherKeys: string[] = []
-          const affectedKeys2: string[] = []
+          const coerciveKeys: string[] = []
+          const mimeticKeys: string[] = []
           
           if (lineData2.length > 0) {
             Object.keys(lineData2[0]).forEach(key => {
               if (key !== 'round') {
                 if (key.includes('(Control)')) {
                   controlKeys2.push(key)
-                } else if (key.includes('(Other)')) {
-                  otherKeys.push(key)
-                } else if (key.includes('(Affected)')) {
-                  affectedKeys2.push(key)
+                } else if (key.includes('(Coercive)')) {
+                  coerciveKeys.push(key)
+                } else if (key.includes('(Mimetic)')) {
+                  mimeticKeys.push(key)
                 }
               }
             })
@@ -339,12 +369,12 @@ export default function ScenarioAnalysis({
           
           newCharts.push({ 
             type: "line", 
-            title: `All Three: Teams 1,2 vs ${otherTeams.join(",")} vs ${affectedTeams.join(",")}`, 
+            title: "Coercive vs Mimetic vs Control", 
             data: lineData2,
             teamGroups: {
               control: controlKeys2,
-              other: otherKeys,
-              affected: affectedKeys2
+              other: coerciveKeys,
+              affected: mimeticKeys
             }
           })
         }
@@ -368,26 +398,34 @@ export default function ScenarioAnalysis({
           newCharts.push({ type: "bar", title: `Within Team: Rounds 1-2 VS ${afterRounds[0]}-${afterRounds[afterRounds.length - 1]}`, data: withinTeamData })
         }
 
-        // Between teams: Teams 1,2 vs affected teams - Full game
+        // Between teams: Public Goods vs Control - Full game
         const controlTeamsData = await getTeamsByNumbers(gameMode, controlTeams, sessionName || undefined)
         const lineData: any[] = []
         
-        const controlTeamLabels3 = controlTeams.map((num, idx) => 
-          controlTeamsData[idx]?.team_name || `Team ${num}`
-        )
-        const affectedTeamLabels3 = affectedTeams.map((num, idx) => 
-          affectedTeamsData[idx]?.team_name || `Team ${num}`
-        )
+        const controlTeamLabels3 = controlTeams.map((num, idx) => {
+          const teamName = controlTeamsData[idx]?.team_name
+          return teamName ? `${num}.${teamName}` : `Team ${num}`
+        })
+        const affectedTeamLabels3 = affectedTeams.map((num, idx) => {
+          const teamName = affectedTeamsData[idx]?.team_name
+          return teamName ? `${num}.${teamName}` : `Team ${num}`
+        })
         
         for (let r = 1; r <= gameLength; r++) {
           const roundData: any = { round: r }
-          controlTeamLabels3.forEach((teamName) => {
-            const teamData = controlTeamsData.find(t => (t.team_name || `Team ${controlTeams[controlTeamLabels3.indexOf(teamName)]}`) === teamName)
-            roundData[`${teamName} (Control)`] = teamData ? getMetricValue(teamData.stats, r) : 0
+          controlTeamLabels3.forEach((teamLabel, idx) => {
+            const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
+            const teamData = teamName 
+              ? controlTeamsData.find(t => t.team_name === teamName)
+              : controlTeamsData[idx]
+            roundData[`${teamLabel} (Control)`] = teamData ? getMetricValue(teamData.stats, r) : 0
           })
-          affectedTeamLabels3.forEach((teamName) => {
-            const teamData = affectedTeamsData.find(t => (t.team_name || `Team ${affectedTeams[affectedTeamLabels3.indexOf(teamName)]}`) === teamName)
-            roundData[`${teamName} (Affected)`] = teamData ? getMetricValue(teamData.stats, r) : 0
+          affectedTeamLabels3.forEach((teamLabel, idx) => {
+            const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
+            const teamData = teamName 
+              ? affectedTeamsData.find(t => t.team_name === teamName)
+              : affectedTeamsData[idx]
+            roundData[`${teamLabel} (Public Goods)`] = teamData ? getMetricValue(teamData.stats, r) : 0
           })
           lineData.push(roundData)
         }
@@ -400,7 +438,7 @@ export default function ScenarioAnalysis({
               if (key !== 'round') {
                 if (key.includes('(Control)')) {
                   controlKeys3.push(key)
-                } else if (key.includes('(Affected)')) {
+                } else if (key.includes('(Public Goods)')) {
                   affectedKeys3.push(key)
                 }
               }
@@ -409,7 +447,7 @@ export default function ScenarioAnalysis({
           
           newCharts.push({ 
             type: "line", 
-            title: `Between Teams: Teams 1,2 vs ${affectedTeams.join(",")} - Full Game`, 
+            title: "Public Goods vs Control", 
             data: lineData,
             teamGroups: {
               control: controlKeys3,
@@ -438,26 +476,34 @@ export default function ScenarioAnalysis({
           newCharts.push({ type: "bar", title: `Within Team: Rounds 1-2 VS ${afterRounds[0]}-${afterRounds[afterRounds.length - 1]}`, data: withinTeamData })
         }
 
-        // Between teams: Teams 1,2 vs affected teams
+        // Between teams: Reward Pooling vs Control
         const controlTeamsData = await getTeamsByNumbers(gameMode, controlTeams, sessionName || undefined)
         const lineData1: any[] = []
         
-        const controlTeamLabels4 = controlTeams.map((num, idx) => 
-          controlTeamsData[idx]?.team_name || `Team ${num}`
-        )
-        const affectedTeamLabels4 = affectedTeams.map((num, idx) => 
-          affectedTeamsData[idx]?.team_name || `Team ${num}`
-        )
+        const controlTeamLabels4 = controlTeams.map((num, idx) => {
+          const teamName = controlTeamsData[idx]?.team_name
+          return teamName ? `${num}.${teamName}` : `Team ${num}`
+        })
+        const affectedTeamLabels4 = affectedTeams.map((num, idx) => {
+          const teamName = affectedTeamsData[idx]?.team_name
+          return teamName ? `${num}.${teamName}` : `Team ${num}`
+        })
         
         for (let r = 1; r <= gameLength; r++) {
           const roundData: any = { round: r }
-          controlTeamLabels4.forEach((teamName) => {
-            const teamData = controlTeamsData.find(t => (t.team_name || `Team ${controlTeams[controlTeamLabels4.indexOf(teamName)]}`) === teamName)
-            roundData[`${teamName} (Control)`] = teamData ? getMetricValue(teamData.stats, r) : 0
+          controlTeamLabels4.forEach((teamLabel, idx) => {
+            const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
+            const teamData = teamName 
+              ? controlTeamsData.find(t => t.team_name === teamName)
+              : controlTeamsData[idx]
+            roundData[`${teamLabel} (Control)`] = teamData ? getMetricValue(teamData.stats, r) : 0
           })
-          affectedTeamLabels4.forEach((teamName) => {
-            const teamData = affectedTeamsData.find(t => (t.team_name || `Team ${affectedTeams[affectedTeamLabels4.indexOf(teamName)]}`) === teamName)
-            roundData[`${teamName} (Affected)`] = teamData ? getMetricValue(teamData.stats, r) : 0
+          affectedTeamLabels4.forEach((teamLabel, idx) => {
+            const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
+            const teamData = teamName 
+              ? affectedTeamsData.find(t => t.team_name === teamName)
+              : affectedTeamsData[idx]
+            roundData[`${teamLabel} (Reward Pooling)`] = teamData ? getMetricValue(teamData.stats, r) : 0
           })
           lineData1.push(roundData)
         }
@@ -470,20 +516,103 @@ export default function ScenarioAnalysis({
               if (key !== 'round') {
                 if (key.includes('(Control)')) {
                   controlKeys4.push(key)
-                } else if (key.includes('(Affected)')) {
+                } else if (key.includes('(Reward Pooling)')) {
                   affectedKeys4.push(key)
                 }
               }
             })
           }
           
+          // Sort to ensure order: 1,2,9,10
+          controlKeys4.sort()
+          affectedKeys4.sort()
+          
           newCharts.push({ 
             type: "line", 
-            title: `Between Teams: Teams 1,2 vs ${affectedTeams.join(",")}`, 
+            title: "Reward Pooling vs Control", 
             data: lineData1,
             teamGroups: {
               control: controlKeys4,
               affected: affectedKeys4
+            }
+          })
+        }
+
+        // Reward Pooling vs Public Goods vs Control (teams 1,2,7,8,9,10)
+        const publicGoodsTeams = isLong ? [7, 8] : [7, 8]
+        const publicGoodsTeamsData = await getTeamsByNumbers(gameMode, publicGoodsTeams, sessionName || undefined)
+        const lineData2: any[] = []
+        
+        const controlTeamLabels5 = controlTeams.map((num, idx) => {
+          const teamName = controlTeamsData[idx]?.team_name
+          return teamName ? `${num}.${teamName}` : `Team ${num}`
+        })
+        const publicGoodsTeamLabels = publicGoodsTeams.map((num, idx) => {
+          const teamName = publicGoodsTeamsData[idx]?.team_name
+          return teamName ? `${num}.${teamName}` : `Team ${num}`
+        })
+        const rewardPoolingTeamLabels = affectedTeams.map((num, idx) => {
+          const teamName = affectedTeamsData[idx]?.team_name
+          return teamName ? `${num}.${teamName}` : `Team ${num}`
+        })
+        
+        for (let r = 1; r <= gameLength; r++) {
+          const roundData: any = { round: r }
+          controlTeamLabels5.forEach((teamLabel, idx) => {
+            const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
+            const teamData = teamName 
+              ? controlTeamsData.find(t => t.team_name === teamName)
+              : controlTeamsData[idx]
+            roundData[`${teamLabel} (Control)`] = teamData ? getMetricValue(teamData.stats, r) : 0
+          })
+          publicGoodsTeamLabels.forEach((teamLabel, idx) => {
+            const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
+            const teamData = teamName 
+              ? publicGoodsTeamsData.find(t => t.team_name === teamName)
+              : publicGoodsTeamsData[idx]
+            roundData[`${teamLabel} (Public Goods)`] = teamData ? getMetricValue(teamData.stats, r) : 0
+          })
+          rewardPoolingTeamLabels.forEach((teamLabel, idx) => {
+            const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
+            const teamData = teamName 
+              ? affectedTeamsData.find(t => t.team_name === teamName)
+              : affectedTeamsData[idx]
+            roundData[`${teamLabel} (Reward Pooling)`] = teamData ? getMetricValue(teamData.stats, r) : 0
+          })
+          lineData2.push(roundData)
+        }
+        if (lineData2.length > 0) {
+          const controlKeys5: string[] = []
+          const publicGoodsKeys: string[] = []
+          const rewardPoolingKeys: string[] = []
+          
+          if (lineData2.length > 0) {
+            Object.keys(lineData2[0]).forEach(key => {
+              if (key !== 'round') {
+                if (key.includes('(Control)')) {
+                  controlKeys5.push(key)
+                } else if (key.includes('(Public Goods)')) {
+                  publicGoodsKeys.push(key)
+                } else if (key.includes('(Reward Pooling)')) {
+                  rewardPoolingKeys.push(key)
+                }
+              }
+            })
+          }
+          
+          // Sort to ensure proper order
+          controlKeys5.sort()
+          publicGoodsKeys.sort()
+          rewardPoolingKeys.sort()
+          
+          newCharts.push({ 
+            type: "line", 
+            title: "Reward Pooling vs Public Goods vs Control", 
+            data: lineData2,
+            teamGroups: {
+              control: controlKeys5,
+              other: publicGoodsKeys,
+              affected: rewardPoolingKeys
             }
           })
         }
@@ -845,10 +974,10 @@ export default function ScenarioAnalysis({
             </p>
           </div>
 
-          {/* Research Questions */}
+          {/* Potential Insights */}
           {getResearchQuestions(scenario.id, teamDist, allTeamsMap) && (
             <div style={{ backgroundColor: '#f1f5f9', borderRadius: '0.375rem', padding: '0.75rem', marginTop: '1rem' }}>
-              <h4 style={{ fontSize: '0.875rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', marginBottom: '0.5rem' }}>Research Questions</h4>
+              <h4 style={{ fontSize: '0.875rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', marginBottom: '0.5rem' }}>Potential Insights</h4>
               <div style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.75' }}>
                 {getResearchQuestions(scenario.id, teamDist, allTeamsMap)}
               </div>
