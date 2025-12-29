@@ -194,10 +194,10 @@ export default function LineChartComponent({
                           const categoryPayload = payload.filter((p: any) => teamsInCategory.includes(p.dataKey))
                           if (categoryPayload.length === 0) return null
                           
-                          // Sort teams in category by team number
+                          // Sort teams in category by team number, using dataKey directly
                           const sortedCategoryPayload = [...categoryPayload].sort((a: any, b: any) => {
-                            const numA = getTeamNumber(a.dataKey)
-                            const numB = getTeamNumber(b.dataKey)
+                            const numA = getTeamNumber(a.dataKey || a.value || '')
+                            const numB = getTeamNumber(b.dataKey || b.value || '')
                             return numA - numB
                           })
                           
@@ -220,7 +220,9 @@ export default function LineChartComponent({
                                   <>
                                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', alignItems: 'flex-start' }}>
                                       {sortedCategoryPayload.filter((_: any, idx: number) => idx % 2 === 0).map((entry: any, idx: number) => {
-                                        const displayText = getDisplayName(entry.value || entry.dataKey || entry.payload?.dataKey || '')
+                                        // Use dataKey directly from the entry
+                                        const teamKey = entry.dataKey || entry.value || ''
+                                        const displayText = getDisplayName(teamKey)
                                         return (
                                           <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                                             <div style={{ width: '20px', height: '3px', backgroundColor: entry.color }} />
@@ -231,7 +233,9 @@ export default function LineChartComponent({
                                     </div>
                                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', alignItems: 'flex-start' }}>
                                       {sortedCategoryPayload.filter((_: any, idx: number) => idx % 2 === 1).map((entry: any, idx: number) => {
-                                        const displayText = getDisplayName(entry.value || entry.dataKey || entry.payload?.dataKey || '')
+                                        // Use dataKey directly from the entry
+                                        const teamKey = entry.dataKey || entry.value || ''
+                                        const displayText = getDisplayName(teamKey)
                                         return (
                                           <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                                             <div style={{ width: '20px', height: '3px', backgroundColor: entry.color }} />
@@ -245,7 +249,9 @@ export default function LineChartComponent({
                                   // Single row layout for 2 or fewer teams
                                   <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
                                     {sortedCategoryPayload.map((entry: any, idx: number) => {
-                                      const displayText = getDisplayName(entry.value || entry.dataKey || entry.payload?.dataKey || '')
+                                      // Use dataKey directly from the entry
+                                      const teamKey = entry.dataKey || entry.value || ''
+                                      const displayText = getDisplayName(teamKey)
                                       return (
                                         <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                                           <div style={{ width: '20px', height: '3px', backgroundColor: entry.color }} />
