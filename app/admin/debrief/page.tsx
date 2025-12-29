@@ -201,7 +201,7 @@ export default function DebriefPage() {
 
           <TabsContent value="scenario">
             {!selectedScenario ? (
-              /* Scenario Selection Grid - 3 in first row, 2 in second row */
+              /* Scenario Selection Grid - 3 in first row, 2 centered in second row */
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1rem', maxWidth: '75%', margin: '0 auto' }}>
                 {availableScenarios.map((scenario: any, index: number) => {
                   const teamDist = isLong ? scenario.teamDistribution?.long : scenario.teamDistribution?.short
@@ -211,11 +211,12 @@ export default function DebriefPage() {
                   const teamsDisplay = teamNames.length > 0 ? teamNames.join(", ") : (Array.isArray(teamDist) ? teamDist.map((n: number) => `Team ${n}`).join(", ") : (teamDist || "All"))
                   
                   // Center the last 2 items (4th and 5th) in the second row
-                  // Place 4th item starting at column 2, 5th item at column 3
+                  // To center 2 items in a 3-column grid, place them in columns 1 and 2, then center the container
+                  // Or better: use grid-column to span and center
                   const isLastTwo = index >= 3
                   const gridColumnStyle = isLastTwo ? { 
-                    gridColumnStart: index === 3 ? 2 : 3,
-                    gridColumnEnd: index === 3 ? 3 : 4
+                    gridColumn: index === 3 ? '1 / 2' : '2 / 3',
+                    justifySelf: 'center'
                   } : {}
                   
                   return (
