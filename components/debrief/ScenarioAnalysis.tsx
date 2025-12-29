@@ -178,10 +178,15 @@ export default function ScenarioAnalysis({
         // Get team names for labels (format: "1.a111" instead of "Team 1")
         // Use allTeamsMap as fallback to ensure we get team names
         const controlTeamLabels = controlTeams.map((num, idx) => {
-          const teamName = controlTeamsData[idx]?.team_name || allTeamsMap.get(num)
+          // Try multiple sources for team name
+          const teamData = controlTeamsData[idx]
+          const teamName = teamData?.team_name || 
+                          allTeamsMap.get(num) || 
+                          (teamData && typeof teamData === 'object' && 'team_name' in teamData ? (teamData as any).team_name : null)
+          
           // Always use the format "num.teamName" if teamName exists and is not empty
           // This ensures getDisplayName can parse it correctly
-          if (teamName && teamName.trim() && teamName.trim().length > 0) {
+          if (teamName && typeof teamName === 'string' && teamName.trim() && teamName.trim().length > 0) {
             return `${num}.${teamName.trim()}`
           }
           return `Team ${num}`
