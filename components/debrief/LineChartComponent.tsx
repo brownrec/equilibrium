@@ -381,7 +381,7 @@ export default function LineChartComponent({
                             
                             return (
                               <div key={category} style={{ display: 'flex', alignItems: 'flex-start', gap: '1.5rem', justifyContent: 'center', width: '100%' }}>
-                                {/* Group name on the left */}
+                                {/* Group name on the left - align with first team entry */}
                                 <div style={{ 
                                   width: `${maxGroupNameWidth}px`, 
                                   textAlign: 'left',
@@ -389,7 +389,9 @@ export default function LineChartComponent({
                                   color: '#000000',
                                   fontWeight: '500',
                                   flexShrink: 0,
-                                  paddingTop: '0.125rem' // Align with first line of team entries (line height + gap)
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  minHeight: '1.5rem' // Match the height of team entry rows (line + text)
                                 }}>
                                   {category}
                                 </div>
@@ -404,7 +406,7 @@ export default function LineChartComponent({
                                           const originalIndex = sortedTeamKeys.indexOf(teamKey)
                                           const teamColor = payloadColorMap.get(teamKey) || getTeamColor(teamKey, originalIndex)
                                           return (
-                                            <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', width: '100%' }}>
+                                            <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', width: '100%', minHeight: '1.5rem' }}>
                                               <div style={{ width: '20px', height: '3px', backgroundColor: teamColor, flexShrink: 0 }} />
                                               <span style={{ color: teamColor, whiteSpace: 'nowrap' }}>{displayText}</span>
                                             </div>
@@ -417,7 +419,7 @@ export default function LineChartComponent({
                                           const originalIndex = sortedTeamKeys.indexOf(teamKey)
                                           const teamColor = payloadColorMap.get(teamKey) || getTeamColor(teamKey, originalIndex)
                                           return (
-                                            <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', width: '100%' }}>
+                                            <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', width: '100%', minHeight: '1.5rem' }}>
                                               <div style={{ width: '20px', height: '3px', backgroundColor: teamColor, flexShrink: 0 }} />
                                               <span style={{ color: teamColor, whiteSpace: 'nowrap' }}>{displayText}</span>
                                             </div>
