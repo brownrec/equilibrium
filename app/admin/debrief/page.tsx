@@ -211,8 +211,12 @@ export default function DebriefPage() {
                   const teamsDisplay = teamNames.length > 0 ? teamNames.join(", ") : (Array.isArray(teamDist) ? teamDist.map((n: number) => `Team ${n}`).join(", ") : (teamDist || "All"))
                   
                   // Center the last 2 items (4th and 5th) in the second row
+                  // Place 4th item starting at column 2, 5th item at column 3
                   const isLastTwo = index >= 3
-                  const gridColumnStyle = isLastTwo ? { gridColumnStart: index === 3 ? 2 : 3 } : {}
+                  const gridColumnStyle = isLastTwo ? { 
+                    gridColumnStart: index === 3 ? 2 : 3,
+                    gridColumnEnd: index === 3 ? 3 : 4
+                  } : {}
                   
                   return (
                     <Card
