@@ -36,7 +36,16 @@ export default function ScenarioAnalysis({
 }) {
   const [scenario, setScenario] = useState<any>(null)
   const [loading, setLoading] = useState(true)
-  const [charts, setCharts] = useState<Array<{ type: "bar" | "line"; title: string; data: any[]; teamGroups?: { control?: string[]; affected?: string[]; other?: string[] } }>>([])
+  const [charts, setCharts] = useState<Array<{ 
+    type: "bar" | "line"; 
+    title: string; 
+    data: any[]; 
+    teamGroups?: { 
+      control?: string[]; 
+      affected?: string[]; 
+      other?: string[] 
+    } 
+  }>>([])
   const [teamNames, setTeamNames] = useState<string[]>([])
   const [allTeamsMap, setAllTeamsMap] = useState<Map<number, string>>(new Map())
 
