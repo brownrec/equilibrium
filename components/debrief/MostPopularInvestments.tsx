@@ -32,13 +32,10 @@ export default function MostPopularInvestments({ gameMode, sessionName }: { game
   return (
     <Card style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1)', border: '1px solid #e2e8f0', maxWidth: '560px', margin: '0 auto', width: '70%' }}>
       <CardHeader style={{ padding: '1.5rem' }}>
-        <CardTitle style={{ fontSize: '1.5rem', fontWeight: '700', color: '#0f172a', letterSpacing: '-0.02em', marginBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+        <CardTitle style={{ fontSize: '1.5rem', fontWeight: '700', color: '#0f172a', letterSpacing: '-0.02em', marginBottom: '0.5rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}>
           <TrendingUp className="h-6 w-6" style={{ color: '#f59e0b' }} />
           Most Popular Investments
         </CardTitle>
-        <p style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em' }}>
-          Investments ranked by number of teams that purchased them.
-        </p>
       </CardHeader>
       <CardContent style={{ padding: '0 1.5rem 1.5rem 1.5rem' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
