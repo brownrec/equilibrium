@@ -165,12 +165,13 @@ export default function ScenarioAnalysis({
         const lineData: any[] = []
         
         // Get team names for labels (format: "1.a111" instead of "Team 1")
+        // Use allTeamsMap as fallback to ensure we get team names
         const controlTeamLabels = controlTeams.map((num, idx) => {
-          const teamName = controlTeamsData[idx]?.team_name
+          const teamName = controlTeamsData[idx]?.team_name || allTeamsMap.get(num)
           return teamName ? `${num}.${teamName}` : `Team ${num}`
         })
         const affectedTeamLabels = affectedTeams.map((num, idx) => {
-          const teamName = affectedTeamsData[idx]?.team_name
+          const teamName = affectedTeamsData[idx]?.team_name || allTeamsMap.get(num)
           return teamName ? `${num}.${teamName}` : `Team ${num}`
         })
         
@@ -252,11 +253,11 @@ export default function ScenarioAnalysis({
         
         // Get team names for labels (format: "1.a111" instead of "Team 1")
         const controlTeamLabels1 = controlTeams.map((num, idx) => {
-          const teamName = controlTeamsData[idx]?.team_name
+          const teamName = controlTeamsData[idx]?.team_name || allTeamsMap.get(num)
           return teamName ? `${num}.${teamName}` : `Team ${num}`
         })
         const affectedTeamLabels1 = affectedTeams.map((num, idx) => {
-          const teamName = affectedTeamsData[idx]?.team_name
+          const teamName = affectedTeamsData[idx]?.team_name || allTeamsMap.get(num)
           return teamName ? `${num}.${teamName}` : `Team ${num}`
         })
         
@@ -311,15 +312,15 @@ export default function ScenarioAnalysis({
         const lineData2: any[] = []
         
         const controlTeamLabels2 = controlTeams.map((num, idx) => {
-          const teamName = controlTeamsData[idx]?.team_name
+          const teamName = controlTeamsData[idx]?.team_name || allTeamsMap.get(num)
           return teamName ? `${num}.${teamName}` : `Team ${num}`
         })
         const otherTeamLabels = otherTeams.map((num, idx) => {
-          const teamName = otherTeamsData[idx]?.team_name
+          const teamName = otherTeamsData[idx]?.team_name || allTeamsMap.get(num)
           return teamName ? `${num}.${teamName}` : `Team ${num}`
         })
         const affectedTeamLabels2 = affectedTeams.map((num, idx) => {
-          const teamName = affectedTeamsData[idx]?.team_name
+          const teamName = affectedTeamsData[idx]?.team_name || allTeamsMap.get(num)
           return teamName ? `${num}.${teamName}` : `Team ${num}`
         })
         
@@ -403,11 +404,11 @@ export default function ScenarioAnalysis({
         const lineData: any[] = []
         
         const controlTeamLabels3 = controlTeams.map((num, idx) => {
-          const teamName = controlTeamsData[idx]?.team_name
+          const teamName = controlTeamsData[idx]?.team_name || allTeamsMap.get(num)
           return teamName ? `${num}.${teamName}` : `Team ${num}`
         })
         const affectedTeamLabels3 = affectedTeams.map((num, idx) => {
-          const teamName = affectedTeamsData[idx]?.team_name
+          const teamName = affectedTeamsData[idx]?.team_name || allTeamsMap.get(num)
           return teamName ? `${num}.${teamName}` : `Team ${num}`
         })
         
@@ -481,11 +482,11 @@ export default function ScenarioAnalysis({
         const lineData1: any[] = []
         
         const controlTeamLabels4 = controlTeams.map((num, idx) => {
-          const teamName = controlTeamsData[idx]?.team_name
+          const teamName = controlTeamsData[idx]?.team_name || allTeamsMap.get(num)
           return teamName ? `${num}.${teamName}` : `Team ${num}`
         })
         const affectedTeamLabels4 = affectedTeams.map((num, idx) => {
-          const teamName = affectedTeamsData[idx]?.team_name
+          const teamName = affectedTeamsData[idx]?.team_name || allTeamsMap.get(num)
           return teamName ? `${num}.${teamName}` : `Team ${num}`
         })
         
@@ -544,15 +545,15 @@ export default function ScenarioAnalysis({
         const lineData2: any[] = []
         
         const controlTeamLabels5 = controlTeams.map((num, idx) => {
-          const teamName = controlTeamsData[idx]?.team_name
+          const teamName = controlTeamsData[idx]?.team_name || allTeamsMap.get(num)
           return teamName ? `${num}.${teamName}` : `Team ${num}`
         })
         const publicGoodsTeamLabels = publicGoodsTeams.map((num, idx) => {
-          const teamName = publicGoodsTeamsData[idx]?.team_name
+          const teamName = publicGoodsTeamsData[idx]?.team_name || allTeamsMap.get(num)
           return teamName ? `${num}.${teamName}` : `Team ${num}`
         })
         const rewardPoolingTeamLabels = affectedTeams.map((num, idx) => {
-          const teamName = affectedTeamsData[idx]?.team_name
+          const teamName = affectedTeamsData[idx]?.team_name || allTeamsMap.get(num)
           return teamName ? `${num}.${teamName}` : `Team ${num}`
         })
         
