@@ -21,28 +21,46 @@ export default function BarChartComponent({ data, metric, title, colors = ["#3b8
   // Get all data keys (excluding 'name')
   const dataKeys = data.length > 0 ? Object.keys(data[0]).filter(k => k !== "name") : []
 
+  // Split title into main title and subtitle if it contains ":"
+  const titleParts = title.split(":")
+  const mainTitle = titleParts[0]?.trim() || title
+  const subtitle = titleParts.length > 1 ? titleParts.slice(1).join(":").trim() : null
+
   return (
     <div className="space-y-4">
-      <h3 className="text-lg font-semibold text-slate-800">{title}</h3>
+      <div>
+        <h3 style={{ fontSize: '1rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', marginBottom: '0.25rem' }}>
+          {mainTitle}
+        </h3>
+        {subtitle && (
+          <p style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em', margin: 0 }}>
+            {subtitle}
+          </p>
+        )}
+        <p style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em', marginTop: '0.25rem', marginBottom: 0 }}>
+          {metricLabel} Analysis
+        </p>
+      </div>
       <ResponsiveContainer width="100%" height={350}>
-        <BarChart data={data} margin={{ top: 20, right: 30, left: 20, bottom: 60 }}>
+        <BarChart data={data} margin={{ top: 20, right: 30, left: 60, bottom: 60 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
           <XAxis 
             dataKey="name" 
             angle={-45}
             textAnchor="end"
             height={80}
-            tick={{ fontSize: 12 }}
+            tick={{ fontSize: 12, fill: '#64748b' }}
           />
           <YAxis 
-            label={{ value: metricLabel, angle: -90, position: "insideLeft" }}
-            tick={{ fontSize: 12 }}
+            label={{ value: metricLabel, angle: -90, position: "insideLeft", style: { fontSize: '0.875rem', fill: '#64748b', textAnchor: 'middle' } }}
+            tick={{ fontSize: 12, fill: '#64748b' }}
           />
           <Tooltip 
-            contentStyle={{ backgroundColor: "white", border: "1px solid #e2e8f0", borderRadius: "6px" }}
+            contentStyle={{ backgroundColor: "white", border: "1px solid #e2e8f0", borderRadius: "6px", fontSize: '0.875rem' }}
           />
           <Legend 
-            wrapperStyle={{ paddingTop: "20px" }}
+            wrapperStyle={{ paddingTop: "20px", fontSize: '0.875rem' }}
+            iconType="square"
           />
           {dataKeys.map((key, index) => (
             <Bar

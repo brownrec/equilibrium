@@ -571,15 +571,7 @@ export default function ScenarioAnalysis({
       ) : (
         charts.map((chart, index) => (
           <Card key={index} style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1)', border: '1px solid #e2e8f0' }}>
-            <CardHeader style={{ padding: '1.5rem', paddingBottom: '0.75rem' }}>
-              <CardTitle style={{ fontSize: '1rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', marginBottom: '0.25rem' }}>
-                {chart.title.split(':')[0] ? chart.title.split(':')[0].trim() : chart.title}
-              </CardTitle>
-              <CardDescription style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em' }}>
-                {metric.toUpperCase()} Points Analysis
-              </CardDescription>
-            </CardHeader>
-            <CardContent style={{ padding: '0 1.5rem 1.5rem 1.5rem' }}>
+            <CardContent style={{ padding: '1.5rem' }}>
               {chart.type === "bar" ? (
                 <BarChartComponent data={chart.data} metric={metric} title={chart.title} />
               ) : (
