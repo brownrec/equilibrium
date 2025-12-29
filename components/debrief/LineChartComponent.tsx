@@ -187,10 +187,12 @@ export default function LineChartComponent({
                 <Legend 
                   content={({ payload }) => {
                     if (!payload) return null
-                    // Create a map of dataKey to entry for quick lookup
+                    // Create a map of dataKey/value to entry for quick lookup
                     const payloadMap = new Map<string, any>()
                     payload.forEach((p: any) => {
-                      if (p.dataKey) payloadMap.set(p.dataKey, p)
+                      // Recharts can use either dataKey or value for the name
+                      const key = p.dataKey || p.value || ''
+                      if (key) payloadMap.set(key, p)
                     })
                     
                     return (
@@ -199,16 +201,19 @@ export default function LineChartComponent({
                           const teamsInCategory = groupedByCategory[category]
                           // Get entries for teams in this category, using the actual keys from teamsInCategory
                           const categoryEntries = teamsInCategory.map((key: string) => {
-                            const payloadEntry = payloadMap.get(key)
-                            return payloadEntry || { dataKey: key, color: getTeamColor(key) }
+                            // Try to find in payload by dataKey or value
+                            const payloadEntry = payloadMap.get(key) || payload.find((p: any) => p.dataKey === key || p.value === key)
+                            return payloadEntry || { dataKey: key, value: key, color: getTeamColor(key) }
                           }).filter((e: any) => e !== null)
                           
                           if (categoryEntries.length === 0) return null
                           
-                          // Sort teams in category by team number
-                          const sortedCategoryPayload = [...categoryEntries].sort((a: any, b: any) => {
-                            const numA = getTeamNumber(a.dataKey || a.value || '')
-                            const numB = getTeamNumber(b.dataKey || b.value || '')
+                          // Sort teams in category by team number - use the actual key from teamsInCategory
+                          const sortedCategoryEntries = [...categoryEntries].sort((a: any, b: any) => {
+                            const keyA = a.dataKey || a.value || ''
+                            const keyB = b.dataKey || b.value || ''
+                            const numA = getTeamNumber(keyA)
+                            const numB = getTeamNumber(keyB)
                             return numA - numB
                           })
                           
@@ -226,13 +231,16 @@ export default function LineChartComponent({
                               </div>
                               {/* Team lines and names - split into two columns if more than 2 teams */}
                               <div style={{ display: 'flex', gap: '2rem', alignItems: 'flex-start' }}>
-                                {sortedCategoryPayload.length > 2 ? (
+                                {sortedCategoryEntries.length > 2 ? (
                                   // Two columns layout
                                   <>
                                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', alignItems: 'flex-start' }}>
-                                      {sortedCategoryPayload.filter((_: any, idx: number) => idx % 2 === 0).map((entry: any, idx: number) => {
-                                        // Use dataKey directly - this should be the full key like "1.a111 (Control)"
-                                        const teamKey = entry.dataKey || entry.value || ''
+                                      {sortedCategoryEntries.filter((_: any, idx: number) => idx % 2 === 0).map((entry: any, idx: number) => {
+                                        // Get the actual key - try dataKey first, then value, then fallback to teamsInCategory
+                                        const teamKey = entry.dataKey || entry.value || teamsInCategory.find((k: string) => {
+                                          const entryKey = entry.dataKey || entry.value || ''
+                                          return k === entryKey || k.includes(entryKey) || entryKey.includes(k)
+                                        }) || ''
                                         const displayText = getDisplayName(teamKey)
                                         const teamColor = entry.color || getTeamColor(teamKey)
                                         return (
@@ -244,9 +252,12 @@ export default function LineChartComponent({
                                       })}
                                     </div>
                                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', alignItems: 'flex-start' }}>
-                                      {sortedCategoryPayload.filter((_: any, idx: number) => idx % 2 === 1).map((entry: any, idx: number) => {
-                                        // Use dataKey directly - this should be the full key like "1.a111 (Control)"
-                                        const teamKey = entry.dataKey || entry.value || ''
+                                      {sortedCategoryEntries.filter((_: any, idx: number) => idx % 2 === 1).map((entry: any, idx: number) => {
+                                        // Get the actual key - try dataKey first, then value, then fallback to teamsInCategory
+                                        const teamKey = entry.dataKey || entry.value || teamsInCategory.find((k: string) => {
+                                          const entryKey = entry.dataKey || entry.value || ''
+                                          return k === entryKey || k.includes(entryKey) || entryKey.includes(k)
+                                        }) || ''
                                         const displayText = getDisplayName(teamKey)
                                         const teamColor = entry.color || getTeamColor(teamKey)
                                         return (
@@ -261,9 +272,12 @@ export default function LineChartComponent({
                                 ) : (
                                   // Single row layout for 2 or fewer teams
                                   <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
-                                    {sortedCategoryPayload.map((entry: any, idx: number) => {
-                                      // Use dataKey directly - this should be the full key like "1.a111 (Control)"
-                                      const teamKey = entry.dataKey || entry.value || ''
+                                    {sortedCategoryEntries.map((entry: any, idx: number) => {
+                                      // Get the actual key - try dataKey first, then value, then fallback to teamsInCategory
+                                      const teamKey = entry.dataKey || entry.value || teamsInCategory.find((k: string) => {
+                                        const entryKey = entry.dataKey || entry.value || ''
+                                        return k === entryKey || k.includes(entryKey) || entryKey.includes(k)
+                                      }) || ''
                                       const displayText = getDisplayName(teamKey)
                                       const teamColor = entry.color || getTeamColor(teamKey)
                                       return (
