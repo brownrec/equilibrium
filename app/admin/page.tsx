@@ -613,7 +613,11 @@ export default function AdminPage() {
     } else {
       // Round 8 - check badge path results before ending
       await checkBadgePathResults()
-      alert("Game complete! All 8 rounds finished. Badge path results have been processed.")
+      setAlertModalConfig({
+        title: "Game Complete",
+        message: "Game complete! All 8 rounds finished. Badge path results have been processed."
+      })
+      setShowAlertModal(true)
     }
   }
 
