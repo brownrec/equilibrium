@@ -125,8 +125,11 @@ export default function ScenarioAnalysis({
 
   const loadChartData = async (scenarioData: any) => {
     // Wait for allTeamsMap to be loaded if it's not ready yet
+    // Also reload if it's empty to ensure we have the latest data
     if (allTeamsMap.size === 0) {
       await loadAllTeams()
+      // Wait a bit to ensure state is updated
+      await new Promise(resolve => setTimeout(resolve, 100))
     }
     
     const isLong = isLongGame(gameMode)
