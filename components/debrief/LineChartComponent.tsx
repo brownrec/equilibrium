@@ -401,7 +401,7 @@ export default function LineChartComponent({
                                   {category}
                                 </div>
                                 {/* Team lines and names - split into two columns if more than 2 teams */}
-                                <div style={{ display: 'flex', gap: '2rem', alignItems: 'flex-start' }}>
+                                <div style={{ display: 'flex', gap: '2rem', alignItems: 'flex-start', margin: 0, padding: 0 }}>
                                   {sortedTeamKeys.length > 2 ? (
                                     // Two columns layout with fixed widths for alignment
                                     <>
@@ -412,7 +412,7 @@ export default function LineChartComponent({
                                           const teamColor = payloadColorMap.get(teamKey) || getTeamColor(teamKey, originalIndex)
                                           return (
                                             <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', width: '100%', minHeight: '1.5rem', margin: 0, padding: 0, boxSizing: 'border-box' }}>
-                                              <div style={{ width: '20px', height: '3px', backgroundColor: teamColor, flexShrink: 0, margin: 0, padding: 0, display: 'block' }} />
+                                              <div style={{ width: '20px', height: '3px', backgroundColor: teamColor, flexShrink: 0, margin: 0, padding: 0, display: 'block', position: 'relative' }} />
                                               <span style={{ color: teamColor, whiteSpace: 'nowrap', margin: 0, padding: 0 }}>{displayText}</span>
                                             </div>
                                           )
@@ -425,7 +425,7 @@ export default function LineChartComponent({
                                           const teamColor = payloadColorMap.get(teamKey) || getTeamColor(teamKey, originalIndex)
                                           return (
                                             <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', width: '100%', minHeight: '1.5rem', margin: 0, padding: 0, boxSizing: 'border-box' }}>
-                                              <div style={{ width: '20px', height: '3px', backgroundColor: teamColor, flexShrink: 0, margin: 0, padding: 0, display: 'block' }} />
+                                              <div style={{ width: '20px', height: '3px', backgroundColor: teamColor, flexShrink: 0, margin: 0, padding: 0, display: 'block', position: 'relative' }} />
                                               <span style={{ color: teamColor, whiteSpace: 'nowrap', margin: 0, padding: 0 }}>{displayText}</span>
                                             </div>
                                           )
