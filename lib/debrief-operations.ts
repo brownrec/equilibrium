@@ -144,7 +144,16 @@ export async function getTeamsByNumbers(
   if (selectedTeams.length === 0) return []
   
   const teamIds = selectedTeams.map(t => t.id)
-  return await getTeamsRoundStats(teamIds)
+  const roundStats = await getTeamsRoundStats(teamIds)
+  
+  // Ensure team_name is included from the original team data
+  return roundStats.map((stat, idx) => {
+    const originalTeam = selectedTeams[idx]
+    return {
+      ...stat,
+      team_name: stat.team_name || originalTeam?.team_name || `Team ${teamNumbers[idx]}`
+    }
+  })
 }
 
 // Get teams that opted into badge path
