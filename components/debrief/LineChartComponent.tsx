@@ -238,13 +238,9 @@ export default function LineChartComponent({
                     let orderedCategories: string[] = []
                     
                     if (isPromiseCheckScenario) {
-                      // Flatten all teams into a single list, sorted by team number
-                      allTeamKeys = Object.values(groupedByCategory).flat()
-                      allTeamKeys.sort((a: string, b: string) => {
-                        const numA = getTeamNumber(a)
-                        const numB = getTeamNumber(b)
-                        return numA - numB
-                      })
+                      // For Promise Check: use specific category order
+                      const promiseCheckCategoryOrder = ['Opt-in', 'Non Opt-in', 'Penalized', 'Non-Penalized', 'Threatened', 'Incentivized']
+                      orderedCategories = promiseCheckCategoryOrder.filter(cat => groupedByCategory[cat] && groupedByCategory[cat].length > 0)
                     } else {
                       // Define order for categories
                       const categoryOrder = ['Control', 'Coercive', 'Mimetic', 'Public Goods', 'Reward Pooling', 'Affected']
