@@ -78,6 +78,8 @@ export default function LineChartComponent({
           <Legend 
             wrapperStyle={{ paddingTop: "20px", fontSize: '0.875rem' }}
             iconType="line"
+            verticalAlign="bottom"
+            height={36}
           />
           {teamKeys.map((key, index) => (
             <Line

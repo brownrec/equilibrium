@@ -65,6 +65,8 @@ export default function BarChartComponent({ data, metric, title, colors = ["#3b8
           <Legend 
             wrapperStyle={{ paddingTop: "20px", fontSize: '0.875rem' }}
             iconType="square"
+            verticalAlign="bottom"
+            height={36}
           />
           {dataKeys.map((key, index) => (
             <Bar
