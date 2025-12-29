@@ -211,12 +211,12 @@ export default function DebriefPage() {
                   const teamsDisplay = teamNames.length > 0 ? teamNames.join(", ") : (Array.isArray(teamDist) ? teamDist.map((n: number) => `Team ${n}`).join(", ") : (teamDist || "All"))
                   
                   // Center the last 2 items (4th and 5th) in the second row
-                  // To center 2 items in a 3-column grid, place them in columns 1 and 2
-                  // This leaves column 3 empty on the right, which visually centers the pair
+                  // To center 2 items in a 3-column grid, place them in columns 2 and 3
+                  // This leaves column 1 empty on the left, which visually centers the pair better
                   const isLastTwo = index >= 3
                   const gridColumnStyle = isLastTwo ? { 
-                    gridColumnStart: index === 3 ? 1 : 2,
-                    gridColumnEnd: index === 3 ? 2 : 3
+                    gridColumnStart: index === 3 ? 2 : 3,
+                    gridColumnEnd: index === 3 ? 3 : 4
                   } : {}
                   
                   return (
