@@ -116,25 +116,37 @@ export default function LineChartComponent({
           <Tooltip 
             contentStyle={{ backgroundColor: "white", border: "1px solid #e2e8f0", borderRadius: "6px", fontSize: '0.875rem' }}
           />
-          {/* Custom Legend - Group teams in pairs on separate lines */}
+          {/* Custom Legend - Group teams by category with group names on left */}
           {(() => {
-            // Group teams by pairs for legend display
-            const groupedTeams: { [pairKey: string]: string[] } = {}
+            // Determine group name from key (Control, Coercive, Mimetic, Public Goods, Reward Pooling)
+            const getGroupName = (key: string): string => {
+              if (key.includes('(Control)')) return 'Control'
+              if (key.includes('(Coercive)')) return 'Coercive'
+              if (key.includes('(Mimetic)')) return 'Mimetic'
+              if (key.includes('(Public Goods)')) return 'Public Goods'
+              if (key.includes('(Reward Pooling)')) return 'Reward Pooling'
+              if (key.includes('(Affected)')) return 'Affected'
+              return 'Other'
+            }
+            
+            // Remove group label from team name for display
+            const getDisplayName = (key: string): string => {
+              return key.replace(/\s*\([^)]*\)$/, '') // Remove "(Control)", "(Mimetic)", etc.
+            }
+            
+            // Group teams by category
+            const groupedByCategory: { [category: string]: string[] } = {}
             sortedTeamKeys.forEach(key => {
-              const teamNum = getTeamNumber(key)
-              const pairNum = Math.floor((teamNum - 1) / 2)
-              const pairKey = `pair_${pairNum}`
-              if (!groupedTeams[pairKey]) {
-                groupedTeams[pairKey] = []
+              const category = getGroupName(key)
+              if (!groupedByCategory[category]) {
+                groupedByCategory[category] = []
               }
-              groupedTeams[pairKey].push(key)
+              groupedByCategory[category].push(key)
             })
             
-            const pairKeys = Object.keys(groupedTeams).sort((a, b) => {
-              const pairA = parseInt(a.split('_')[1])
-              const pairB = parseInt(b.split('_')[1])
-              return pairA - pairB
-            })
+            // Define order for categories
+            const categoryOrder = ['Control', 'Coercive', 'Mimetic', 'Public Goods', 'Reward Pooling', 'Affected', 'Other']
+            const orderedCategories = categoryOrder.filter(cat => groupedByCategory[cat] && groupedByCategory[cat].length > 0)
             
             return (
               <>
@@ -142,18 +154,33 @@ export default function LineChartComponent({
                   content={({ payload }) => {
                     if (!payload) return null
                     return (
-                      <div style={{ paddingTop: "20px", fontSize: '0.875rem', display: 'flex', flexDirection: 'column', gap: '0.5rem', alignItems: 'center' }}>
-                        {pairKeys.map((pairKey, pairIdx) => {
-                          const teamsInPair = groupedTeams[pairKey]
-                          const pairPayload = payload.filter((p: any) => teamsInPair.includes(p.dataKey))
+                      <div style={{ paddingTop: "20px", fontSize: '0.875rem', display: 'flex', flexDirection: 'column', gap: '0.75rem', alignItems: 'flex-start', paddingLeft: '20px' }}>
+                        {orderedCategories.map((category, catIdx) => {
+                          const teamsInCategory = groupedByCategory[category]
+                          const categoryPayload = payload.filter((p: any) => teamsInCategory.includes(p.dataKey))
+                          if (categoryPayload.length === 0) return null
+                          
                           return (
-                            <div key={pairKey} style={{ display: 'flex', gap: '1rem', justifyContent: 'center' }}>
-                              {pairPayload.map((entry: any, idx: number) => (
-                                <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                                  <div style={{ width: '20px', height: '3px', backgroundColor: entry.color }} />
-                                  <span style={{ color: '#64748b' }}>{entry.value}</span>
-                                </div>
-                              ))}
+                            <div key={category} style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+                              {/* Group name on the left */}
+                              <div style={{ 
+                                minWidth: '100px', 
+                                textAlign: 'left',
+                                fontStyle: 'italic',
+                                color: '#000000',
+                                fontWeight: '500'
+                              }}>
+                                {category}
+                              </div>
+                              {/* Team lines and names */}
+                              <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
+                                {categoryPayload.map((entry: any, idx: number) => (
+                                  <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                                    <div style={{ width: '20px', height: '3px', backgroundColor: entry.color }} />
+                                    <span style={{ color: '#64748b' }}>{getDisplayName(entry.value)}</span>
+                                  </div>
+                                ))}
+                              </div>
                             </div>
                           )
                         })}
