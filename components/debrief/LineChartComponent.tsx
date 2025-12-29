@@ -116,29 +116,72 @@ export default function LineChartComponent({
           <Tooltip 
             contentStyle={{ backgroundColor: "white", border: "1px solid #e2e8f0", borderRadius: "6px", fontSize: '0.875rem' }}
           />
-          <Legend 
-            wrapperStyle={{ paddingTop: "20px", fontSize: '0.875rem' }}
-            iconType="line"
-            verticalAlign="bottom"
-            height={36}
-          />
-          {sortedTeamKeys.map((key, index) => {
-            // Use specific team colors based on team number
-            const color = getTeamColor(key)
+          {/* Custom Legend - Group teams in pairs on separate lines */}
+          {(() => {
+            // Group teams by pairs for legend display
+            const groupedTeams: { [pairKey: string]: string[] } = {}
+            sortedTeamKeys.forEach(key => {
+              const teamNum = getTeamNumber(key)
+              const pairNum = Math.floor((teamNum - 1) / 2)
+              const pairKey = `pair_${pairNum}`
+              if (!groupedTeams[pairKey]) {
+                groupedTeams[pairKey] = []
+              }
+              groupedTeams[pairKey].push(key)
+            })
+            
+            const pairKeys = Object.keys(groupedTeams).sort((a, b) => {
+              const pairA = parseInt(a.split('_')[1])
+              const pairB = parseInt(b.split('_')[1])
+              return pairA - pairB
+            })
             
             return (
-              <Line
-                key={key}
-                type="monotone"
-                dataKey={key}
-                stroke={color}
-                strokeWidth={3}
-                name={key}
-                dot={{ r: 5, fill: color }}
-                activeDot={{ r: 7, fill: color }}
-              />
+              <>
+                <Legend 
+                  content={({ payload }) => {
+                    if (!payload) return null
+                    return (
+                      <div style={{ paddingTop: "20px", fontSize: '0.875rem', display: 'flex', flexDirection: 'column', gap: '0.5rem', alignItems: 'center' }}>
+                        {pairKeys.map((pairKey, pairIdx) => {
+                          const teamsInPair = groupedTeams[pairKey]
+                          const pairPayload = payload.filter((p: any) => teamsInPair.includes(p.dataKey))
+                          return (
+                            <div key={pairKey} style={{ display: 'flex', gap: '1rem', justifyContent: 'center' }}>
+                              {pairPayload.map((entry: any, idx: number) => (
+                                <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                                  <div style={{ width: '20px', height: '3px', backgroundColor: entry.color }} />
+                                  <span style={{ color: '#64748b' }}>{entry.value}</span>
+                                </div>
+                              ))}
+                            </div>
+                          )
+                        })}
+                      </div>
+                    )
+                  }}
+                  verticalAlign="bottom"
+                />
+                {sortedTeamKeys.map((key, index) => {
+                  // Use specific team colors based on team number
+                  const color = getTeamColor(key)
+                  
+                  return (
+                    <Line
+                      key={key}
+                      type="monotone"
+                      dataKey={key}
+                      stroke={color}
+                      strokeWidth={3}
+                      name={key}
+                      dot={{ r: 5, fill: color }}
+                      activeDot={{ r: 7, fill: color }}
+                    />
+                  )
+                })}
+              </>
             )
-          })}
+          })()}
         </LineChart>
       </ResponsiveContainer>
     </div>
