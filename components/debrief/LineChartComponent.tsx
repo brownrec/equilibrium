@@ -401,7 +401,7 @@ export default function LineChartComponent({
                                   {category}
                                 </div>
                                 {/* Team lines and names - split into two columns if more than 2 teams */}
-                                <div style={{ display: 'flex', gap: '2rem', alignItems: 'flex-start', margin: 0, padding: 0 }}>
+                                <div style={{ display: 'grid', gridTemplateColumns: `${maxTeamColumn1Width}px ${maxTeamColumn2Width}px`, gap: '2rem', alignItems: 'start', margin: 0, padding: 0 }}>
                                   {sortedTeamKeys.length > 2 ? (
                                     // Two columns layout with fixed widths for alignment
                                     <>
