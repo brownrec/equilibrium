@@ -231,12 +231,24 @@ export default function LineChartComponent({
                       }
                     })
                     
-                    // Define order for categories
-                    // For Promise Check scenario, use different order
-                    const categoryOrder = isPromiseCheckScenario
-                      ? ['Opt-in', 'Non Opt-in', 'Penalized', 'Non-Penalized', 'Threatened', 'Incentivized']
-                      : ['Control', 'Coercive', 'Mimetic', 'Public Goods', 'Reward Pooling', 'Affected']
-                    const orderedCategories = categoryOrder.filter(cat => groupedByCategory[cat] && groupedByCategory[cat].length > 0)
+                    // For Promise Check scenario, flatten all teams into a single list (no category grouping)
+                    // For other scenarios, group by category
+                    let allTeamKeys: string[] = []
+                    let orderedCategories: string[] = []
+                    
+                    if (isPromiseCheckScenario) {
+                      // Flatten all teams into a single list, sorted by team number
+                      allTeamKeys = Object.values(groupedByCategory).flat()
+                      allTeamKeys.sort((a: string, b: string) => {
+                        const numA = getTeamNumber(a)
+                        const numB = getTeamNumber(b)
+                        return numA - numB
+                      })
+                    } else {
+                      // Define order for categories
+                      const categoryOrder = ['Control', 'Coercive', 'Mimetic', 'Public Goods', 'Reward Pooling', 'Affected']
+                      orderedCategories = categoryOrder.filter(cat => groupedByCategory[cat] && groupedByCategory[cat].length > 0)
+                    }
                     
                     // First pass: Calculate maximum widths across ALL categories for vertical alignment
                     const getTextWidth = (text: string) => text.length * 8
@@ -244,25 +256,10 @@ export default function LineChartComponent({
                     let maxTeamColumn1Width = 0
                     let maxTeamColumn2Width = 0
                     
-                    orderedCategories.forEach((category) => {
-                      const teamsInCategory = groupedByCategory[category]
-                      if (!teamsInCategory || teamsInCategory.length === 0) return
-                      
-                      // Calculate group name width
-                      if (!isPromiseCheckScenario) {
-                        const groupNameWidth = getTextWidth(category)
-                        maxGroupNameWidth = Math.max(maxGroupNameWidth, groupNameWidth)
-                      }
-                      
-                      // Calculate team column widths
-                      const sortedTeamKeys = [...teamsInCategory].sort((a: string, b: string) => {
-                        const numA = getTeamNumber(a)
-                        const numB = getTeamNumber(b)
-                        return numA - numB
-                      })
-                      
-                      const column1Keys = sortedTeamKeys.filter((_: string, idx: number) => idx % 2 === 0)
-                      const column2Keys = sortedTeamKeys.filter((_: string, idx: number) => idx % 2 === 1)
+                    if (isPromiseCheckScenario) {
+                      // For Promise Check, calculate widths from all teams
+                      const column1Keys = allTeamKeys.filter((_: string, idx: number) => idx % 2 === 0)
+                      const column2Keys = allTeamKeys.filter((_: string, idx: number) => idx % 2 === 1)
                       
                       const column1Texts = column1Keys.map(key => getDisplayName(key))
                       const column2Texts = column2Keys.map(key => getDisplayName(key))
@@ -270,55 +267,61 @@ export default function LineChartComponent({
                       const width1 = column1Texts.length > 0 ? Math.max(...column1Texts.map(getTextWidth)) : 0
                       const width2 = column2Texts.length > 0 ? Math.max(...column2Texts.map(getTextWidth)) : 0
                       
-                      maxTeamColumn1Width = Math.max(maxTeamColumn1Width, width1)
-                      maxTeamColumn2Width = Math.max(maxTeamColumn2Width, width2)
-                    })
-                    
-                    // Apply minimum widths
-                    maxGroupNameWidth = Math.max(maxGroupNameWidth, 100) // Minimum 100px for group names
-                    maxTeamColumn1Width = Math.max(maxTeamColumn1Width, 120) // Minimum 120px for team columns
-                    maxTeamColumn2Width = Math.max(maxTeamColumn2Width, 120)
+                      maxTeamColumn1Width = Math.max(width1, 120)
+                      maxTeamColumn2Width = Math.max(width2, 120)
+                    } else {
+                      // For other scenarios, calculate widths per category
+                      orderedCategories.forEach((category) => {
+                        const teamsInCategory = groupedByCategory[category]
+                        if (!teamsInCategory || teamsInCategory.length === 0) return
+                        
+                        // Calculate group name width
+                        const groupNameWidth = getTextWidth(category)
+                        maxGroupNameWidth = Math.max(maxGroupNameWidth, groupNameWidth)
+                        
+                        // Calculate team column widths
+                        const sortedTeamKeys = [...teamsInCategory].sort((a: string, b: string) => {
+                          const numA = getTeamNumber(a)
+                          const numB = getTeamNumber(b)
+                          return numA - numB
+                        })
+                        
+                        const column1Keys = sortedTeamKeys.filter((_: string, idx: number) => idx % 2 === 0)
+                        const column2Keys = sortedTeamKeys.filter((_: string, idx: number) => idx % 2 === 1)
+                        
+                        const column1Texts = column1Keys.map(key => getDisplayName(key))
+                        const column2Texts = column2Keys.map(key => getDisplayName(key))
+                        
+                        const width1 = column1Texts.length > 0 ? Math.max(...column1Texts.map(getTextWidth)) : 0
+                        const width2 = column2Texts.length > 0 ? Math.max(...column2Texts.map(getTextWidth)) : 0
+                        
+                        maxTeamColumn1Width = Math.max(maxTeamColumn1Width, width1)
+                        maxTeamColumn2Width = Math.max(maxTeamColumn2Width, width2)
+                      })
+                      
+                      // Apply minimum widths
+                      maxGroupNameWidth = Math.max(maxGroupNameWidth, 100) // Minimum 100px for group names
+                      maxTeamColumn1Width = Math.max(maxTeamColumn1Width, 120) // Minimum 120px for team columns
+                      maxTeamColumn2Width = Math.max(maxTeamColumn2Width, 120)
+                    }
                     
                     return (
                       <div style={{ paddingTop: "20px", fontSize: '0.875rem', display: 'flex', flexDirection: 'column', gap: '0.75rem', alignItems: 'center', width: '100%' }}>
-                        {orderedCategories.map((category, catIdx) => {
-                          const teamsInCategory = groupedByCategory[category]
-                          if (!teamsInCategory || teamsInCategory.length === 0) return null
-                          
-                          // Sort teams in category by team number - use the actual keys directly
-                          const sortedTeamKeys = [...teamsInCategory].sort((a: string, b: string) => {
-                            const numA = getTeamNumber(a)
-                            const numB = getTeamNumber(b)
-                            return numA - numB
-                          })
-                          
-                          const column1Keys = sortedTeamKeys.filter((_: string, idx: number) => idx % 2 === 0)
-                          const column2Keys = sortedTeamKeys.filter((_: string, idx: number) => idx % 2 === 1)
-                          
-                          return (
-                            <div key={category} style={{ display: 'flex', alignItems: 'center', gap: '1.5rem', justifyContent: 'center', width: '100%' }}>
-                              {/* Group name on the left - hide for Promise Check scenario */}
-                              {!isPromiseCheckScenario && (
-                                <div style={{ 
-                                  width: `${maxGroupNameWidth}px`, 
-                                  textAlign: 'left',
-                                  fontStyle: 'italic',
-                                  color: '#000000',
-                                  fontWeight: '500',
-                                  flexShrink: 0
-                                }}>
-                                  {category}
-                                </div>
-                              )}
-                              {/* Team lines and names - split into two columns if more than 2 teams */}
-                              <div style={{ display: 'flex', gap: '2rem', alignItems: 'flex-start' }}>
-                                {sortedTeamKeys.length > 2 ? (
-                                  // Two columns layout with fixed widths for alignment
+                        {isPromiseCheckScenario ? (
+                          // For Promise Check: render all teams in a flat list without category grouping
+                          (() => {
+                            const column1Keys = allTeamKeys.filter((_: string, idx: number) => idx % 2 === 0)
+                            const column2Keys = allTeamKeys.filter((_: string, idx: number) => idx % 2 === 1)
+                            
+                            return (
+                              <div style={{ display: 'flex', gap: '2rem', alignItems: 'flex-start', justifyContent: 'center', width: '100%' }}>
+                                {allTeamKeys.length > 2 ? (
+                                  // Two columns layout
                                   <>
                                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', alignItems: 'flex-start', width: `${maxTeamColumn1Width}px`, flexShrink: 0 }}>
                                       {column1Keys.map((teamKey: string, idx: number) => {
                                         const displayText = getDisplayName(teamKey)
-                                        const originalIndex = sortedTeamKeys.indexOf(teamKey)
+                                        const originalIndex = allTeamKeys.indexOf(teamKey)
                                         const teamColor = payloadColorMap.get(teamKey) || getTeamColor(teamKey, originalIndex)
                                         return (
                                           <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', width: '100%' }}>
@@ -331,7 +334,7 @@ export default function LineChartComponent({
                                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', alignItems: 'flex-start', width: `${maxTeamColumn2Width}px`, flexShrink: 0 }}>
                                       {column2Keys.map((teamKey: string, idx: number) => {
                                         const displayText = getDisplayName(teamKey)
-                                        const originalIndex = sortedTeamKeys.indexOf(teamKey)
+                                        const originalIndex = allTeamKeys.indexOf(teamKey)
                                         const teamColor = payloadColorMap.get(teamKey) || getTeamColor(teamKey, originalIndex)
                                         return (
                                           <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', width: '100%' }}>
@@ -343,9 +346,9 @@ export default function LineChartComponent({
                                     </div>
                                   </>
                                 ) : (
-                                  // Single row layout for 2 or fewer teams - use fixed width for alignment
-                                  <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', width: `${maxTeamColumn1Width + maxTeamColumn2Width + 32}px`, flexShrink: 0 }}>
-                                    {sortedTeamKeys.map((teamKey: string, idx: number) => {
+                                  // Single row layout for 2 or fewer teams
+                                  <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
+                                    {allTeamKeys.map((teamKey: string, idx: number) => {
                                       const displayText = getDisplayName(teamKey)
                                       const teamColor = payloadColorMap.get(teamKey) || getTeamColor(teamKey, idx)
                                       return (
@@ -358,9 +361,89 @@ export default function LineChartComponent({
                                   </div>
                                 )}
                               </div>
-                            </div>
-                          )
-                        })}
+                            )
+                          })()
+                        ) : (
+                          // For other scenarios: render with category grouping
+                          orderedCategories.map((category, catIdx) => {
+                            const teamsInCategory = groupedByCategory[category]
+                            if (!teamsInCategory || teamsInCategory.length === 0) return null
+                            
+                            // Sort teams in category by team number - use the actual keys directly
+                            const sortedTeamKeys = [...teamsInCategory].sort((a: string, b: string) => {
+                              const numA = getTeamNumber(a)
+                              const numB = getTeamNumber(b)
+                              return numA - numB
+                            })
+                            
+                            const column1Keys = sortedTeamKeys.filter((_: string, idx: number) => idx % 2 === 0)
+                            const column2Keys = sortedTeamKeys.filter((_: string, idx: number) => idx % 2 === 1)
+                            
+                            return (
+                              <div key={category} style={{ display: 'flex', alignItems: 'center', gap: '1.5rem', justifyContent: 'center', width: '100%' }}>
+                                {/* Group name on the left */}
+                                <div style={{ 
+                                  width: `${maxGroupNameWidth}px`, 
+                                  textAlign: 'left',
+                                  fontStyle: 'italic',
+                                  color: '#000000',
+                                  fontWeight: '500',
+                                  flexShrink: 0
+                                }}>
+                                  {category}
+                                </div>
+                                {/* Team lines and names - split into two columns if more than 2 teams */}
+                                <div style={{ display: 'flex', gap: '2rem', alignItems: 'flex-start' }}>
+                                  {sortedTeamKeys.length > 2 ? (
+                                    // Two columns layout with fixed widths for alignment
+                                    <>
+                                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', alignItems: 'flex-start', width: `${maxTeamColumn1Width}px`, flexShrink: 0 }}>
+                                        {column1Keys.map((teamKey: string, idx: number) => {
+                                          const displayText = getDisplayName(teamKey)
+                                          const originalIndex = sortedTeamKeys.indexOf(teamKey)
+                                          const teamColor = payloadColorMap.get(teamKey) || getTeamColor(teamKey, originalIndex)
+                                          return (
+                                            <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', width: '100%' }}>
+                                              <div style={{ width: '20px', height: '3px', backgroundColor: teamColor, flexShrink: 0 }} />
+                                              <span style={{ color: teamColor, whiteSpace: 'nowrap' }}>{displayText}</span>
+                                            </div>
+                                          )
+                                        })}
+                                      </div>
+                                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', alignItems: 'flex-start', width: `${maxTeamColumn2Width}px`, flexShrink: 0 }}>
+                                        {column2Keys.map((teamKey: string, idx: number) => {
+                                          const displayText = getDisplayName(teamKey)
+                                          const originalIndex = sortedTeamKeys.indexOf(teamKey)
+                                          const teamColor = payloadColorMap.get(teamKey) || getTeamColor(teamKey, originalIndex)
+                                          return (
+                                            <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', width: '100%' }}>
+                                              <div style={{ width: '20px', height: '3px', backgroundColor: teamColor, flexShrink: 0 }} />
+                                              <span style={{ color: teamColor, whiteSpace: 'nowrap' }}>{displayText}</span>
+                                            </div>
+                                          )
+                                        })}
+                                      </div>
+                                    </>
+                                  ) : (
+                                    // Single row layout for 2 or fewer teams - use fixed width for alignment
+                                    <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', width: `${maxTeamColumn1Width + maxTeamColumn2Width + 32}px`, flexShrink: 0 }}>
+                                      {sortedTeamKeys.map((teamKey: string, idx: number) => {
+                                        const displayText = getDisplayName(teamKey)
+                                        const teamColor = payloadColorMap.get(teamKey) || getTeamColor(teamKey, idx)
+                                        return (
+                                          <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                                            <div style={{ width: '20px', height: '3px', backgroundColor: teamColor, flexShrink: 0 }} />
+                                            <span style={{ color: teamColor, whiteSpace: 'nowrap' }}>{displayText}</span>
+                                          </div>
+                                        )
+                                      })}
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                            )
+                          })
+                        )}
                       </div>
                     )
                   }}

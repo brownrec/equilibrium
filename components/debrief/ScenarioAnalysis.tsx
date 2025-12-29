@@ -1019,7 +1019,7 @@ export default function ScenarioAnalysis({
         if (lineData4.length > 0) {
           newCharts.push({ 
             type: "line", 
-            title: "Alltogether", 
+            title: "Altogether", 
             data: lineData4,
             teamGroups: {
               control: ["Opt-out (Avg)"],
