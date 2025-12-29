@@ -258,6 +258,86 @@
     "requirement_type": "eco_points",
     "requirement_value": 45.0,
     "min_bid": 20.8
+  },
+  {
+    "id": "7A",
+    "round": 7,
+    "name": "Sustainable Fashion Week",
+    "description": "Limited edition collection showcase.",
+    "revenue": 35,
+    "requirement_type": "env_points",
+    "requirement_value": "50",
+    "min_bid": 28.0
+  },
+  {
+    "id": "7B",
+    "round": 7,
+    "name": "Corporate Wellness Program",
+    "description": "Employee uniforms, health focus.",
+    "revenue": 32,
+    "requirement_type": "soc_points",
+    "requirement_value": "45",
+    "min_bid": 25.6
+  },
+  {
+    "id": "7C",
+    "round": 7,
+    "name": "Circular Economy Initiative",
+    "description": "Take-back program, recyclable materials.",
+    "revenue": 38,
+    "requirement_type": "env_points",
+    "requirement_value": "55",
+    "min_bid": 30.4
+  },
+  {
+    "id": "7D",
+    "round": 7,
+    "name": "Social Impact Fund",
+    "description": "Community development partnership.",
+    "revenue": 34,
+    "requirement_type": "soc_points",
+    "requirement_value": "50",
+    "min_bid": 27.2
+  },
+  {
+    "id": "8A",
+    "round": 8,
+    "name": "Global Sustainability Alliance",
+    "description": "Multi-year strategic partnership.",
+    "revenue": 42,
+    "requirement_type": "env_points",
+    "requirement_value": "60",
+    "min_bid": 33.6
+  },
+  {
+    "id": "8B",
+    "round": 8,
+    "name": "Innovation Lab Partnership",
+    "description": "R&D collaboration, cutting-edge materials.",
+    "revenue": 40,
+    "requirement_type": "eco_points",
+    "requirement_value": 55.0,
+    "min_bid": 32.0
+  },
+  {
+    "id": "8C",
+    "round": 8,
+    "name": "Ethical Supply Chain Leader",
+    "description": "Full transparency, traceability required.",
+    "revenue": 44,
+    "requirement_type": "soc_points",
+    "requirement_value": "55",
+    "min_bid": 35.2
+  },
+  {
+    "id": "8D",
+    "round": 8,
+    "name": "Carbon Neutral Initiative",
+    "description": "Net-zero emissions commitment.",
+    "revenue": 46,
+    "requirement_type": "env_points",
+    "requirement_value": "65",
+    "min_bid": 36.8
   }
 ]
 
