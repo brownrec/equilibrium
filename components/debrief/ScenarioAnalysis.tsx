@@ -124,16 +124,23 @@ export default function ScenarioAnalysis({
   }
 
   const loadChartData = async (scenarioData: any) => {
-    // Wait for allTeamsMap to be loaded if it's not ready yet
-    // Also reload if it's empty to ensure we have the latest data
-    if (allTeamsMap.size === 0) {
-      await loadAllTeams()
-      // Wait a bit to ensure state is updated
-      await new Promise(resolve => setTimeout(resolve, 200))
+    // Load teams directly to get fresh data (don't rely on state)
+    let currentTeamsMap = allTeamsMap
+    if (currentTeamsMap.size === 0) {
+      // Load teams and create map directly
+      const allTeams = await getAllTeams(gameMode, undefined, sessionName || undefined)
+      const sortedTeams = allTeams.sort((a, b) => 
+        new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime()
+      )
+      const teamMap = new Map<number, string>()
+      sortedTeams.forEach((team, index) => {
+        if (team.team_name && team.team_name.trim() && team.team_name.trim().length > 0) {
+          teamMap.set(index + 1, team.team_name.trim())
+        }
+      })
+      currentTeamsMap = teamMap
+      setAllTeamsMap(teamMap) // Update state for future use
     }
-    
-    // Reload allTeamsMap to ensure we have the latest data
-    await loadAllTeams()
     
     const isLong = isLongGame(gameMode)
     const teamDist = getScenarioTeamDistribution(scenarioData, gameMode)
@@ -184,7 +191,7 @@ export default function ScenarioAnalysis({
           // Try multiple sources for team name
           const teamData = controlTeamsData[idx]
           const teamName = teamData?.team_name || 
-                          allTeamsMap.get(num) || 
+                          currentTeamsMap.get(num) || 
                           (teamData && typeof teamData === 'object' && 'team_name' in teamData ? (teamData as any).team_name : null)
           
           // Always use the format "num.teamName" if teamName exists and is not empty
@@ -195,10 +202,10 @@ export default function ScenarioAnalysis({
           return `Team ${num}`
         })
         const affectedTeamLabels = affectedTeams.map((num, idx) => {
-          const teamName = affectedTeamsData[idx]?.team_name || allTeamsMap.get(num)
+          const teamName = affectedTeamsData[idx]?.team_name || currentTeamsMap.get(num)
           // Always use the format "num.teamName" if teamName exists and is not empty
           // This ensures getDisplayName can parse it correctly
-          if (teamName && teamName.trim() && teamName.trim().length > 0) {
+          if (teamName && typeof teamName === 'string' && teamName.trim() && teamName.trim().length > 0) {
             return `${num}.${teamName.trim()}`
           }
           return `Team ${num}`
@@ -282,14 +289,14 @@ export default function ScenarioAnalysis({
         
         // Get team names for labels (format: "1.a111" instead of "Team 1")
         const controlTeamLabels1 = controlTeams.map((num, idx) => {
-          const teamName = controlTeamsData[idx]?.team_name || allTeamsMap.get(num)
+          const teamName = controlTeamsData[idx]?.team_name || currentTeamsMap.get(num)
           if (teamName && teamName.trim() && teamName.trim().length > 0) {
             return `${num}.${teamName.trim()}`
           }
           return `Team ${num}`
         })
         const affectedTeamLabels1 = affectedTeams.map((num, idx) => {
-          const teamName = affectedTeamsData[idx]?.team_name || allTeamsMap.get(num)
+          const teamName = affectedTeamsData[idx]?.team_name || currentTeamsMap.get(num)
           if (teamName && teamName.trim() && teamName.trim().length > 0) {
             return `${num}.${teamName.trim()}`
           }
@@ -347,21 +354,21 @@ export default function ScenarioAnalysis({
         const lineData2: any[] = []
         
         const controlTeamLabels2 = controlTeams.map((num, idx) => {
-          const teamName = controlTeamsData[idx]?.team_name || allTeamsMap.get(num)
+          const teamName = controlTeamsData[idx]?.team_name || currentTeamsMap.get(num)
           if (teamName && teamName.trim() && teamName.trim().length > 0) {
             return `${num}.${teamName.trim()}`
           }
           return `Team ${num}`
         })
         const otherTeamLabels = otherTeams.map((num, idx) => {
-          const teamName = otherTeamsData[idx]?.team_name || allTeamsMap.get(num)
+          const teamName = otherTeamsData[idx]?.team_name || currentTeamsMap.get(num)
           if (teamName && teamName.trim() && teamName.trim().length > 0) {
             return `${num}.${teamName.trim()}`
           }
           return `Team ${num}`
         })
         const affectedTeamLabels2 = affectedTeams.map((num, idx) => {
-          const teamName = affectedTeamsData[idx]?.team_name || allTeamsMap.get(num)
+          const teamName = affectedTeamsData[idx]?.team_name || currentTeamsMap.get(num)
           if (teamName && teamName.trim() && teamName.trim().length > 0) {
             return `${num}.${teamName.trim()}`
           }
@@ -448,14 +455,14 @@ export default function ScenarioAnalysis({
         const lineData: any[] = []
         
         const controlTeamLabels3 = controlTeams.map((num, idx) => {
-          const teamName = controlTeamsData[idx]?.team_name || allTeamsMap.get(num)
+          const teamName = controlTeamsData[idx]?.team_name || currentTeamsMap.get(num)
           if (teamName && teamName.trim() && teamName.trim().length > 0) {
             return `${num}.${teamName.trim()}`
           }
           return `Team ${num}`
         })
         const affectedTeamLabels3 = affectedTeams.map((num, idx) => {
-          const teamName = affectedTeamsData[idx]?.team_name || allTeamsMap.get(num)
+          const teamName = affectedTeamsData[idx]?.team_name || currentTeamsMap.get(num)
           if (teamName && teamName.trim() && teamName.trim().length > 0) {
             return `${num}.${teamName.trim()}`
           }
@@ -532,14 +539,14 @@ export default function ScenarioAnalysis({
         const lineData1: any[] = []
         
         const controlTeamLabels4 = controlTeams.map((num, idx) => {
-          const teamName = controlTeamsData[idx]?.team_name || allTeamsMap.get(num)
+          const teamName = controlTeamsData[idx]?.team_name || currentTeamsMap.get(num)
           if (teamName && teamName.trim() && teamName.trim().length > 0) {
             return `${num}.${teamName.trim()}`
           }
           return `Team ${num}`
         })
         const affectedTeamLabels4 = affectedTeams.map((num, idx) => {
-          const teamName = affectedTeamsData[idx]?.team_name || allTeamsMap.get(num)
+          const teamName = affectedTeamsData[idx]?.team_name || currentTeamsMap.get(num)
           if (teamName && teamName.trim() && teamName.trim().length > 0) {
             return `${num}.${teamName.trim()}`
           }
@@ -601,21 +608,21 @@ export default function ScenarioAnalysis({
         const lineData2: any[] = []
         
         const controlTeamLabels5 = controlTeams.map((num, idx) => {
-          const teamName = controlTeamsData[idx]?.team_name || allTeamsMap.get(num)
+          const teamName = controlTeamsData[idx]?.team_name || currentTeamsMap.get(num)
           if (teamName && teamName.trim() && teamName.trim().length > 0) {
             return `${num}.${teamName.trim()}`
           }
           return `Team ${num}`
         })
         const publicGoodsTeamLabels = publicGoodsTeams.map((num, idx) => {
-          const teamName = publicGoodsTeamsData[idx]?.team_name || allTeamsMap.get(num)
+          const teamName = publicGoodsTeamsData[idx]?.team_name || currentTeamsMap.get(num)
           if (teamName && teamName.trim() && teamName.trim().length > 0) {
             return `${num}.${teamName.trim()}`
           }
           return `Team ${num}`
         })
         const rewardPoolingTeamLabels = affectedTeams.map((num, idx) => {
-          const teamName = affectedTeamsData[idx]?.team_name || allTeamsMap.get(num)
+          const teamName = affectedTeamsData[idx]?.team_name || currentTeamsMap.get(num)
           if (teamName && teamName.trim() && teamName.trim().length > 0) {
             return `${num}.${teamName.trim()}`
           }
@@ -691,35 +698,35 @@ export default function ScenarioAnalysis({
         const lineData3: any[] = []
         
         const controlTeamLabels6 = controlTeams.map((num, idx) => {
-          const teamName = controlTeamsData[idx]?.team_name || allTeamsMap.get(num)
+          const teamName = controlTeamsData[idx]?.team_name || currentTeamsMap.get(num)
           if (teamName && teamName.trim() && teamName.trim().length > 0) {
             return `${num}.${teamName.trim()}`
           }
           return `Team ${num}`
         })
         const coerciveTeamLabels = coerciveTeams.map((num, idx) => {
-          const teamName = coerciveTeamsData[idx]?.team_name || allTeamsMap.get(num)
+          const teamName = coerciveTeamsData[idx]?.team_name || currentTeamsMap.get(num)
           if (teamName && teamName.trim() && teamName.trim().length > 0) {
             return `${num}.${teamName.trim()}`
           }
           return `Team ${num}`
         })
         const mimeticTeamLabels = mimeticTeams.map((num, idx) => {
-          const teamName = mimeticTeamsData[idx]?.team_name || allTeamsMap.get(num)
+          const teamName = mimeticTeamsData[idx]?.team_name || currentTeamsMap.get(num)
           if (teamName && teamName.trim() && teamName.trim().length > 0) {
             return `${num}.${teamName.trim()}`
           }
           return `Team ${num}`
         })
         const publicGoodsTeamLabels2 = publicGoodsTeams.map((num, idx) => {
-          const teamName = publicGoodsTeamsData[idx]?.team_name || allTeamsMap.get(num)
+          const teamName = publicGoodsTeamsData[idx]?.team_name || currentTeamsMap.get(num)
           if (teamName && teamName.trim() && teamName.trim().length > 0) {
             return `${num}.${teamName.trim()}`
           }
           return `Team ${num}`
         })
         const rewardPoolingTeamLabels2 = affectedTeams.map((num, idx) => {
-          const teamName = affectedTeamsData[idx]?.team_name || allTeamsMap.get(num)
+          const teamName = affectedTeamsData[idx]?.team_name || currentTeamsMap.get(num)
           if (teamName && teamName.trim() && teamName.trim().length > 0) {
             return `${num}.${teamName.trim()}`
           }
