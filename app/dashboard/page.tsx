@@ -771,20 +771,24 @@ export default function DashboardPage() {
       if (!currentRound) return []
       const gameMode = typeof window !== "undefined" ? (localStorage.getItem("gameMode") || "executive") : "executive"
       
-      let orders = (ordersData as Order[])
+      // First, get all regular orders for the current round
+      const regularOrders = (ordersData as Order[])
+        .filter((order) => !order.id.startsWith("P") && order.round === currentRound)
+      
+      // Then, get premium orders that should be shown
+      const premiumOrders = (ordersData as Order[])
         .filter((order) => {
-          // Regular orders: show if they match the current round
-          if (!order.id.startsWith("P")) {
-            return order.round === currentRound
-          }
-          // Premium orders: use game mode utility to determine visibility
-          // But only show if they haven't been won yet
-          if (shouldShowPremiumOrder(order.id, currentRound, gameMode)) {
-            return !allWonOrders.has(order.id) // Don't show if already won
+          if (order.id.startsWith("P")) {
+            if (shouldShowPremiumOrder(order.id, currentRound, gameMode)) {
+              return !allWonOrders.has(order.id) // Don't show if already won
+            }
           }
           return false
         })
-        .slice(0, 5)
+      
+      // Combine regular and premium orders, prioritizing regular orders
+      // This ensures rounds 7 and 8 show all regular orders (7A-7D, 8A-8D) plus P2
+      let orders = [...regularOrders, ...premiumOrders].slice(0, 5)
       
       // Apply active scenario effects
       if (activeScenarios && activeScenarios.length > 0) {

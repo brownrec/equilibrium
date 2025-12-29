@@ -623,6 +623,116 @@ export default function ScenarioAnalysis({
           })
         }
 
+        // All groups comparison: Control, Coercive, Mimetic, Public Goods, Reward Pooling
+        const coerciveTeams = [3, 4]
+        const mimeticTeams = isLong ? [5, 6] : [5, 6]
+        const coerciveTeamsData = await getTeamsByNumbers(gameMode, coerciveTeams, sessionName || undefined)
+        const mimeticTeamsData = await getTeamsByNumbers(gameMode, mimeticTeams, sessionName || undefined)
+        const lineData3: any[] = []
+        
+        const controlTeamLabels6 = controlTeams.map((num, idx) => {
+          const teamName = controlTeamsData[idx]?.team_name || allTeamsMap.get(num)
+          return teamName ? `${num}.${teamName}` : `Team ${num}`
+        })
+        const coerciveTeamLabels = coerciveTeams.map((num, idx) => {
+          const teamName = coerciveTeamsData[idx]?.team_name || allTeamsMap.get(num)
+          return teamName ? `${num}.${teamName}` : `Team ${num}`
+        })
+        const mimeticTeamLabels = mimeticTeams.map((num, idx) => {
+          const teamName = mimeticTeamsData[idx]?.team_name || allTeamsMap.get(num)
+          return teamName ? `${num}.${teamName}` : `Team ${num}`
+        })
+        const publicGoodsTeamLabels2 = publicGoodsTeams.map((num, idx) => {
+          const teamName = publicGoodsTeamsData[idx]?.team_name || allTeamsMap.get(num)
+          return teamName ? `${num}.${teamName}` : `Team ${num}`
+        })
+        const rewardPoolingTeamLabels2 = affectedTeams.map((num, idx) => {
+          const teamName = affectedTeamsData[idx]?.team_name || allTeamsMap.get(num)
+          return teamName ? `${num}.${teamName}` : `Team ${num}`
+        })
+        
+        for (let r = 1; r <= gameLength; r++) {
+          const roundData: any = { round: r }
+          controlTeamLabels6.forEach((teamLabel, idx) => {
+            const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
+            const teamData = teamName 
+              ? controlTeamsData.find(t => t.team_name === teamName)
+              : controlTeamsData[idx]
+            roundData[`${teamLabel} (Control)`] = teamData ? getMetricValue(teamData.stats, r) : 0
+          })
+          coerciveTeamLabels.forEach((teamLabel, idx) => {
+            const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
+            const teamData = teamName 
+              ? coerciveTeamsData.find(t => t.team_name === teamName)
+              : coerciveTeamsData[idx]
+            roundData[`${teamLabel} (Coercive)`] = teamData ? getMetricValue(teamData.stats, r) : 0
+          })
+          mimeticTeamLabels.forEach((teamLabel, idx) => {
+            const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
+            const teamData = teamName 
+              ? mimeticTeamsData.find(t => t.team_name === teamName)
+              : mimeticTeamsData[idx]
+            roundData[`${teamLabel} (Mimetic)`] = teamData ? getMetricValue(teamData.stats, r) : 0
+          })
+          publicGoodsTeamLabels2.forEach((teamLabel, idx) => {
+            const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
+            const teamData = teamName 
+              ? publicGoodsTeamsData.find(t => t.team_name === teamName)
+              : publicGoodsTeamsData[idx]
+            roundData[`${teamLabel} (Public Goods)`] = teamData ? getMetricValue(teamData.stats, r) : 0
+          })
+          rewardPoolingTeamLabels2.forEach((teamLabel, idx) => {
+            const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
+            const teamData = teamName 
+              ? affectedTeamsData.find(t => t.team_name === teamName)
+              : affectedTeamsData[idx]
+            roundData[`${teamLabel} (Reward Pooling)`] = teamData ? getMetricValue(teamData.stats, r) : 0
+          })
+          lineData3.push(roundData)
+        }
+        if (lineData3.length > 0) {
+          const controlKeys6: string[] = []
+          const coerciveKeys: string[] = []
+          const mimeticKeys: string[] = []
+          const publicGoodsKeys2: string[] = []
+          const rewardPoolingKeys2: string[] = []
+          
+          if (lineData3.length > 0) {
+            Object.keys(lineData3[0]).forEach(key => {
+              if (key !== 'round') {
+                if (key.includes('(Control)')) {
+                  controlKeys6.push(key)
+                } else if (key.includes('(Coercive)')) {
+                  coerciveKeys.push(key)
+                } else if (key.includes('(Mimetic)')) {
+                  mimeticKeys.push(key)
+                } else if (key.includes('(Public Goods)')) {
+                  publicGoodsKeys2.push(key)
+                } else if (key.includes('(Reward Pooling)')) {
+                  rewardPoolingKeys2.push(key)
+                }
+              }
+            })
+          }
+          
+          // Sort to ensure proper order
+          controlKeys6.sort()
+          coerciveKeys.sort()
+          mimeticKeys.sort()
+          publicGoodsKeys2.sort()
+          rewardPoolingKeys2.sort()
+          
+          newCharts.push({ 
+            type: "line", 
+            title: "All Groups: Control vs Coercive vs Mimetic vs Public Goods vs Reward Pooling", 
+            data: lineData3,
+            teamGroups: {
+              control: controlKeys6,
+              other: [...coerciveKeys, ...mimeticKeys, ...publicGoodsKeys2, ...rewardPoolingKeys2]
+            }
+          })
+        }
+
         // All teams comparison (if applicable)
         if (isLong) {
           const otherTeamsData = await getTeamsByNumbers(gameMode, otherTeams, sessionName || undefined)
@@ -982,7 +1092,7 @@ export default function ScenarioAnalysis({
 
           {/* Potential Insights */}
           {getResearchQuestions(scenario.id, teamDist, allTeamsMap) && (
-            <div style={{ backgroundColor: '#f1f5f9', borderRadius: '0.375rem', padding: '0.75rem', marginTop: '1rem' }}>
+            <div style={{ backgroundColor: '#dde5b6', borderRadius: '0.375rem', padding: '0.75rem', marginTop: '1rem' }}>
               <h4 style={{ fontSize: '0.875rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', marginBottom: '0.5rem' }}>Potential Insights</h4>
               <div style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.75' }}>
                 {getResearchQuestions(scenario.id, teamDist, allTeamsMap)}
