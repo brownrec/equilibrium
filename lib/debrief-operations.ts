@@ -253,3 +253,45 @@ export async function getOrderWinnersCount(gameMode: string, universe?: string):
   return results.sort((a, b) => b.orders_won - a.orders_won)
 }
 
+// Get investment popularity (count of teams that purchased each investment)
+export async function getInvestmentPopularity(gameMode: string, universe?: string): Promise<Array<{ investment_id: string; investment_name: string; teams_count: number }>> {
+  const { supabase } = await import("./supabase")
+  const allTeams = await getAllTeams(gameMode, universe)
+  
+  // Get all investments from all teams
+  const investmentCounts: Record<string, number> = {}
+  const investmentNames: Record<string, string> = {}
+  
+  // Load investment names from JSON
+  const investmentsData = await import("@/data/investments.json")
+  const investments = investmentsData.default as Array<{ id: string; name: string }>
+  investments.forEach(inv => {
+    investmentNames[inv.id] = inv.name
+  })
+  
+  // Count investments for each team
+  for (const team of allTeams) {
+    const { data, error } = await supabase
+      .from("team_investments")
+      .select("investment_id")
+      .eq("team_id", team.id)
+    
+    if (!error && data) {
+      data.forEach(item => {
+        investmentCounts[item.investment_id] = (investmentCounts[item.investment_id] || 0) + 1
+      })
+    }
+  }
+  
+  // Convert to array and sort by count (highest first)
+  const results = Object.entries(investmentCounts)
+    .map(([investment_id, teams_count]) => ({
+      investment_id,
+      investment_name: investmentNames[investment_id] || investment_id,
+      teams_count
+    }))
+    .sort((a, b) => b.teams_count - a.teams_count)
+  
+  return results
+}
+

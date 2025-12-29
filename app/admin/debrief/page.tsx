@@ -14,6 +14,7 @@ import { isLargeCohortGame, getGameLength, isLongGame } from "@/lib/game-mode-ut
 import scenariosData from "@/data/scenarios.json"
 import MainLeaderboard from "@/components/debrief/MainLeaderboard"
 import OrderWinners from "@/components/debrief/OrderWinners"
+import MostPopularInvestments from "@/components/debrief/MostPopularInvestments"
 import ScenarioAnalysis from "@/components/debrief/ScenarioAnalysis"
 
 export default function DebriefPage() {
