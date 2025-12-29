@@ -3,7 +3,7 @@
 import { useState, useEffect, useMemo } from "react"
 import { useRouter } from "next/navigation"
 import Image from "next/image"
-import { Trophy, RefreshCw, Eye, EyeOff, Play, Clock, CheckCircle, Settings, BarChart3, X, TrendingUp, XCircle } from "lucide-react"
+import { Trophy, RefreshCw, Eye, EyeOff, Play, Clock, CheckCircle, Settings, BarChart3, X, TrendingUp, XCircle, AlertCircle } from "lucide-react"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -54,6 +54,10 @@ export default function AdminPage() {
   const [leaderboardSortField, setLeaderboardSortField] = useState<"eco" | "env" | "soc" | "credits">("eco")
   const [leaderboardSortDirection, setLeaderboardSortDirection] = useState<"asc" | "desc">("desc")
   const [winnersCalculatedForRound, setWinnersCalculatedForRound] = useState<number | null>(null)
+  const [showConfirmModal, setShowConfirmModal] = useState(false)
+  const [confirmModalConfig, setConfirmModalConfig] = useState<{ title: string; message: string; onConfirm: () => void } | null>(null)
+  const [showAlertModal, setShowAlertModal] = useState(false)
+  const [alertModalConfig, setAlertModalConfig] = useState<{ title: string; message: string } | null>(null)
 
   // Get current round orders (including premium orders P1, P2, and P3 for long games, but exclude if already won)
   // Note: Admin page manages all game modes, so we need to get game mode from teams or make it configurable
@@ -509,53 +513,68 @@ export default function AdminPage() {
   }, [roundEnded, calculatingWinners, sessionName, winnersCalculatedForRound, currentRound])
 
   // Manually end the round early
-  const handleEndRoundEarly = async () => {
-    if (confirm("Are you sure you want to end the round early? This will calculate winners for all orders in this round.")) {
-      await updateGameState({ round_ended: true })
-      setRoundEnded(true)
-      setRoundStarted(false)
-      setTimeRemaining(0)
-      setRoundStartTime(null)
-    }
+  const handleEndRoundEarly = () => {
+    setConfirmModalConfig({
+      title: "End Round Early",
+      message: "Are you sure you want to end the round early? This will calculate winners for all orders in this round.",
+      onConfirm: async () => {
+        await updateGameState({ round_ended: true })
+        setRoundEnded(true)
+        setRoundStarted(false)
+        setTimeRemaining(0)
+        setRoundStartTime(null)
+        setShowConfirmModal(false)
+        setConfirmModalConfig(null)
+      }
+    })
+    setShowConfirmModal(true)
   }
 
   // End current session
-  const handleEndSession = async () => {
+  const handleEndSession = () => {
     if (!sessionName) {
-      alert("No active session to end.")
+      setAlertModalConfig({
+        title: "No Active Session",
+        message: "No active session to end."
+      })
+      setShowAlertModal(true)
       return
     }
 
     const currentSessionName = sessionName // Store before clearing
-    const confirmEnd = confirm(
-      `Are you sure you want to end the session "${currentSessionName}"?\n\n` +
-      "This will mark the session as ended. Teams from this session will no longer appear in the leaderboard. You can start a new session from the admin lobby."
-    )
+    setConfirmModalConfig({
+      title: "End Session",
+      message: `Are you sure you want to end the session "${currentSessionName}"?\n\nThis will mark the session as ended. Teams from this session will no longer appear in the leaderboard. You can start a new session from the admin lobby.`,
+      onConfirm: async () => {
+        try {
+          // Mark session as ended by setting session_end_time
+          const now = new Date().toISOString()
+          await updateGameState({
+            session_end_time: now,
+          })
 
-    if (!confirmEnd) {
-      return
-    }
+          // Clear session name and times to allow new session
+          await updateGameState({
+            session_name: null,
+            session_started_at: null,
+            session_end_time: null,
+          })
 
-    try {
-      // Mark session as ended by setting session_end_time
-      const now = new Date().toISOString()
-      await updateGameState({
-        session_end_time: now,
-      })
-
-      // Clear session name and times to allow new session
-      await updateGameState({
-        session_name: null,
-        session_started_at: null,
-        session_end_time: null,
-      })
-
-      // Redirect to admin lobby
-      router.push("/admin/lobby")
-    } catch (error) {
-      console.error("Error ending session:", error)
-      alert("Error ending session. Please try again.")
-    }
+          // Redirect to admin lobby
+          router.push("/admin/lobby")
+        } catch (error) {
+          console.error("Error ending session:", error)
+          setShowConfirmModal(false)
+          setConfirmModalConfig(null)
+          setAlertModalConfig({
+            title: "Error",
+            message: "Error ending session. Please try again."
+          })
+          setShowAlertModal(true)
+        }
+      }
+    })
+    setShowConfirmModal(true)
   }
 
   // Advance to next round or start current round
@@ -626,11 +645,19 @@ export default function AdminPage() {
         }
       } else {
         // Check browser console for detailed error
-        alert("Error advancing to next round. Please check the browser console (F12) for details and try again.")
+        setAlertModalConfig({
+          title: "Error",
+          message: "Error advancing to next round. Please check the browser console (F12) for details and try again."
+        })
+        setShowAlertModal(true)
       }
     } catch (error) {
       console.error("Error in actuallyAdvanceRound:", error)
-      alert(`Error advancing to next round: ${error instanceof Error ? error.message : 'Unknown error'}. Please check the browser console (F12) for details.`)
+      setAlertModalConfig({
+        title: "Error",
+        message: `Error advancing to next round: ${error instanceof Error ? error.message : 'Unknown error'}. Please check the browser console (F12) for details.`
+      })
+      setShowAlertModal(true)
     }
   }
 
@@ -1345,6 +1372,76 @@ export default function AdminPage() {
           </Button>
         </div>
       </footer>
+
+      {/* Confirmation Modal */}
+      {showConfirmModal && confirmModalConfig && (
+        <div className="fixed inset-0 flex items-center justify-center" style={{ zIndex: 9999, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17, 24, 39, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <Card className="bg-white shadow-xl relative" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: 'fit-content', minWidth: '400px', maxWidth: '500px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative', padding: '16px' }}>
+            <CardHeader style={{ padding: '0 0 12px 0' }}>
+              <CardTitle style={{ fontWeight: '600', color: '#111827', fontSize: '1.25rem', marginBottom: '4px', letterSpacing: '-0.02em' }}>
+                {confirmModalConfig.title}
+              </CardTitle>
+            </CardHeader>
+            <div style={{ borderTop: '1px solid #e5e7eb', margin: '12px 0' }}></div>
+            <CardContent style={{ padding: '0' }}>
+              <p style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.75', whiteSpace: 'pre-line', margin: 0 }}>
+                {confirmModalConfig.message}
+              </p>
+            </CardContent>
+            <CardFooter style={{ padding: '16px 0 0 0', display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
+              <Button
+                onClick={() => {
+                  setShowConfirmModal(false)
+                  setConfirmModalConfig(null)
+                }}
+                variant="outline"
+                style={{ backgroundColor: '#ffffff', color: '#374151', border: '1px solid #e2e8f0', borderRadius: '0.5rem', padding: '0.5rem 1rem', fontSize: '0.875rem', fontWeight: '500', cursor: 'pointer' }}
+              >
+                Cancel
+              </Button>
+              <Button
+                onClick={confirmModalConfig.onConfirm}
+                style={{ backgroundColor: '#059669', color: '#ffffff', border: 'none', borderRadius: '0.5rem', padding: '0.5rem 1rem', fontSize: '0.875rem', fontWeight: '500', cursor: 'pointer' }}
+              >
+                Confirm
+              </Button>
+            </CardFooter>
+          </Card>
+        </div>
+      )}
+
+      {/* Alert Modal */}
+      {showAlertModal && alertModalConfig && (
+        <div className="fixed inset-0 flex items-center justify-center" style={{ zIndex: 9999, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17, 24, 39, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <Card className="bg-white shadow-xl relative" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: 'fit-content', minWidth: '400px', maxWidth: '500px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative', padding: '16px' }}>
+            <CardHeader style={{ padding: '0 0 12px 0' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <AlertCircle className="h-5 w-5" style={{ color: '#f59e0b', width: '1.25rem', height: '1.25rem' }} />
+                <CardTitle style={{ fontWeight: '600', color: '#111827', fontSize: '1.25rem', marginBottom: '4px', letterSpacing: '-0.02em' }}>
+                  {alertModalConfig.title}
+                </CardTitle>
+              </div>
+            </CardHeader>
+            <div style={{ borderTop: '1px solid #e5e7eb', margin: '12px 0' }}></div>
+            <CardContent style={{ padding: '0' }}>
+              <p style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.75', whiteSpace: 'pre-line', margin: 0 }}>
+                {alertModalConfig.message}
+              </p>
+            </CardContent>
+            <CardFooter style={{ padding: '16px 0 0 0', display: 'flex', justifyContent: 'flex-end' }}>
+              <Button
+                onClick={() => {
+                  setShowAlertModal(false)
+                  setAlertModalConfig(null)
+                }}
+                style={{ backgroundColor: '#0f172a', color: '#ffffff', border: 'none', borderRadius: '0.5rem', padding: '0.5rem 1rem', fontSize: '0.875rem', fontWeight: '500', cursor: 'pointer' }}
+              >
+                OK
+              </Button>
+            </CardFooter>
+          </Card>
+        </div>
+      )}
     </div>
   )
 }
