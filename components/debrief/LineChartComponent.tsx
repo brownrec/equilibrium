@@ -30,10 +30,42 @@ export default function LineChartComponent({
   // Filter data to max rounds if specified
   const filteredData = maxRounds ? data.filter(d => d.round <= maxRounds) : data
 
-  // Get all team keys (excluding 'round')
+  // Get all team keys (excluding 'round') and sort by team number
   const teamKeys = data.length > 0 
     ? Object.keys(data[0]).filter(k => k !== "round")
     : []
+  
+  // Sort team keys by team number (extract number from key like "1.a111 (Control)" or "Team 1 (Control)")
+  const sortedTeamKeys = [...teamKeys].sort((a, b) => {
+    const getTeamNumber = (key: string): number => {
+      // Try to extract number from formats like "1.a111 (Control)" or "Team 1 (Control)"
+      const match = key.match(/^(\d+)/) || key.match(/Team\s+(\d+)/)
+      return match ? parseInt(match[1], 10) : 999
+    }
+    return getTeamNumber(a) - getTeamNumber(b)
+  })
+  
+  // Team color mapping
+  const getTeamColor = (key: string): string => {
+    const getTeamNumber = (key: string): number => {
+      const match = key.match(/^(\d+)/) || key.match(/Team\s+(\d+)/)
+      return match ? parseInt(match[1], 10) : 0
+    }
+    const teamNum = getTeamNumber(key)
+    const teamColors: Record<number, string> = {
+      1: "#000000", // black
+      2: "#8e9aaf",
+      3: "#00509d",
+      4: "#90e0ef",
+      5: "#9a031e",
+      6: "#fb8b24",
+      7: "#7209b7",
+      8: "#f0a6ca",
+      9: "#003f88",
+      10: "#5fa8d3"
+    }
+    return teamColors[teamNum] || colors[teamNum % colors.length]
+  }
 
   // Process title: remove "Between Teams" prefix and split by ":"
   let processedTitle = title
@@ -83,65 +115,9 @@ export default function LineChartComponent({
             verticalAlign="bottom"
             height={36}
           />
-          {teamKeys.map((key, index) => {
-            // Determine color based on team group and label type
-            let color = colors[index % colors.length]
-            if (teamGroups) {
-              if (teamGroups.control?.includes(key)) {
-                // Control teams: blue shades (darker and lighter for better differentiation)
-                const controlIndex = teamGroups.control.indexOf(key)
-                const blueShades = ["#1e40af", "#3b82f6"] // Dark blue, lighter blue
-                color = blueShades[controlIndex % blueShades.length]
-              } else if (teamGroups.affected?.includes(key)) {
-                // Affected teams: check label type to determine color
-                const affectedIndex = teamGroups.affected.indexOf(key)
-                if (key.includes("(Coercive)")) {
-                  // Coercive: green tones
-                  const greenShades = ["#065f46", "#10b981"] // Dark green, lighter green
-                  color = greenShades[affectedIndex % greenShades.length]
-                } else if (key.includes("(Mimetic)")) {
-                  // Mimetic: orange tones
-                  const orangeShades = ["#c2410c", "#f97316"] // Dark orange, lighter orange
-                  color = orangeShades[affectedIndex % orangeShades.length]
-                } else if (key.includes("(Public Goods)")) {
-                  // Public Goods: purple tones
-                  const purpleShades = ["#5b21b6", "#8b5cf6"] // Dark purple, lighter purple
-                  color = purpleShades[affectedIndex % purpleShades.length]
-                } else if (key.includes("(Reward Pooling)")) {
-                  // Reward Pooling: blue tones
-                  const blueShades = ["#1e40af", "#3b82f6"] // Dark blue, lighter blue
-                  color = blueShades[affectedIndex % blueShades.length]
-                } else {
-                  // Default: green shades for affected (coercive)
-                  const greenShades = ["#065f46", "#10b981"] // Dark green, lighter green
-                  color = greenShades[affectedIndex % greenShades.length]
-                }
-              } else if (teamGroups.other?.includes(key)) {
-                // Other teams: check label type
-                const otherIndex = teamGroups.other.indexOf(key)
-                if (key.includes("(Coercive)")) {
-                  // Coercive: green tones
-                  const greenShades = ["#065f46", "#10b981"] // Dark green, lighter green
-                  color = greenShades[otherIndex % greenShades.length]
-                } else if (key.includes("(Mimetic)")) {
-                  // Mimetic: orange tones
-                  const orangeShades = ["#c2410c", "#f97316"] // Dark orange, lighter orange
-                  color = orangeShades[otherIndex % orangeShades.length]
-                } else if (key.includes("(Public Goods)")) {
-                  // Public Goods: purple tones
-                  const purpleShades = ["#5b21b6", "#8b5cf6"] // Dark purple, lighter purple
-                  color = purpleShades[otherIndex % purpleShades.length]
-                } else if (key.includes("(Reward Pooling)")) {
-                  // Reward Pooling: blue tones
-                  const blueShades = ["#1e40af", "#3b82f6"] // Dark blue, lighter blue
-                  color = blueShades[otherIndex % blueShades.length]
-                } else {
-                  // Default: purple shades
-                  const purpleShades = ["#5b21b6", "#8b5cf6"] // Dark purple, lighter purple
-                  color = purpleShades[otherIndex % purpleShades.length]
-                }
-              }
-            }
+          {sortedTeamKeys.map((key, index) => {
+            // Use specific team colors based on team number
+            const color = getTeamColor(key)
             
             return (
               <Line
