@@ -133,24 +133,28 @@ export default function LineChartComponent({
             const getDisplayName = (key: string): string => {
               // Remove group label first (e.g., "(Control)", "(Mimetic)", "(Affected)")
               // The key format is like "1.a111 (Control)" or "Team 1 (Control)"
-              const withoutGroup = key.replace(/\s*\([^)]*\)$/, '').trim()
+              let withoutGroup = key.replace(/\s*\([^)]*\)$/, '').trim()
+              
+              // Debug: log the key to see what we're working with
+              // console.log('Original key:', key, 'Without group:', withoutGroup)
               
               // Check if format is "1.a111" (number dot name)
+              // This matches patterns like "1.a111" where 1 is the number and a111 is the name
               const numberNameMatch = withoutGroup.match(/^(\d+)\.(.+)$/)
-              if (numberNameMatch && numberNameMatch[1] && numberNameMatch[2]) {
-                // Has format "1.a111" - extract number and name
+              if (numberNameMatch) {
                 const teamNum = numberNameMatch[1]
                 const teamName = numberNameMatch[2].trim()
-                if (teamName) {
+                // Only add name in brackets if it exists and is not empty
+                if (teamName && teamName.length > 0) {
                   return `Team ${teamNum} (${teamName})`
                 } else {
                   return `Team ${teamNum}`
                 }
               }
               
-              // Check if format is "Team 1"
+              // Check if format is "Team 1" (already formatted)
               const teamNumberMatch = withoutGroup.match(/^Team\s+(\d+)$/i)
-              if (teamNumberMatch && teamNumberMatch[1]) {
+              if (teamNumberMatch) {
                 return withoutGroup
               }
               
