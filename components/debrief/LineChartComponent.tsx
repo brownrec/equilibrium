@@ -225,10 +225,7 @@ export default function LineChartComponent({
                                   <>
                                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', alignItems: 'flex-start' }}>
                                       {sortedTeamKeys.filter((_: string, idx: number) => idx % 2 === 0).map((teamKey: string, idx: number) => {
-                                        // Debug: log to see actual key format
-                                        console.log('Team key (even):', teamKey)
                                         const displayText = getDisplayName(teamKey)
-                                        console.log('Display text:', displayText)
                                         const teamColor = payloadColorMap.get(teamKey) || getTeamColor(teamKey)
                                         return (
                                           <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
