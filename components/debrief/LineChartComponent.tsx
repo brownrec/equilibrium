@@ -33,9 +33,16 @@ export default function LineChartComponent({
     ? Object.keys(data[0]).filter(k => k !== "round")
     : []
 
-  // Split title into main title and subtitle if it contains ":"
-  const titleParts = title.split(":")
-  const mainTitle = titleParts[0]?.trim() || title
+  // Process title: remove "Between Teams" prefix and split by ":"
+  let processedTitle = title
+  if (processedTitle.startsWith("Between Teams:")) {
+    processedTitle = processedTitle.replace("Between Teams:", "").trim()
+  } else if (processedTitle.startsWith("Between Teams ")) {
+    processedTitle = processedTitle.replace("Between Teams ", "").trim()
+  }
+  
+  const titleParts = processedTitle.split(":")
+  const mainTitle = titleParts[0]?.trim() || processedTitle
   const subtitle = titleParts.length > 1 ? titleParts.slice(1).join(":").trim() : null
 
   return (
@@ -49,9 +56,6 @@ export default function LineChartComponent({
             {subtitle}
           </p>
         )}
-        <p style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em', marginTop: '0.25rem', marginBottom: 0 }}>
-          {metricLabel} Analysis
-        </p>
       </div>
       <ResponsiveContainer width="100%" height={450}>
         <LineChart 
