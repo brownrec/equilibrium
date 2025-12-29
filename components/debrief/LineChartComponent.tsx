@@ -176,20 +176,6 @@ export default function LineChartComponent({
               return withoutGroup || key
             }
             
-            // Group teams by category
-            const groupedByCategory: { [category: string]: string[] } = {}
-            sortedTeamKeys.forEach(key => {
-              const category = getGroupName(key)
-              if (!groupedByCategory[category]) {
-                groupedByCategory[category] = []
-              }
-              groupedByCategory[category].push(key)
-            })
-            
-            // Define order for categories
-            const categoryOrder = ['Control', 'Coercive', 'Mimetic', 'Public Goods', 'Reward Pooling', 'Affected', 'Other']
-            const orderedCategories = categoryOrder.filter(cat => groupedByCategory[cat] && groupedByCategory[cat].length > 0)
-            
             return (
               <>
                 <Legend 
@@ -202,6 +188,23 @@ export default function LineChartComponent({
                       if (key && p.color) payloadColorMap.set(key, p.color)
                     })
                     
+                    // Build groupedByCategory from the actual payload keys
+                    const groupedByCategory: { [category: string]: string[] } = {}
+                    payload.forEach((p: any) => {
+                      const key = p.dataKey || p.value || ''
+                      if (key && key !== 'round') {
+                        const category = getGroupName(key)
+                        if (!groupedByCategory[category]) {
+                          groupedByCategory[category] = []
+                        }
+                        groupedByCategory[category].push(key)
+                      }
+                    })
+                    
+                    // Define order for categories
+                    const categoryOrder = ['Control', 'Coercive', 'Mimetic', 'Public Goods', 'Reward Pooling', 'Affected', 'Other']
+                    const orderedCategories = categoryOrder.filter(cat => groupedByCategory[cat] && groupedByCategory[cat].length > 0)
+                    
                     return (
                       <div style={{ paddingTop: "20px", fontSize: '0.875rem', display: 'flex', flexDirection: 'column', gap: '0.75rem', alignItems: 'center', width: '100%' }}>
                         {orderedCategories.map((category, catIdx) => {
@@ -209,14 +212,11 @@ export default function LineChartComponent({
                           if (!teamsInCategory || teamsInCategory.length === 0) return null
                           
                           // Sort teams in category by team number - use the actual keys directly
-                          // Ensure we're using the keys from the payload that actually exist
-                          const sortedTeamKeys = [...teamsInCategory]
-                            .filter(key => payloadColorMap.has(key)) // Only include keys that exist in payload
-                            .sort((a: string, b: string) => {
-                              const numA = getTeamNumber(a)
-                              const numB = getTeamNumber(b)
-                              return numA - numB
-                            })
+                          const sortedTeamKeys = [...teamsInCategory].sort((a: string, b: string) => {
+                            const numA = getTeamNumber(a)
+                            const numB = getTeamNumber(b)
+                            return numA - numB
+                          })
                           
                           return (
                             <div key={category} style={{ display: 'flex', alignItems: 'center', gap: '1.5rem', justifyContent: 'center' }}>
