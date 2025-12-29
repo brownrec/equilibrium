@@ -285,7 +285,8 @@ export default function LineChartComponent({
                                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', alignItems: 'flex-start', minWidth: `${maxWidth}px` }}>
                                       {column1Keys.map((teamKey: string, idx: number) => {
                                         const displayText = getDisplayName(teamKey)
-                                        const teamColor = payloadColorMap.get(teamKey) || getTeamColor(teamKey)
+                                        const originalIndex = sortedTeamKeys.indexOf(teamKey)
+                                        const teamColor = payloadColorMap.get(teamKey) || getTeamColor(teamKey, originalIndex)
                                         return (
                                           <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', width: '100%' }}>
                                             <div style={{ width: '20px', height: '3px', backgroundColor: teamColor, flexShrink: 0 }} />
@@ -297,7 +298,8 @@ export default function LineChartComponent({
                                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', alignItems: 'flex-start', minWidth: `${maxWidth}px` }}>
                                       {column2Keys.map((teamKey: string, idx: number) => {
                                         const displayText = getDisplayName(teamKey)
-                                        const teamColor = payloadColorMap.get(teamKey) || getTeamColor(teamKey)
+                                        const originalIndex = sortedTeamKeys.indexOf(teamKey)
+                                        const teamColor = payloadColorMap.get(teamKey) || getTeamColor(teamKey, originalIndex)
                                         return (
                                           <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', width: '100%' }}>
                                             <div style={{ width: '20px', height: '3px', backgroundColor: teamColor, flexShrink: 0 }} />
