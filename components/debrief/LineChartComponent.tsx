@@ -131,19 +131,28 @@ export default function LineChartComponent({
             
             // Format team name as "Team 1 (a111)" or "Team 1" if no name
             const getDisplayName = (key: string): string => {
-              // Remove group label first
+              // Remove group label first (e.g., "(Control)", "(Mimetic)")
               const withoutGroup = key.replace(/\s*\([^)]*\)$/, '')
               
               // Extract team number and name
-              // Format could be "1.a111" or "Team 1"
-              const match = withoutGroup.match(/^(\d+)\.(.+)$/) || withoutGroup.match(/^Team\s+(\d+)$/)
+              // Format could be "1.a111" or "Team 1" or "1.a111 (Control)" -> "1.a111"
+              const numberNameMatch = withoutGroup.match(/^(\d+)\.(.+)$/)
+              const teamNumberMatch = withoutGroup.match(/^Team\s+(\d+)$/)
               
-              if (match && match[1] && match[2]) {
+              if (numberNameMatch && numberNameMatch[1] && numberNameMatch[2]) {
                 // Has format "1.a111" - extract number and name
-                return `Team ${match[1]} (${match[2]})`
-              } else if (match && match[1]) {
+                const teamNum = numberNameMatch[1]
+                const teamName = numberNameMatch[2]
+                return `Team ${teamNum} (${teamName})`
+              } else if (teamNumberMatch && teamNumberMatch[1]) {
                 // Has format "Team 1" - just return as is
                 return withoutGroup
+              } else {
+                // Try to extract just the number if it starts with a digit
+                const justNumberMatch = withoutGroup.match(/^(\d+)/)
+                if (justNumberMatch) {
+                  return `Team ${justNumberMatch[1]}`
+                }
               }
               
               // Fallback
