@@ -35,28 +35,35 @@ export default function LineChartComponent({
     ? Object.keys(data[0]).filter(k => k !== "round")
     : []
   
-  // Sort team keys by team number (extract number from key like "1.a111 (Control)" or "Team 1 (Control)")
+  // Helper function to extract team number from key
+  const getTeamNumber = (key: string): number => {
+    // Try to extract number from formats like "1.a111 (Control)" or "Team 1 (Control)"
+    const match = key.match(/^(\d+)/) || key.match(/Team\s+(\d+)/)
+    return match ? parseInt(match[1], 10) : 999
+  }
+  
+  // Sort team keys by team number, but group in pairs (1-2, 3-4, 5-6, etc.)
   const sortedTeamKeys = [...teamKeys].sort((a, b) => {
-    const getTeamNumber = (key: string): number => {
-      // Try to extract number from formats like "1.a111 (Control)" or "Team 1 (Control)"
-      const match = key.match(/^(\d+)/) || key.match(/Team\s+(\d+)/)
-      return match ? parseInt(match[1], 10) : 999
+    const numA = getTeamNumber(a)
+    const numB = getTeamNumber(b)
+    // Group in pairs: 1-2, 3-4, 5-6, 7-8, 9-10
+    const pairA = Math.floor((numA - 1) / 2)
+    const pairB = Math.floor((numB - 1) / 2)
+    if (pairA !== pairB) {
+      return pairA - pairB
     }
-    return getTeamNumber(a) - getTeamNumber(b)
+    // Within same pair, sort by number
+    return numA - numB
   })
   
   // Team color mapping
   const getTeamColor = (key: string): string => {
-    const getTeamNumber = (key: string): number => {
-      const match = key.match(/^(\d+)/) || key.match(/Team\s+(\d+)/)
-      return match ? parseInt(match[1], 10) : 0
-    }
     const teamNum = getTeamNumber(key)
     const teamColors: Record<number, string> = {
       1: "#000000", // black
       2: "#8e9aaf",
-      3: "#00509d",
-      4: "#90e0ef",
+      3: "#4f772d", // updated
+      4: "#a7c957", // updated
       5: "#9a031e",
       6: "#fb8b24",
       7: "#7209b7",

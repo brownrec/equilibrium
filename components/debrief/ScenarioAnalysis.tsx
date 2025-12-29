@@ -121,6 +121,11 @@ export default function ScenarioAnalysis({
   }
 
   const loadChartData = async (scenarioData: any) => {
+    // Wait for allTeamsMap to be loaded if it's not ready yet
+    if (allTeamsMap.size === 0) {
+      await loadAllTeams()
+    }
+    
     const isLong = isLongGame(gameMode)
     const teamDist = getScenarioTeamDistribution(scenarioData, gameMode)
     const round = getScenarioRound(scenarioData, gameMode)
