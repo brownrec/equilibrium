@@ -3,7 +3,7 @@
 import { useState, useEffect, useMemo } from "react"
 import { useRouter } from "next/navigation"
 import Image from "next/image"
-import { Trophy, RefreshCw, Eye, EyeOff, Play, Clock, CheckCircle, Settings, BarChart3, X, TrendingUp } from "lucide-react"
+import { Trophy, RefreshCw, Eye, EyeOff, Play, Clock, CheckCircle, Settings, BarChart3, X, TrendingUp, XCircle } from "lucide-react"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -740,29 +740,50 @@ export default function AdminPage() {
 
       {/* Greenwashing Penalty Popup (Before Round 6) */}
       {showGreenwashingPopup && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-          <Card className="w-full max-w-4xl max-h-[90vh] overflow-y-auto">
-            <CardHeader>
-              <CardTitle className="text-2xl text-red-600">
+        <div className="fixed inset-0 flex items-center justify-center" style={{ zIndex: 9999, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17, 24, 39, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <Card className="max-h-[90vh] overflow-y-auto bg-white shadow-xl relative" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: 'fit-content', maxWidth: '500px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative', padding: '16px' }}>
+            {/* Close Button */}
+            <button
+              onClick={async () => {
+                if (greenwashingTeams.length > 0) {
+                  const teamIds = greenwashingTeams.map(t => t.team_id)
+                  await applyGreenwashingPenalty(teamIds, -10)
+                }
+                setShowGreenwashingPopup(false)
+                setGreenwashingTeams([])
+                // Now actually advance to round 6
+                if (pendingNextRound) {
+                  await actuallyAdvanceRound(pendingNextRound)
+                  setPendingNextRound(null)
+                }
+              }}
+              className="absolute top-3 right-3 p-1 hover:bg-gray-100 rounded-full transition-colors"
+              style={{ position: 'absolute', top: '0.75rem', right: '0.75rem', padding: '0.25rem', borderRadius: '9999px', border: 'none', background: 'transparent', cursor: 'pointer' }}
+            >
+              <XCircle className="h-5 w-5 text-gray-500 hover:text-gray-700" style={{ width: '1.25rem', height: '1.25rem', color: '#6b7280' }} />
+            </button>
+            <CardHeader style={{ padding: '0 0 12px 0', paddingRight: '2.5rem' }}>
+              <CardTitle className="text-2xl" style={{ fontWeight: '600', color: '#111827', fontSize: '1.25rem', marginBottom: '4px' }}>
                 Flash News! Investigative Report Audits Supplier Sustainability Claims!
               </CardTitle>
-              <CardDescription>Round 6 - Greenwashing Penalties</CardDescription>
+              <CardDescription style={{ color: '#6b7280', fontSize: '0.875rem' }}>Round 6 - Greenwashing Penalties</CardDescription>
             </CardHeader>
-            <CardContent className="space-y-4">
+            <div style={{ borderTop: '1px solid #e5e7eb', margin: '12px 0' }}></div>
+            <CardContent className="space-y-4" style={{ padding: '0' }}>
               <div className="bg-slate-50 p-4 rounded-lg border border-slate-200">
-                <p className="text-slate-700 whitespace-pre-line leading-relaxed mb-4">
+                <p className="text-slate-700 whitespace-pre-line leading-relaxed mb-4" style={{ fontSize: '0.875rem', color: '#374151', lineHeight: '1.75' }}>
                   An independent media group is running a surprise audit on the apparel industry, comparing suppliers' public sustainability investments with their operational practices to expose 'greenwashing'.
                 </p>
-                <p className="text-slate-700 whitespace-pre-line leading-relaxed font-semibold">
+                <p className="text-slate-700 whitespace-pre-line leading-relaxed font-semibold" style={{ fontSize: '0.875rem', color: '#374151', lineHeight: '1.75', fontWeight: '600' }}>
                   As a result of the audits, following firms are suspected for 'greenwashing' due to their contradicting activities like investing in "Provide Fair Wages" while they also do "Aggressive Cost-Cutting". These firms are penalised with -10 Social Score and are blocked from bidding on orders from "Ethical Brands" (Ds) for the next round.
                 </p>
               </div>
               {greenwashingTeams.length > 0 ? (
                 <div className="bg-red-50 p-4 rounded-lg border border-red-200">
-                  <h3 className="font-semibold text-red-800 mb-3">Penalized Teams:</h3>
-                  <ul className="space-y-2">
+                  <h3 className="font-semibold text-red-800 mb-3" style={{ fontWeight: '600', color: '#991b1b', marginBottom: '0.75rem', fontSize: '0.875rem' }}>Penalized Teams:</h3>
+                  <ul className="space-y-2" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                     {greenwashingTeams.map((team) => (
-                      <li key={team.team_id} className="text-red-700">
+                      <li key={team.team_id} className="text-red-700" style={{ fontSize: '0.875rem', color: '#b91c1c' }}>
                         • {team.team_name} (-10 Social Score, blocked from D orders)
                       </li>
                     ))}
@@ -770,11 +791,11 @@ export default function AdminPage() {
                 </div>
               ) : (
                 <div className="bg-green-50 p-4 rounded-lg border border-green-200">
-                  <p className="text-green-700">No teams were found with contradictory investments. No penalties will be applied.</p>
+                  <p className="text-green-700" style={{ fontSize: '0.875rem', color: '#15803d' }}>No teams were found with contradictory investments. No penalties will be applied.</p>
                 </div>
               )}
             </CardContent>
-            <CardFooter className="flex justify-end gap-2">
+            <CardFooter className="flex justify-end gap-2" style={{ padding: '16px 0 0 0', display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
               <Button
                 onClick={async () => {
                   if (greenwashingTeams.length > 0) {
@@ -790,6 +811,7 @@ export default function AdminPage() {
                   }
                 }}
                 className="bg-emerald-600 hover:bg-emerald-700"
+                style={{ backgroundColor: '#059669', color: '#ffffff', border: 'none', borderRadius: '0.5rem', padding: '0.5rem 1rem', fontSize: '0.875rem', fontWeight: '500', cursor: 'pointer' }}
               >
                 Apply Penalties & Start Round 6
               </Button>
@@ -835,7 +857,7 @@ export default function AdminPage() {
               letterSpacing: '-0.02em'
             }}>
               Round {currentRound} of {getGameLength(adminGameMode)}
-            </div>
+                              </div>
             {roundStarted && !roundEnded && (
               <div style={{
                 display: 'flex',
@@ -858,16 +880,16 @@ export default function AdminPage() {
                 }}>
                   {timeString}
                 </span>
-              </div>
-            )}
-          </div>
-        </div>
+                          </div>
+                          )}
+                        </div>
+                  </div>
       </header>
 
       <main style={{ maxWidth: '1200px', margin: '0 auto', padding: '2rem', backgroundColor: '#f8fafc', minHeight: 'calc(100vh - 200px)' }}>
         {/* Leaderboard and Debrief Buttons - Below Header */}
         <div style={{ display: 'flex', justifyContent: 'center', gap: '1rem', marginBottom: '2rem' }}>
-          <Button
+              <Button
             onClick={() => setShowLeaderboard(!showLeaderboard)}
             style={{
               backgroundColor: '#fbbf24',
@@ -889,9 +911,9 @@ export default function AdminPage() {
           >
             <Trophy className="h-4 w-4" />
             {showLeaderboard ? 'Hide Leaderboard' : 'Show Leaderboard'}
-          </Button>
-          <Button
-            onClick={() => router.push("/admin/debrief")}
+              </Button>
+              <Button
+                onClick={() => router.push("/admin/debrief")}
             style={{
               backgroundColor: '#6b7280',
               color: '#ffffff',
@@ -911,9 +933,9 @@ export default function AdminPage() {
             }}
           >
             <BarChart3 className="h-4 w-4" />
-            Debrief
-          </Button>
-        </div>
+                Debrief
+              </Button>
+                </div>
 
         {showLeaderboard ? (
           /* Leaderboard View - Matching Debrief Page Quality */
@@ -925,9 +947,9 @@ export default function AdminPage() {
                 </CardTitle>
                 <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', justifyContent: 'center' }}>
                   {(['eco', 'env', 'soc', 'credits'] as const).map((field) => (
-                    <Button
+                <Button
                       key={field}
-                      onClick={() => {
+                  onClick={() => {
                         if (leaderboardSortField === field) {
                           setLeaderboardSortDirection(leaderboardSortDirection === 'desc' ? 'asc' : 'desc')
                         } else {
@@ -953,10 +975,10 @@ export default function AdminPage() {
                     >
                       <TrendingUp className="h-4 w-4" />
                       {field}
-                    </Button>
+                </Button>
                   ))}
-                </div>
-              </div>
+            </div>
+          </div>
             </CardHeader>
             <CardContent style={{ padding: '0 1.5rem 1.5rem 1.5rem' }}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
@@ -991,7 +1013,7 @@ export default function AdminPage() {
                   return sorted.map((team, index) => {
                     return (
                       <div
-                        key={team.id}
+                  key={team.id}
                         style={{
                           backgroundColor: '#f1f5f9',
                           border: '1px solid #e2e8f0',
@@ -1020,37 +1042,37 @@ export default function AdminPage() {
                             flexShrink: 0
                           }}>
                             #{index + 1}
-                          </div>
+                        </div>
                           <h3 style={{ fontSize: '1rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', margin: 0 }}>
                             {team.team_name}
                           </h3>
-                        </div>
+                          </div>
                         <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'nowrap' }}>
                           <Badge style={{ backgroundColor: '#fef3c7', color: '#edae49', padding: '0.375rem 0.75rem', fontSize: '0.875rem', letterSpacing: '-0.02em', borderRadius: '9999px', whiteSpace: 'nowrap' }}>
-                            Eco: {team.eco_points}
+                                Eco: {team.eco_points}
                           </Badge>
                           <Badge style={{ backgroundColor: '#b6e4d6', color: '#00798c', padding: '0.375rem 0.75rem', fontSize: '0.875rem', letterSpacing: '-0.02em', borderRadius: '9999px', whiteSpace: 'nowrap' }}>
-                            Env: {team.env_points}
+                                Env: {team.env_points}
                           </Badge>
                           <Badge style={{ backgroundColor: '#fce7f3', color: '#d1495b', padding: '0.375rem 0.75rem', fontSize: '0.875rem', letterSpacing: '-0.02em', borderRadius: '9999px', whiteSpace: 'nowrap' }}>
-                            Soc: {team.soc_points}
+                                Soc: {team.soc_points}
                           </Badge>
                           <Badge style={{ backgroundColor: '#0f172a', color: '#ffffff', padding: '0.375rem 0.75rem', fontSize: '0.875rem', letterSpacing: '-0.02em', borderRadius: '9999px', whiteSpace: 'nowrap' }}>
                             {team.credits.toFixed(1)} Cr
                           </Badge>
-                        </div>
-                      </div>
+                            </div>
+                          </div>
                     )
                   })
                 })()}
                 {teams.length === 0 && (
                   <div style={{ padding: '3rem', textAlign: 'center' }}>
                     <p style={{ color: '#64748b', letterSpacing: '-0.02em' }}>No teams registered yet.</p>
-                  </div>
-                )}
-              </div>
-            </CardContent>
-          </Card>
+                        </div>
+                      )}
+                    </div>
+                  </CardContent>
+                </Card>
         ) : (
           /* Current Round Orders View */
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
@@ -1090,10 +1112,10 @@ export default function AdminPage() {
                           {order.id}. {order.name}
                         </CardTitle>
                         <Badge style={{ backgroundColor: '#4ade80', color: '#ffffff', padding: '0.25rem 0.5rem', fontSize: '0.75rem', letterSpacing: '-0.02em', borderRadius: '0.375rem', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', flexShrink: 0, alignSelf: 'flex-start' }}>
-                          {order.revenue} Cr
-                        </Badge>
-                      </div>
-                    </CardHeader>
+                        {order.revenue} Cr
+                      </Badge>
+                    </div>
+                  </CardHeader>
                     <CardContent style={{ padding: '0 1rem 1rem 1rem', display: 'flex', flexDirection: 'column', flex: 1, justifyContent: 'space-between' }}>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', flex: 1 }}>
                         <CardDescription style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em', lineHeight: '1.5' }}>
@@ -1102,15 +1124,15 @@ export default function AdminPage() {
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                           <span style={{ fontSize: '0.875rem', fontWeight: '500', color: '#374151', letterSpacing: '-0.02em' }}>Requirements</span>
                           <Badge variant="outline" style={{ borderColor: '#d1d5db', color: '#6b7280', padding: '0.25rem 0.5rem', fontSize: '0.75rem', letterSpacing: '-0.02em', width: 'fit-content', borderRadius: '0.375rem' }}>
-                            {getRequirementDisplay(order)}
-                          </Badge>
-                        </div>
+                          {getRequirementDisplay(order)}
+                        </Badge>
                       </div>
+                    </div>
                       <div style={{ paddingTop: '0.75rem', borderTop: '1px solid #e5e7eb' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', flexWrap: 'nowrap' }}>
                           <span style={{ fontSize: '0.875rem', color: '#6b7280', letterSpacing: '-0.02em' }}>Min Bid: </span>
                           <span style={{ fontSize: '0.875rem', fontWeight: '600', color: '#374151', letterSpacing: '-0.02em' }}>{Math.ceil(order.min_bid)} Cr</span>
-                        </div>
+                    </div>
                       </div>
                       {/* Winner Display - Show when round ends */}
                       {roundEnded && winnersData.length > 0 && (() => {
@@ -1126,8 +1148,8 @@ export default function AdminPage() {
                         }
                         return null
                       })()}
-                    </CardContent>
-                  </Card>
+                  </CardContent>
+                </Card>
                 )
               })}
             </div>
@@ -1161,8 +1183,8 @@ export default function AdminPage() {
                               {index + 1}. {team.team_name}
                             </span>
                           </div>
-                        ))}
-                      </div>
+              ))}
+            </div>
                       {/* Second Half - Right Column */}
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', flex: '1', alignItems: 'center' }}>
                         {teamsReadyStatus.slice(Math.ceil(teamsReadyStatus.length / 2)).map((team, index) => (
@@ -1322,4 +1344,5 @@ export default function AdminPage() {
     </div>
   )
 }
+
 

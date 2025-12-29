@@ -1478,14 +1478,25 @@ export default function DashboardPage() {
       {/* Scenario Popup */}
       {showScenario && currentScenario && (
         <div className="fixed inset-0 flex items-center justify-center" style={{ zIndex: 9999, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17, 24, 39, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <Card className="max-h-[90vh] overflow-y-auto bg-white shadow-xl" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: '90%', maxWidth: '800px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative' }}>
-            <CardHeader>
-              <CardTitle className="text-2xl text-red-600">{currentScenario.headline}</CardTitle>
-              <CardDescription>Round {currentRound} Scenario</CardDescription>
+          <Card className="max-h-[90vh] overflow-y-auto bg-white shadow-xl relative" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: 'fit-content', maxWidth: '500px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative', padding: '16px' }}>
+            {/* Close Button */}
+            <button
+              onClick={() => setShowScenario(false)}
+              className="absolute top-3 right-3 p-1 hover:bg-gray-100 rounded-full transition-colors"
+              style={{ position: 'absolute', top: '0.75rem', right: '0.75rem', padding: '0.25rem', borderRadius: '9999px', border: 'none', background: 'transparent', cursor: 'pointer' }}
+            >
+              <XCircle className="h-5 w-5 text-gray-500 hover:text-gray-700" style={{ width: '1.25rem', height: '1.25rem', color: '#6b7280' }} />
+            </button>
+            <CardHeader style={{ padding: '0 0 12px 0', paddingRight: '2.5rem' }}>
+              <CardTitle className="text-2xl" style={{ fontWeight: '600', color: '#111827', fontSize: '1.25rem', marginBottom: '4px' }}>
+                {currentScenario.headline}
+              </CardTitle>
+              <CardDescription style={{ color: '#6b7280', fontSize: '0.875rem' }}>Round {currentRound} Scenario</CardDescription>
             </CardHeader>
-            <CardContent className="space-y-4">
+            <div style={{ borderTop: '1px solid #e5e7eb', margin: '12px 0' }}></div>
+            <CardContent className="space-y-4" style={{ padding: '0' }}>
               <div className="bg-slate-50 p-4 rounded-lg border border-slate-200">
-                <p className="text-slate-700 whitespace-pre-line leading-relaxed">
+                <p className="text-slate-700 whitespace-pre-line leading-relaxed" style={{ fontSize: '0.875rem', color: '#374151', lineHeight: '1.75' }}>
                   {currentScenario.briefing}
                 </p>
               </div>
@@ -1577,8 +1588,13 @@ export default function DashboardPage() {
                 </div>
               )}
             </CardContent>
-            <CardFooter>
-              <Button onClick={() => setShowScenario(false)} className="w-full" size="lg">
+            <CardFooter style={{ padding: '16px 0 0 0', display: 'flex', justifyContent: 'flex-end' }}>
+              <Button 
+                onClick={() => setShowScenario(false)} 
+                className="w-full" 
+                size="lg"
+                style={{ width: '100%', backgroundColor: '#0f172a', color: '#ffffff', border: 'none', borderRadius: '0.5rem', padding: '0.5rem 1rem', fontSize: '0.875rem', fontWeight: '500', cursor: 'pointer' }}
+              >
                 I Understand
               </Button>
             </CardFooter>
