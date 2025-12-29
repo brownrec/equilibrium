@@ -310,8 +310,105 @@ export default function LineChartComponent({
                       maxTeamColumn2Width = maxTeamColumnWidth
                     }
                     
+                    // Build a flat list of all rows for grid layout
+                    const allRows: Array<{ category?: string; team1?: string; team2?: string }> = []
+                    
+                    if (isPromiseCheckScenario) {
+                      // For Promise Check: just teams, no categories
+                      const column1Keys = allTeamKeys.filter((_: string, idx: number) => idx % 2 === 0)
+                      const column2Keys = allTeamKeys.filter((_: string, idx: number) => idx % 2 === 1)
+                      const maxRows = Math.max(column1Keys.length, column2Keys.length)
+                      for (let i = 0; i < maxRows; i++) {
+                        allRows.push({
+                          team1: column1Keys[i],
+                          team2: column2Keys[i]
+                        })
+                      }
+                    } else {
+                      // For other scenarios: group by category
+                      orderedCategories.forEach((category) => {
+                        const teamsInCategory = groupedByCategory[category]
+                        if (!teamsInCategory || teamsInCategory.length === 0) return
+                        
+                        const sortedTeamKeys = [...teamsInCategory].sort((a: string, b: string) => {
+                          const numA = getTeamNumber(a)
+                          const numB = getTeamNumber(b)
+                          return numA - numB
+                        })
+                        
+                        const column1Keys = sortedTeamKeys.filter((_: string, idx: number) => idx % 2 === 0)
+                        const column2Keys = sortedTeamKeys.filter((_: string, idx: number) => idx % 2 === 1)
+                        const maxRows = Math.max(column1Keys.length, column2Keys.length)
+                        
+                        for (let i = 0; i < maxRows; i++) {
+                          allRows.push({
+                            category: i === 0 ? category : undefined, // Only show category name on first row
+                            team1: column1Keys[i],
+                            team2: column2Keys[i]
+                          })
+                        }
+                      })
+                    }
+                    
                     return (
-                      <div style={{ paddingTop: "20px", fontSize: '0.875rem', display: 'flex', flexDirection: 'column', gap: '0.75rem', alignItems: 'center', width: '100%' }}>
+                      <div style={{ paddingTop: "20px", fontSize: '0.875rem', width: '100%' }}>
+                        <div style={{ 
+                          display: 'grid', 
+                          gridTemplateColumns: isPromiseCheckScenario 
+                            ? `${maxTeamColumn1Width}px ${maxTeamColumn2Width}px` 
+                            : `${maxGroupNameWidth}px ${maxTeamColumn1Width}px ${maxTeamColumn2Width}px`,
+                          gap: isPromiseCheckScenario ? '2rem' : '1.5rem 2rem',
+                          alignItems: 'start',
+                          justifyItems: 'start',
+                          width: 'fit-content',
+                          margin: '0 auto'
+                        }}>
+                          {allRows.map((row, rowIdx) => {
+                            const team1Color = row.team1 ? (payloadColorMap.get(row.team1) || getTeamColor(row.team1, 0)) : null
+                            const team2Color = row.team2 ? (payloadColorMap.get(row.team2) || getTeamColor(row.team2, 0)) : null
+                            const team1Display = row.team1 ? getDisplayName(row.team1) : ''
+                            const team2Display = row.team2 ? getDisplayName(row.team2) : ''
+                            
+                            return (
+                              <React.Fragment key={rowIdx}>
+                                {!isPromiseCheckScenario && (
+                                  <div style={{ 
+                                    fontStyle: 'italic',
+                                    color: '#000000',
+                                    fontWeight: '500',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    minHeight: '1.5rem'
+                                  }}>
+                                    {row.category || ''}
+                                  </div>
+                                )}
+                                {row.team1 ? (
+                                  <div style={{ 
+                                    display: 'flex', 
+                                    alignItems: 'center', 
+                                    minHeight: '1.5rem'
+                                  }}>
+                                    <div style={{ width: '20px', height: '3px', backgroundColor: team1Color!, flexShrink: 0, marginRight: '0.5rem' }} />
+                                    <span style={{ color: team1Color!, whiteSpace: 'nowrap' }}>{team1Display}</span>
+                                  </div>
+                                ) : !isPromiseCheckScenario ? <div /> : null}
+                                {row.team2 ? (
+                                  <div style={{ 
+                                    display: 'flex', 
+                                    alignItems: 'center', 
+                                    minHeight: '1.5rem'
+                                  }}>
+                                    <div style={{ width: '20px', height: '3px', backgroundColor: team2Color!, flexShrink: 0, marginRight: '0.5rem' }} />
+                                    <span style={{ color: team2Color!, whiteSpace: 'nowrap' }}>{team2Display}</span>
+                                  </div>
+                                ) : !isPromiseCheckScenario ? <div /> : null}
+                              </React.Fragment>
+                            )
+                          })}
+                        </div>
+                      </div>
+                    )
                         {isPromiseCheckScenario ? (
                           // For Promise Check: render all teams in a flat list without category grouping
                           (() => {
