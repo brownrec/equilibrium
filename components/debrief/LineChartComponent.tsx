@@ -187,15 +187,26 @@ export default function LineChartComponent({
                 <Legend 
                   content={({ payload }) => {
                     if (!payload) return null
+                    // Create a map of dataKey to entry for quick lookup
+                    const payloadMap = new Map<string, any>()
+                    payload.forEach((p: any) => {
+                      if (p.dataKey) payloadMap.set(p.dataKey, p)
+                    })
+                    
                     return (
                       <div style={{ paddingTop: "20px", fontSize: '0.875rem', display: 'flex', flexDirection: 'column', gap: '0.75rem', alignItems: 'center', width: '100%' }}>
                         {orderedCategories.map((category, catIdx) => {
                           const teamsInCategory = groupedByCategory[category]
-                          const categoryPayload = payload.filter((p: any) => teamsInCategory.includes(p.dataKey))
-                          if (categoryPayload.length === 0) return null
+                          // Get entries for teams in this category, using the actual keys from teamsInCategory
+                          const categoryEntries = teamsInCategory.map((key: string) => {
+                            const payloadEntry = payloadMap.get(key)
+                            return payloadEntry || { dataKey: key, color: getTeamColor(key) }
+                          }).filter((e: any) => e !== null)
                           
-                          // Sort teams in category by team number, using dataKey directly
-                          const sortedCategoryPayload = [...categoryPayload].sort((a: any, b: any) => {
+                          if (categoryEntries.length === 0) return null
+                          
+                          // Sort teams in category by team number
+                          const sortedCategoryPayload = [...categoryEntries].sort((a: any, b: any) => {
                             const numA = getTeamNumber(a.dataKey || a.value || '')
                             const numB = getTeamNumber(b.dataKey || b.value || '')
                             return numA - numB
@@ -220,26 +231,28 @@ export default function LineChartComponent({
                                   <>
                                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', alignItems: 'flex-start' }}>
                                       {sortedCategoryPayload.filter((_: any, idx: number) => idx % 2 === 0).map((entry: any, idx: number) => {
-                                        // Use dataKey directly from the entry
+                                        // Use dataKey directly - this should be the full key like "1.a111 (Control)"
                                         const teamKey = entry.dataKey || entry.value || ''
                                         const displayText = getDisplayName(teamKey)
+                                        const teamColor = entry.color || getTeamColor(teamKey)
                                         return (
                                           <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                                            <div style={{ width: '20px', height: '3px', backgroundColor: entry.color }} />
-                                            <span style={{ color: entry.color }}>{displayText}</span>
+                                            <div style={{ width: '20px', height: '3px', backgroundColor: teamColor }} />
+                                            <span style={{ color: teamColor }}>{displayText}</span>
                                           </div>
                                         )
                                       })}
                                     </div>
                                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', alignItems: 'flex-start' }}>
                                       {sortedCategoryPayload.filter((_: any, idx: number) => idx % 2 === 1).map((entry: any, idx: number) => {
-                                        // Use dataKey directly from the entry
+                                        // Use dataKey directly - this should be the full key like "1.a111 (Control)"
                                         const teamKey = entry.dataKey || entry.value || ''
                                         const displayText = getDisplayName(teamKey)
+                                        const teamColor = entry.color || getTeamColor(teamKey)
                                         return (
                                           <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                                            <div style={{ width: '20px', height: '3px', backgroundColor: entry.color }} />
-                                            <span style={{ color: entry.color }}>{displayText}</span>
+                                            <div style={{ width: '20px', height: '3px', backgroundColor: teamColor }} />
+                                            <span style={{ color: teamColor }}>{displayText}</span>
                                           </div>
                                         )
                                       })}
@@ -249,13 +262,14 @@ export default function LineChartComponent({
                                   // Single row layout for 2 or fewer teams
                                   <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
                                     {sortedCategoryPayload.map((entry: any, idx: number) => {
-                                      // Use dataKey directly from the entry
+                                      // Use dataKey directly - this should be the full key like "1.a111 (Control)"
                                       const teamKey = entry.dataKey || entry.value || ''
                                       const displayText = getDisplayName(teamKey)
+                                      const teamColor = entry.color || getTeamColor(teamKey)
                                       return (
                                         <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                                          <div style={{ width: '20px', height: '3px', backgroundColor: entry.color }} />
-                                          <span style={{ color: entry.color }}>{displayText}</span>
+                                          <div style={{ width: '20px', height: '3px', backgroundColor: teamColor }} />
+                                          <span style={{ color: teamColor }}>{displayText}</span>
                                         </div>
                                       )
                                     })}
