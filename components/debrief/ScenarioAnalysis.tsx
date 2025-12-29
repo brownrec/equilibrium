@@ -173,11 +173,21 @@ export default function ScenarioAnalysis({
         // Use allTeamsMap as fallback to ensure we get team names
         const controlTeamLabels = controlTeams.map((num, idx) => {
           const teamName = controlTeamsData[idx]?.team_name || allTeamsMap.get(num)
-          return teamName ? `${num}.${teamName}` : `Team ${num}`
+          // Always use the format "num.teamName" if teamName exists and is not empty
+          // This ensures getDisplayName can parse it correctly
+          if (teamName && teamName.trim() && teamName.trim().length > 0) {
+            return `${num}.${teamName.trim()}`
+          }
+          return `Team ${num}`
         })
         const affectedTeamLabels = affectedTeams.map((num, idx) => {
           const teamName = affectedTeamsData[idx]?.team_name || allTeamsMap.get(num)
-          return teamName ? `${num}.${teamName}` : `Team ${num}`
+          // Always use the format "num.teamName" if teamName exists and is not empty
+          // This ensures getDisplayName can parse it correctly
+          if (teamName && teamName.trim() && teamName.trim().length > 0) {
+            return `${num}.${teamName.trim()}`
+          }
+          return `Team ${num}`
         })
         
         for (let r = 1; r <= maxRound; r++) {
@@ -259,11 +269,17 @@ export default function ScenarioAnalysis({
         // Get team names for labels (format: "1.a111" instead of "Team 1")
         const controlTeamLabels1 = controlTeams.map((num, idx) => {
           const teamName = controlTeamsData[idx]?.team_name || allTeamsMap.get(num)
-          return teamName ? `${num}.${teamName}` : `Team ${num}`
+          if (teamName && teamName.trim() && teamName.trim().length > 0) {
+            return `${num}.${teamName.trim()}`
+          }
+          return `Team ${num}`
         })
         const affectedTeamLabels1 = affectedTeams.map((num, idx) => {
           const teamName = affectedTeamsData[idx]?.team_name || allTeamsMap.get(num)
-          return teamName ? `${num}.${teamName}` : `Team ${num}`
+          if (teamName && teamName.trim() && teamName.trim().length > 0) {
+            return `${num}.${teamName.trim()}`
+          }
+          return `Team ${num}`
         })
         
         for (let r = 1; r <= maxRound; r++) {
@@ -318,15 +334,24 @@ export default function ScenarioAnalysis({
         
         const controlTeamLabels2 = controlTeams.map((num, idx) => {
           const teamName = controlTeamsData[idx]?.team_name || allTeamsMap.get(num)
-          return teamName ? `${num}.${teamName}` : `Team ${num}`
+          if (teamName && teamName.trim() && teamName.trim().length > 0) {
+            return `${num}.${teamName.trim()}`
+          }
+          return `Team ${num}`
         })
         const otherTeamLabels = otherTeams.map((num, idx) => {
           const teamName = otherTeamsData[idx]?.team_name || allTeamsMap.get(num)
-          return teamName ? `${num}.${teamName}` : `Team ${num}`
+          if (teamName && teamName.trim() && teamName.trim().length > 0) {
+            return `${num}.${teamName.trim()}`
+          }
+          return `Team ${num}`
         })
         const affectedTeamLabels2 = affectedTeams.map((num, idx) => {
           const teamName = affectedTeamsData[idx]?.team_name || allTeamsMap.get(num)
-          return teamName ? `${num}.${teamName}` : `Team ${num}`
+          if (teamName && teamName.trim() && teamName.trim().length > 0) {
+            return `${num}.${teamName.trim()}`
+          }
+          return `Team ${num}`
         })
         
         for (let r = 1; r <= maxRound2; r++) {
@@ -410,11 +435,17 @@ export default function ScenarioAnalysis({
         
         const controlTeamLabels3 = controlTeams.map((num, idx) => {
           const teamName = controlTeamsData[idx]?.team_name || allTeamsMap.get(num)
-          return teamName ? `${num}.${teamName}` : `Team ${num}`
+          if (teamName && teamName.trim() && teamName.trim().length > 0) {
+            return `${num}.${teamName.trim()}`
+          }
+          return `Team ${num}`
         })
         const affectedTeamLabels3 = affectedTeams.map((num, idx) => {
           const teamName = affectedTeamsData[idx]?.team_name || allTeamsMap.get(num)
-          return teamName ? `${num}.${teamName}` : `Team ${num}`
+          if (teamName && teamName.trim() && teamName.trim().length > 0) {
+            return `${num}.${teamName.trim()}`
+          }
+          return `Team ${num}`
         })
         
         for (let r = 1; r <= gameLength; r++) {
@@ -488,11 +519,17 @@ export default function ScenarioAnalysis({
         
         const controlTeamLabels4 = controlTeams.map((num, idx) => {
           const teamName = controlTeamsData[idx]?.team_name || allTeamsMap.get(num)
-          return teamName ? `${num}.${teamName}` : `Team ${num}`
+          if (teamName && teamName.trim() && teamName.trim().length > 0) {
+            return `${num}.${teamName.trim()}`
+          }
+          return `Team ${num}`
         })
         const affectedTeamLabels4 = affectedTeams.map((num, idx) => {
           const teamName = affectedTeamsData[idx]?.team_name || allTeamsMap.get(num)
-          return teamName ? `${num}.${teamName}` : `Team ${num}`
+          if (teamName && teamName.trim() && teamName.trim().length > 0) {
+            return `${num}.${teamName.trim()}`
+          }
+          return `Team ${num}`
         })
         
         for (let r = 1; r <= gameLength; r++) {
@@ -551,15 +588,24 @@ export default function ScenarioAnalysis({
         
         const controlTeamLabels5 = controlTeams.map((num, idx) => {
           const teamName = controlTeamsData[idx]?.team_name || allTeamsMap.get(num)
-          return teamName ? `${num}.${teamName}` : `Team ${num}`
+          if (teamName && teamName.trim() && teamName.trim().length > 0) {
+            return `${num}.${teamName.trim()}`
+          }
+          return `Team ${num}`
         })
         const publicGoodsTeamLabels = publicGoodsTeams.map((num, idx) => {
           const teamName = publicGoodsTeamsData[idx]?.team_name || allTeamsMap.get(num)
-          return teamName ? `${num}.${teamName}` : `Team ${num}`
+          if (teamName && teamName.trim() && teamName.trim().length > 0) {
+            return `${num}.${teamName.trim()}`
+          }
+          return `Team ${num}`
         })
         const rewardPoolingTeamLabels = affectedTeams.map((num, idx) => {
           const teamName = affectedTeamsData[idx]?.team_name || allTeamsMap.get(num)
-          return teamName ? `${num}.${teamName}` : `Team ${num}`
+          if (teamName && teamName.trim() && teamName.trim().length > 0) {
+            return `${num}.${teamName.trim()}`
+          }
+          return `Team ${num}`
         })
         
         for (let r = 1; r <= gameLength; r++) {
@@ -632,23 +678,38 @@ export default function ScenarioAnalysis({
         
         const controlTeamLabels6 = controlTeams.map((num, idx) => {
           const teamName = controlTeamsData[idx]?.team_name || allTeamsMap.get(num)
-          return teamName ? `${num}.${teamName}` : `Team ${num}`
+          if (teamName && teamName.trim() && teamName.trim().length > 0) {
+            return `${num}.${teamName.trim()}`
+          }
+          return `Team ${num}`
         })
         const coerciveTeamLabels = coerciveTeams.map((num, idx) => {
           const teamName = coerciveTeamsData[idx]?.team_name || allTeamsMap.get(num)
-          return teamName ? `${num}.${teamName}` : `Team ${num}`
+          if (teamName && teamName.trim() && teamName.trim().length > 0) {
+            return `${num}.${teamName.trim()}`
+          }
+          return `Team ${num}`
         })
         const mimeticTeamLabels = mimeticTeams.map((num, idx) => {
           const teamName = mimeticTeamsData[idx]?.team_name || allTeamsMap.get(num)
-          return teamName ? `${num}.${teamName}` : `Team ${num}`
+          if (teamName && teamName.trim() && teamName.trim().length > 0) {
+            return `${num}.${teamName.trim()}`
+          }
+          return `Team ${num}`
         })
         const publicGoodsTeamLabels2 = publicGoodsTeams.map((num, idx) => {
           const teamName = publicGoodsTeamsData[idx]?.team_name || allTeamsMap.get(num)
-          return teamName ? `${num}.${teamName}` : `Team ${num}`
+          if (teamName && teamName.trim() && teamName.trim().length > 0) {
+            return `${num}.${teamName.trim()}`
+          }
+          return `Team ${num}`
         })
         const rewardPoolingTeamLabels2 = affectedTeams.map((num, idx) => {
           const teamName = affectedTeamsData[idx]?.team_name || allTeamsMap.get(num)
-          return teamName ? `${num}.${teamName}` : `Team ${num}`
+          if (teamName && teamName.trim() && teamName.trim().length > 0) {
+            return `${num}.${teamName.trim()}`
+          }
+          return `Team ${num}`
         })
         
         for (let r = 1; r <= gameLength; r++) {
