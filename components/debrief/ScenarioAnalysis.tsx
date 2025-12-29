@@ -504,48 +504,47 @@ export default function ScenarioAnalysis({
   const affectedRounds = getScenarioAffectedRounds(scenario, gameMode)
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" style={{ maxWidth: '50%', margin: '0 auto' }}>
       {/* Scenario Brief */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 flex-wrap">
-            <Badge variant="outline" className="font-mono text-base">{scenario.id}</Badge>
-            <span className="text-2xl">{scenario.name}</span>
+      <Card style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1)', border: '1px solid #e2e8f0' }}>
+        <CardHeader style={{ padding: '1.5rem', paddingBottom: '1rem' }}>
+          <CardTitle style={{ fontSize: '1.5rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', marginBottom: '0.75rem' }}>
+            {scenario.name}
           </CardTitle>
-          <CardDescription className="text-base mt-2">{scenario.headline}</CardDescription>
+          <div style={{ backgroundColor: '#f1f5f9', borderRadius: '0.375rem', padding: '0.75rem', marginBottom: '0.75rem' }}>
+            <CardDescription style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em', margin: 0 }}>
+              {scenario.headline}
+            </CardDescription>
+          </div>
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent style={{ padding: '0 1.5rem 1.5rem 1.5rem' }}>
           {/* Team Allocation Info */}
-          <div className="bg-blue-50 p-4 rounded-lg border border-blue-200">
-            <h4 className="font-semibold text-blue-900 mb-2">Scenario Details</h4>
-            <div className="grid grid-cols-2 gap-3 text-sm">
+          <div style={{ marginBottom: '1rem' }}>
+            <h4 style={{ fontSize: '0.875rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', marginBottom: '0.75rem' }}>Scenario Details</h4>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em' }}>
               <div>
-                <span className="font-medium text-blue-800">Round:</span>
-                <span className="ml-2 text-blue-700">{round}</span>
+                <span style={{ fontWeight: '500', color: '#0f172a' }}>Round:</span>
+                <span style={{ marginLeft: '0.5rem' }}>{round}</span>
               </div>
               <div>
-                <span className="font-medium text-blue-800">Affected Rounds:</span>
-                <span className="ml-2 text-blue-700">{affectedRounds.join(", ")}</span>
-              </div>
-              <div className="col-span-2">
-                <span className="font-medium text-blue-800">Allocated Teams:</span>
-                <div className="mt-1 flex flex-wrap gap-2">
+                <span style={{ fontWeight: '500', color: '#0f172a' }}>Allocated Teams:</span>
+                <div style={{ marginTop: '0.5rem', display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
                   {Array.isArray(teamDist) && teamDist.length > 0 ? (
                     teamNames.length > 0 ? (
                       teamNames.map((name, idx) => (
-                        <Badge key={idx} variant="secondary" className="bg-blue-100 text-blue-800">
-                          Team {teamDist[idx]}: {name}
-                        </Badge>
+                        <span key={idx} style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em' }}>
+                          {name}{idx < teamNames.length - 1 ? ',' : ''}
+                        </span>
                       ))
                     ) : (
-                      teamDist.map((num: number) => (
-                        <Badge key={num} variant="secondary" className="bg-blue-100 text-blue-800">
-                          Team {num}
-                        </Badge>
+                      teamDist.map((num: number, idx: number) => (
+                        <span key={num} style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em' }}>
+                          Team {num}{idx < teamDist.length - 1 ? ',' : ''}
+                        </span>
                       ))
                     )
                   ) : (
-                    <Badge variant="secondary" className="bg-blue-100 text-blue-800">All Teams</Badge>
+                    <span style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em' }}>All Teams</span>
                   )}
                 </div>
               </div>
@@ -553,30 +552,34 @@ export default function ScenarioAnalysis({
           </div>
           
           {/* Briefing */}
-          <div className="bg-slate-50 p-4 rounded-lg border border-slate-200">
-            <h4 className="font-semibold text-slate-900 mb-2">Briefing</h4>
-            <p className="text-slate-700 whitespace-pre-line">{scenario.briefing}</p>
+          <div style={{ backgroundColor: '#f1f5f9', borderRadius: '0.375rem', padding: '0.75rem', marginTop: '1rem' }}>
+            <h4 style={{ fontSize: '0.875rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', marginBottom: '0.5rem' }}>Briefing</h4>
+            <p style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.75', whiteSpace: 'pre-line', margin: 0 }}>
+              {scenario.briefing}
+            </p>
           </div>
         </CardContent>
       </Card>
 
       {/* Analysis Charts */}
       {charts.length === 0 ? (
-        <Card>
-          <CardContent className="py-8 text-center text-slate-500">
+        <Card style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1)', border: '1px solid #e2e8f0' }}>
+          <CardContent style={{ padding: '2rem', textAlign: 'center', color: '#64748b', fontSize: '0.875rem', letterSpacing: '-0.02em' }}>
             No chart data available. Make sure round stats have been recorded.
           </CardContent>
         </Card>
       ) : (
         charts.map((chart, index) => (
-          <Card key={index}>
-            <CardHeader>
-              <CardTitle>{chart.title}</CardTitle>
-              <CardDescription>
+          <Card key={index} style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1)', border: '1px solid #e2e8f0' }}>
+            <CardHeader style={{ padding: '1.5rem', paddingBottom: '0.75rem' }}>
+              <CardTitle style={{ fontSize: '1rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', marginBottom: '0.25rem' }}>
+                {chart.title.split(':')[0] ? chart.title.split(':')[0].trim() : chart.title}
+              </CardTitle>
+              <CardDescription style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em' }}>
                 {metric.toUpperCase()} Points Analysis
               </CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent style={{ padding: '0 1.5rem 1.5rem 1.5rem' }}>
               {chart.type === "bar" ? (
                 <BarChartComponent data={chart.data} metric={metric} title={chart.title} />
               ) : (
