@@ -238,9 +238,13 @@ export default function LineChartComponent({
                     let orderedCategories: string[] = []
                     
                     if (isPromiseCheckScenario) {
-                      // For Promise Check: use specific category order
-                      const promiseCheckCategoryOrder = ['Opt-in', 'Non Opt-in', 'Penalized', 'Non-Penalized', 'Threatened', 'Incentivized']
-                      orderedCategories = promiseCheckCategoryOrder.filter(cat => groupedByCategory[cat] && groupedByCategory[cat].length > 0)
+                      // Flatten all teams into a single list, sorted by team number
+                      allTeamKeys = Object.values(groupedByCategory).flat()
+                      allTeamKeys.sort((a: string, b: string) => {
+                        const numA = getTeamNumber(a)
+                        const numB = getTeamNumber(b)
+                        return numA - numB
+                      })
                     } else {
                       // Define order for categories
                       const categoryOrder = ['Control', 'Coercive', 'Mimetic', 'Public Goods', 'Reward Pooling', 'Affected']
@@ -311,8 +315,16 @@ export default function LineChartComponent({
                     const allRows: Array<{ category?: string; team1?: string; team2?: string }> = []
                     
                     if (isPromiseCheckScenario) {
-                      // For Promise Check: group teams by category and display group names in one line, teams below
-                      // We'll handle this separately in the return statement
+                      // For Promise Check: just teams, no categories
+                      const column1Keys = allTeamKeys.filter((_: string, idx: number) => idx % 2 === 0)
+                      const column2Keys = allTeamKeys.filter((_: string, idx: number) => idx % 2 === 1)
+                      const maxRows = Math.max(column1Keys.length, column2Keys.length)
+                      for (let i = 0; i < maxRows; i++) {
+                        allRows.push({
+                          team1: column1Keys[i],
+                          team2: column2Keys[i]
+                        })
+                      }
                     } else {
                       // For other scenarios: group by category
                       orderedCategories.forEach((category) => {
@@ -339,132 +351,14 @@ export default function LineChartComponent({
                       })
                     }
                     
-                    if (isPromiseCheckScenario) {
-                      // For Promise Check: display group names in one line, teams below each group
-                      const categoryGroups: { [category: string]: string[] } = {}
-                      orderedCategories.forEach((category) => {
-                        const teamsInCategory = groupedByCategory[category]
-                        if (teamsInCategory && teamsInCategory.length > 0) {
-                          const sortedTeams = [...teamsInCategory].sort((a: string, b: string) => {
-                            const numA = getTeamNumber(a)
-                            const numB = getTeamNumber(b)
-                            return numA - numB
-                          })
-                          categoryGroups[category] = sortedTeams
-                        }
-                      })
-                      
-                      // Calculate column widths for each category
-                      const categoryWidths: { [category: string]: number } = {}
-                      const getTextWidth = (text: string) => text.length * 8
-                      orderedCategories.forEach((category) => {
-                        const teams = categoryGroups[category] || []
-                        const teamNames = teams.map(key => getDisplayName(key))
-                        const maxTeamNameWidth = teamNames.length > 0 ? Math.max(...teamNames.map(getTextWidth)) : 0
-                        const categoryNameWidth = getTextWidth(category)
-                        categoryWidths[category] = Math.max(maxTeamNameWidth, categoryNameWidth, 120) + 30 // Add padding for line
-                      })
-                      
-                      return (
-                        <div style={{ paddingTop: "20px", fontSize: '0.875rem', width: '100%' }}>
-                          {/* Group names in one horizontal line */}
-                          <div style={{ 
-                            display: 'flex', 
-                            gap: '2rem', 
-                            justifyContent: 'center',
-                            marginBottom: '0.75rem'
-                          }}>
-                            {orderedCategories.map((category) => {
-                              const teams = categoryGroups[category] || []
-                              if (teams.length === 0) return null
-                              const firstTeamColor = payloadColorMap.get(teams[0]) || getTeamColor(teams[0], 0)
-                              
-                              return (
-                                <div key={category} style={{ 
-                                  display: 'flex', 
-                                  alignItems: 'center',
-                                  gap: '0.5rem',
-                                  minWidth: `${categoryWidths[category]}px`
-                                }}>
-                                  <div style={{ width: '20px', height: '3px', backgroundColor: firstTeamColor, flexShrink: 0 }} />
-                                  <span style={{ fontWeight: '500', color: '#000000' }}>{category}</span>
-                                </div>
-                              )
-                            })}
-                          </div>
-                          
-                          {/* Team names below each group */}
-                          <div style={{ 
-                            display: 'flex', 
-                            gap: '2rem', 
-                            justifyContent: 'center',
-                            alignItems: 'flex-start'
-                          }}>
-                            {orderedCategories.map((category) => {
-                              const teams = categoryGroups[category] || []
-                              if (teams.length === 0) return <div key={category} style={{ minWidth: `${categoryWidths[category]}px` }} />
-                              
-                              // Group short team names on same row (max 2-3 per row depending on length)
-                              const teamRows: string[][] = []
-                              let currentRow: string[] = []
-                              let currentRowWidth = 0
-                              const maxRowWidth = categoryWidths[category] - 30 // Leave space for line
-                              
-                              teams.forEach((teamKey) => {
-                                const teamDisplay = getDisplayName(teamKey)
-                                const teamWidth = getTextWidth(teamDisplay) + 20 // Add space for comma
-                                
-                                if (currentRow.length === 0 || currentRowWidth + teamWidth <= maxRowWidth) {
-                                  currentRow.push(teamKey)
-                                  currentRowWidth += teamWidth
-                                } else {
-                                  teamRows.push(currentRow)
-                                  currentRow = [teamKey]
-                                  currentRowWidth = teamWidth
-                                }
-                              })
-                              if (currentRow.length > 0) {
-                                teamRows.push(currentRow)
-                              }
-                              
-                              return (
-                                <div key={category} style={{ 
-                                  minWidth: `${categoryWidths[category]}px`,
-                                  display: 'flex',
-                                  flexDirection: 'column',
-                                  gap: '0.25rem'
-                                }}>
-                                  {teamRows.map((row, rowIdx) => (
-                                    <div key={rowIdx} style={{ 
-                                      fontStyle: 'italic',
-                                      color: '#64748b',
-                                      fontSize: '0.8125rem'
-                                    }}>
-                                      {row.map((teamKey, idx) => {
-                                        const teamDisplay = getDisplayName(teamKey)
-                                        return (
-                                          <span key={teamKey}>
-                                            {teamDisplay}
-                                            {idx < row.length - 1 && ', '}
-                                          </span>
-                                        )
-                                      })}
-                                    </div>
-                                  ))}
-                                </div>
-                              )
-                            })}
-                          </div>
-                        </div>
-                      )
-                    }
-                    
                     return (
                       <div style={{ paddingTop: "20px", fontSize: '0.875rem', width: '100%' }}>
                         <div style={{ 
                           display: 'grid', 
-                          gridTemplateColumns: `${maxGroupNameWidth}px ${maxTeamColumn1Width}px ${maxTeamColumn2Width}px`,
-                          gap: '1.5rem 2rem',
+                          gridTemplateColumns: isPromiseCheckScenario 
+                            ? `${maxTeamColumn1Width}px ${maxTeamColumn2Width}px` 
+                            : `${maxGroupNameWidth}px ${maxTeamColumn1Width}px ${maxTeamColumn2Width}px`,
+                          gap: isPromiseCheckScenario ? '2rem' : '1.5rem 2rem',
                           alignItems: 'start',
                           justifyItems: 'start',
                           width: 'fit-content',
@@ -478,16 +372,18 @@ export default function LineChartComponent({
                             
                             return (
                               <React.Fragment key={rowIdx}>
-                                <div style={{ 
-                                  fontStyle: 'italic',
-                                  color: '#000000',
-                                  fontWeight: '500',
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  minHeight: '1.5rem'
-                                }}>
-                                  {row.category || ''}
-                                </div>
+                                {!isPromiseCheckScenario && (
+                                  <div style={{ 
+                                    fontStyle: 'italic',
+                                    color: '#000000',
+                                    fontWeight: '500',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    minHeight: '1.5rem'
+                                  }}>
+                                    {row.category || ''}
+                                  </div>
+                                )}
                                 {row.team1 ? (
                                   <div style={{ 
                                     display: 'flex', 
@@ -497,7 +393,7 @@ export default function LineChartComponent({
                                     <div style={{ width: '20px', height: '3px', backgroundColor: team1Color!, flexShrink: 0, marginRight: '0.5rem' }} />
                                     <span style={{ color: team1Color!, whiteSpace: 'nowrap' }}>{team1Display}</span>
                                   </div>
-                                ) : <div />}
+                                ) : !isPromiseCheckScenario ? <div /> : null}
                                 {row.team2 ? (
                                   <div style={{ 
                                     display: 'flex', 
@@ -507,7 +403,7 @@ export default function LineChartComponent({
                                     <div style={{ width: '20px', height: '3px', backgroundColor: team2Color!, flexShrink: 0, marginRight: '0.5rem' }} />
                                     <span style={{ color: team2Color!, whiteSpace: 'nowrap' }}>{team2Display}</span>
                                   </div>
-                                ) : <div />}
+                                ) : !isPromiseCheckScenario ? <div /> : null}
                               </React.Fragment>
                             )
                           })}
