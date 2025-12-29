@@ -209,11 +209,14 @@ export default function LineChartComponent({
                           if (!teamsInCategory || teamsInCategory.length === 0) return null
                           
                           // Sort teams in category by team number - use the actual keys directly
-                          const sortedTeamKeys = [...teamsInCategory].sort((a: string, b: string) => {
-                            const numA = getTeamNumber(a)
-                            const numB = getTeamNumber(b)
-                            return numA - numB
-                          })
+                          // Ensure we're using the keys from the payload that actually exist
+                          const sortedTeamKeys = [...teamsInCategory]
+                            .filter(key => payloadColorMap.has(key)) // Only include keys that exist in payload
+                            .sort((a: string, b: string) => {
+                              const numA = getTeamNumber(a)
+                              const numB = getTeamNumber(b)
+                              return numA - numB
+                            })
                           
                           return (
                             <div key={category} style={{ display: 'flex', alignItems: 'center', gap: '1.5rem', justifyContent: 'center' }}>

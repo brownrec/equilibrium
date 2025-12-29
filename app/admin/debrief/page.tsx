@@ -252,7 +252,21 @@ export default function DebriefPage() {
             ) : (
               /* Scenario Analysis View */
               <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                {/* Sticky Header with Navigation and Metric Selector */}
+                <div 
+                  style={{ 
+                    position: 'sticky',
+                    top: 0,
+                    zIndex: 100,
+                    backgroundColor: '#f8fafc',
+                    padding: '1rem 0',
+                    marginBottom: '1rem',
+                    borderBottom: '1px solid #e2e8f0',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between'
+                  }}
+                >
                   <Button
                     variant="outline"
                     onClick={() => {
