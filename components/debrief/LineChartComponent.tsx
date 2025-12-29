@@ -267,16 +267,18 @@ export default function LineChartComponent({
                           
                           return (
                             <div key={category} style={{ display: 'flex', alignItems: 'center', gap: '1.5rem', justifyContent: 'center' }}>
-                              {/* Group name on the left */}
-                              <div style={{ 
-                                minWidth: '100px', 
-                                textAlign: 'left',
-                                fontStyle: 'italic',
-                                color: '#000000',
-                                fontWeight: '500'
-                              }}>
-                                {category}
-                              </div>
+                              {/* Group name on the left - hide for Promise Check scenario */}
+                              {!isPromiseCheckScenario && (
+                                <div style={{ 
+                                  minWidth: '100px', 
+                                  textAlign: 'left',
+                                  fontStyle: 'italic',
+                                  color: '#000000',
+                                  fontWeight: '500'
+                                }}>
+                                  {category}
+                                </div>
+                              )}
                               {/* Team lines and names - split into two columns if more than 2 teams */}
                               <div style={{ display: 'flex', gap: '2rem', alignItems: 'flex-start' }}>
                                 {sortedTeamKeys.length > 2 ? (

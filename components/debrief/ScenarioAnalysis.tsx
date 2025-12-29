@@ -983,7 +983,7 @@ export default function ScenarioAnalysis({
         if (lineData3.length > 0) {
           newCharts.push({ 
             type: "line", 
-            title: "Incentivisation", 
+            title: "Threat vs Incentive", 
             data: lineData3,
             teamGroups: {
               control: ["Threatened Teams (Avg)"],
