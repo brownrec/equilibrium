@@ -195,6 +195,7 @@ export default function DebriefPage() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
               <MainLeaderboard gameMode={gameMode} sessionName={sessionName} />
               <OrderWinners gameMode={gameMode} sessionName={sessionName} />
+              <MostPopularInvestments gameMode={gameMode} sessionName={sessionName} />
             </div>
           </TabsContent>
 
