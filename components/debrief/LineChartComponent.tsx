@@ -228,6 +228,20 @@ export default function LineChartComponent({
                             return numA - numB
                           })
                           
+                          // Calculate maximum width for each column to ensure vertical alignment
+                          const column1Keys = sortedTeamKeys.filter((_: string, idx: number) => idx % 2 === 0)
+                          const column2Keys = sortedTeamKeys.filter((_: string, idx: number) => idx % 2 === 1)
+                          
+                          // Get display texts and calculate max widths
+                          const column1Texts = column1Keys.map(key => getDisplayName(key))
+                          const column2Texts = column2Keys.map(key => getDisplayName(key))
+                          
+                          // Calculate max width for each column (approximate: ~8px per character)
+                          const getTextWidth = (text: string) => text.length * 8
+                          const maxWidth1 = column1Texts.length > 0 ? Math.max(...column1Texts.map(getTextWidth)) : 0
+                          const maxWidth2 = column2Texts.length > 0 ? Math.max(...column2Texts.map(getTextWidth)) : 0
+                          const maxWidth = Math.max(maxWidth1, maxWidth2, 120) // Minimum 120px, or max of both columns
+                          
                           return (
                             <div key={category} style={{ display: 'flex', alignItems: 'center', gap: '1.5rem', justifyContent: 'center' }}>
                               {/* Group name on the left */}
@@ -243,28 +257,28 @@ export default function LineChartComponent({
                               {/* Team lines and names - split into two columns if more than 2 teams */}
                               <div style={{ display: 'flex', gap: '2rem', alignItems: 'flex-start' }}>
                                 {sortedTeamKeys.length > 2 ? (
-                                  // Two columns layout
+                                  // Two columns layout with fixed widths for alignment
                                   <>
-                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', alignItems: 'flex-start' }}>
-                                      {sortedTeamKeys.filter((_: string, idx: number) => idx % 2 === 0).map((teamKey: string, idx: number) => {
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', alignItems: 'flex-start', minWidth: `${maxWidth}px` }}>
+                                      {column1Keys.map((teamKey: string, idx: number) => {
                                         const displayText = getDisplayName(teamKey)
                                         const teamColor = payloadColorMap.get(teamKey) || getTeamColor(teamKey)
                                         return (
-                                          <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                                            <div style={{ width: '20px', height: '3px', backgroundColor: teamColor }} />
-                                            <span style={{ color: teamColor }}>{displayText}</span>
+                                          <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', width: '100%' }}>
+                                            <div style={{ width: '20px', height: '3px', backgroundColor: teamColor, flexShrink: 0 }} />
+                                            <span style={{ color: teamColor, whiteSpace: 'nowrap' }}>{displayText}</span>
                                           </div>
                                         )
                                       })}
                                     </div>
-                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', alignItems: 'flex-start' }}>
-                                      {sortedTeamKeys.filter((_: string, idx: number) => idx % 2 === 1).map((teamKey: string, idx: number) => {
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', alignItems: 'flex-start', minWidth: `${maxWidth}px` }}>
+                                      {column2Keys.map((teamKey: string, idx: number) => {
                                         const displayText = getDisplayName(teamKey)
                                         const teamColor = payloadColorMap.get(teamKey) || getTeamColor(teamKey)
                                         return (
-                                          <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                                            <div style={{ width: '20px', height: '3px', backgroundColor: teamColor }} />
-                                            <span style={{ color: teamColor }}>{displayText}</span>
+                                          <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', width: '100%' }}>
+                                            <div style={{ width: '20px', height: '3px', backgroundColor: teamColor, flexShrink: 0 }} />
+                                            <span style={{ color: teamColor, whiteSpace: 'nowrap' }}>{displayText}</span>
                                           </div>
                                         )
                                       })}
