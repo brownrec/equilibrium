@@ -154,14 +154,21 @@ export default function LineChartComponent({
                   content={({ payload }) => {
                     if (!payload) return null
                     return (
-                      <div style={{ paddingTop: "20px", fontSize: '0.875rem', display: 'flex', flexDirection: 'column', gap: '0.75rem', alignItems: 'flex-start', paddingLeft: '20px' }}>
+                      <div style={{ paddingTop: "20px", fontSize: '0.875rem', display: 'flex', flexDirection: 'column', gap: '0.75rem', alignItems: 'center', width: '100%' }}>
                         {orderedCategories.map((category, catIdx) => {
                           const teamsInCategory = groupedByCategory[category]
                           const categoryPayload = payload.filter((p: any) => teamsInCategory.includes(p.dataKey))
                           if (categoryPayload.length === 0) return null
                           
+                          // Sort teams in category by team number
+                          const sortedCategoryPayload = [...categoryPayload].sort((a: any, b: any) => {
+                            const numA = getTeamNumber(a.dataKey)
+                            const numB = getTeamNumber(b.dataKey)
+                            return numA - numB
+                          })
+                          
                           return (
-                            <div key={category} style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+                            <div key={category} style={{ display: 'flex', alignItems: 'center', gap: '1.5rem', justifyContent: 'center' }}>
                               {/* Group name on the left */}
                               <div style={{ 
                                 minWidth: '100px', 
@@ -172,14 +179,39 @@ export default function LineChartComponent({
                               }}>
                                 {category}
                               </div>
-                              {/* Team lines and names */}
-                              <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
-                                {categoryPayload.map((entry: any, idx: number) => (
-                                  <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                                    <div style={{ width: '20px', height: '3px', backgroundColor: entry.color }} />
-                                    <span style={{ color: '#64748b' }}>{getDisplayName(entry.value)}</span>
+                              {/* Team lines and names - split into two columns if more than 2 teams */}
+                              <div style={{ display: 'flex', gap: '2rem', alignItems: 'flex-start' }}>
+                                {sortedCategoryPayload.length > 2 ? (
+                                  // Two columns layout
+                                  <>
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', alignItems: 'flex-start' }}>
+                                      {sortedCategoryPayload.filter((_: any, idx: number) => idx % 2 === 0).map((entry: any, idx: number) => (
+                                        <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                                          <div style={{ width: '20px', height: '3px', backgroundColor: entry.color }} />
+                                          <span style={{ color: entry.color }}>{getDisplayName(entry.value)}</span>
+                                        </div>
+                                      ))}
+                                    </div>
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', alignItems: 'flex-start' }}>
+                                      {sortedCategoryPayload.filter((_: any, idx: number) => idx % 2 === 1).map((entry: any, idx: number) => (
+                                        <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                                          <div style={{ width: '20px', height: '3px', backgroundColor: entry.color }} />
+                                          <span style={{ color: entry.color }}>{getDisplayName(entry.value)}</span>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  </>
+                                ) : (
+                                  // Single row layout for 2 or fewer teams
+                                  <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
+                                    {sortedCategoryPayload.map((entry: any, idx: number) => (
+                                      <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                                        <div style={{ width: '20px', height: '3px', backgroundColor: entry.color }} />
+                                        <span style={{ color: entry.color }}>{getDisplayName(entry.value)}</span>
+                                      </div>
+                                    ))}
                                   </div>
-                                ))}
+                                )}
                               </div>
                             </div>
                           )
