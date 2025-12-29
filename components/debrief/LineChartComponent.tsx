@@ -380,7 +380,7 @@ export default function LineChartComponent({
                             const column2Keys = sortedTeamKeys.filter((_: string, idx: number) => idx % 2 === 1)
                             
                             return (
-                              <div key={category} style={{ display: 'flex', alignItems: 'center', gap: '1.5rem', justifyContent: 'center', width: '100%' }}>
+                              <div key={category} style={{ display: 'flex', alignItems: 'flex-start', gap: '1.5rem', justifyContent: 'center', width: '100%' }}>
                                 {/* Group name on the left */}
                                 <div style={{ 
                                   width: `${maxGroupNameWidth}px`, 
@@ -388,7 +388,8 @@ export default function LineChartComponent({
                                   fontStyle: 'italic',
                                   color: '#000000',
                                   fontWeight: '500',
-                                  flexShrink: 0
+                                  flexShrink: 0,
+                                  paddingTop: '0.125rem' // Align with first line of team entries (line height + gap)
                                 }}>
                                   {category}
                                 </div>
