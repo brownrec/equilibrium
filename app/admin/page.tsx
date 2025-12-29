@@ -460,7 +460,11 @@ export default function AdminPage() {
       setAllWonOrders(wonOrderIds)
     } catch (error) {
       console.error("Error calculating winners:", error)
-      alert("Error calculating winners. Please try again.")
+      setAlertModalConfig({
+        title: "Error",
+        message: "Error calculating winners. Please try again."
+      })
+      setShowAlertModal(true)
     } finally {
       setCalculatingWinners(false)
     }
