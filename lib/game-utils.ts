@@ -47,8 +47,8 @@ export function parseInvestmentBenefits(benefit: string): { eco: number; env: nu
 
 // Check if a bid is eligible (meets requirements and minimum bid)
 export function isBidEligible(order: Order, bidAmount: number, teamStats: { eco: number; env: number; soc: number }): boolean {
-  // Must bid over minimum bid amount (strictly greater than)
-  if (bidAmount <= order.min_bid) {
+  // Must bid at least equal to minimum bid amount (accepts equal or greater)
+  if (bidAmount < order.min_bid) {
     return false;
   }
 

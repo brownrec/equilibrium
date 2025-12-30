@@ -1013,7 +1013,7 @@ export default function DashboardPage() {
     // Check minimum bid (must be at least equal to minimum, rounded up)
     const roundedBidAmount = Math.ceil(bidAmount)
     if (!inputValue || isNaN(bidAmount) || roundedBidAmount < minBid) {
-      setErrorMessage(`Bid must be at least ${minBid} credits (minimum is ${minBid})`)
+      setErrorMessage(`Bid must be at least ${minBid} credits`)
       return
     }
 
@@ -1128,14 +1128,16 @@ export default function DashboardPage() {
     if (!teamId) return
     
     if (isBankrupt) {
-      alert("You cannot mark ready while bankrupt.")
+      setAlertModalMessage("You cannot mark ready while bankrupt.")
+      setShowAlertModal(true)
       return
     }
 
     // Check for collective action scenario - must contribute first
     const activeCollectiveAction = activeScenarios.find(s => s.effects?.type === "collectiveAction")
     if (activeCollectiveAction && myContribution === null) {
-      alert("Please add your contribution to the Fund Farmer Training before marking ready.")
+      setAlertModalMessage("Please add your contribution to the Fund Farmer Training before marking ready.")
+      setShowAlertModal(true)
       setShowContributionPrompt(true)
       setCurrentScenario(activeCollectiveAction)
       return
@@ -1147,21 +1149,24 @@ export default function DashboardPage() {
     
     // If no investments and no bids, show confirmation
     if (!hasInvestments && !hasBids) {
-      const confirmed = window.confirm(
-        "You haven't made any investments or submitted any bids this round.\n\n" +
-        "Are you sure you want to mark yourself as ready?"
-      )
-      if (!confirmed) {
-        return
-      }
+      setShowReadyConfirmModal(true)
+      return
     }
 
+    // Proceed with marking ready
+    await proceedMarkReady()
+  }
+
+  const proceedMarkReady = async () => {
+    if (!teamId) return
+    setShowReadyConfirmModal(false)
+    
     const success = await markTeamReady(teamId, currentRound)
     if (success) {
       setIsReady(true)
       setInfoMessage("You have marked yourself as ready. Waiting for other teams...")
     } else {
-        setErrorMessage("Error marking ready. Please try again.")
+      setErrorMessage("Error marking ready. Please try again.")
     }
   }
 
