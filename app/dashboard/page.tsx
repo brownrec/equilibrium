@@ -1616,6 +1616,8 @@ export default function DashboardPage() {
                   if (badgePathOptedIn && teamId) {
                     await optIntoBadgePath(teamId)
                   }
+                  // Mark as shown even if user didn't opt in, so it doesn't reappear
+                  setBadgePathOptInShownForRound(1)
                   setShowBadgePathOptIn(false)
                   setCurrentScenario(null)
                 }}

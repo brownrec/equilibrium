@@ -1249,7 +1249,7 @@ export default function AdminPage() {
                               </div>
                               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                                 {teamsByUniverse[universe].map((team, index) => (
-                                  <div key={team.team_id} style={{ fontSize: '0.875rem', letterSpacing: '-0.02em', textAlign: 'left' }}>
+                                  <div key={team.team_id} style={{ fontSize: '0.875rem', letterSpacing: '-0.02em', textAlign: 'center', width: '100%' }}>
                                     <span style={{
                                       color: team.is_ready ? '#00798c' : '#6b7280',
                                       fontWeight: team.is_ready ? '700' : '400'
