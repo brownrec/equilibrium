@@ -226,10 +226,81 @@ function LobbyPageContent() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50" style={{ backgroundColor: '#f8fafc', minHeight: '100vh', padding: '2rem', display: 'flex', justifyContent: 'center' }}>
-      <div className="space-y-6" style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', width: 'fit-content' }}>
+    <>
+      <style jsx global>{`
+        @media (max-width: 768px) {
+          /* Mobile lobby adjustments */
+          .lobby-container {
+            padding: 1rem !important;
+          }
+          
+          .lobby-content {
+            width: 100% !important;
+            max-width: 100% !important;
+          }
+          
+          .lobby-header {
+            flex-direction: column !important;
+            align-items: flex-start !important;
+            gap: 0.75rem !important;
+            padding: 1rem !important;
+          }
+          
+          .lobby-title {
+            font-size: 1.25rem !important;
+          }
+          
+          .lobby-subtitle {
+            font-size: 0.8rem !important;
+          }
+          
+          .lobby-card {
+            width: 100% !important;
+            padding: 1rem !important;
+          }
+          
+          .lobby-input-group {
+            flex-direction: column !important;
+            align-items: stretch !important;
+            gap: 0.75rem !important;
+          }
+          
+          .lobby-input {
+            width: 100% !important;
+          }
+          
+          .lobby-button {
+            width: 100% !important;
+          }
+          
+          .teams-list {
+            width: 100% !important;
+          }
+          
+          .team-item {
+            padding: 0.75rem !important;
+            font-size: 0.875rem !important;
+          }
+        }
+        
+        @media (max-width: 480px) {
+          .lobby-container {
+            padding: 0.75rem !important;
+          }
+          
+          .lobby-title {
+            font-size: 1.125rem !important;
+          }
+          
+          .lobby-card {
+            padding: 0.75rem !important;
+          }
+        }
+      `}</style>
+      <div className="lobby-container min-h-screen bg-slate-50" style={{ backgroundColor: '#f8fafc', minHeight: '100vh', padding: '2rem', display: 'flex', justifyContent: 'center' }}>
+      <div className="lobby-content space-y-6" style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', width: 'fit-content' }}>
         {/* Header */}
-        <div className="flex items-center justify-between bg-white rounded-lg shadow-sm" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#ffffff', borderRadius: '0.5rem', boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)', padding: '0.5rem', border: '1px solid #e5e7eb', width: '100%' }}>
+        <div className="lobby-header flex items-center justify-between bg-white rounded-lg shadow-sm" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#ffffff', borderRadius: '0.5rem', boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)', padding: '0.5rem', border: '1px solid #e5e7eb', width: '100%' }}>
           <div className="flex items-center gap-3" style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
             <Image
               src="/equilibrium-logo-small.png"
@@ -240,8 +311,8 @@ function LobbyPageContent() {
               priority
             />
             <div>
-              <h1 className="text-2xl font-bold text-gray-900" style={{ fontSize: '1.5rem', fontWeight: '700', color: '#111827', letterSpacing: '-0.02em' }}>Game Lobby</h1>
-              <p className="text-sm text-gray-600" style={{ fontSize: '0.875rem', color: '#4b5563', letterSpacing: '-0.02em' }}>
+              <h1 className="lobby-title text-2xl font-bold text-gray-900" style={{ fontSize: '1.5rem', fontWeight: '700', color: '#111827', letterSpacing: '-0.02em' }}>Game Lobby</h1>
+              <p className="lobby-subtitle text-sm text-gray-600" style={{ fontSize: '0.875rem', color: '#4b5563', letterSpacing: '-0.02em' }}>
                 {gameModeName} Mode - Join as a team to start playing
               </p>
             </div>
@@ -249,7 +320,7 @@ function LobbyPageContent() {
         </div>
 
         {/* Join a Team Card */}
-        <Card className="bg-white shadow-sm" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)', border: '1px solid #e5e7eb', padding: '0.5rem', width: '100%' }}>
+        <Card className="lobby-card bg-white shadow-sm" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)', border: '1px solid #e5e7eb', padding: '0.5rem', width: '100%' }}>
           <CardHeader style={{ padding: '0.5rem' }}>
             <div className="flex items-center gap-2" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               <Users className="h-5 w-5 text-emerald-600" style={{ width: '1.25rem', height: '1.25rem', color: '#10b981' }} />
@@ -260,7 +331,7 @@ function LobbyPageContent() {
             </CardDescription>
           </CardHeader>
           <CardContent style={{ padding: '0.5rem' }}>
-            <div className="flex items-end gap-3" style={{ display: 'flex', alignItems: 'flex-end', gap: '0.75rem' }}>
+            <div className="lobby-input-group flex items-end gap-3" style={{ display: 'flex', alignItems: 'flex-end', gap: '0.75rem' }}>
               <div className="flex-1">
                 <label className="text-sm font-medium text-gray-700 mb-2 block" style={{ fontSize: '0.875rem', fontWeight: '500', color: '#374151', marginBottom: '0.5rem', display: 'block', letterSpacing: '-0.02em' }}>Team Name</label>
                 <Input
@@ -268,7 +339,7 @@ function LobbyPageContent() {
                   placeholder="Enter your team name"
                   value={teamName}
                   onChange={(e) => setTeamName(e.target.value)}
-                  className="w-full"
+                  className="lobby-input w-full"
                   style={{ width: '100%' }}
                   maxLength={50}
                   onKeyDown={(e) => {
@@ -281,7 +352,7 @@ function LobbyPageContent() {
               <Button
                 onClick={handleJoinGame}
                 disabled={!teamName.trim() || joining}
-                className="bg-emerald-600 hover:bg-emerald-700 text-white flex items-center gap-2"
+                className="lobby-button bg-emerald-600 hover:bg-emerald-700 text-white flex items-center gap-2"
                 style={{ backgroundColor: '#059669', color: '#ffffff', display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.5rem 1rem', borderRadius: '0.375rem', border: 'none', cursor: (!teamName.trim() || joining) ? 'not-allowed' : 'pointer', opacity: (!teamName.trim() || joining) ? 0.5 : 1 }}
               >
                 {joining ? (
@@ -316,11 +387,11 @@ function LobbyPageContent() {
                 <span style={{ letterSpacing: '-0.02em' }}>Ready to Play</span>
               </Button>
             </div>
-            <div className="space-y-3" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+            <div className="teams-list space-y-3" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
               {teams.map((team) => (
                 <Card
                   key={team.id}
-                  className="bg-white shadow-sm"
+                  className="team-item bg-white shadow-sm"
                   style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)', border: '1px solid #e5e7eb', padding: '0.5rem', width: '100%' }}
                 >
                   <div className="flex items-center justify-between" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -411,6 +482,7 @@ function LobbyPageContent() {
         )}
       </div>
     </div>
+    </>
   )
 }
 
