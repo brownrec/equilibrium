@@ -430,50 +430,25 @@ export default function DashboardPage() {
           console.error("Error checking contribution results:", error)
         }
 
-        // Check for badge path opt-in (Round 1 - show only after round has started)
+        // Check if team already opted into badge path (for state only, popup is handled by polling)
         try {
           if (isMounted && storedTeamId) {
             const currentRoundNum = gameState?.current_round || teamData?.current_round || 1
             if (currentRoundNum === 1) {
-              // Only show if round has been started by admin (round_start_time exists)
-              const roundStarted = gameState?.round_start_time && !gameState?.round_ended
-              const alreadyShown = badgePathOptInShownForRound === 1
-              
-              if (roundStarted && !alreadyShown) {
-                try {
-                  const badgeStatus = await getBadgePathStatus(storedTeamId)
-                  if (badgeStatus && !badgeStatus.opted_in) {
-                    // Check if badge path scenario exists for round 1
-                    const scenariosData = await import("@/data/scenarios.json").then(m => m.default)
-                    const badgeScenario = (scenariosData as any[]).find((s: any) => s.id === "3-badge")
-                    if (badgeScenario) {
-                      setCurrentScenario(badgeScenario)
-                      setShowBadgePathOptIn(true)
-                      setBadgePathOptInShownForRound(1)
-                    }
-                  } else if (badgeStatus?.opted_in) {
-                    setBadgePathOptedIn(true)
-                    setBadgePathOptInShownForRound(1) // Mark as shown even if already opted in
-                  }
-                } catch (badgeError) {
-                  // If badge path table doesn't exist yet, just skip this check
-                  console.warn("Badge path check skipped (table may not exist):", badgeError)
+              // Only check if already opted in (don't show popup here - polling will handle it after round starts)
+              try {
+                const badgeStatus = await getBadgePathStatus(storedTeamId)
+                if (badgeStatus?.opted_in) {
+                  setBadgePathOptedIn(true)
+                  setBadgePathOptInShownForRound(1) // Mark as shown if already opted in
                 }
-              } else if (badgePathOptInShownForRound !== 1) {
-                // If round hasn't started yet, check if team already opted in (to set state)
-                try {
-                  const badgeStatus = await getBadgePathStatus(storedTeamId)
-                  if (badgeStatus?.opted_in) {
-                    setBadgePathOptedIn(true)
-                  }
-                } catch (badgeError) {
-                  // Ignore errors
-                }
+              } catch (badgeError) {
+                // Ignore errors
               }
             }
           }
         } catch (error) {
-          console.error("Error checking badge path opt-in:", error)
+          console.error("Error checking badge path status:", error)
         }
 
         // Check for badge path reminder (Round 6 for short, Round 7 for long - at 30 seconds)
