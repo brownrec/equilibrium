@@ -3,10 +3,10 @@
 import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import Image from "next/image"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Gamepad2, Trophy, BookOpen, Award, FileText } from "lucide-react"
+import { Gamepad2, Trophy, BookOpen, Award, FileText, AlertCircle } from "lucide-react"
 import { getGameState, updateGameState } from "@/lib/team-operations"
 
 const GAME_MODES = [
@@ -50,6 +50,10 @@ export default function AdminLobbyPage() {
   const [currentSessionName, setCurrentSessionName] = useState<string | null>(null)
   const [sessionStartedAt, setSessionStartedAt] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+  const [showAlertModal, setShowAlertModal] = useState(false)
+  const [alertModalConfig, setAlertModalConfig] = useState<{ title: string; message: string } | null>(null)
+  const [showConfirmModal, setShowConfirmModal] = useState(false)
+  const [confirmModalConfig, setConfirmModalConfig] = useState<{ title: string; message: string; onConfirm: () => void } | null>(null)
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -86,7 +90,11 @@ export default function AdminLobbyPage() {
 
   const handleSetSessionName = async () => {
     if (!sessionName || sessionName.trim().length === 0) {
-      alert("Please enter a session name")
+      setAlertModalConfig({
+        title: "Session Name Required",
+        message: "Please enter a session name"
+      })
+      setShowAlertModal(true)
       return
     }
 
@@ -94,22 +102,39 @@ export default function AdminLobbyPage() {
       const trimmedName = sessionName.trim()
       const now = new Date().toISOString()
       
+      // Reset game state when starting a new session
       const success = await updateGameState({
         session_name: trimmedName,
         session_started_at: now,
         session_end_time: null,
+        current_round: 1, // Reset to round 1 for new session
+        round_ended: false,
+        round_start_time: null,
       })
       
       if (success) {
         setCurrentSessionName(trimmedName)
         setSessionStartedAt(now)
-        alert(`Session "${trimmedName}" has been started!`)
+        setAlertModalConfig({
+          title: "Session Started",
+          message: `Session "${trimmedName}" has been started!`
+        })
+        setShowAlertModal(true)
+        setSessionName("") // Clear input
       } else {
-        alert("Failed to set session name. Please check the console for errors.")
+        setAlertModalConfig({
+          title: "Error",
+          message: "Failed to set session name. Please check the console for errors."
+        })
+        setShowAlertModal(true)
       }
     } catch (error) {
       console.error("Error setting session name:", error)
-      alert("Error setting session name. Please try again.")
+      setAlertModalConfig({
+        title: "Error",
+        message: "Error setting session name. Please try again."
+      })
+      setShowAlertModal(true)
     }
   }
 
@@ -117,10 +142,17 @@ export default function AdminLobbyPage() {
     if (typeof window === "undefined") return
     
     if (!currentSessionName) {
-      const proceed = window.confirm("No session name is set. You can set one later, but it's recommended to set it now. Continue anyway?")
-      if (!proceed) {
-        return
-      }
+      setConfirmModalConfig({
+        title: "No Session Name",
+        message: "No session name is set. You can set one later, but it's recommended to set it now. Continue anyway?",
+        onConfirm: () => {
+          setShowConfirmModal(false)
+          setConfirmModalConfig(null)
+          window.location.href = `/admin/${gameModeId}`
+        }
+      })
+      setShowConfirmModal(true)
+      return
     }
     
     window.location.href = `/admin/${gameModeId}`
@@ -370,6 +402,76 @@ export default function AdminLobbyPage() {
           </Button>
         </div>
       </main>
+
+      {/* Confirmation Modal */}
+      {showConfirmModal && confirmModalConfig && (
+        <div className="fixed inset-0 flex items-center justify-center" style={{ zIndex: 9999, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17, 24, 39, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <Card className="bg-white shadow-xl relative" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: 'fit-content', minWidth: '400px', maxWidth: '500px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative', padding: '16px' }}>
+            <CardHeader style={{ padding: '0 0 12px 0' }}>
+              <CardTitle style={{ fontWeight: '600', color: '#111827', fontSize: '1.25rem', marginBottom: '4px', letterSpacing: '-0.02em' }}>
+                {confirmModalConfig.title}
+              </CardTitle>
+            </CardHeader>
+            <div style={{ borderTop: '1px solid #e5e7eb', margin: '12px 0' }}></div>
+            <CardContent style={{ padding: '0' }}>
+              <p style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.75', whiteSpace: 'pre-line', margin: 0 }}>
+                {confirmModalConfig.message}
+              </p>
+            </CardContent>
+            <CardFooter style={{ padding: '16px 0 0 0', display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
+              <Button
+                onClick={() => {
+                  setShowConfirmModal(false)
+                  setConfirmModalConfig(null)
+                }}
+                variant="outline"
+                style={{ backgroundColor: '#ffffff', color: '#374151', border: '1px solid #e2e8f0', borderRadius: '0.5rem', padding: '0.5rem 1rem', fontSize: '0.875rem', fontWeight: '500', cursor: 'pointer' }}
+              >
+                Cancel
+              </Button>
+              <Button
+                onClick={confirmModalConfig.onConfirm}
+                style={{ backgroundColor: '#059669', color: '#ffffff', border: 'none', borderRadius: '0.5rem', padding: '0.5rem 1rem', fontSize: '0.875rem', fontWeight: '500', cursor: 'pointer' }}
+              >
+                Confirm
+              </Button>
+            </CardFooter>
+          </Card>
+        </div>
+      )}
+
+      {/* Alert Modal */}
+      {showAlertModal && alertModalConfig && (
+        <div className="fixed inset-0 flex items-center justify-center" style={{ zIndex: 9999, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17, 24, 39, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <Card className="bg-white shadow-xl relative" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: 'fit-content', minWidth: '400px', maxWidth: '500px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative', padding: '16px' }}>
+            <CardHeader style={{ padding: '0 0 12px 0' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <AlertCircle className="h-5 w-5" style={{ color: '#f59e0b', width: '1.25rem', height: '1.25rem' }} />
+                <CardTitle style={{ fontWeight: '600', color: '#111827', fontSize: '1.25rem', marginBottom: '4px', letterSpacing: '-0.02em' }}>
+                  {alertModalConfig.title}
+                </CardTitle>
+              </div>
+            </CardHeader>
+            <div style={{ borderTop: '1px solid #e5e7eb', margin: '12px 0' }}></div>
+            <CardContent style={{ padding: '0' }}>
+              <p style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.75', whiteSpace: 'pre-line', margin: 0 }}>
+                {alertModalConfig.message}
+              </p>
+            </CardContent>
+            <CardFooter style={{ padding: '16px 0 0 0', display: 'flex', justifyContent: 'flex-end' }}>
+              <Button
+                onClick={() => {
+                  setShowAlertModal(false)
+                  setAlertModalConfig(null)
+                }}
+                style={{ backgroundColor: '#0f172a', color: '#ffffff', border: 'none', borderRadius: '0.5rem', padding: '0.5rem 1rem', fontSize: '0.875rem', fontWeight: '500', cursor: 'pointer' }}
+              >
+                OK
+              </Button>
+            </CardFooter>
+          </Card>
+        </div>
+      )}
     </div>
   )
 }

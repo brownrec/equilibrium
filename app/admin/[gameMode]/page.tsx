@@ -4,10 +4,10 @@ import { useState, useEffect } from "react"
 import { useRouter, useParams } from "next/navigation"
 import Image from "next/image"
 import { QRCodeSVG } from "qrcode.react"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { Users, RefreshCw, Copy, Check } from "lucide-react"
+import { Users, RefreshCw, Copy, Check, AlertCircle } from "lucide-react"
 import { supabase } from "@/lib/supabase"
 import { isLargeCohortGame, getUniverseDisplay } from "@/lib/game-mode-utils"
 import { allocateTeamsToUniverses, getGameState } from "@/lib/team-operations"
@@ -37,16 +37,19 @@ export default function GameModePage() {
   const [loading, setLoading] = useState(true)
   const [copied, setCopied] = useState(false)
   const [allocatingUniverses, setAllocatingUniverses] = useState(false)
+  const [showAlertModal, setShowAlertModal] = useState(false)
+  const [alertModalConfig, setAlertModalConfig] = useState<{ title: string; message: string } | null>(null)
+  const [showConfirmModal, setShowConfirmModal] = useState(false)
+  const [confirmModalConfig, setConfirmModalConfig] = useState<{ title: string; message: string; onConfirm: () => void } | null>(null)
 
-  const getLobbyUrl = () => {
+  const [lobbyUrl, setLobbyUrl] = useState("")
+
+  useEffect(() => {
     if (typeof window !== "undefined") {
       const baseUrl = window.location.origin
-      return `${baseUrl}/lobby?gameMode=${gameMode}`
+      setLobbyUrl(`${baseUrl}/lobby?gameMode=${gameMode}`)
     }
-    return ""
-  }
-
-  const lobbyUrl = getLobbyUrl()
+  }, [gameMode])
 
   useEffect(() => {
     loadTeams()
@@ -105,30 +108,63 @@ export default function GameModePage() {
 
   const handleAllocateUniverses = async () => {
     if (!isLargeCohortGame(gameMode)) {
-      alert("Universe allocation is only available for large cohort games (Champions League and Executive Series).")
+      setAlertModalConfig({
+        title: "Universe Allocation Unavailable",
+        message: "Universe allocation is only available for large cohort games (Champions League and Executive Series)."
+      })
+      setShowAlertModal(true)
       return
     }
 
     const teamsWithUniverses = teams.filter(t => t.universe)
     if (teamsWithUniverses.length > 0) {
-      const confirmed = window.confirm(
-        `Some teams already have universes assigned. Allocating will reassign all teams to new universes. Continue?`
-      )
-      if (!confirmed) return
+      setConfirmModalConfig({
+        title: "Reassign Universes?",
+        message: "Some teams already have universes assigned. Allocating will reassign all teams to new universes. Continue?",
+        onConfirm: async () => {
+          setShowConfirmModal(false)
+          setConfirmModalConfig(null)
+          await performAllocation()
+        }
+      })
+      setShowConfirmModal(true)
+      return
     }
 
+    await performAllocation()
+  }
+
+  const performAllocation = async () => {
     setAllocatingUniverses(true)
     try {
-      const success = await allocateTeamsToUniverses(gameMode)
+      // Get current session name
+      const gameState = await getGameState()
+      const currentSessionName = (gameState?.session_name && !gameState?.session_end_time) 
+        ? gameState.session_name 
+        : null
+      
+      const success = await allocateTeamsToUniverses(gameMode, currentSessionName)
       if (success) {
-        alert("Teams have been successfully allocated to universes!")
+        setAlertModalConfig({
+          title: "Success",
+          message: "Teams have been successfully allocated to universes!"
+        })
+        setShowAlertModal(true)
         await loadTeams()
       } else {
-        alert("Failed to allocate teams to universes. Please try again.")
+        setAlertModalConfig({
+          title: "Error",
+          message: "Failed to allocate teams to universes. Please make sure there are teams in the current session."
+        })
+        setShowAlertModal(true)
       }
     } catch (error) {
       console.error("Error allocating universes:", error)
-      alert("An error occurred while allocating teams to universes.")
+      setAlertModalConfig({
+        title: "Error",
+        message: "An error occurred while allocating teams to universes."
+      })
+      setShowAlertModal(true)
     } finally {
       setAllocatingUniverses(false)
     }
@@ -480,6 +516,76 @@ export default function GameModePage() {
           </Button>
         </div>
       </main>
+
+      {/* Confirmation Modal */}
+      {showConfirmModal && confirmModalConfig && (
+        <div className="fixed inset-0 flex items-center justify-center" style={{ zIndex: 9999, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17, 24, 39, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <Card className="bg-white shadow-xl relative" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: 'fit-content', minWidth: '400px', maxWidth: '500px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative', padding: '16px' }}>
+            <CardHeader style={{ padding: '0 0 12px 0' }}>
+              <CardTitle style={{ fontWeight: '600', color: '#111827', fontSize: '1.25rem', marginBottom: '4px', letterSpacing: '-0.02em' }}>
+                {confirmModalConfig.title}
+              </CardTitle>
+            </CardHeader>
+            <div style={{ borderTop: '1px solid #e5e7eb', margin: '12px 0' }}></div>
+            <CardContent style={{ padding: '0' }}>
+              <p style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.75', whiteSpace: 'pre-line', margin: 0 }}>
+                {confirmModalConfig.message}
+              </p>
+            </CardContent>
+            <CardFooter style={{ padding: '16px 0 0 0', display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
+              <Button
+                onClick={() => {
+                  setShowConfirmModal(false)
+                  setConfirmModalConfig(null)
+                }}
+                variant="outline"
+                style={{ backgroundColor: '#ffffff', color: '#374151', border: '1px solid #e2e8f0', borderRadius: '0.5rem', padding: '0.5rem 1rem', fontSize: '0.875rem', fontWeight: '500', cursor: 'pointer' }}
+              >
+                Cancel
+              </Button>
+              <Button
+                onClick={confirmModalConfig.onConfirm}
+                style={{ backgroundColor: '#059669', color: '#ffffff', border: 'none', borderRadius: '0.5rem', padding: '0.5rem 1rem', fontSize: '0.875rem', fontWeight: '500', cursor: 'pointer' }}
+              >
+                Confirm
+              </Button>
+            </CardFooter>
+          </Card>
+        </div>
+      )}
+
+      {/* Alert Modal */}
+      {showAlertModal && alertModalConfig && (
+        <div className="fixed inset-0 flex items-center justify-center" style={{ zIndex: 9999, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17, 24, 39, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <Card className="bg-white shadow-xl relative" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: 'fit-content', minWidth: '400px', maxWidth: '500px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative', padding: '16px' }}>
+            <CardHeader style={{ padding: '0 0 12px 0' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <AlertCircle className="h-5 w-5" style={{ color: '#f59e0b', width: '1.25rem', height: '1.25rem' }} />
+                <CardTitle style={{ fontWeight: '600', color: '#111827', fontSize: '1.25rem', marginBottom: '4px', letterSpacing: '-0.02em' }}>
+                  {alertModalConfig.title}
+                </CardTitle>
+              </div>
+            </CardHeader>
+            <div style={{ borderTop: '1px solid #e5e7eb', margin: '12px 0' }}></div>
+            <CardContent style={{ padding: '0' }}>
+              <p style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.75', whiteSpace: 'pre-line', margin: 0 }}>
+                {alertModalConfig.message}
+              </p>
+            </CardContent>
+            <CardFooter style={{ padding: '16px 0 0 0', display: 'flex', justifyContent: 'flex-end' }}>
+              <Button
+                onClick={() => {
+                  setShowAlertModal(false)
+                  setAlertModalConfig(null)
+                }}
+                style={{ backgroundColor: '#0f172a', color: '#ffffff', border: 'none', borderRadius: '0.5rem', padding: '0.5rem 1rem', fontSize: '0.875rem', fontWeight: '500', cursor: 'pointer' }}
+              >
+                OK
+              </Button>
+            </CardFooter>
+          </Card>
+        </div>
+      )}
     </div>
   )
 }

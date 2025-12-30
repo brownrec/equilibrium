@@ -459,13 +459,21 @@ export async function getUniversesForGameMode(gameMode: string): Promise<string[
 
 // Allocate teams to universes randomly with constraints
 // Target: 10 teams per universe, min 7-8, max 10-11
-export async function allocateTeamsToUniverses(gameMode: string): Promise<boolean> {
+export async function allocateTeamsToUniverses(gameMode: string, sessionName?: string | null): Promise<boolean> {
   try {
-    // Get all teams for this game mode without universe assignment
-    const allTeams = await getAllTeams(gameMode)
+    // Get current session name if not provided
+    let currentSessionName = sessionName
+    if (!currentSessionName) {
+      const gameState = await getGameState()
+      currentSessionName = (gameState?.session_name && !gameState?.session_end_time) 
+        ? gameState.session_name 
+        : null
+    }
+    
+    // Get all teams for this game mode from the current active session
+    const allTeams = await getAllTeams(gameMode, "all", currentSessionName)
     
     if (allTeams.length === 0) {
-      alert("No teams found for this game mode.")
       return false
     }
 
