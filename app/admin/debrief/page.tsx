@@ -72,12 +72,19 @@ export default function DebriefPage() {
         ? gameState.session_name 
         : null
       
+      console.log("Debrief loadGameMode - gameState:", gameState, "currentSessionName:", currentSessionName)
+      
       if (currentSessionName) {
         setSessionName(currentSessionName)
       }
       
       // Get teams from the current active session only
       const teams = await getAllTeams(undefined, undefined, currentSessionName || undefined)
+      console.log("Debrief loadGameMode - Found", teams.length, "teams for session:", currentSessionName)
+      teams.forEach((team, idx) => {
+        console.log(`Team ${idx + 1}:`, team.team_name, "game_mode:", team.game_mode, "session_name:", team.session_name)
+      })
+      
       if (teams.length > 0) {
         // Get most common game mode from current session teams
         const gameModeCounts: Record<string, number> = {}
@@ -86,10 +93,22 @@ export default function DebriefPage() {
           gameModeCounts[mode] = (gameModeCounts[mode] || 0) + 1
         })
         const mostCommonMode = Object.entries(gameModeCounts).sort((a, b) => b[1] - a[1])[0]?.[0] || "executive"
-        console.log("Debrief page - Detected gameMode:", mostCommonMode, "from", teams.length, "teams in session:", currentSessionName)
+        console.log("Debrief page - Detected gameMode:", mostCommonMode, "from", teams.length, "teams in session:", currentSessionName, "counts:", gameModeCounts)
         setGameMode(mostCommonMode)
       } else {
         console.log("Debrief page - No teams found for session:", currentSessionName)
+        // Fallback: try without session filter
+        const allTeams = await getAllTeams()
+        if (allTeams.length > 0) {
+          const gameModeCounts: Record<string, number> = {}
+          allTeams.forEach(team => {
+            const mode = team.game_mode || "executive"
+            gameModeCounts[mode] = (gameModeCounts[mode] || 0) + 1
+          })
+          const mostCommonMode = Object.entries(gameModeCounts).sort((a, b) => b[1] - a[1])[0]?.[0] || "executive"
+          console.log("Debrief page - Fallback: Detected gameMode:", mostCommonMode, "from all teams")
+          setGameMode(mostCommonMode)
+        }
       }
     } catch (error) {
       console.error("Error loading game mode:", error)
