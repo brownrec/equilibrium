@@ -1113,16 +1113,14 @@ export default function DashboardPage() {
     if (!teamId) return
     
     if (isBankrupt) {
-      setAlertModalMessage("You cannot mark ready while bankrupt.")
-      setShowAlertModal(true)
+      setErrorMessage("You cannot mark ready while bankrupt.")
       return
     }
 
     // Check for collective action scenario - must contribute first
     const activeCollectiveAction = activeScenarios.find(s => s.effects?.type === "collectiveAction")
     if (activeCollectiveAction && myContribution === null) {
-      setAlertModalMessage("Please add your contribution to the Fund Farmer Training before marking ready.")
-      setShowAlertModal(true)
+      setErrorMessage("Please add your contribution to the Fund Farmer Training before marking ready.")
       setShowContributionPrompt(true)
       setCurrentScenario(activeCollectiveAction)
       return
