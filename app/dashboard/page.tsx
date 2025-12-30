@@ -1595,23 +1595,7 @@ export default function DashboardPage() {
         }
       `}</style>
       <div className="min-h-screen bg-slate-50" style={{ backgroundColor: '#f8fafc', minHeight: '100vh' }}>
-      {/* Countdown Overlay */}
-      {showCountdown && !roundEnded && (
-        <div className="fixed inset-0 flex items-center justify-center" style={{ zIndex: 9999, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17, 24, 39, 0.7)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <div className="text-center">
-            <div className={`text-9xl font-bold mb-4 ${
-              timeRemaining <= 10 ? 'text-red-500 animate-pulse' : 'text-yellow-400'
-            }`}>
-              {timeString}
-            </div>
-            {timeRemaining <= 30 && (
-              <p className="text-3xl text-white font-semibold">
-                Finalise your investments and bids!
-              </p>
-            )}
-          </div>
-        </div>
-      )}
+      {/* Countdown Overlay removed - it was blocking access to the screen. Beeping only in last 15 seconds. */}
 
       {/* Badge Path Opt-In Popup (Round 1) */}
       {showBadgePathOptIn && currentScenario && currentScenario.id === "3-badge" && (
