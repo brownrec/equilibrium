@@ -50,7 +50,7 @@ export default function AdminPage() {
   const [greenwashingTeams, setGreenwashingTeams] = useState<Array<{ team_id: string; team_name: string }>>([])
   const [pendingNextRound, setPendingNextRound] = useState<number | null>(null) // Store next round number when showing popup
   const [sessionName, setSessionName] = useState<string | null>(null)
-  const [teamsReadyStatus, setTeamsReadyStatus] = useState<Array<{ team_id: string; team_name: string; is_ready: boolean }>>([])
+  const [teamsReadyStatus, setTeamsReadyStatus] = useState<Array<{ team_id: string; team_name: string; is_ready: boolean; universe?: string | null }>>([])
   const [leaderboardSortField, setLeaderboardSortField] = useState<"eco" | "env" | "soc" | "credits">("eco")
   const [leaderboardSortDirection, setLeaderboardSortDirection] = useState<"asc" | "desc">("desc")
   const [winnersCalculatedForRound, setWinnersCalculatedForRound] = useState<number | null>(null)
@@ -488,7 +488,8 @@ export default function AdminPage() {
         .map(team => ({
           team_id: team.id,
           team_name: team.team_name,
-          is_ready: statusMap.get(team.id) || false
+          is_ready: statusMap.get(team.id) || false,
+          universe: team.universe || null
         }))
       
       setTeamsReadyStatus(teamsWithStatus)
@@ -1194,54 +1195,129 @@ export default function AdminPage() {
             </div>
 
             {/* Team Status Box - Two Columns, Double Width of Order Card */}
-            {teamsReadyStatus.length > 0 && (
-              <div style={{ display: 'flex', justifyContent: 'center', marginTop: '1.5rem' }}>
-                <Card style={{
-                  width: 'calc(40% - 0.3rem)',
-                  maxWidth: 'none',
-                  backgroundColor: '#ffffff',
-                  border: '1px solid #e2e8f0',
-                  borderRadius: '0.5rem',
-                  boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1)'
-                }}>
-                  <CardHeader style={{ padding: '1rem' }}>
-                    <CardTitle style={{ fontSize: '1.125rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', textAlign: 'center' }}>
-                      Team Status
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent style={{ padding: '0 1rem 1rem 1rem' }}>
-                    <div style={{ display: 'flex', width: '100%' }}>
-                      {/* First Half - Left Column */}
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', flex: '1', alignItems: 'center' }}>
-                        {teamsReadyStatus.slice(0, Math.ceil(teamsReadyStatus.length / 2)).map((team, index) => (
-                          <div key={team.team_id} style={{ fontSize: '0.875rem', letterSpacing: '-0.02em', textAlign: 'center', width: '100%' }}>
-                            <span style={{
-                              color: team.is_ready ? '#00798c' : '#6b7280',
-                              fontWeight: team.is_ready ? '700' : '400'
-                            }}>
-                              {index + 1}. {team.team_name}
-                            </span>
+            {teamsReadyStatus.length > 0 && (() => {
+              const isUniverseGame = isLargeCohortGame(adminGameMode)
+              
+              // Group teams by universe for universe games
+              const teamsByUniverse: Record<string, typeof teamsReadyStatus> = {}
+              if (isUniverseGame) {
+                teamsReadyStatus.forEach(team => {
+                  const universe = team.universe || "Unassigned"
+                  if (!teamsByUniverse[universe]) {
+                    teamsByUniverse[universe] = []
+                  }
+                  teamsByUniverse[universe].push(team)
+                })
+                
+                // Sort universes (A, B, C, etc.)
+                const sortedUniverses = Object.keys(teamsByUniverse).sort((a, b) => {
+                  if (a === "Unassigned") return 1
+                  if (b === "Unassigned") return -1
+                  return a.localeCompare(b)
+                })
+                
+                return (
+                  <div style={{ display: 'flex', justifyContent: 'center', marginTop: '1.5rem' }}>
+                    <Card style={{
+                      width: 'calc(40% - 0.3rem)',
+                      maxWidth: 'none',
+                      backgroundColor: '#ffffff',
+                      border: '1px solid #e2e8f0',
+                      borderRadius: '0.5rem',
+                      boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1)'
+                    }}>
+                      <CardHeader style={{ padding: '1rem' }}>
+                        <CardTitle style={{ fontSize: '1.125rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', textAlign: 'center' }}>
+                          Team Status
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent style={{ padding: '0 1rem 1rem 1rem' }}>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem', justifyContent: 'center' }}>
+                          {sortedUniverses.map((universe) => (
+                            <div
+                              key={universe}
+                              style={{
+                                backgroundColor: '#f1f5f9',
+                                borderRadius: '0.5rem',
+                                padding: '1rem',
+                                minWidth: '150px',
+                                flex: '1 1 auto'
+                              }}
+                            >
+                              <div style={{ fontSize: '0.875rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', marginBottom: '0.75rem', textAlign: 'center' }}>
+                                {getUniverseDisplay(universe)}
+                              </div>
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                                {teamsByUniverse[universe].map((team, index) => (
+                                  <div key={team.team_id} style={{ fontSize: '0.875rem', letterSpacing: '-0.02em', textAlign: 'left' }}>
+                                    <span style={{
+                                      color: team.is_ready ? '#00798c' : '#6b7280',
+                                      fontWeight: team.is_ready ? '700' : '400'
+                                    }}>
+                                      {index + 1}. {team.team_name}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </div>
+                )
+              } else {
+                // Non-universe games: show in two columns as before
+                return (
+                  <div style={{ display: 'flex', justifyContent: 'center', marginTop: '1.5rem' }}>
+                    <Card style={{
+                      width: 'calc(40% - 0.3rem)',
+                      maxWidth: 'none',
+                      backgroundColor: '#ffffff',
+                      border: '1px solid #e2e8f0',
+                      borderRadius: '0.5rem',
+                      boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1)'
+                    }}>
+                      <CardHeader style={{ padding: '1rem' }}>
+                        <CardTitle style={{ fontSize: '1.125rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', textAlign: 'center' }}>
+                          Team Status
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent style={{ padding: '0 1rem 1rem 1rem' }}>
+                        <div style={{ display: 'flex', width: '100%' }}>
+                          {/* First Half - Left Column */}
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', flex: '1', alignItems: 'center' }}>
+                            {teamsReadyStatus.slice(0, Math.ceil(teamsReadyStatus.length / 2)).map((team, index) => (
+                              <div key={team.team_id} style={{ fontSize: '0.875rem', letterSpacing: '-0.02em', textAlign: 'center', width: '100%' }}>
+                                <span style={{
+                                  color: team.is_ready ? '#00798c' : '#6b7280',
+                                  fontWeight: team.is_ready ? '700' : '400'
+                                }}>
+                                  {index + 1}. {team.team_name}
+                                </span>
+                              </div>
+                            ))}
                           </div>
-              ))}
-            </div>
-                      {/* Second Half - Right Column */}
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', flex: '1', alignItems: 'center' }}>
-                        {teamsReadyStatus.slice(Math.ceil(teamsReadyStatus.length / 2)).map((team, index) => (
-                          <div key={team.team_id} style={{ fontSize: '0.875rem', letterSpacing: '-0.02em', textAlign: 'center', width: '100%' }}>
-                            <span style={{
-                              color: team.is_ready ? '#00798c' : '#6b7280',
-                              fontWeight: team.is_ready ? '700' : '400'
-                            }}>
-                              {Math.ceil(teamsReadyStatus.length / 2) + index + 1}. {team.team_name}
-                            </span>
+                          {/* Second Half - Right Column */}
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', flex: '1', alignItems: 'center' }}>
+                            {teamsReadyStatus.slice(Math.ceil(teamsReadyStatus.length / 2)).map((team, index) => (
+                              <div key={team.team_id} style={{ fontSize: '0.875rem', letterSpacing: '-0.02em', textAlign: 'center', width: '100%' }}>
+                                <span style={{
+                                  color: team.is_ready ? '#00798c' : '#6b7280',
+                                  fontWeight: team.is_ready ? '700' : '400'
+                                }}>
+                                  {Math.ceil(teamsReadyStatus.length / 2) + index + 1}. {team.team_name}
+                                </span>
+                              </div>
+                            ))}
                           </div>
-                        ))}
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              </div>
-            )}
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </div>
+                )
+              }
+            })()}
 
             {currentRoundOrders.length === 0 && (
               <Card>
