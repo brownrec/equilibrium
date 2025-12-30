@@ -763,22 +763,8 @@ export default function DashboardPage() {
     }
   }
 
-  // Beep on last 10 seconds (but not on the initial countdown beep)
-  // Only beep if countdown is actually showing (to prevent beeps when not in a round)
-  useEffect(() => {
-    if (showCountdown && timeRemaining > 0 && timeRemaining <= 10 && timeRemaining !== lastBeepSecond && !countdownJustStarted) {
-      playBeep()
-      setLastBeepSecond(timeRemaining)
-    }
-    // Reset countdownJustStarted after first beep
-    if (countdownJustStarted && timeRemaining < 30) {
-      setCountdownJustStarted(false)
-    }
-    // Reset lastBeepSecond when countdown ends or is hidden
-    if (!showCountdown || timeRemaining === 0 || timeRemaining > 10) {
-      setLastBeepSecond(-1)
-    }
-  }, [timeRemaining, lastBeepSecond, countdownJustStarted, showCountdown])
+  // Countdown overlay removed - beeping only happens in the main polling useEffect (lines 673-678)
+  // No separate useEffect needed for countdown overlay since we don't show it anymore
 
   // Get current round orders (limit to 5, including premium orders P1, P2, and P3 for long games)
   // Apply scenario effects to orders
@@ -1413,26 +1399,38 @@ export default function DashboardPage() {
           .dashboard-header {
             flex-direction: column !important;
             align-items: stretch !important;
-            gap: 1rem !important;
+            gap: 1.25rem !important;
             padding: 1rem !important;
           }
           
           .dashboard-header-left {
             justify-content: space-between !important;
             width: 100% !important;
+            gap: 1rem !important;
           }
           
           .dashboard-header-center {
             justify-content: space-around !important;
             width: 100% !important;
-            gap: 0.5rem !important;
+            gap: 0.75rem !important;
             flex-wrap: wrap !important;
+            padding: 0.5rem 0 !important;
           }
           
           .dashboard-header-right {
             justify-content: space-between !important;
             width: 100% !important;
             flex-wrap: wrap !important;
+            gap: 0.75rem !important;
+          }
+          
+          /* Add spacing between header elements */
+          header > div > div {
+            gap: 1rem !important;
+          }
+          
+          header > div > div > div {
+            gap: 0.75rem !important;
           }
           
           /* Mobile metrics - smaller */
@@ -1698,8 +1696,8 @@ export default function DashboardPage() {
 
       {/* Scenario Popup */}
       {showScenario && currentScenario && (
-        <div className="fixed inset-0 flex items-center justify-center" style={{ zIndex: 9999, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17, 24, 39, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <Card className="max-h-[90vh] overflow-y-auto bg-white shadow-xl relative" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: 'fit-content', maxWidth: '500px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative', padding: '16px' }}>
+        <div className="fixed inset-0 flex items-center justify-center modal-overlay" style={{ zIndex: 9999, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17, 24, 39, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
+          <Card className="max-h-[90vh] overflow-y-auto bg-white shadow-xl relative modal-content" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: '100%', maxWidth: '500px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative', padding: '16px', boxSizing: 'border-box' }}>
             {/* Close Button */}
             <button
               onClick={() => setShowScenario(false)}
@@ -2083,12 +2081,12 @@ export default function DashboardPage() {
 
       {/* Contribution Result Popup (shown at start of next round) */}
       {showContributionResult && contributionResult && (
-        <div className="fixed inset-0 flex items-center justify-center" style={{ zIndex: 9999, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17, 24, 39, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <Card className="bg-white shadow-xl relative" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: '90%', maxWidth: '500px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative', padding: '1.5rem' }}>
+        <div className="fixed inset-0 flex items-center justify-center modal-overlay" style={{ zIndex: 9999, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17, 24, 39, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
+          <Card className="bg-white shadow-xl relative modal-content" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: '100%', maxWidth: '500px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative', padding: '1.5rem', maxHeight: '90vh', overflowY: 'auto', boxSizing: 'border-box' }}>
             <button
               onClick={() => setShowContributionResult(false)}
               className="absolute top-3 right-3 p-1 hover:bg-gray-100 rounded-full transition-colors"
-              style={{ position: 'absolute', top: '0.75rem', right: '0.75rem', padding: '0.25rem', borderRadius: '9999px', border: 'none', background: 'transparent', cursor: 'pointer' }}
+              style={{ position: 'absolute', top: '0.75rem', right: '0.75rem', padding: '0.25rem', borderRadius: '9999px', border: 'none', background: 'transparent', cursor: 'pointer', zIndex: 1 }}
             >
               <XCircle className="h-5 w-5 text-gray-500 hover:text-gray-700" style={{ width: '1.25rem', height: '1.25rem', color: '#6b7280' }} />
             </button>
@@ -2527,7 +2525,7 @@ export default function DashboardPage() {
       <header className="sticky top-0 z-40 bg-white py-4 px-6 border-b border-gray-200" style={{ backgroundColor: '#ffffff', paddingTop: '1rem', paddingBottom: '1rem', paddingLeft: '1.5rem', paddingRight: '1.5rem', borderBottom: '1px solid #e5e7eb', position: 'sticky', top: 0, zIndex: 40 }}>
         <div className="grid grid-cols-3 items-center w-full" style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'center', width: '100%' }}>
           {/* Left: Branding & Currency */}
-          <div className="flex items-center gap-6" style={{ display: 'flex', alignItems: 'center', gap: '1.5rem', flexWrap: 'wrap' }}>
+          <div className="flex items-center gap-6 dashboard-header-left" style={{ display: 'flex', alignItems: 'center', gap: '1.5rem', flexWrap: 'wrap' }}>
             {/* Brand */}
             <div className="flex items-center gap-3" style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
               <button
@@ -2595,7 +2593,7 @@ export default function DashboardPage() {
           </div>
 
           {/* Centre: Game Metrics */}
-          <div className="dashboard-header-center flex items-center justify-center gap-8" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+          <div className="dashboard-header-center flex items-center justify-center gap-8" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '1.5rem', flexWrap: 'wrap' }}>
             {/* Eco */}
             <div className="metric-box flex items-center gap-2 whitespace-nowrap" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', whiteSpace: 'nowrap', padding: '0.5rem 0.75rem', backgroundColor: '#ffffff', borderRadius: '0.5rem', boxShadow: '0 2px 4px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06)' }}>
               <DollarSign className="metric-icon w-6 h-6 text-yellow-500 flex-shrink-0" style={{ width: '1.5rem', height: '1.5rem', color: '#eab308', flexShrink: 0, strokeWidth: 2.5 }} />
