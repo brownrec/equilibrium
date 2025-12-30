@@ -411,8 +411,8 @@ export default function CumulativeScenarioAnalysis({
             </Card>
           ))}
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1rem', marginTop: '1rem', justifyItems: 'center' }}>
-          {availableScenarios.slice(3).map((scenario: any, index: number) => (
+        <div style={{ display: 'flex', justifyContent: 'center', gap: '1rem', marginTop: '1rem' }}>
+          {availableScenarios.slice(3).map((scenario: any) => (
             <Card
               key={scenario.id}
               style={{
@@ -422,10 +422,7 @@ export default function CumulativeScenarioAnalysis({
                 border: '1px solid #e2e8f0',
                 cursor: 'pointer',
                 transition: 'all 0.2s ease-in-out',
-                gridColumn: index === 0 ? '2' : '3', // Center the two cards in columns 2 and 3
-                width: '100%',
-                maxWidth: 'none',
-                justifySelf: 'center'
+                width: 'calc(33.333% - 0.5rem)'
               }}
               onClick={() => setSelectedScenario(scenario.id)}
             >
