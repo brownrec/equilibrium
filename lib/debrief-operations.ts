@@ -478,11 +478,13 @@ export async function getAllSessions(): Promise<SessionInfo[]> {
   try {
     // Get all unique session names from teams table (this includes all sessions, even ended ones)
     // Use a distinct query to get unique session names
+    // Note: Supabase has a default limit of 1000 rows, but we'll fetch all by not setting a limit
     const { data: teamsData, error: teamsError } = await supabase
       .from("teams")
       .select("session_name, game_mode, created_at")
       .not("session_name", "is", null)
       .order("created_at", { ascending: false })
+      .limit(10000) // Set a high limit to ensure we get all teams
 
     console.log("getAllSessions - teamsData count:", teamsData?.length || 0)
     if (teamsError) {
