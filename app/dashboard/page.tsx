@@ -670,19 +670,14 @@ export default function DashboardPage() {
               }
             }
             
-            // Only show countdown in last 30 seconds
-            const shouldShow = remaining <= 30 && remaining > 0
-            if (shouldShow && !showCountdown) {
-              setShowCountdown(true)
-              setCountdownJustStarted(true)
-              // Play initial beep when countdown appears (only if round is actually active)
-              if (gameState.current_round > 0 && !gameState.round_ended) {
-                setTimeout(() => playBeep(), 100)
-              }
-            } else if (remaining === 0 || remaining > 30) {
-              setShowCountdown(false)
-              setCountdownJustStarted(false)
+            // Only beep in last 15 seconds (no overlay blocking the screen)
+            const shouldBeep = remaining <= 15 && remaining > 0
+            if (shouldBeep && remaining !== lastBeepSecond && gameState.current_round > 0 && !gameState.round_ended) {
+              setLastBeepSecond(remaining)
+              playBeep()
             }
+            // Never show countdown overlay - it blocks access to the screen
+            setShowCountdown(false)
             
             // Only play end sound if round actually ended (not just timer reached 0)
             if (remaining === 0 && gameState.round_ended) {
@@ -713,8 +708,8 @@ export default function DashboardPage() {
 
   // Sound functions
   const playBeep = () => {
-    // Only play beep if we're actually in a round with countdown showing
-    if (!showCountdown || currentRound === 0 || roundEnded) {
+    // Only play beep if we're actually in a round
+    if (currentRound === 0 || roundEnded) {
       return
     }
     
@@ -2534,7 +2529,7 @@ export default function DashboardPage() {
       <header className="sticky top-0 z-40 bg-white py-4 px-6 border-b border-gray-200" style={{ backgroundColor: '#ffffff', paddingTop: '1rem', paddingBottom: '1rem', paddingLeft: '1.5rem', paddingRight: '1.5rem', borderBottom: '1px solid #e5e7eb', position: 'sticky', top: 0, zIndex: 40 }}>
         <div className="grid grid-cols-3 items-center w-full" style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'center', width: '100%' }}>
           {/* Left: Branding & Currency */}
-          <div className="flex items-center gap-6" style={{ display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
+          <div className="flex items-center gap-6" style={{ display: 'flex', alignItems: 'center', gap: '1.5rem', flexWrap: 'wrap' }}>
             {/* Brand */}
             <div className="flex items-center gap-3" style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
               <button
@@ -2602,7 +2597,7 @@ export default function DashboardPage() {
           </div>
 
           {/* Centre: Game Metrics */}
-          <div className="dashboard-header-center flex items-center justify-center gap-8" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '2rem' }}>
+          <div className="dashboard-header-center flex items-center justify-center gap-8" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '1rem', flexWrap: 'wrap' }}>
             {/* Eco */}
             <div className="metric-box flex items-center gap-2 whitespace-nowrap" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', whiteSpace: 'nowrap', padding: '0.5rem 0.75rem', backgroundColor: '#ffffff', borderRadius: '0.5rem', boxShadow: '0 2px 4px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06)' }}>
               <DollarSign className="metric-icon w-6 h-6 text-yellow-500 flex-shrink-0" style={{ width: '1.5rem', height: '1.5rem', color: '#eab308', flexShrink: 0, strokeWidth: 2.5 }} />
@@ -2626,7 +2621,7 @@ export default function DashboardPage() {
           </div>
 
           {/* Right: Game State & Actions */}
-          <div className="dashboard-header-right flex items-center justify-end gap-4" style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '1rem' }}>
+          <div className="dashboard-header-right flex items-center justify-end gap-4" style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.75rem', flexWrap: 'wrap' }}>
             {/* Round Info */}
             <div className="px-4 py-2 bg-gray-100 rounded-full whitespace-nowrap flex-shrink-0" style={{ paddingLeft: '1rem', paddingRight: '1rem', paddingTop: '0.5rem', paddingBottom: '0.5rem', backgroundColor: '#f3f4f6', borderRadius: '9999px', whiteSpace: 'nowrap', flexShrink: 0 }}>
               <span className="text-sm font-medium text-gray-700" style={{ fontSize: '0.875rem', fontWeight: '500', color: '#374151' }}>
@@ -2798,9 +2793,9 @@ export default function DashboardPage() {
                             <div className="flex items-center gap-2" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                               <h3 className="font-semibold text-slate-800" style={{ fontWeight: '600', color: '#1e293b' }}>{investment.id}. {investment.name}</h3>
                             </div>
-                            <div className="mt-1 flex items-center gap-3" style={{ marginTop: '0.25rem', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                            <div className="mt-1 flex items-center gap-3" style={{ marginTop: '0.25rem', display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
                               <span className="text-sm font-medium text-slate-500" style={{ fontSize: '0.875rem', fontWeight: '500', color: '#64748b' }}>{investment.cost} Cr</span>
-                              <div className="flex gap-2" style={{ display: 'flex', gap: '0.5rem' }}>
+                              <div className="flex gap-2" style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', maxWidth: '100%' }}>
                                 {investment.eco_points > 0 && (
                                   <Badge variant="secondary" className="bg-yellow-50 text-yellow-700" style={{ backgroundColor: '#fef9c3', color: '#a16207', padding: '0.25rem 0.5rem', borderRadius: '0.375rem', fontSize: '0.75rem', fontWeight: '500' }}>
                                     +{investment.eco_points} Eco
