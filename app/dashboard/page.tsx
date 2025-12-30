@@ -1467,7 +1467,39 @@ export default function DashboardPage() {
           /* Mobile cards */
           .investment-card, .order-card {
             width: 100% !important;
+            max-width: 100% !important;
             margin-bottom: 1rem !important;
+            box-sizing: border-box !important;
+            overflow-x: hidden !important;
+          }
+          
+          /* Fix grid to prevent overflow */
+          .grid {
+            grid-template-columns: 1fr !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            box-sizing: border-box !important;
+          }
+          
+          /* Ensure all text fits */
+          h1, h2, h3, h4, h5, h6, p, span, div {
+            word-wrap: break-word !important;
+            overflow-wrap: break-word !important;
+            max-width: 100% !important;
+          }
+          
+          /* Fix button text overflow */
+          button {
+            white-space: normal !important;
+            word-wrap: break-word !important;
+            max-width: 100% !important;
+          }
+          
+          /* Fix badge overflow */
+          [class*="Badge"], [class*="badge"] {
+            white-space: normal !important;
+            word-wrap: break-word !important;
+            max-width: 100% !important;
           }
           
           /* Mobile pop-ups */
@@ -1477,12 +1509,41 @@ export default function DashboardPage() {
           
           .modal-content {
             width: calc(100% - 2rem) !important;
-            max-width: 100% !important;
+            max-width: calc(100vw - 2rem) !important;
             margin: 0 !important;
             padding: 1rem !important;
             max-height: 90vh !important;
             overflow-y: auto !important;
             min-width: auto !important;
+            box-sizing: border-box !important;
+          }
+          
+          /* Prevent horizontal overflow on all containers */
+          .dashboard-main, main, section, div {
+            max-width: 100vw !important;
+            overflow-x: hidden !important;
+            box-sizing: border-box !important;
+          }
+          
+          /* Ensure cards fit within viewport */
+          .investment-card, .order-card, [class*="Card"] {
+            max-width: 100% !important;
+            width: 100% !important;
+            box-sizing: border-box !important;
+            overflow-x: hidden !important;
+          }
+          
+          /* Fix header to prevent overflow */
+          .dashboard-header {
+            max-width: 100vw !important;
+            box-sizing: border-box !important;
+            overflow-x: hidden !important;
+          }
+          
+          /* Fix tabs to prevent overflow */
+          .dashboard-tabs-list {
+            max-width: 100% !important;
+            box-sizing: border-box !important;
           }
           
           .modal-title {
@@ -2713,7 +2774,7 @@ export default function DashboardPage() {
                 </p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1.5rem' }}>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.5rem', width: '100%', maxWidth: '100%', boxSizing: 'border-box' }}>
                 {availableInvestments.map((investment) => {
                   return (
                     <Card 
@@ -2812,7 +2873,7 @@ export default function DashboardPage() {
 
           {/* Tab 2: Market Opportunities */}
           <TabsContent value="opportunities">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1.5rem' }}>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.5rem', width: '100%', maxWidth: '100%', boxSizing: 'border-box' }}>
               {currentRoundOrders.map((order) => {
                 const hasBid = submittedBids[order.id] !== undefined
                 const hasWon = wonOrders.has(order.id)

@@ -36,3 +36,103 @@
     letter-spacing: -0.02em;
   }
 }
+
+/* Prevent zooming and horizontal scrolling on mobile */
+html {
+  overflow-x: hidden;
+  width: 100%;
+  position: relative;
+}
+
+body {
+  overflow-x: hidden;
+  width: 100%;
+  max-width: 100vw;
+  position: relative;
+}
+
+/* Prevent text size adjustment on iOS */
+* {
+  -webkit-text-size-adjust: 100%;
+  -moz-text-size-adjust: 100%;
+  -ms-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* Ensure all containers respect viewport width */
+#__next,
+[data-nextjs-scroll-focus-boundary] {
+  overflow-x: hidden;
+  width: 100%;
+  max-width: 100vw;
+}
+
+/* Prevent horizontal scroll on all elements */
+* {
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+/* Mobile-specific fixes */
+@media (max-width: 768px) {
+  html, body {
+    overflow-x: hidden !important;
+    width: 100% !important;
+    max-width: 100vw !important;
+    position: relative !important;
+    touch-action: pan-y !important;
+  }
+  
+  /* Prevent pinch zoom on iOS */
+  * {
+    touch-action: pan-y !important;
+    -webkit-touch-callout: none;
+  }
+  
+  /* Allow text selection for inputs and text areas */
+  input, textarea, [contenteditable] {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+  
+  /* Ensure all cards and containers fit */
+  .card, [class*="Card"], [class*="card"] {
+    max-width: 100% !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+    overflow-x: hidden !important;
+  }
+  
+  /* Prevent horizontal overflow */
+  main, section, div, article, header, footer {
+    max-width: 100vw !important;
+    overflow-x: hidden !important;
+    box-sizing: border-box !important;
+  }
+  
+  /* Fix flex containers */
+  [style*="display: flex"], [class*="flex"] {
+    max-width: 100% !important;
+    overflow-x: hidden !important;
+  }
+  
+  /* Fix grid containers */
+  [style*="display: grid"], [class*="grid"] {
+    max-width: 100% !important;
+    overflow-x: hidden !important;
+  }
+  
+  /* Ensure all text wraps */
+  h1, h2, h3, h4, h5, h6, p, span, div, button, a {
+    word-wrap: break-word !important;
+    overflow-wrap: break-word !important;
+    hyphens: auto !important;
+  }
+  
+  /* Fix buttons to not overflow */
+  button {
+    max-width: 100% !important;
+    white-space: normal !important;
+    word-wrap: break-word !important;
+  }
+}

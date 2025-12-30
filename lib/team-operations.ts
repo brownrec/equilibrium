@@ -1094,7 +1094,7 @@ export async function getAllTeamsReadyStatus(round: number, gameMode?: string): 
       .from("team_ready_status")
       .select("team_id, is_ready")
       .eq("round", round)
-      .eq("is_ready", true)
+      // Remove the is_ready filter to get ALL teams' status, not just ready ones
 
     const { data, error } = await query
 
