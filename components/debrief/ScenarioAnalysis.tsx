@@ -180,11 +180,33 @@ export default function ScenarioAnalysis({
         
         if (isUniverseGame) {
           // For universe games, average teams by group
+          console.log("Universe game detected - using averaging for scenario 1a")
           const controlGroup = await getAveragedTeamGroup(gameMode, controlTeams, "Control Teams", sessionName || undefined)
           const affectedGroup = await getAveragedTeamGroup(gameMode, affectedTeams, "Affected Teams", sessionName || undefined)
+          console.log("Control group result:", controlGroup ? "Found" : "Not found")
+          console.log("Affected group result:", affectedGroup ? "Found" : "Not found")
           controlTeamsData = controlGroup ? [controlGroup] : []
           affectedTeamsData = affectedGroup ? [affectedGroup] : []
+          
+          // If averaging returned no data, still create empty data structures with correct names
+          if (!controlGroup) {
+            controlTeamsData = [{
+              team_id: "averaged-control",
+              team_name: "Control Teams",
+              universe: null,
+              stats: []
+            }]
+          }
+          if (!affectedGroup) {
+            affectedTeamsData = [{
+              team_id: "averaged-affected",
+              team_name: "Affected Teams",
+              universe: null,
+              stats: []
+            }]
+          }
         } else {
+          console.log("Non-universe game - using individual teams")
           affectedTeamsData = await getTeamsByNumbers(gameMode, affectedTeams, undefined, sessionName || undefined)
           controlTeamsData = await getTeamsByNumbers(gameMode, controlTeams, undefined, sessionName || undefined)
         }
