@@ -631,11 +631,19 @@ export default function DebriefPage() {
 
                   {/* Selected Sessions Count */}
                   <div style={{ marginTop: '1rem', padding: '0.75rem', backgroundColor: '#f1f5f9', borderRadius: '0.375rem' }}>
+                    <p style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em', margin: 0, marginBottom: '0.5rem' }}>
+                      <strong>Total sessions available:</strong> {allSessions.length}
+                    </p>
                     <p style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em', margin: 0 }}>
                       <strong>{filteredSessions.length}</strong> session{filteredSessions.length !== 1 ? 's' : ''} selected
-                      {filteredSessions.length > 0 && filteredSessions.length <= 5 && (
+                      {filteredSessions.length > 0 && filteredSessions.length <= 10 && (
                         <span style={{ marginLeft: '0.5rem', color: '#0f172a' }}>
                           ({filteredSessions.map(s => s.session_name).join(', ')})
+                        </span>
+                      )}
+                      {filteredSessions.length > 10 && (
+                        <span style={{ marginLeft: '0.5rem', color: '#0f172a' }}>
+                          (showing first 10: {filteredSessions.slice(0, 10).map(s => s.session_name).join(', ')}...)
                         </span>
                       )}
                     </p>
