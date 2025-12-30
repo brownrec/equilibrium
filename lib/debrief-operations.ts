@@ -477,11 +477,14 @@ export type SessionInfo = {
 export async function getAllSessions(): Promise<SessionInfo[]> {
   try {
     // Get all unique session names from teams table (this includes all sessions, even ended ones)
+    // Use a distinct query to get unique session names
     const { data: teamsData, error: teamsError } = await supabase
       .from("teams")
       .select("session_name, game_mode, created_at")
       .not("session_name", "is", null)
+      .order("created_at", { ascending: false })
 
+    console.log("getAllSessions - teamsData count:", teamsData?.length || 0)
     if (teamsError) {
       console.error("Error fetching sessions from teams:", teamsError)
     }
@@ -491,7 +494,9 @@ export async function getAllSessions(): Promise<SessionInfo[]> {
       .from("game_state")
       .select("session_name, session_end_time, session_started_at")
       .not("session_name", "is", null)
+      .order("session_started_at", { ascending: false })
 
+    console.log("getAllSessions - gameStateData count:", gameStateData?.length || 0)
     if (gameStateError) {
       console.error("Error fetching sessions from game_state:", gameStateError)
     }
@@ -500,18 +505,28 @@ export async function getAllSessions(): Promise<SessionInfo[]> {
     const sessionMap = new Map<string, SessionInfo>()
 
     // First, add all sessions from teams table (this ensures we get all sessions)
-    if (teamsData) {
+    if (teamsData && teamsData.length > 0) {
       const sessionNamesFromTeams = new Set<string>()
       const sessionGameModes = new Map<string, string>()
+      const sessionCreatedAt = new Map<string, string>()
       
       teamsData.forEach(team => {
-        if (team.session_name) {
-          sessionNamesFromTeams.add(team.session_name)
-          if (team.game_mode && !sessionGameModes.has(team.session_name)) {
-            sessionGameModes.set(team.session_name, team.game_mode)
+        if (team.session_name && team.session_name.trim()) {
+          sessionNamesFromTeams.add(team.session_name.trim())
+          if (team.game_mode && !sessionGameModes.has(team.session_name.trim())) {
+            sessionGameModes.set(team.session_name.trim(), team.game_mode)
+          }
+          // Track earliest created_at for each session
+          if (team.created_at) {
+            const existing = sessionCreatedAt.get(team.session_name.trim())
+            if (!existing || new Date(team.created_at) < new Date(existing)) {
+              sessionCreatedAt.set(team.session_name.trim(), team.created_at)
+            }
           }
         }
       })
+
+      console.log("getAllSessions - Unique session names from teams:", Array.from(sessionNamesFromTeams))
 
       // Add sessions from teams table
       sessionNamesFromTeams.forEach(sessionName => {
@@ -519,7 +534,7 @@ export async function getAllSessions(): Promise<SessionInfo[]> {
           session_name: sessionName,
           session_end_time: null,
           game_mode: sessionGameModes.get(sessionName) || null,
-          session_started_at: null
+          session_started_at: sessionCreatedAt.get(sessionName) || null
         })
       })
     }
@@ -570,6 +585,8 @@ export async function getAllSessions(): Promise<SessionInfo[]> {
       if (b.session_started_at) return 1
       return b.session_name.localeCompare(a.session_name)
     })
+
+    console.log("getAllSessions - Final sessions count:", sessionsArray.length, "Sessions:", sessionsArray.map(s => ({ name: s.session_name, end_time: s.session_end_time, game_mode: s.game_mode })))
 
     return sessionsArray
   } catch (error) {

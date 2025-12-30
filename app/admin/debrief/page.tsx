@@ -43,6 +43,7 @@ export default function DebriefPage() {
   const loadAllSessions = async () => {
     try {
       const sessions = await getAllSessions()
+      console.log("Debrief page - Loaded sessions:", sessions.length, sessions.map(s => ({ name: s.session_name, end_time: s.session_end_time, game_mode: s.game_mode })))
       setAllSessions(sessions)
     } catch (error) {
       console.error("Error loading sessions:", error)
