@@ -36,6 +36,11 @@ export default function LineChartComponent({
     ? Object.keys(data[0]).filter(k => k !== "round")
     : []
   
+  // Debug: Log team keys to see what we're working with
+  if (teamKeys.some(k => k.includes("Control Teams") || k.includes("Affected Teams"))) {
+    console.log("LineChartComponent - Team keys with Control/Affected Teams:", teamKeys)
+  }
+  
   // Helper function to extract team number from key
   const getTeamNumber = (key: string): number => {
     // Try to extract number from formats like "1.a111 (Control)" or "Team 1 (Control)"

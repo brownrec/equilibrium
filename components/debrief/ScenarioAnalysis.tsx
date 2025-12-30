@@ -161,6 +161,9 @@ export default function ScenarioAnalysis({
 
     const isUniverseGame = isLargeCohortGame(gameMode)
     
+    // Debug: Log game mode and universe game status
+    console.log("ScenarioAnalysis - gameMode:", gameMode, "isUniverseGame:", isUniverseGame)
+    
     try {
       if (scenarioData.id === "1a") {
         // Scenario 1a: Coercive Pressure
@@ -232,8 +235,11 @@ export default function ScenarioAnalysis({
             // For universe games, use averaged group data
             const controlData = controlTeamsData[0]
             const affectedData = affectedTeamsData[0]
-            roundData["Control Teams (Control)"] = controlData ? getMetricValue(controlData.stats, r) : 0
-            roundData["Affected Teams (Affected)"] = affectedData ? getMetricValue(affectedData.stats, r) : 0
+            const controlValue = controlData ? getMetricValue(controlData.stats, r) : 0
+            const affectedValue = affectedData ? getMetricValue(affectedData.stats, r) : 0
+            roundData["Control Teams (Control)"] = controlValue
+            roundData["Affected Teams (Affected)"] = affectedValue
+            console.log(`Round ${r} - Control Teams: ${controlValue}, Affected Teams: ${affectedValue}`)
           } else {
             // Original logic for non-universe games
             controlTeamLabels.forEach((teamLabel, idx) => {
