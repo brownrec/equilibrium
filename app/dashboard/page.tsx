@@ -92,6 +92,7 @@ export default function DashboardPage() {
   const [showBadgePathOptIn, setShowBadgePathOptIn] = useState(false)
   const [showBadgePathReminder, setShowBadgePathReminder] = useState(false)
   const [badgePathReminderMessage, setBadgePathReminderMessage] = useState<string>("")
+  const [badgePathOptInShownForRound, setBadgePathOptInShownForRound] = useState<number | null>(null)
   const [greenwashingBlocked, setGreenwashingBlocked] = useState(false) // Block D orders if penalized
   const [showInvestmentConfirm, setShowInvestmentConfirm] = useState(false)
   const [pendingInvestment, setPendingInvestment] = useState<Investment | null>(null)
@@ -429,27 +430,45 @@ export default function DashboardPage() {
           console.error("Error checking contribution results:", error)
         }
 
-        // Check for badge path opt-in (Round 1 - show immediately)
+        // Check for badge path opt-in (Round 1 - show only after round has started)
         try {
           if (isMounted && storedTeamId) {
             const currentRoundNum = gameState?.current_round || teamData?.current_round || 1
             if (currentRoundNum === 1) {
-              try {
-                const badgeStatus = await getBadgePathStatus(storedTeamId)
-                if (badgeStatus && !badgeStatus.opted_in) {
-                  // Check if badge path scenario exists for round 1
-                  const scenariosData = await import("@/data/scenarios.json").then(m => m.default)
-                  const badgeScenario = (scenariosData as any[]).find((s: any) => s.id === "3-badge")
-                  if (badgeScenario) {
-                    setCurrentScenario(badgeScenario)
-                    setShowBadgePathOptIn(true)
+              // Only show if round has been started by admin (round_start_time exists)
+              const roundStarted = gameState?.round_start_time && !gameState?.round_ended
+              const alreadyShown = badgePathOptInShownForRound === 1
+              
+              if (roundStarted && !alreadyShown) {
+                try {
+                  const badgeStatus = await getBadgePathStatus(storedTeamId)
+                  if (badgeStatus && !badgeStatus.opted_in) {
+                    // Check if badge path scenario exists for round 1
+                    const scenariosData = await import("@/data/scenarios.json").then(m => m.default)
+                    const badgeScenario = (scenariosData as any[]).find((s: any) => s.id === "3-badge")
+                    if (badgeScenario) {
+                      setCurrentScenario(badgeScenario)
+                      setShowBadgePathOptIn(true)
+                      setBadgePathOptInShownForRound(1)
+                    }
+                  } else if (badgeStatus?.opted_in) {
+                    setBadgePathOptedIn(true)
+                    setBadgePathOptInShownForRound(1) // Mark as shown even if already opted in
                   }
-                } else if (badgeStatus?.opted_in) {
-                  setBadgePathOptedIn(true)
+                } catch (badgeError) {
+                  // If badge path table doesn't exist yet, just skip this check
+                  console.warn("Badge path check skipped (table may not exist):", badgeError)
                 }
-              } catch (badgeError) {
-                // If badge path table doesn't exist yet, just skip this check
-                console.warn("Badge path check skipped (table may not exist):", badgeError)
+              } else if (badgePathOptInShownForRound !== 1) {
+                // If round hasn't started yet, check if team already opted in (to set state)
+                try {
+                  const badgeStatus = await getBadgePathStatus(storedTeamId)
+                  if (badgeStatus?.opted_in) {
+                    setBadgePathOptedIn(true)
+                  }
+                } catch (badgeError) {
+                  // Ignore errors
+                }
               }
             }
           }
@@ -621,6 +640,33 @@ export default function DashboardPage() {
             setShowScenario(false)
             setCurrentScenario(null)
             setIsReady(false) // Reset ready status when round changes
+          }
+          
+          // Check for badge path opt-in when round 1 starts
+          if (gameState.current_round === 1 && gameState.round_start_time && !gameState.round_ended) {
+            const roundStarted = !!gameState.round_start_time
+            const alreadyShown = badgePathOptInShownForRound === 1
+            
+            if (roundStarted && !alreadyShown && teamId) {
+              try {
+                const badgeStatus = await getBadgePathStatus(teamId)
+                if (badgeStatus && !badgeStatus.opted_in) {
+                  // Check if badge path scenario exists for round 1
+                  const scenariosData = await import("@/data/scenarios.json").then(m => m.default)
+                  const badgeScenario = (scenariosData as any[]).find((s: any) => s.id === "3-badge")
+                  if (badgeScenario) {
+                    setCurrentScenario(badgeScenario)
+                    setShowBadgePathOptIn(true)
+                    setBadgePathOptInShownForRound(1)
+                  }
+                } else if (badgeStatus?.opted_in) {
+                  setBadgePathOptedIn(true)
+                  setBadgePathOptInShownForRound(1)
+                }
+              } catch (badgeError) {
+                // Ignore errors
+              }
+            }
           }
           
           // Update timer and check for scenarios
