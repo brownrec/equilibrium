@@ -3048,6 +3048,62 @@ export default function DashboardPage() {
           </Card>
         </div>
       )}
+
+      {/* Ready Confirm Modal */}
+      {showReadyConfirmModal && (
+        <div className="fixed inset-0 flex items-center justify-center" style={{ zIndex: 9999, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17, 24, 39, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <Card className="bg-white shadow-xl relative" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: '90%', maxWidth: '500px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative', padding: '1.5rem' }}>
+            <CardHeader style={{ padding: '0 0 1rem 0' }}>
+              <CardTitle className="text-xl" style={{ fontWeight: '600', color: '#111827', fontSize: '1.25rem', textAlign: 'center' }}>Confirm Ready</CardTitle>
+            </CardHeader>
+            <CardContent style={{ padding: '0 0 1.5rem 0' }}>
+              <p className="text-slate-700" style={{ fontSize: '0.875rem', color: '#475569', margin: 0, textAlign: 'center', lineHeight: '1.5' }}>
+                You haven't made any investments or submitted any bids this round.
+                <br /><br />
+                Are you sure you want to mark yourself as ready?
+              </p>
+            </CardContent>
+            <CardFooter style={{ padding: '0', display: 'flex', justifyContent: 'center', gap: '0.75rem' }}>
+              <Button
+                onClick={() => setShowReadyConfirmModal(false)}
+                style={{ borderRadius: '0.375rem', padding: '0.5rem 1.5rem', backgroundColor: '#f3f4f6', color: '#374151', border: '1px solid #d1d5db' }}
+              >
+                Cancel
+              </Button>
+              <Button
+                onClick={proceedMarkReady}
+                style={{ borderRadius: '0.375rem', padding: '0.5rem 1.5rem', backgroundColor: '#1e293b', color: '#ffffff', border: 'none' }}
+              >
+                Yes, Mark Ready
+              </Button>
+            </CardFooter>
+          </Card>
+        </div>
+      )}
+
+      {/* Alert Modal */}
+      {showAlertModal && (
+        <div className="fixed inset-0 flex items-center justify-center" style={{ zIndex: 9999, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17, 24, 39, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <Card className="bg-white shadow-xl relative" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: '90%', maxWidth: '500px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative', padding: '1.5rem' }}>
+            <CardHeader style={{ padding: '0 0 1rem 0' }}>
+              <CardTitle className="text-xl" style={{ fontWeight: '600', color: '#111827', fontSize: '1.25rem', textAlign: 'center' }}>Alert</CardTitle>
+            </CardHeader>
+            <CardContent style={{ padding: '0 0 1.5rem 0' }}>
+              <p className="text-slate-700" style={{ fontSize: '0.875rem', color: '#475569', margin: 0, textAlign: 'center', lineHeight: '1.5' }}>
+                {alertModalMessage}
+              </p>
+            </CardContent>
+            <CardFooter style={{ padding: '0', display: 'flex', justifyContent: 'center' }}>
+              <Button
+                onClick={() => setShowAlertModal(false)}
+                style={{ borderRadius: '0.375rem', padding: '0.5rem 1.5rem', backgroundColor: '#1e293b', color: '#ffffff', border: 'none' }}
+              >
+                OK
+              </Button>
+            </CardFooter>
+          </Card>
+        </div>
+      )}
     </div>
     </>
   )
