@@ -284,7 +284,7 @@ export default function CumulativeScenarioAnalysis({
         if (lineData1.length > 0) {
           newCharts.push({
             type: "line",
-            title: "Opting in (Cumulative)",
+            title: "Opting in",
             data: lineData1,
             teamGroups: {
               control: ["Opt-in Teams (Avg)"],
@@ -308,7 +308,7 @@ export default function CumulativeScenarioAnalysis({
         if (lineData2.length > 0) {
           newCharts.push({
             type: "line",
-            title: "Penalties (Cumulative)",
+            title: "Penalties",
             data: lineData2,
             teamGroups: {
               control: ["Penalized Teams (Avg)"],
@@ -329,7 +329,7 @@ export default function CumulativeScenarioAnalysis({
         if (lineData3.length > 0) {
           newCharts.push({
             type: "line",
-            title: "Threat vs Incentive (Cumulative)",
+            title: "Threat vs Incentive",
             data: lineData3,
             teamGroups: {
               control: ["Threatened Teams (Avg)"],
@@ -352,7 +352,7 @@ export default function CumulativeScenarioAnalysis({
         if (lineData4.length > 0) {
           newCharts.push({
             type: "line",
-            title: "Altogether (Cumulative)",
+            title: "Altogether",
             data: lineData4,
             teamGroups: {
               control: ["Opt-out (Avg)"],
@@ -411,7 +411,7 @@ export default function CumulativeScenarioAnalysis({
             </Card>
           ))}
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1rem', marginTop: '1rem' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1rem', marginTop: '1rem', justifyItems: 'center' }}>
           {availableScenarios.slice(3).map((scenario: any, index: number) => (
             <Card
               key={scenario.id}
@@ -422,9 +422,10 @@ export default function CumulativeScenarioAnalysis({
                 border: '1px solid #e2e8f0',
                 cursor: 'pointer',
                 transition: 'all 0.2s ease-in-out',
-                gridColumn: index === 0 ? '2 / span 1' : '3 / span 1', // Center the two cards
+                gridColumn: index === 0 ? '2' : '3', // Center the two cards in columns 2 and 3
                 width: '100%',
-                maxWidth: 'none'
+                maxWidth: 'none',
+                justifySelf: 'center'
               }}
               onClick={() => setSelectedScenario(scenario.id)}
             >
@@ -516,12 +517,7 @@ export default function CumulativeScenarioAnalysis({
               <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
                 {charts.map((chart, idx) => (
                   <Card key={idx} style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1)', border: '1px solid #e2e8f0' }}>
-                    <CardHeader style={{ padding: '1rem' }}>
-                      <CardTitle style={{ fontSize: '1rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', textAlign: 'center' }}>
-                        {chart.title}
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent style={{ padding: '0 1rem 1rem 1rem' }}>
+                    <CardContent style={{ padding: '1rem' }}>
                       {chart.type === "line" ? (
                         <LineChartComponent
                           data={chart.data}
