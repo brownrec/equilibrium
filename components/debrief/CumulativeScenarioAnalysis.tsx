@@ -4,7 +4,8 @@ import { useState, useEffect } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { getAllSessions, getAggregatedTeamRoundStats, SessionInfo, TeamRoundData } from "@/lib/debrief-operations"
+import { getAllSessions, getAggregatedTeamRoundStats, SessionInfo, TeamRoundData, getBadgePathTeams, getNonBadgePathTeams, getBadgePathPenalizedTeams, getBadgePathTeamsByGroup } from "@/lib/debrief-operations"
+import { getAllTeams } from "@/lib/team-operations"
 import { getGameLength, isLongGame } from "@/lib/game-mode-utils"
 import scenariosData from "@/data/scenarios.json"
 import LineChartComponent from "./LineChartComponent"
@@ -218,8 +219,147 @@ export default function CumulativeScenarioAnalysis({
           })
         }
       } else if (scenarioData.id === "3") {
-        // Promise Checks - would need special handling for opt-in/opt-out
-        // For now, skip or implement similar aggregation
+        // Promise Checks - aggregate across all selected sessions
+        // For cumulative analysis, we need to aggregate badge path teams across all sessions
+        
+        // Collect all badge path and non-badge path teams from all sessions
+        const allBadgePathTeams: TeamRoundData[] = []
+        const allNonBadgePathTeams: TeamRoundData[] = []
+        const allPenalizedTeams: TeamRoundData[] = []
+        const allThreateningTeams: TeamRoundData[] = []
+        const allIncentivizingTeams: TeamRoundData[] = []
+
+        for (const sessionName of selectedSessions) {
+          // Get game mode for this session by checking teams
+          const sessionTeams = await getAllTeams(undefined, undefined, sessionName)
+          if (sessionTeams.length === 0) continue
+          
+          const sessionGameMode = sessionTeams[0].game_mode || (selectedGameModes.length > 0 ? selectedGameModes[0] : "executive")
+
+          try {
+            // Get all teams for this session and filter badge path teams
+            const badgePathTeams = await getBadgePathTeams(sessionGameMode, undefined)
+            const nonBadgePathTeams = await getNonBadgePathTeams(sessionGameMode, undefined)
+            const penalizedTeams = await getBadgePathPenalizedTeams(sessionGameMode, undefined)
+            const threateningTeams = await getBadgePathTeamsByGroup(sessionGameMode, "threatening", undefined)
+            const incentivizingTeams = await getBadgePathTeamsByGroup(sessionGameMode, "incentivizing", undefined)
+
+            // Filter teams to only include those from this session
+            const sessionTeamIds = new Set(sessionTeams.map(t => t.id))
+            
+            const filterBySession = (teams: TeamRoundData[]) => 
+              teams.filter(team => sessionTeamIds.has(team.team_id))
+
+            allBadgePathTeams.push(...filterBySession(badgePathTeams))
+            allNonBadgePathTeams.push(...filterBySession(nonBadgePathTeams))
+            allPenalizedTeams.push(...filterBySession(penalizedTeams))
+            allThreateningTeams.push(...filterBySession(threateningTeams))
+            allIncentivizingTeams.push(...filterBySession(incentivizingTeams))
+          } catch (error) {
+            console.error(`Error loading Promise Check data for session ${sessionName}:`, error)
+          }
+        }
+
+        // Helper to aggregate stats across teams
+        const aggregateStats = (teams: TeamRoundData[], round: number): number => {
+          if (teams.length === 0) return 0
+          const total = teams.reduce((sum, team) => {
+            const roundStat = team.stats.find(s => s.round === round)
+            if (!roundStat) return sum
+            const metricKey = `${selectedMetric}_points` as keyof typeof roundStat
+            return sum + (roundStat[metricKey] || 0)
+          }, 0)
+          return total / teams.length
+        }
+
+        // Graph 1: Opting in - Opt-in vs Non Opt-in
+        const lineData1: any[] = []
+        for (let r = 1; r <= gameLength; r++) {
+          lineData1.push({
+            round: r,
+            "Opt-in Teams (Avg)": aggregateStats(allBadgePathTeams, r),
+            "Non Opt-in Teams (Avg)": aggregateStats(allNonBadgePathTeams, r)
+          })
+        }
+        if (lineData1.length > 0) {
+          newCharts.push({
+            type: "line",
+            title: "Opting in (Cumulative)",
+            data: lineData1,
+            teamGroups: {
+              control: ["Opt-in Teams (Avg)"],
+              affected: ["Non Opt-in Teams (Avg)"]
+            }
+          })
+        }
+
+        // Graph 2: Penalties - Penalized vs Non-Penalized
+        const nonPenalizedTeams = allBadgePathTeams.filter(team => 
+          !allPenalizedTeams.some(p => p.team_id === team.team_id)
+        )
+        const lineData2: any[] = []
+        for (let r = 1; r <= gameLength; r++) {
+          lineData2.push({
+            round: r,
+            "Penalized Teams (Avg)": aggregateStats(allPenalizedTeams, r),
+            "Non-Penalized Teams (Avg)": aggregateStats(nonPenalizedTeams, r)
+          })
+        }
+        if (lineData2.length > 0) {
+          newCharts.push({
+            type: "line",
+            title: "Penalties (Cumulative)",
+            data: lineData2,
+            teamGroups: {
+              control: ["Penalized Teams (Avg)"],
+              affected: ["Non-Penalized Teams (Avg)"]
+            }
+          })
+        }
+
+        // Graph 3: Threat vs Incentive
+        const lineData3: any[] = []
+        for (let r = 1; r <= gameLength; r++) {
+          lineData3.push({
+            round: r,
+            "Threatened Teams (Avg)": aggregateStats(allThreateningTeams, r),
+            "Incentivized Teams (Avg)": aggregateStats(allIncentivizingTeams, r)
+          })
+        }
+        if (lineData3.length > 0) {
+          newCharts.push({
+            type: "line",
+            title: "Threat vs Incentive (Cumulative)",
+            data: lineData3,
+            teamGroups: {
+              control: ["Threatened Teams (Avg)"],
+              affected: ["Incentivized Teams (Avg)"]
+            }
+          })
+        }
+
+        // Graph 4: Altogether - All groups
+        const lineData4: any[] = []
+        for (let r = 1; r <= gameLength; r++) {
+          lineData4.push({
+            round: r,
+            "Opt-out (Avg)": aggregateStats(allNonBadgePathTeams, r),
+            "Opt-in Penalized (Avg)": aggregateStats(allPenalizedTeams, r),
+            "Opt-in Threatened (Avg)": aggregateStats(allThreateningTeams, r),
+            "Opt-in Incentivized (Avg)": aggregateStats(allIncentivizingTeams, r)
+          })
+        }
+        if (lineData4.length > 0) {
+          newCharts.push({
+            type: "line",
+            title: "Altogether (Cumulative)",
+            data: lineData4,
+            teamGroups: {
+              control: ["Opt-out (Avg)"],
+              affected: ["Opt-in Penalized (Avg)", "Opt-in Threatened (Avg)", "Opt-in Incentivized (Avg)"]
+            }
+          })
+        }
       }
       
       setCharts(newCharts)
@@ -272,8 +412,7 @@ export default function CumulativeScenarioAnalysis({
           ))}
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1rem', marginTop: '1rem' }}>
-          <div></div>
-          {availableScenarios.slice(3).map((scenario: any) => (
+          {availableScenarios.slice(3).map((scenario: any, index: number) => (
             <Card
               key={scenario.id}
               style={{
@@ -282,7 +421,10 @@ export default function CumulativeScenarioAnalysis({
                 boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1)',
                 border: '1px solid #e2e8f0',
                 cursor: 'pointer',
-                transition: 'all 0.2s ease-in-out'
+                transition: 'all 0.2s ease-in-out',
+                gridColumn: index === 0 ? '2 / span 1' : '3 / span 1', // Center the two cards
+                width: '100%',
+                maxWidth: 'none'
               }}
               onClick={() => setSelectedScenario(scenario.id)}
             >
