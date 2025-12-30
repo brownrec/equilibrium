@@ -159,10 +159,16 @@ export default function ScenarioAnalysis({
       } 
     }> = []
 
-    const isUniverseGame = isLargeCohortGame(gameMode)
+    // Normalize gameMode to handle variations
+    const normalizedGameMode = gameMode?.toLowerCase().trim() || ""
+    const isUniverseGame = isLargeCohortGame(normalizedGameMode) || 
+                          normalizedGameMode === "champions-league" || 
+                          normalizedGameMode === "executive-series" ||
+                          normalizedGameMode.includes("champions") ||
+                          normalizedGameMode.includes("executive-series")
     
     // Debug: Log game mode and universe game status
-    console.log("ScenarioAnalysis - gameMode:", gameMode, "isUniverseGame:", isUniverseGame)
+    console.log("ScenarioAnalysis - gameMode:", gameMode, "normalized:", normalizedGameMode, "isUniverseGame:", isUniverseGame)
     
     try {
       if (scenarioData.id === "1a") {
