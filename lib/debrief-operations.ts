@@ -466,3 +466,136 @@ export async function getInvestmentPopularity(gameMode: string, universe?: strin
   return results
 }
 
+// Get all sessions with metadata
+export type SessionInfo = {
+  session_name: string
+  session_end_time: string | null
+  game_mode: string | null
+  session_started_at: string | null
+}
+
+export async function getAllSessions(): Promise<SessionInfo[]> {
+  try {
+    const { data, error } = await supabase
+      .from("game_state")
+      .select("session_name, session_end_time, session_started_at")
+      .not("session_name", "is", null)
+      .order("session_started_at", { ascending: false })
+
+    if (error || !data) {
+      console.error("Error fetching sessions:", error)
+      return []
+    }
+
+    // Get game_mode from teams for each session
+    const sessionsWithMode: SessionInfo[] = []
+    for (const session of data) {
+      if (!session.session_name) continue
+      
+      // Get teams for this session to determine game_mode
+      const { data: teams } = await supabase
+        .from("teams")
+        .select("game_mode")
+        .eq("session_name", session.session_name)
+        .limit(1)
+      
+      const game_mode = teams && teams.length > 0 ? teams[0].game_mode : null
+      
+      sessionsWithMode.push({
+        session_name: session.session_name,
+        session_end_time: session.session_end_time,
+        game_mode: game_mode,
+        session_started_at: session.session_started_at
+      })
+    }
+
+    // Remove duplicates (same session_name)
+    const uniqueSessions = new Map<string, SessionInfo>()
+    sessionsWithMode.forEach(session => {
+      if (!uniqueSessions.has(session.session_name)) {
+        uniqueSessions.set(session.session_name, session)
+      }
+    })
+
+    return Array.from(uniqueSessions.values())
+  } catch (error) {
+    console.error("Error in getAllSessions:", error)
+    return []
+  }
+}
+
+// Get aggregated team round stats across multiple sessions
+export async function getAggregatedTeamRoundStats(
+  teamNumbers: number[],
+  sessionNames: string[],
+  groupName: string
+): Promise<TeamRoundData | null> {
+  if (sessionNames.length === 0 || teamNumbers.length === 0) return null
+
+  try {
+    // Get all teams at the specified positions from all selected sessions
+    const allTeamsAtPositions: TeamData[] = []
+    
+    for (const sessionName of sessionNames) {
+      // Get teams from this session
+      const { data: teams } = await supabase
+        .from("teams")
+        .select("id, team_name, universe, created_at, game_mode, session_name")
+        .eq("session_name", sessionName)
+        .order("created_at", { ascending: true })
+      
+      if (!teams || teams.length === 0) continue
+      
+      // Get teams at the specified positions (1-indexed)
+      teamNumbers.forEach(num => {
+        const team = teams[num - 1]
+        if (team) {
+          allTeamsAtPositions.push(team)
+        }
+      })
+    }
+    
+    if (allTeamsAtPositions.length === 0) return null
+    
+    const teamIds = allTeamsAtPositions.map(t => t.id)
+    const allStats = await getTeamsRoundStats(teamIds)
+    
+    // Get all unique rounds
+    const allRounds = new Set<number>()
+    allStats.forEach(stat => {
+      stat.stats.forEach(s => allRounds.add(s.round))
+    })
+    
+    // Average stats for each round across all teams from all sessions
+    const averagedStats: RoundStats[] = []
+    allRounds.forEach(round => {
+      const roundStats = allStats
+        .flatMap(s => s.stats.filter(rs => rs.round === round))
+        .filter(rs => rs !== undefined)
+      
+      if (roundStats.length > 0) {
+        averagedStats.push({
+          round,
+          credits: roundStats.reduce((sum, rs) => sum + rs.credits, 0) / roundStats.length,
+          eco_points: roundStats.reduce((sum, rs) => sum + rs.eco_points, 0) / roundStats.length,
+          env_points: roundStats.reduce((sum, rs) => sum + rs.env_points, 0) / roundStats.length,
+          soc_points: roundStats.reduce((sum, rs) => sum + rs.soc_points, 0) / roundStats.length,
+          orders_won: roundStats.reduce((sum, rs) => sum + rs.orders_won, 0) / roundStats.length,
+        })
+      }
+    })
+    
+    averagedStats.sort((a, b) => a.round - b.round)
+    
+    return {
+      team_id: `aggregated-${groupName.replace(/\s/g, '-')}`,
+      team_name: groupName,
+      universe: null,
+      stats: averagedStats
+    }
+  } catch (error) {
+    console.error("Error in getAggregatedTeamRoundStats:", error)
+    return null
+  }
+}
+

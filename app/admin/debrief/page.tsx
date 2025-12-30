@@ -16,6 +16,8 @@ import MainLeaderboard from "@/components/debrief/MainLeaderboard"
 import OrderWinners from "@/components/debrief/OrderWinners"
 import MostPopularInvestments from "@/components/debrief/MostPopularInvestments"
 import ScenarioAnalysis from "@/components/debrief/ScenarioAnalysis"
+import CumulativeScenarioAnalysis from "@/components/debrief/CumulativeScenarioAnalysis"
+import { getAllSessions, SessionInfo } from "@/lib/debrief-operations"
 
 export default function DebriefPage() {
   const router = useRouter()
@@ -28,10 +30,59 @@ export default function DebriefPage() {
   const [loading, setLoading] = useState(true)
   const [scenarioTeamNames, setScenarioTeamNames] = useState<Record<string, string[]>>({})
   const [allTeams, setAllTeams] = useState<any[]>([])
+  const [allSessions, setAllSessions] = useState<SessionInfo[]>([])
+  const [selectedGameModes, setSelectedGameModes] = useState<string[]>([])
+  const [selectedSessions, setSelectedSessions] = useState<string[]>([])
+  const [dateFilter, setDateFilter] = useState<{ type: "before" | "after" | "between" | "all"; date1?: string; date2?: string }>({ type: "all" })
 
   useEffect(() => {
     loadGameMode()
+    loadAllSessions()
   }, [])
+
+  const loadAllSessions = async () => {
+    try {
+      const sessions = await getAllSessions()
+      setAllSessions(sessions)
+    } catch (error) {
+      console.error("Error loading sessions:", error)
+    }
+  }
+
+  // Filter sessions based on selected filters
+  const filteredSessions = allSessions.filter(session => {
+    // Filter by game mode
+    if (selectedGameModes.length > 0 && session.game_mode) {
+      if (!selectedGameModes.includes(session.game_mode)) return false
+    }
+    
+    // Filter by date
+    if (dateFilter.type !== "all" && session.session_end_time) {
+      const endDate = new Date(session.session_end_time)
+      if (dateFilter.type === "before" && dateFilter.date1) {
+        const beforeDate = new Date(dateFilter.date1)
+        if (endDate > beforeDate) return false
+      } else if (dateFilter.type === "after" && dateFilter.date1) {
+        const afterDate = new Date(dateFilter.date1)
+        if (endDate < afterDate) return false
+      } else if (dateFilter.type === "between" && dateFilter.date1 && dateFilter.date2) {
+        const startDate = new Date(dateFilter.date1)
+        const endDate2 = new Date(dateFilter.date2)
+        if (endDate < startDate || endDate > endDate2) return false
+      }
+    }
+    
+    return true
+  })
+
+  // Update selected sessions when filters change
+  useEffect(() => {
+    if (filteredSessions.length > 0) {
+      setSelectedSessions(filteredSessions.map(s => s.session_name))
+    } else {
+      setSelectedSessions([])
+    }
+  }, [selectedGameModes, dateFilter, allSessions])
 
   useEffect(() => {
     if (gameMode && sessionName) {
@@ -215,6 +266,23 @@ export default function DebriefPage() {
               }}
             >
               Scenario-Based Analyses
+            </TabsTrigger>
+            <TabsTrigger 
+              value="further" 
+              style={{ 
+                letterSpacing: '-0.02em',
+                borderRadius: '0.5rem',
+                padding: '0.5rem 1rem',
+                fontSize: '0.875rem',
+                fontWeight: activeTab === 'further' ? '600' : '500',
+                backgroundColor: activeTab === 'further' ? '#ffffff' : '#f1f5f9',
+                color: activeTab === 'further' ? '#0f172a' : '#64748b',
+                border: activeTab === 'further' ? '2px solid #0f172a' : '1px solid #e2e8f0',
+                boxShadow: activeTab === 'further' ? '0 1px 3px 0 rgba(0, 0, 0, 0.1)' : 'none',
+                transition: 'all 0.2s ease-in-out'
+              }}
+            >
+              Further Analysis
             </TabsTrigger>
           </TabsList>
 
@@ -404,6 +472,185 @@ export default function DebriefPage() {
                 />
               </div>
             )}
+          </TabsContent>
+
+          <TabsContent value="further">
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+              {/* Filter Section */}
+              <Card style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1)', border: '1px solid #e2e8f0' }}>
+                <CardHeader style={{ padding: '1rem' }}>
+                  <CardTitle style={{ fontSize: '1.125rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em' }}>
+                    Filter Sessions
+                  </CardTitle>
+                </CardHeader>
+                <CardContent style={{ padding: '0 1rem 1rem 1rem' }}>
+                  {/* Game Mode Filter */}
+                  <div style={{ marginBottom: '1.5rem' }}>
+                    <label style={{ fontSize: '0.875rem', fontWeight: '500', color: '#0f172a', letterSpacing: '-0.02em', marginBottom: '0.5rem', display: 'block' }}>
+                      Game Modes
+                    </label>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+                      {["executive", "educative", "champions-league", "executive-series"].map(mode => (
+                        <Button
+                          key={mode}
+                          variant={selectedGameModes.includes(mode) ? "default" : "outline"}
+                          onClick={() => {
+                            if (selectedGameModes.includes(mode)) {
+                              setSelectedGameModes(selectedGameModes.filter(m => m !== mode))
+                            } else {
+                              setSelectedGameModes([...selectedGameModes, mode])
+                            }
+                          }}
+                          style={{
+                            backgroundColor: selectedGameModes.includes(mode) ? '#0f172a' : '#ffffff',
+                            color: selectedGameModes.includes(mode) ? '#ffffff' : '#374151',
+                            border: '1px solid #e2e8f0',
+                            borderRadius: '0.5rem',
+                            padding: '0.375rem 0.75rem',
+                            fontSize: '0.875rem',
+                            letterSpacing: '-0.02em',
+                            textTransform: 'capitalize'
+                          }}
+                        >
+                          {mode.replace('-', ' ')}
+                        </Button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Date Filter */}
+                  <div>
+                    <label style={{ fontSize: '0.875rem', fontWeight: '500', color: '#0f172a', letterSpacing: '-0.02em', marginBottom: '0.5rem', display: 'block' }}>
+                      Session End Date
+                    </label>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center', marginBottom: '0.5rem' }}>
+                      <Button
+                        variant={dateFilter.type === "all" ? "default" : "outline"}
+                        onClick={() => setDateFilter({ type: "all" })}
+                        style={{
+                          backgroundColor: dateFilter.type === "all" ? '#0f172a' : '#ffffff',
+                          color: dateFilter.type === "all" ? '#ffffff' : '#374151',
+                          border: '1px solid #e2e8f0',
+                          borderRadius: '0.5rem',
+                          padding: '0.375rem 0.75rem',
+                          fontSize: '0.875rem',
+                          letterSpacing: '-0.02em'
+                        }}
+                      >
+                        All Dates
+                      </Button>
+                      <Button
+                        variant={dateFilter.type === "before" ? "default" : "outline"}
+                        onClick={() => setDateFilter({ type: "before", date1: dateFilter.date1 || new Date().toISOString().split('T')[0] })}
+                        style={{
+                          backgroundColor: dateFilter.type === "before" ? '#0f172a' : '#ffffff',
+                          color: dateFilter.type === "before" ? '#ffffff' : '#374151',
+                          border: '1px solid #e2e8f0',
+                          borderRadius: '0.5rem',
+                          padding: '0.375rem 0.75rem',
+                          fontSize: '0.875rem',
+                          letterSpacing: '-0.02em'
+                        }}
+                      >
+                        Before
+                      </Button>
+                      <Button
+                        variant={dateFilter.type === "after" ? "default" : "outline"}
+                        onClick={() => setDateFilter({ type: "after", date1: dateFilter.date1 || new Date().toISOString().split('T')[0] })}
+                        style={{
+                          backgroundColor: dateFilter.type === "after" ? '#0f172a' : '#ffffff',
+                          color: dateFilter.type === "after" ? '#ffffff' : '#374151',
+                          border: '1px solid #e2e8f0',
+                          borderRadius: '0.5rem',
+                          padding: '0.375rem 0.75rem',
+                          fontSize: '0.875rem',
+                          letterSpacing: '-0.02em'
+                        }}
+                      >
+                        After
+                      </Button>
+                      <Button
+                        variant={dateFilter.type === "between" ? "default" : "outline"}
+                        onClick={() => setDateFilter({ type: "between", date1: dateFilter.date1 || new Date().toISOString().split('T')[0], date2: dateFilter.date2 || new Date().toISOString().split('T')[0] })}
+                        style={{
+                          backgroundColor: dateFilter.type === "between" ? '#0f172a' : '#ffffff',
+                          color: dateFilter.type === "between" ? '#ffffff' : '#374151',
+                          border: '1px solid #e2e8f0',
+                          borderRadius: '0.5rem',
+                          padding: '0.375rem 0.75rem',
+                          fontSize: '0.875rem',
+                          letterSpacing: '-0.02em'
+                        }}
+                      >
+                        Between
+                      </Button>
+                    </div>
+                    {dateFilter.type !== "all" && (
+                      <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
+                        <input
+                          type="date"
+                          value={dateFilter.date1 || ''}
+                          onChange={(e) => setDateFilter({ ...dateFilter, date1: e.target.value })}
+                          style={{
+                            padding: '0.375rem 0.75rem',
+                            border: '1px solid #e2e8f0',
+                            borderRadius: '0.5rem',
+                            fontSize: '0.875rem',
+                            letterSpacing: '-0.02em'
+                          }}
+                        />
+                        {dateFilter.type === "between" && (
+                          <>
+                            <span style={{ color: '#64748b', fontSize: '0.875rem' }}>and</span>
+                            <input
+                              type="date"
+                              value={dateFilter.date2 || ''}
+                              onChange={(e) => setDateFilter({ ...dateFilter, date2: e.target.value })}
+                              style={{
+                                padding: '0.375rem 0.75rem',
+                                border: '1px solid #e2e8f0',
+                                borderRadius: '0.5rem',
+                                fontSize: '0.875rem',
+                                letterSpacing: '-0.02em'
+                              }}
+                            />
+                          </>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Selected Sessions Count */}
+                  <div style={{ marginTop: '1rem', padding: '0.75rem', backgroundColor: '#f1f5f9', borderRadius: '0.375rem' }}>
+                    <p style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em', margin: 0 }}>
+                      <strong>{filteredSessions.length}</strong> session{filteredSessions.length !== 1 ? 's' : ''} selected
+                      {filteredSessions.length > 0 && filteredSessions.length <= 5 && (
+                        <span style={{ marginLeft: '0.5rem', color: '#0f172a' }}>
+                          ({filteredSessions.map(s => s.session_name).join(', ')})
+                        </span>
+                      )}
+                    </p>
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Cumulative Analysis */}
+              {selectedSessions.length > 0 ? (
+                <CumulativeScenarioAnalysis
+                  selectedGameModes={selectedGameModes}
+                  selectedSessions={selectedSessions}
+                  dateFilter={dateFilter}
+                />
+              ) : (
+                <Card style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1)', border: '1px solid #e2e8f0' }}>
+                  <CardContent style={{ padding: '2rem', textAlign: 'center' }}>
+                    <p style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em' }}>
+                      Please select filters to view cumulative scenario analysis
+                    </p>
+                  </CardContent>
+                </Card>
+              )}
+            </div>
           </TabsContent>
         </Tabs>
       </div>

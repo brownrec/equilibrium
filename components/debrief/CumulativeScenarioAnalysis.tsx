@@ -1,0 +1,409 @@
+"use client"
+
+import { useState, useEffect } from "react"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import { getAllSessions, getAggregatedTeamRoundStats, SessionInfo, TeamRoundData } from "@/lib/debrief-operations"
+import { getGameLength, isLongGame } from "@/lib/game-mode-utils"
+import scenariosData from "@/data/scenarios.json"
+import LineChartComponent from "./LineChartComponent"
+import BarChartComponent from "./BarChartComponent"
+
+type Metric = "eco" | "env" | "soc"
+
+export default function CumulativeScenarioAnalysis({
+  selectedGameModes,
+  selectedSessions,
+  dateFilter
+}: {
+  selectedGameModes: string[]
+  selectedSessions: string[]
+  dateFilter: { type: "before" | "after" | "between" | "all"; date1?: string; date2?: string }
+}) {
+  const [selectedScenario, setSelectedScenario] = useState<string | null>(null)
+  const [selectedMetric, setSelectedMetric] = useState<Metric>("eco")
+  const [charts, setCharts] = useState<Array<{ type: "line" | "bar"; title: string; data: any[]; teamGroups?: { control?: string[]; affected?: string[]; other?: string[] } }>>([])
+  const [loading, setLoading] = useState(false)
+
+  const availableScenarios = (scenariosData as any[]).filter(scenario => scenario.id !== "3-badge")
+
+  const loadChartData = async (scenarioData: any) => {
+    setLoading(true)
+    try {
+      const newCharts: Array<{ type: "line" | "bar"; title: string; data: any[]; teamGroups?: { control?: string[]; affected?: string[]; other?: string[] } }> = []
+      
+      // Determine game mode from selected sessions (use first session's game mode or default)
+      const gameMode = selectedGameModes.length > 0 ? selectedGameModes[0] : "executive"
+      const isLong = isLongGame(gameMode)
+      const gameLength = getGameLength(gameMode)
+      const teamDist = isLong ? scenarioData.teamDistribution?.long : scenarioData.teamDistribution?.short
+
+      const getMetricValue = (stats: any[], round: number): number => {
+        const roundStat = stats.find(s => s.round === round)
+        if (!roundStat) return 0
+        const metricKey = `${selectedMetric}_points` as keyof typeof roundStat
+        return roundStat[metricKey] || 0
+      }
+
+      if (scenarioData.id === "1a") {
+        // Coercive Pressure
+        const affectedTeams = Array.isArray(teamDist) ? teamDist : []
+        const controlTeams = [1, 6]
+        
+        const controlGroup = await getAggregatedTeamRoundStats(controlTeams, selectedSessions, "Control Teams")
+        const coerciveGroup = await getAggregatedTeamRoundStats(affectedTeams, selectedSessions, "Coercive Teams")
+        
+        const maxRound = isLong ? 5 : gameLength
+        const lineData: any[] = []
+        
+        for (let r = 1; r <= maxRound; r++) {
+          const roundData: any = { round: r }
+          const controlValue = controlGroup ? getMetricValue(controlGroup.stats, r) : 0
+          const coerciveValue = coerciveGroup ? getMetricValue(coerciveGroup.stats, r) : 0
+          roundData["Control Teams"] = controlValue
+          roundData["Coercive Teams"] = coerciveValue
+          lineData.push(roundData)
+        }
+        
+        if (lineData.length > 0) {
+          newCharts.push({
+            type: "line",
+            title: "Coercive Pressured vs Control",
+            data: lineData,
+            teamGroups: {
+              control: ["Control Teams"],
+              affected: ["Coercive Teams"]
+            }
+          })
+        }
+      } else if (scenarioData.id === "1b") {
+        // Mimetic Pressure
+        const mimeticTeams = Array.isArray(teamDist) ? teamDist : []
+        const controlTeams = [1, 6]
+        const coerciveTeams = [2, 7]
+        
+        const controlGroup = await getAggregatedTeamRoundStats(controlTeams, selectedSessions, "Control Teams")
+        const mimeticGroup = await getAggregatedTeamRoundStats(mimeticTeams, selectedSessions, "Mimetic Teams")
+        const coerciveGroup = await getAggregatedTeamRoundStats(coerciveTeams, selectedSessions, "Coercive Teams")
+        
+        const maxRound = isLong ? 5 : gameLength
+        
+        // Graph 1: Control vs Mimetic
+        const lineData1: any[] = []
+        for (let r = 1; r <= maxRound; r++) {
+          const roundData: any = { round: r }
+          roundData["Control Teams"] = controlGroup ? getMetricValue(controlGroup.stats, r) : 0
+          roundData["Mimetic Teams"] = mimeticGroup ? getMetricValue(mimeticGroup.stats, r) : 0
+          lineData1.push(roundData)
+        }
+        if (lineData1.length > 0) {
+          newCharts.push({
+            type: "line",
+            title: "Mimetic Pressured vs Control",
+            data: lineData1,
+            teamGroups: { control: ["Control Teams"], affected: ["Mimetic Teams"] }
+          })
+        }
+        
+        // Graph 2: Control vs Coercive vs Mimetic
+        const lineData2: any[] = []
+        for (let r = 1; r <= maxRound; r++) {
+          const roundData: any = { round: r }
+          roundData["Control Teams"] = controlGroup ? getMetricValue(controlGroup.stats, r) : 0
+          roundData["Coercive Teams"] = coerciveGroup ? getMetricValue(coerciveGroup.stats, r) : 0
+          roundData["Mimetic Teams"] = mimeticGroup ? getMetricValue(mimeticGroup.stats, r) : 0
+          lineData2.push(roundData)
+        }
+        if (lineData2.length > 0) {
+          newCharts.push({
+            type: "line",
+            title: "Coercive vs Mimetic vs Control",
+            data: lineData2,
+            teamGroups: { control: ["Control Teams"], other: ["Coercive Teams"], affected: ["Mimetic Teams"] }
+          })
+        }
+      } else if (scenarioData.id === "2a") {
+        // Public Goods
+        const publicGoodsTeams = Array.isArray(teamDist) ? teamDist : []
+        const controlTeams = [1, 6]
+        
+        const controlGroup = await getAggregatedTeamRoundStats(controlTeams, selectedSessions, "Control Teams")
+        const publicGoodsGroup = await getAggregatedTeamRoundStats(publicGoodsTeams, selectedSessions, "Public Goods Teams")
+        
+        const lineData: any[] = []
+        for (let r = 1; r <= gameLength; r++) {
+          const roundData: any = { round: r }
+          roundData["Control Teams"] = controlGroup ? getMetricValue(controlGroup.stats, r) : 0
+          roundData["Public Goods Teams"] = publicGoodsGroup ? getMetricValue(publicGoodsGroup.stats, r) : 0
+          lineData.push(roundData)
+        }
+        if (lineData.length > 0) {
+          newCharts.push({
+            type: "line",
+            title: "Public Goods vs Control",
+            data: lineData,
+            teamGroups: { control: ["Control Teams"], affected: ["Public Goods Teams"] }
+          })
+        }
+      } else if (scenarioData.id === "2b") {
+        // Reward Pooling
+        const rewardPoolingTeams = Array.isArray(teamDist) ? teamDist : []
+        const controlTeams = [1, 6]
+        const publicGoodsTeams = [4, 9]
+        const coerciveTeams = [2, 7]
+        const mimeticTeams = [3, 8]
+        
+        const controlGroup = await getAggregatedTeamRoundStats(controlTeams, selectedSessions, "Control Teams")
+        const rewardPoolingGroup = await getAggregatedTeamRoundStats(rewardPoolingTeams, selectedSessions, "Reward Pooling Teams")
+        const publicGoodsGroup = await getAggregatedTeamRoundStats(publicGoodsTeams, selectedSessions, "Public Goods Teams")
+        const coerciveGroup = await getAggregatedTeamRoundStats(coerciveTeams, selectedSessions, "Coercive Teams")
+        const mimeticGroup = await getAggregatedTeamRoundStats(mimeticTeams, selectedSessions, "Mimetic Teams")
+        
+        // Graph 1: Control vs Reward Pooling
+        const lineData1: any[] = []
+        for (let r = 1; r <= gameLength; r++) {
+          const roundData: any = { round: r }
+          roundData["Control Teams"] = controlGroup ? getMetricValue(controlGroup.stats, r) : 0
+          roundData["Reward Pooling Teams"] = rewardPoolingGroup ? getMetricValue(rewardPoolingGroup.stats, r) : 0
+          lineData1.push(roundData)
+        }
+        if (lineData1.length > 0) {
+          newCharts.push({
+            type: "line",
+            title: "Reward Pooling vs Control",
+            data: lineData1,
+            teamGroups: { control: ["Control Teams"], affected: ["Reward Pooling Teams"] }
+          })
+        }
+        
+        // Graph 2: Control vs Reward Pooling vs Public Goods
+        const lineData2: any[] = []
+        for (let r = 1; r <= gameLength; r++) {
+          const roundData: any = { round: r }
+          roundData["Control Teams"] = controlGroup ? getMetricValue(controlGroup.stats, r) : 0
+          roundData["Public Goods Teams"] = publicGoodsGroup ? getMetricValue(publicGoodsGroup.stats, r) : 0
+          roundData["Reward Pooling Teams"] = rewardPoolingGroup ? getMetricValue(rewardPoolingGroup.stats, r) : 0
+          lineData2.push(roundData)
+        }
+        if (lineData2.length > 0) {
+          newCharts.push({
+            type: "line",
+            title: "Reward Pooling vs Public Goods vs Control",
+            data: lineData2,
+            teamGroups: { control: ["Control Teams"], other: ["Public Goods Teams"], affected: ["Reward Pooling Teams"] }
+          })
+        }
+        
+        // Graph 3: All 5 groups
+        const lineData3: any[] = []
+        for (let r = 1; r <= gameLength; r++) {
+          const roundData: any = { round: r }
+          roundData["Control Teams"] = controlGroup ? getMetricValue(controlGroup.stats, r) : 0
+          roundData["Coercive Teams"] = coerciveGroup ? getMetricValue(coerciveGroup.stats, r) : 0
+          roundData["Mimetic Teams"] = mimeticGroup ? getMetricValue(mimeticGroup.stats, r) : 0
+          roundData["Public Goods Teams"] = publicGoodsGroup ? getMetricValue(publicGoodsGroup.stats, r) : 0
+          roundData["Reward Pooling Teams"] = rewardPoolingGroup ? getMetricValue(rewardPoolingGroup.stats, r) : 0
+          lineData3.push(roundData)
+        }
+        if (lineData3.length > 0) {
+          newCharts.push({
+            type: "line",
+            title: "All Groups: Control vs Coercive vs Mimetic vs Public Goods vs Reward Pooling",
+            data: lineData3,
+            teamGroups: {
+              control: ["Control Teams"],
+              other: ["Coercive Teams", "Mimetic Teams", "Public Goods Teams", "Reward Pooling Teams"]
+            }
+          })
+        }
+      } else if (scenarioData.id === "3") {
+        // Promise Checks - would need special handling for opt-in/opt-out
+        // For now, skip or implement similar aggregation
+      }
+      
+      setCharts(newCharts)
+    } catch (error) {
+      console.error("Error loading cumulative chart data:", error)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    if (selectedScenario && selectedSessions.length > 0) {
+      const scenario = availableScenarios.find(s => s.id === selectedScenario)
+      if (scenario) {
+        loadChartData(scenario)
+      }
+    }
+  }, [selectedScenario, selectedSessions, selectedMetric, selectedGameModes])
+
+  if (!selectedScenario) {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', maxWidth: '75%', margin: '0 auto' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1rem' }}>
+          {availableScenarios.slice(0, 3).map((scenario: any) => (
+            <Card
+              key={scenario.id}
+              style={{
+                backgroundColor: '#ffffff',
+                borderRadius: '0.5rem',
+                boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1)',
+                border: '1px solid #e2e8f0',
+                cursor: 'pointer',
+                transition: 'all 0.2s ease-in-out'
+              }}
+              onClick={() => setSelectedScenario(scenario.id)}
+            >
+              <CardHeader style={{ padding: '1rem' }}>
+                <CardTitle style={{ fontSize: '1.125rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em' }}>
+                  {scenario.name}
+                </CardTitle>
+              </CardHeader>
+              <CardContent style={{ padding: '0 1rem 1rem 1rem' }}>
+                <div style={{ backgroundColor: '#f1f5f9', borderRadius: '0.375rem', padding: '0.75rem', marginBottom: '0.75rem' }}>
+                  <CardDescription style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em', margin: 0 }}>
+                    {scenario.headline}
+                  </CardDescription>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+        <div style={{ display: 'flex', justifyContent: 'center', gap: '1rem', marginTop: '1rem' }}>
+          {availableScenarios.slice(3).map((scenario: any) => (
+            <Card
+              key={scenario.id}
+              style={{
+                backgroundColor: '#ffffff',
+                borderRadius: '0.5rem',
+                boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1)',
+                border: '1px solid #e2e8f0',
+                cursor: 'pointer',
+                transition: 'all 0.2s ease-in-out',
+                flex: '0 1 calc(50% - 0.5rem)',
+                maxWidth: 'calc(50% - 0.5rem)'
+              }}
+              onClick={() => setSelectedScenario(scenario.id)}
+            >
+              <CardHeader style={{ padding: '1rem' }}>
+                <CardTitle style={{ fontSize: '1.125rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em' }}>
+                  {scenario.name}
+                </CardTitle>
+              </CardHeader>
+              <CardContent style={{ padding: '0 1rem 1rem 1rem' }}>
+                <div style={{ backgroundColor: '#f1f5f9', borderRadius: '0.375rem', padding: '0.75rem', marginBottom: '0.75rem' }}>
+                  <CardDescription style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em', margin: 0 }}>
+                    {scenario.headline}
+                  </CardDescription>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      </div>
+    )
+  }
+
+  const scenario = availableScenarios.find(s => s.id === selectedScenario)
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+        <Button
+          variant="outline"
+          onClick={() => setSelectedScenario(null)}
+          style={{
+            backgroundColor: '#ffffff',
+            color: '#374151',
+            border: '1px solid #e2e8f0',
+            borderRadius: '0.5rem',
+            padding: '0.5rem 1rem',
+            fontSize: '0.875rem',
+            letterSpacing: '-0.02em'
+          }}
+        >
+          ← Back to Scenarios
+        </Button>
+        <div style={{ display: 'flex', gap: '0.5rem' }}>
+          {(["eco", "env", "soc"] as Metric[]).map(metric => (
+            <Button
+              key={metric}
+              variant={selectedMetric === metric ? "default" : "outline"}
+              onClick={() => setSelectedMetric(metric)}
+              style={{
+                backgroundColor: selectedMetric === metric ? '#0f172a' : '#ffffff',
+                color: selectedMetric === metric ? '#ffffff' : '#374151',
+                border: '1px solid #e2e8f0',
+                borderRadius: '0.5rem',
+                padding: '0.5rem 1rem',
+                fontSize: '0.875rem',
+                letterSpacing: '-0.02em',
+                textTransform: 'capitalize'
+              }}
+            >
+              {metric.toUpperCase()}
+            </Button>
+          ))}
+        </div>
+      </div>
+
+      {scenario && (
+        <Card style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1)', border: '1px solid #e2e8f0' }}>
+          <CardHeader style={{ padding: '1.5rem' }}>
+            <CardTitle style={{ fontSize: '1.5rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', marginBottom: '0.75rem' }}>
+              {scenario.name}
+            </CardTitle>
+            <div style={{ backgroundColor: '#f1f5f9', borderRadius: '0.375rem', padding: '0.75rem', marginBottom: '0.75rem' }}>
+              <CardDescription style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em', margin: 0 }}>
+                {scenario.headline}
+              </CardDescription>
+            </div>
+            <div style={{ backgroundColor: '#dde5b6', borderRadius: '0.375rem', padding: '0.75rem', marginTop: '1rem' }}>
+              <p style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', margin: 0 }}>
+                <strong>Cumulative Analysis:</strong> Data aggregated from {selectedSessions.length} selected session{selectedSessions.length !== 1 ? 's' : ''}
+              </p>
+            </div>
+          </CardHeader>
+          <CardContent style={{ padding: '0 1.5rem 1.5rem 1.5rem' }}>
+            {loading ? (
+              <div style={{ textAlign: 'center', padding: '2rem' }}>
+                <p style={{ color: '#64748b', letterSpacing: '-0.02em' }}>Loading cumulative data...</p>
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
+                {charts.map((chart, idx) => (
+                  <Card key={idx} style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1)', border: '1px solid #e2e8f0' }}>
+                    <CardHeader style={{ padding: '1rem' }}>
+                      <CardTitle style={{ fontSize: '1rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', textAlign: 'center' }}>
+                        {chart.title}
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent style={{ padding: '0 1rem 1rem 1rem' }}>
+                      {chart.type === "line" ? (
+                        <LineChartComponent
+                          data={chart.data}
+                          metric={selectedMetric}
+                          title={chart.title}
+                          teamGroups={chart.teamGroups}
+                        />
+                      ) : (
+                        <BarChartComponent
+                          data={chart.data}
+                          metric={selectedMetric}
+                          title={chart.title}
+                        />
+                      )}
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  )
+}
+
