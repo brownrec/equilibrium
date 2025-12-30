@@ -90,6 +90,7 @@ export default function DashboardPage() {
   const [isReady, setIsReady] = useState(false)
   const [badgePathOptedIn, setBadgePathOptedIn] = useState(false)
   const [showBadgePathOptIn, setShowBadgePathOptIn] = useState(false)
+  const [showReadyConfirmModal, setShowReadyConfirmModal] = useState(false)
   const [showBadgePathReminder, setShowBadgePathReminder] = useState(false)
   const [badgePathReminderMessage, setBadgePathReminderMessage] = useState<string>("")
   const [badgePathOptInShownForRound, setBadgePathOptInShownForRound] = useState<number | null>(null)
@@ -2979,6 +2980,46 @@ export default function DashboardPage() {
           </TabsContent>
         </Tabs>
       </main>
+
+      {/* Ready Confirm Modal */}
+      {showReadyConfirmModal && (
+        <div className="fixed inset-0 flex items-center justify-center modal-overlay" style={{ zIndex: 9999, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17, 24, 39, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
+          <Card className="bg-white shadow-xl relative modal-content" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: '100%', maxWidth: '500px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative', padding: '1.5rem', maxHeight: '90vh', overflowY: 'auto', boxSizing: 'border-box' }}>
+            <button
+              onClick={() => setShowReadyConfirmModal(false)}
+              className="absolute top-3 right-3 p-1 hover:bg-gray-100 rounded-full transition-colors"
+              style={{ position: 'absolute', top: '0.75rem', right: '0.75rem', padding: '0.25rem', borderRadius: '9999px', border: 'none', background: 'transparent', cursor: 'pointer', zIndex: 1 }}
+            >
+              <XCircle className="h-5 w-5 text-gray-500 hover:text-gray-700" style={{ width: '1.25rem', height: '1.25rem', color: '#6b7280' }} />
+            </button>
+            <CardHeader style={{ padding: '0 0 1rem 0', paddingRight: '2.5rem' }}>
+              <CardTitle className="text-xl" style={{ fontWeight: '600', color: '#111827', fontSize: '1.25rem', marginBottom: '0.5rem' }}>
+                Confirm Ready Status
+              </CardTitle>
+            </CardHeader>
+            <CardContent style={{ padding: '0 0 1.5rem 0' }}>
+              <p style={{ fontSize: '0.875rem', color: '#374151', lineHeight: '1.5', margin: 0 }}>
+                You haven't made any investments or submitted any bids this round. Are you sure you want to mark yourself as ready?
+              </p>
+            </CardContent>
+            <CardFooter style={{ padding: '0', display: 'flex', justifyContent: 'center', gap: '0.5rem' }}>
+              <Button
+                variant="outline"
+                onClick={() => setShowReadyConfirmModal(false)}
+                style={{ borderRadius: '0.375rem', padding: '0.5rem 1.5rem', border: '1px solid #d1d5db', backgroundColor: '#ffffff', color: '#374151' }}
+              >
+                Cancel
+              </Button>
+              <Button
+                onClick={proceedMarkReady}
+                style={{ borderRadius: '0.375rem', padding: '0.5rem 1.5rem', backgroundColor: '#1e293b', color: '#ffffff', border: 'none' }}
+              >
+                Yes, Mark Ready
+              </Button>
+            </CardFooter>
+          </Card>
+        </div>
+      )}
 
       {/* Error Message Modal */}
       {errorMessage && (
