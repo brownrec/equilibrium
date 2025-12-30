@@ -1,7 +1,7 @@
 // Debrief operations for fetching historical data
 
 import { supabase } from "./supabase"
-import { getAllTeams, getTeamWonOrders, getBadgePathStatus, getAllBadgePathTeams, detectGreenwashingTeams } from "./team-operations"
+import { getAllTeams, getTeamWonOrders, getBadgePathStatus, getAllBadgePathTeams, detectGreenwashingTeams, TeamData } from "./team-operations"
 
 export type RoundStats = {
   round: number
@@ -168,7 +168,7 @@ export async function getAveragedTeamsByNumbers(
   const allTeams = await getAllTeams(gameMode, "all", sessionName)
   
   // Group teams by universe
-  const teamsByUniverse: Record<string, typeof allTeams> = {}
+  const teamsByUniverse: Record<string, TeamData[]> = {}
   allTeams.forEach(team => {
     const universe = team.universe || "Unassigned"
     if (!teamsByUniverse[universe]) {
@@ -178,7 +178,7 @@ export async function getAveragedTeamsByNumbers(
   })
   
   // For each universe, sort teams by creation time and get teams by position
-  const teamsByPosition: Record<number, typeof allTeams[]> = {}
+  const teamsByPosition: Record<number, TeamData[]> = {}
   Object.values(teamsByUniverse).forEach(universeTeams => {
     const sorted = universeTeams.sort((a, b) => 
       new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime()
