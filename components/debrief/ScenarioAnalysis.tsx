@@ -6,6 +6,8 @@ import { Badge } from "@/components/ui/badge"
 import scenariosData from "@/data/scenarios.json"
 import { 
   getTeamsByNumbers, 
+  getAveragedTeamsByNumbers,
+  getAveragedTeamGroup,
   getBadgePathTeams, 
   getGreenwashingTeams,
   getNonBadgePathTeams,
@@ -14,7 +16,7 @@ import {
   TeamRoundData
 } from "@/lib/debrief-operations"
 import { getAllTeams } from "@/lib/team-operations"
-import { getScenarioTeamDistribution, getScenarioRound, getScenarioAffectedRounds } from "@/lib/game-mode-utils"
+import { getScenarioTeamDistribution, getScenarioRound, getScenarioAffectedRounds, isLargeCohortGame } from "@/lib/game-mode-utils"
 import { isLongGame } from "@/lib/game-mode-utils"
 import BarChartComponent from "./BarChartComponent"
 import LineChartComponent from "./LineChartComponent"
@@ -157,6 +159,8 @@ export default function ScenarioAnalysis({
       } 
     }> = []
 
+    const isUniverseGame = isLargeCohortGame(gameMode)
+    
     try {
       if (scenarioData.id === "1a") {
         // Scenario 1a: Coercive Pressure
@@ -167,7 +171,21 @@ export default function ScenarioAnalysis({
         const beforeRounds = isLong ? [1, 2] : [1, 2]
         const afterRounds = isLong ? [3, 4, 5] : [3, 4, 5]
         
-        const affectedTeamsData = await getTeamsByNumbers(gameMode, affectedTeams, sessionName || undefined)
+        // Use averaging for universe-based games
+        let affectedTeamsData: TeamRoundData[]
+        let controlTeamsData: TeamRoundData[]
+        
+        if (isUniverseGame) {
+          // For universe games, average teams by group
+          const controlGroup = await getAveragedTeamGroup(gameMode, controlTeams, "Control Teams", sessionName || undefined)
+          const affectedGroup = await getAveragedTeamGroup(gameMode, affectedTeams, "Affected Teams", sessionName || undefined)
+          controlTeamsData = controlGroup ? [controlGroup] : []
+          affectedTeamsData = affectedGroup ? [affectedGroup] : []
+        } else {
+          affectedTeamsData = await getTeamsByNumbers(gameMode, affectedTeams, undefined, sessionName || undefined)
+          controlTeamsData = await getTeamsByNumbers(gameMode, controlTeams, undefined, sessionName || undefined)
+        }
+        
         const withinTeamData = affectedTeamsData.map((team, idx) => ({
           name: team.team_name || `Team ${affectedTeams[idx]}`,
           "Before Scenario": getAverageMetricValue(team.stats, beforeRounds),
@@ -178,58 +196,64 @@ export default function ScenarioAnalysis({
         }
 
         // Between teams: Teams 1,2 vs affected teams
-        const controlTeamsData = await getTeamsByNumbers(gameMode, controlTeams, sessionName || undefined)
-        const allTeamsForComparison = [...controlTeamsData, ...affectedTeamsData]
-        
         // Create line chart data - always create structure even if teams don't exist
         const maxRound = isLong ? 5 : gameLength
         const lineData: any[] = []
         
-        // Get team names for labels (format: "1.a111" instead of "Team 1")
-        // Use allTeamsMap as fallback to ensure we get team names
-        const controlTeamLabels = controlTeams.map((num, idx) => {
-          // Try multiple sources for team name
-          const teamData = controlTeamsData[idx]
-          const teamName = teamData?.team_name || 
-                          currentTeamsMap.get(num) || 
-                          (teamData && typeof teamData === 'object' && 'team_name' in teamData ? (teamData as any).team_name : null)
-          
-          // Always use the format "num.teamName" if teamName exists and is not empty
-          // This ensures getDisplayName can parse it correctly
-          if (teamName && typeof teamName === 'string' && teamName.trim() && teamName.trim().length > 0) {
-            return `${num}.${teamName.trim()}`
-          }
-          return `Team ${num}`
-        })
-        const affectedTeamLabels = affectedTeams.map((num, idx) => {
-          const teamName = affectedTeamsData[idx]?.team_name || currentTeamsMap.get(num)
-          // Always use the format "num.teamName" if teamName exists and is not empty
-          // This ensures getDisplayName can parse it correctly
-          if (teamName && typeof teamName === 'string' && teamName.trim() && teamName.trim().length > 0) {
-            return `${num}.${teamName.trim()}`
-          }
-          return `Team ${num}`
-        })
+        // For universe games, use group names; otherwise use individual team names
+        const controlTeamLabels = isUniverseGame
+          ? ["Control Teams"]
+          : controlTeams.map((num, idx) => {
+              const teamData = controlTeamsData[idx]
+              const teamName = teamData?.team_name || 
+                              currentTeamsMap.get(num) || 
+                              (teamData && typeof teamData === 'object' && 'team_name' in teamData ? (teamData as any).team_name : null)
+              
+              if (teamName && typeof teamName === 'string' && teamName.trim() && teamName.trim().length > 0) {
+                return `${num}.${teamName.trim()}`
+              }
+              return `Team ${num}`
+            })
+        
+        const affectedTeamLabels = isUniverseGame
+          ? ["Affected Teams"]
+          : affectedTeams.map((num, idx) => {
+              const teamName = affectedTeamsData[idx]?.team_name || currentTeamsMap.get(num)
+              if (teamName && typeof teamName === 'string' && teamName.trim() && teamName.trim().length > 0) {
+                return `${num}.${teamName.trim()}`
+              }
+              return `Team ${num}`
+            })
         
         for (let r = 1; r <= maxRound; r++) {
           const roundData: any = { round: r }
-          // Always create keys for all expected teams, even if data doesn't exist
-          controlTeamLabels.forEach((teamLabel, idx) => {
-            const teamNum = controlTeams[idx]
-            const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
-            const teamData = teamName 
-              ? controlTeamsData.find(t => t.team_name === teamName)
-              : controlTeamsData[idx]
-            roundData[`${teamLabel} (Control)`] = teamData ? getMetricValue(teamData.stats, r) : 0
-          })
-          affectedTeamLabels.forEach((teamLabel, idx) => {
-            const teamNum = affectedTeams[idx]
-            const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
-            const teamData = teamName 
-              ? affectedTeamsData.find(t => t.team_name === teamName)
-              : affectedTeamsData[idx]
-            roundData[`${teamLabel} (Affected)`] = teamData ? getMetricValue(teamData.stats, r) : 0
-          })
+          
+          if (isUniverseGame) {
+            // For universe games, use averaged group data
+            const controlData = controlTeamsData[0]
+            const affectedData = affectedTeamsData[0]
+            roundData["Control Teams (Control)"] = controlData ? getMetricValue(controlData.stats, r) : 0
+            roundData["Affected Teams (Affected)"] = affectedData ? getMetricValue(affectedData.stats, r) : 0
+          } else {
+            // Original logic for non-universe games
+            controlTeamLabels.forEach((teamLabel, idx) => {
+              const teamNum = controlTeams[idx]
+              const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
+              const teamData = teamName 
+                ? controlTeamsData.find(t => t.team_name === teamName)
+                : controlTeamsData[idx]
+              roundData[`${teamLabel} (Control)`] = teamData ? getMetricValue(teamData.stats, r) : 0
+            })
+            affectedTeamLabels.forEach((teamLabel, idx) => {
+              const teamNum = affectedTeams[idx]
+              const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
+              const teamData = teamName 
+                ? affectedTeamsData.find(t => t.team_name === teamName)
+                : affectedTeamsData[idx]
+              roundData[`${teamLabel} (Affected)`] = teamData ? getMetricValue(teamData.stats, r) : 0
+            })
+          }
+          
           lineData.push(roundData)
         }
         if (lineData.length > 0) {

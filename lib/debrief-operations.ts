@@ -130,9 +130,10 @@ export async function getTeamsRoundStats(teamIds: string[]): Promise<TeamRoundDa
 export async function getTeamsByNumbers(
   gameMode: string,
   teamNumbers: number[],
-  universe?: string
+  universe?: string,
+  sessionName?: string | null
 ): Promise<TeamRoundData[]> {
-  const allTeams = await getAllTeams(gameMode, universe)
+  const allTeams = await getAllTeams(gameMode, universe, sessionName)
   const sortedTeams = allTeams.sort((a, b) => 
     new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime()
   )
@@ -154,6 +155,167 @@ export async function getTeamsByNumbers(
       team_name: stat.team_name || originalTeam?.team_name || `Team ${teamNumbers[idx]}`
     }
   })
+}
+
+// Get averaged teams across all universes for universe-based games
+// Groups teams by their position (team number) and averages their stats
+export async function getAveragedTeamsByNumbers(
+  gameMode: string,
+  teamNumbers: number[],
+  sessionName?: string | null
+): Promise<TeamRoundData[]> {
+  // Get all teams from all universes
+  const allTeams = await getAllTeams(gameMode, "all", sessionName)
+  
+  // Group teams by universe
+  const teamsByUniverse: Record<string, typeof allTeams> = {}
+  allTeams.forEach(team => {
+    const universe = team.universe || "Unassigned"
+    if (!teamsByUniverse[universe]) {
+      teamsByUniverse[universe] = []
+    }
+    teamsByUniverse[universe].push(team)
+  })
+  
+  // For each universe, sort teams by creation time and get teams by position
+  const teamsByPosition: Record<number, typeof allTeams[]> = {}
+  Object.values(teamsByUniverse).forEach(universeTeams => {
+    const sorted = universeTeams.sort((a, b) => 
+      new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime()
+    )
+    teamNumbers.forEach((num, idx) => {
+      const team = sorted[num - 1]
+      if (team) {
+        if (!teamsByPosition[num]) {
+          teamsByPosition[num] = []
+        }
+        teamsByPosition[num].push(team)
+      }
+    })
+  })
+  
+  // For each team position, get stats from all universes and average them
+  const averagedData: TeamRoundData[] = []
+  
+  for (const num of teamNumbers) {
+    const teamsAtPosition = teamsByPosition[num] || []
+    if (teamsAtPosition.length === 0) continue
+    
+    const teamIds = teamsAtPosition.map(t => t.id)
+    const allStats = await getTeamsRoundStats(teamIds)
+    
+    // Get all unique rounds
+    const allRounds = new Set<number>()
+    allStats.forEach(stat => {
+      stat.stats.forEach(s => allRounds.add(s.round))
+    })
+    
+    // Average stats for each round
+    const averagedStats: RoundStats[] = []
+    allRounds.forEach(round => {
+      const roundStats = allStats
+        .flatMap(s => s.stats.filter(rs => rs.round === round))
+        .filter(rs => rs !== undefined)
+      
+      if (roundStats.length > 0) {
+        averagedStats.push({
+          round,
+          credits: roundStats.reduce((sum, rs) => sum + rs.credits, 0) / roundStats.length,
+          eco_points: roundStats.reduce((sum, rs) => sum + rs.eco_points, 0) / roundStats.length,
+          env_points: roundStats.reduce((sum, rs) => sum + rs.env_points, 0) / roundStats.length,
+          soc_points: roundStats.reduce((sum, rs) => sum + rs.soc_points, 0) / roundStats.length,
+          orders_won: roundStats.reduce((sum, rs) => sum + rs.orders_won, 0) / roundStats.length,
+        })
+      }
+    })
+    
+    averagedStats.sort((a, b) => a.round - b.round)
+    
+    // Use a generic name - ScenarioAnalysis will rename based on context
+    averagedData.push({
+      team_id: `averaged-${num}`,
+      team_name: `Team ${num}`,
+      universe: null,
+      stats: averagedStats
+    })
+  }
+  
+  return averagedData
+}
+
+// Get averaged team group across all universes (averages multiple team positions together)
+// For example, [1, 2] will average all teams at positions 1 and 2 from all universes
+export async function getAveragedTeamGroup(
+  gameMode: string,
+  teamNumbers: number[],
+  groupName: string,
+  sessionName?: string | null
+): Promise<TeamRoundData | null> {
+  // Get all teams from all universes
+  const allTeams = await getAllTeams(gameMode, "all", sessionName)
+  
+  // Group teams by universe
+  const teamsByUniverse: Record<string, typeof allTeams> = {}
+  allTeams.forEach(team => {
+    const universe = team.universe || "Unassigned"
+    if (!teamsByUniverse[universe]) {
+      teamsByUniverse[universe] = []
+    }
+    teamsByUniverse[universe].push(team)
+  })
+  
+  // Collect all teams at the specified positions from all universes
+  const allTeamsAtPositions: typeof allTeams = []
+  Object.values(teamsByUniverse).forEach(universeTeams => {
+    const sorted = universeTeams.sort((a, b) => 
+      new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime()
+    )
+    teamNumbers.forEach(num => {
+      const team = sorted[num - 1]
+      if (team) {
+        allTeamsAtPositions.push(team)
+      }
+    })
+  })
+  
+  if (allTeamsAtPositions.length === 0) return null
+  
+  const teamIds = allTeamsAtPositions.map(t => t.id)
+  const allStats = await getTeamsRoundStats(teamIds)
+  
+  // Get all unique rounds
+  const allRounds = new Set<number>()
+  allStats.forEach(stat => {
+    stat.stats.forEach(s => allRounds.add(s.round))
+  })
+  
+  // Average stats for each round across all teams
+  const averagedStats: RoundStats[] = []
+  allRounds.forEach(round => {
+    const roundStats = allStats
+      .flatMap(s => s.stats.filter(rs => rs.round === round))
+      .filter(rs => rs !== undefined)
+    
+    if (roundStats.length > 0) {
+      averagedStats.push({
+        round,
+        credits: roundStats.reduce((sum, rs) => sum + rs.credits, 0) / roundStats.length,
+        eco_points: roundStats.reduce((sum, rs) => sum + rs.eco_points, 0) / roundStats.length,
+        env_points: roundStats.reduce((sum, rs) => sum + rs.env_points, 0) / roundStats.length,
+        soc_points: roundStats.reduce((sum, rs) => sum + rs.soc_points, 0) / roundStats.length,
+        orders_won: roundStats.reduce((sum, rs) => sum + rs.orders_won, 0) / roundStats.length,
+      })
+    }
+  })
+  
+  averagedStats.sort((a, b) => a.round - b.round)
+  
+  return {
+    team_id: `averaged-group-${teamNumbers.join('-')}`,
+    team_name: groupName,
+    universe: null,
+    stats: averagedStats
+  }
 }
 
 // Get teams that opted into badge path
