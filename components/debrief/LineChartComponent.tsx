@@ -73,10 +73,11 @@ export default function LineChartComponent({
   // Team color mapping
   const getTeamColor = (key: string, index?: number): string => {
     // Check if this is a universe-based game with group names
-    if (key.includes("Control Teams")) {
+    // Check for both with and without group labels
+    if (key && typeof key === 'string' && (key.includes("Control Teams") || key === "Control Teams")) {
       return "#8e9aaf" // grey (team 2's color)
     }
-    if (key.includes("Affected Teams")) {
+    if (key && typeof key === 'string' && (key.includes("Affected Teams") || key === "Affected Teams")) {
       return "#a7c957" // light green (team 4's color)
     }
     
