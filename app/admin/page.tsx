@@ -485,12 +485,19 @@ export default function AdminPage() {
       const statusMap = new Map(readyStatus.map(r => [r.team_id, r.is_ready]))
       const teamsWithStatus = allTeamsData
         .filter(team => team.session_name === sessionName)
-        .map(team => ({
-          team_id: team.id,
-          team_name: team.team_name,
-          is_ready: statusMap.get(team.id) || false,
-          universe: team.universe || null
-        }))
+        .map(team => {
+          const isReady = statusMap.get(team.id) === true // Explicitly check for true
+          return {
+            team_id: team.id,
+            team_name: team.team_name,
+            is_ready: isReady,
+            universe: team.universe || null
+          }
+        })
+      
+      // Debug logging
+      console.log("Ready status for round", currentRound, ":", readyStatus)
+      console.log("Teams with status:", teamsWithStatus.map(t => ({ name: t.team_name, ready: t.is_ready })))
       
       setTeamsReadyStatus(teamsWithStatus)
     } catch (error) {
