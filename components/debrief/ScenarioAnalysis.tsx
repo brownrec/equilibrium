@@ -957,35 +957,6 @@ export default function ScenarioAnalysis({
           })
         }
 
-        // All teams comparison (if applicable)
-        if (isLong) {
-          const otherTeamsData = await getTeamsByNumbers(gameMode, otherTeams, sessionName || undefined)
-          const lineData2: any[] = []
-          for (let r = 1; r <= gameLength; r++) {
-            const roundData: any = { round: r }
-            controlTeamsData.forEach((team, idx) => {
-              const teamName = team.team_name || `Team ${controlTeams[idx]}`
-              roundData[`${teamName} (Control)`] = getMetricValue(team.stats, r)
-            })
-            otherTeamsData.forEach((team, idx) => {
-              const teamName = team.team_name || `Team ${otherTeams[idx]}`
-              roundData[`${teamName} (Other)`] = getMetricValue(team.stats, r)
-            })
-            affectedTeamsData.forEach((team, idx) => {
-              const teamName = team.team_name || `Team ${affectedTeams[idx]}`
-              roundData[`${teamName} (Affected)`] = getMetricValue(team.stats, r)
-            })
-            lineData2.push(roundData)
-          }
-          if (lineData2.length > 0) {
-            newCharts.push({ 
-              type: "line", 
-              title: `All Teams: Teams 1,2 vs ${otherTeams.join(",")} vs ${affectedTeams.join(",")}`, 
-              data: lineData2 
-            })
-          }
-        }
-
       } else if (scenarioData.id === "3") {
         // Scenario 3: Media (Promise Checks)
         // Part 1: Opt-in vs NOT
