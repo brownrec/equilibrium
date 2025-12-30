@@ -188,11 +188,11 @@ export default function ScenarioAnalysis({
           // For universe games, average teams by group
           console.log("Universe game detected - using averaging for scenario 1a")
           const controlGroup = await getAveragedTeamGroup(gameMode, controlTeams, "Control Teams", sessionName || undefined)
-          const affectedGroup = await getAveragedTeamGroup(gameMode, affectedTeams, "Affected Teams", sessionName || undefined)
+          const coerciveGroup = await getAveragedTeamGroup(gameMode, affectedTeams, "Coercive Teams", sessionName || undefined)
           console.log("Control group result:", controlGroup ? "Found" : "Not found")
-          console.log("Affected group result:", affectedGroup ? "Found" : "Not found")
+          console.log("Coercive group result:", coerciveGroup ? "Found" : "Not found")
           controlTeamsData = controlGroup ? [controlGroup] : []
-          affectedTeamsData = affectedGroup ? [affectedGroup] : []
+          affectedTeamsData = coerciveGroup ? [coerciveGroup] : []
           
           // If averaging returned no data, still create empty data structures with correct names
           if (!controlGroup) {
@@ -203,10 +203,10 @@ export default function ScenarioAnalysis({
               stats: []
             }]
           }
-          if (!affectedGroup) {
+          if (!coerciveGroup) {
             affectedTeamsData = [{
-              team_id: "averaged-affected",
-              team_name: "Affected Teams",
+              team_id: "averaged-coercive",
+              team_name: "Coercive Teams",
               universe: null,
               stats: []
             }]
@@ -216,18 +216,8 @@ export default function ScenarioAnalysis({
           affectedTeamsData = await getTeamsByNumbers(gameMode, affectedTeams, undefined, sessionName || undefined)
           controlTeamsData = await getTeamsByNumbers(gameMode, controlTeams, undefined, sessionName || undefined)
         }
-        
-        const withinTeamData = affectedTeamsData.map((team, idx) => ({
-          name: team.team_name || `Team ${affectedTeams[idx]}`,
-          "Before Scenario": getAverageMetricValue(team.stats, beforeRounds),
-          "After Scenario": getAverageMetricValue(team.stats, afterRounds),
-        }))
-        if (withinTeamData.length > 0) {
-          newCharts.push({ type: "bar", title: "Within Team: Rounds 1-2 VS 3-5", data: withinTeamData })
-        }
 
-        // Between teams: Teams 1,2 vs affected teams
-        // Create line chart data - always create structure even if teams don't exist
+        // Between teams: Control vs Coercive - Only one graph, no Within Team chart
         const maxRound = isLong ? 5 : gameLength
         const lineData: any[] = []
         
@@ -246,8 +236,8 @@ export default function ScenarioAnalysis({
               return `Team ${num}`
             })
         
-        const affectedTeamLabels = isUniverseGame
-          ? ["Affected Teams"]
+        const coerciveTeamLabels = isUniverseGame
+          ? ["Coercive Teams"]
           : affectedTeams.map((num, idx) => {
               const teamName = affectedTeamsData[idx]?.team_name || currentTeamsMap.get(num)
               if (teamName && typeof teamName === 'string' && teamName.trim() && teamName.trim().length > 0) {
@@ -262,12 +252,12 @@ export default function ScenarioAnalysis({
           if (isUniverseGame) {
             // For universe games, use averaged group data
             const controlData = controlTeamsData[0]
-            const affectedData = affectedTeamsData[0]
+            const coerciveData = affectedTeamsData[0]
             const controlValue = controlData ? getMetricValue(controlData.stats, r) : 0
-            const affectedValue = affectedData ? getMetricValue(affectedData.stats, r) : 0
-            roundData["Control Teams (Control)"] = controlValue
-            roundData["Affected Teams (Affected)"] = affectedValue
-            console.log(`Round ${r} - Control Teams: ${controlValue}, Affected Teams: ${affectedValue}`)
+            const coerciveValue = coerciveData ? getMetricValue(coerciveData.stats, r) : 0
+            roundData["Control Teams"] = controlValue
+            roundData["Coercive Teams"] = coerciveValue
+            console.log(`Round ${r} - Control Teams: ${controlValue}, Coercive Teams: ${coerciveValue}`)
           } else {
             // Original logic for non-universe games
             controlTeamLabels.forEach((teamLabel, idx) => {
@@ -278,13 +268,13 @@ export default function ScenarioAnalysis({
                 : controlTeamsData[idx]
               roundData[`${teamLabel} (Control)`] = teamData ? getMetricValue(teamData.stats, r) : 0
             })
-            affectedTeamLabels.forEach((teamLabel, idx) => {
+            coerciveTeamLabels.forEach((teamLabel, idx) => {
               const teamNum = affectedTeams[idx]
               const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
               const teamData = teamName 
                 ? affectedTeamsData.find(t => t.team_name === teamName)
                 : affectedTeamsData[idx]
-              roundData[`${teamLabel} (Affected)`] = teamData ? getMetricValue(teamData.stats, r) : 0
+              roundData[`${teamLabel} (Coercive)`] = teamData ? getMetricValue(teamData.stats, r) : 0
             })
           }
           
@@ -293,15 +283,23 @@ export default function ScenarioAnalysis({
         if (lineData.length > 0) {
           // Get team names for groups - match the keys used in lineData
           const controlKeys: string[] = []
-          const affectedKeys: string[] = []
+          const coerciveKeys: string[] = []
           
           if (lineData.length > 0) {
             Object.keys(lineData[0]).forEach(key => {
               if (key !== 'round') {
-                if (key.includes('(Control)')) {
-                  controlKeys.push(key)
-                } else if (key.includes('(Affected)')) {
-                  affectedKeys.push(key)
+                if (isUniverseGame) {
+                  if (key === "Control Teams") {
+                    controlKeys.push(key)
+                  } else if (key === "Coercive Teams") {
+                    coerciveKeys.push(key)
+                  }
+                } else {
+                  if (key.includes('(Control)')) {
+                    controlKeys.push(key)
+                  } else if (key.includes('(Coercive)')) {
+                    coerciveKeys.push(key)
+                  }
                 }
               }
             })
@@ -313,83 +311,96 @@ export default function ScenarioAnalysis({
             data: lineData,
             teamGroups: {
               control: controlKeys,
-              affected: affectedKeys
+              affected: coerciveKeys
             }
           })
         }
 
       } else if (scenarioData.id === "1b") {
         // Scenario 1b: Mimetic Pressure
-        const affectedTeams = Array.isArray(teamDist) ? teamDist : []
+        const mimeticTeams = Array.isArray(teamDist) ? teamDist : []
         const controlTeams = [1, 2]
-        const otherTeams = isLong ? [3, 5, 7, 9] : [3, 4]
+        const coerciveTeams = [3, 4]
         
-        // Within team: Rounds 1-2 VS 3-5
-        const beforeRounds = [1, 2]
-        const afterRounds = isLong ? [3, 4, 5] : [3, 4, 5]
+        // Use averaging for universe-based games
+        let mimeticTeamsData: TeamRoundData[]
+        let controlTeamsData: TeamRoundData[]
+        let coerciveTeamsData: TeamRoundData[]
         
-        const affectedTeamsData = await getTeamsByNumbers(gameMode, affectedTeams, sessionName || undefined)
-        const withinTeamData = affectedTeamsData.map((team, idx) => ({
-          name: team.team_name || `Team ${affectedTeams[idx]}`,
-          "Before Scenario": getAverageMetricValue(team.stats, beforeRounds),
-          "After Scenario": getAverageMetricValue(team.stats, afterRounds),
-        }))
-        if (withinTeamData.length > 0) {
-          newCharts.push({ type: "bar", title: "Within Team: Rounds 1-2 VS 3-5", data: withinTeamData })
+        if (isUniverseGame) {
+          const controlGroup = await getAveragedTeamGroup(gameMode, controlTeams, "Control Teams", sessionName || undefined)
+          const mimeticGroup = await getAveragedTeamGroup(gameMode, mimeticTeams, "Mimetic Teams", sessionName || undefined)
+          const coerciveGroup = await getAveragedTeamGroup(gameMode, coerciveTeams, "Coercive Teams", sessionName || undefined)
+          controlTeamsData = controlGroup ? [controlGroup] : []
+          mimeticTeamsData = mimeticGroup ? [mimeticGroup] : []
+          coerciveTeamsData = coerciveGroup ? [coerciveGroup] : []
+        } else {
+          mimeticTeamsData = await getTeamsByNumbers(gameMode, mimeticTeams, sessionName || undefined)
+          controlTeamsData = await getTeamsByNumbers(gameMode, controlTeams, sessionName || undefined)
+          coerciveTeamsData = await getTeamsByNumbers(gameMode, coerciveTeams, sessionName || undefined)
         }
 
-        // Between teams: Teams 1,2 vs affected teams
-        const controlTeamsData = await getTeamsByNumbers(gameMode, controlTeams, sessionName || undefined)
-        const allTeamsForComparison = [...controlTeamsData, ...affectedTeamsData]
-        
+        // Graph 1: Control vs Mimetic
         const maxRound = isLong ? 5 : gameLength
         const lineData1: any[] = []
         
-        // Get team names for labels (format: "1.a111" instead of "Team 1")
-        const controlTeamLabels1 = controlTeams.map((num, idx) => {
-          const teamName = controlTeamsData[idx]?.team_name || currentTeamsMap.get(num)
-          if (teamName && teamName.trim() && teamName.trim().length > 0) {
-            return `${num}.${teamName.trim()}`
-          }
-          return `Team ${num}`
-        })
-        const affectedTeamLabels1 = affectedTeams.map((num, idx) => {
-          const teamName = affectedTeamsData[idx]?.team_name || currentTeamsMap.get(num)
-          if (teamName && teamName.trim() && teamName.trim().length > 0) {
-            return `${num}.${teamName.trim()}`
-          }
-          return `Team ${num}`
-        })
+        const controlTeamLabels1 = isUniverseGame
+          ? ["Control Teams"]
+          : controlTeams.map((num, idx) => {
+              const teamName = controlTeamsData[idx]?.team_name || currentTeamsMap.get(num)
+              if (teamName && teamName.trim() && teamName.trim().length > 0) {
+                return `${num}.${teamName.trim()}`
+              }
+              return `Team ${num}`
+            })
+        const mimeticTeamLabels1 = isUniverseGame
+          ? ["Mimetic Teams"]
+          : mimeticTeams.map((num, idx) => {
+              const teamName = mimeticTeamsData[idx]?.team_name || currentTeamsMap.get(num)
+              if (teamName && teamName.trim() && teamName.trim().length > 0) {
+                return `${num}.${teamName.trim()}`
+              }
+              return `Team ${num}`
+            })
         
         for (let r = 1; r <= maxRound; r++) {
           const roundData: any = { round: r }
-          controlTeamLabels1.forEach((teamLabel, idx) => {
-            const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
-            const teamData = teamName 
-              ? controlTeamsData.find(t => t.team_name === teamName)
-              : controlTeamsData[idx]
-            roundData[`${teamLabel} (Control)`] = teamData ? getMetricValue(teamData.stats, r) : 0
-          })
-          affectedTeamLabels1.forEach((teamLabel, idx) => {
-            const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
-            const teamData = teamName 
-              ? affectedTeamsData.find(t => t.team_name === teamName)
-              : affectedTeamsData[idx]
-            roundData[`${teamLabel} (Affected)`] = teamData ? getMetricValue(teamData.stats, r) : 0
-          })
+          if (isUniverseGame) {
+            const controlValue = controlTeamsData[0] ? getMetricValue(controlTeamsData[0].stats, r) : 0
+            const mimeticValue = mimeticTeamsData[0] ? getMetricValue(mimeticTeamsData[0].stats, r) : 0
+            roundData["Control Teams"] = controlValue
+            roundData["Mimetic Teams"] = mimeticValue
+          } else {
+            controlTeamLabels1.forEach((teamLabel, idx) => {
+              const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
+              const teamData = teamName 
+                ? controlTeamsData.find(t => t.team_name === teamName)
+                : controlTeamsData[idx]
+              roundData[`${teamLabel} (Control)`] = teamData ? getMetricValue(teamData.stats, r) : 0
+            })
+            mimeticTeamLabels1.forEach((teamLabel, idx) => {
+              const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
+              const teamData = teamName 
+                ? mimeticTeamsData.find(t => t.team_name === teamName)
+                : mimeticTeamsData[idx]
+              roundData[`${teamLabel} (Mimetic)`] = teamData ? getMetricValue(teamData.stats, r) : 0
+            })
+          }
           lineData1.push(roundData)
         }
         if (lineData1.length > 0) {
           const controlKeys1: string[] = []
-          const affectedKeys1: string[] = []
+          const mimeticKeys1: string[] = []
           
           if (lineData1.length > 0) {
             Object.keys(lineData1[0]).forEach(key => {
               if (key !== 'round') {
-                if (key.includes('(Control)')) {
-                  controlKeys1.push(key)
-                } else if (key.includes('(Affected)')) {
-                  affectedKeys1.push(key)
+                if (isUniverseGame) {
+                  if (key === "Control Teams") controlKeys1.push(key)
+                  else if (key === "Mimetic Teams") mimeticKeys1.push(key)
+                } else {
+                  if (key.includes('(Control)')) controlKeys1.push(key)
+                  else if (key.includes('(Mimetic)')) mimeticKeys1.push(key)
                 }
               }
             })
@@ -401,61 +412,74 @@ export default function ScenarioAnalysis({
             data: lineData1,
             teamGroups: {
               control: controlKeys1,
-              affected: affectedKeys1
+              affected: mimeticKeys1
             }
           })
         }
 
-        // All three: Coercive vs Mimetic vs Control
-        const otherTeamsData = await getTeamsByNumbers(gameMode, otherTeams, sessionName || undefined)
-        const maxRound2 = isLong ? 5 : gameLength
+        // Graph 2: Control vs Coercive vs Mimetic
         const lineData2: any[] = []
         
-        const controlTeamLabels2 = controlTeams.map((num, idx) => {
-          const teamName = controlTeamsData[idx]?.team_name || currentTeamsMap.get(num)
-          if (teamName && teamName.trim() && teamName.trim().length > 0) {
-            return `${num}.${teamName.trim()}`
-          }
-          return `Team ${num}`
-        })
-        const otherTeamLabels = otherTeams.map((num, idx) => {
-          const teamName = otherTeamsData[idx]?.team_name || currentTeamsMap.get(num)
-          if (teamName && teamName.trim() && teamName.trim().length > 0) {
-            return `${num}.${teamName.trim()}`
-          }
-          return `Team ${num}`
-        })
-        const affectedTeamLabels2 = affectedTeams.map((num, idx) => {
-          const teamName = affectedTeamsData[idx]?.team_name || currentTeamsMap.get(num)
-          if (teamName && teamName.trim() && teamName.trim().length > 0) {
-            return `${num}.${teamName.trim()}`
-          }
-          return `Team ${num}`
-        })
+        const controlTeamLabels2 = isUniverseGame
+          ? ["Control Teams"]
+          : controlTeams.map((num, idx) => {
+              const teamName = controlTeamsData[idx]?.team_name || currentTeamsMap.get(num)
+              if (teamName && teamName.trim() && teamName.trim().length > 0) {
+                return `${num}.${teamName.trim()}`
+              }
+              return `Team ${num}`
+            })
+        const coerciveTeamLabels = isUniverseGame
+          ? ["Coercive Teams"]
+          : coerciveTeams.map((num, idx) => {
+              const teamName = coerciveTeamsData[idx]?.team_name || currentTeamsMap.get(num)
+              if (teamName && teamName.trim() && teamName.trim().length > 0) {
+                return `${num}.${teamName.trim()}`
+              }
+              return `Team ${num}`
+            })
+        const mimeticTeamLabels2 = isUniverseGame
+          ? ["Mimetic Teams"]
+          : mimeticTeams.map((num, idx) => {
+              const teamName = mimeticTeamsData[idx]?.team_name || currentTeamsMap.get(num)
+              if (teamName && teamName.trim() && teamName.trim().length > 0) {
+                return `${num}.${teamName.trim()}`
+              }
+              return `Team ${num}`
+            })
         
-        for (let r = 1; r <= maxRound2; r++) {
+        for (let r = 1; r <= maxRound; r++) {
           const roundData: any = { round: r }
-          controlTeamLabels2.forEach((teamLabel, idx) => {
-            const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
-            const teamData = teamName 
-              ? controlTeamsData.find(t => t.team_name === teamName)
-              : controlTeamsData[idx]
-            roundData[`${teamLabel} (Control)`] = teamData ? getMetricValue(teamData.stats, r) : 0
-          })
-          otherTeamLabels.forEach((teamLabel, idx) => {
-            const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
-            const teamData = teamName 
-              ? otherTeamsData.find(t => t.team_name === teamName)
-              : otherTeamsData[idx]
-            roundData[`${teamLabel} (Coercive)`] = teamData ? getMetricValue(teamData.stats, r) : 0
-          })
-          affectedTeamLabels2.forEach((teamLabel, idx) => {
-            const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
-            const teamData = teamName 
-              ? affectedTeamsData.find(t => t.team_name === teamName)
-              : affectedTeamsData[idx]
-            roundData[`${teamLabel} (Mimetic)`] = teamData ? getMetricValue(teamData.stats, r) : 0
-          })
+          if (isUniverseGame) {
+            const controlValue = controlTeamsData[0] ? getMetricValue(controlTeamsData[0].stats, r) : 0
+            const coerciveValue = coerciveTeamsData[0] ? getMetricValue(coerciveTeamsData[0].stats, r) : 0
+            const mimeticValue = mimeticTeamsData[0] ? getMetricValue(mimeticTeamsData[0].stats, r) : 0
+            roundData["Control Teams"] = controlValue
+            roundData["Coercive Teams"] = coerciveValue
+            roundData["Mimetic Teams"] = mimeticValue
+          } else {
+            controlTeamLabels2.forEach((teamLabel, idx) => {
+              const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
+              const teamData = teamName 
+                ? controlTeamsData.find(t => t.team_name === teamName)
+                : controlTeamsData[idx]
+              roundData[`${teamLabel} (Control)`] = teamData ? getMetricValue(teamData.stats, r) : 0
+            })
+            coerciveTeamLabels.forEach((teamLabel, idx) => {
+              const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
+              const teamData = teamName 
+                ? coerciveTeamsData.find(t => t.team_name === teamName)
+                : coerciveTeamsData[idx]
+              roundData[`${teamLabel} (Coercive)`] = teamData ? getMetricValue(teamData.stats, r) : 0
+            })
+            mimeticTeamLabels2.forEach((teamLabel, idx) => {
+              const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
+              const teamData = teamName 
+                ? mimeticTeamsData.find(t => t.team_name === teamName)
+                : mimeticTeamsData[idx]
+              roundData[`${teamLabel} (Mimetic)`] = teamData ? getMetricValue(teamData.stats, r) : 0
+            })
+          }
           lineData2.push(roundData)
         }
         if (lineData2.length > 0) {
@@ -466,12 +490,14 @@ export default function ScenarioAnalysis({
           if (lineData2.length > 0) {
             Object.keys(lineData2[0]).forEach(key => {
               if (key !== 'round') {
-                if (key.includes('(Control)')) {
-                  controlKeys2.push(key)
-                } else if (key.includes('(Coercive)')) {
-                  coerciveKeys.push(key)
-                } else if (key.includes('(Mimetic)')) {
-                  mimeticKeys.push(key)
+                if (isUniverseGame) {
+                  if (key === "Control Teams") controlKeys2.push(key)
+                  else if (key === "Coercive Teams") coerciveKeys.push(key)
+                  else if (key === "Mimetic Teams") mimeticKeys.push(key)
+                } else {
+                  if (key.includes('(Control)')) controlKeys2.push(key)
+                  else if (key.includes('(Coercive)')) coerciveKeys.push(key)
+                  else if (key.includes('(Mimetic)')) mimeticKeys.push(key)
                 }
               }
             })
@@ -491,71 +517,83 @@ export default function ScenarioAnalysis({
 
       } else if (scenarioData.id === "2a") {
         // Scenario 2a: Public Goods
-        const affectedTeams = Array.isArray(teamDist) ? teamDist : []
+        const publicGoodsTeams = Array.isArray(teamDist) ? teamDist : []
         const controlTeams = [1, 2]
         
-        // Within team: Rounds 1-2 VS 3-5 (short) or 9-11 (long)
-        const beforeRounds = [1, 2]
-        const afterRounds = isLong ? [9, 10, 11] : [3, 4, 5]
+        // Use averaging for universe-based games
+        let publicGoodsTeamsData: TeamRoundData[]
+        let controlTeamsData: TeamRoundData[]
         
-        const affectedTeamsData = await getTeamsByNumbers(gameMode, affectedTeams, sessionName || undefined)
-        const withinTeamData = affectedTeamsData.map((team, idx) => ({
-          name: team.team_name || `Team ${affectedTeams[idx]}`,
-          "Before Scenario": getAverageMetricValue(team.stats, beforeRounds),
-          "After Scenario": getAverageMetricValue(team.stats, afterRounds),
-        }))
-        if (withinTeamData.length > 0) {
-          newCharts.push({ type: "bar", title: `Within Team: Rounds 1-2 VS ${afterRounds[0]}-${afterRounds[afterRounds.length - 1]}`, data: withinTeamData })
+        if (isUniverseGame) {
+          const controlGroup = await getAveragedTeamGroup(gameMode, controlTeams, "Control Teams", sessionName || undefined)
+          const publicGoodsGroup = await getAveragedTeamGroup(gameMode, publicGoodsTeams, "Public Goods Teams", sessionName || undefined)
+          controlTeamsData = controlGroup ? [controlGroup] : []
+          publicGoodsTeamsData = publicGoodsGroup ? [publicGoodsGroup] : []
+        } else {
+          publicGoodsTeamsData = await getTeamsByNumbers(gameMode, publicGoodsTeams, sessionName || undefined)
+          controlTeamsData = await getTeamsByNumbers(gameMode, controlTeams, sessionName || undefined)
         }
 
         // Between teams: Public Goods vs Control - Full game
-        const controlTeamsData = await getTeamsByNumbers(gameMode, controlTeams, sessionName || undefined)
         const lineData: any[] = []
         
-        const controlTeamLabels3 = controlTeams.map((num, idx) => {
-          const teamName = controlTeamsData[idx]?.team_name || currentTeamsMap.get(num)
-          if (teamName && teamName.trim() && teamName.trim().length > 0) {
-            return `${num}.${teamName.trim()}`
-          }
-          return `Team ${num}`
-        })
-        const affectedTeamLabels3 = affectedTeams.map((num, idx) => {
-          const teamName = affectedTeamsData[idx]?.team_name || currentTeamsMap.get(num)
-          if (teamName && teamName.trim() && teamName.trim().length > 0) {
-            return `${num}.${teamName.trim()}`
-          }
-          return `Team ${num}`
-        })
+        const controlTeamLabels3 = isUniverseGame
+          ? ["Control Teams"]
+          : controlTeams.map((num, idx) => {
+              const teamName = controlTeamsData[idx]?.team_name || currentTeamsMap.get(num)
+              if (teamName && teamName.trim() && teamName.trim().length > 0) {
+                return `${num}.${teamName.trim()}`
+              }
+              return `Team ${num}`
+            })
+        const publicGoodsTeamLabels3 = isUniverseGame
+          ? ["Public Goods Teams"]
+          : publicGoodsTeams.map((num, idx) => {
+              const teamName = publicGoodsTeamsData[idx]?.team_name || currentTeamsMap.get(num)
+              if (teamName && teamName.trim() && teamName.trim().length > 0) {
+                return `${num}.${teamName.trim()}`
+              }
+              return `Team ${num}`
+            })
         
         for (let r = 1; r <= gameLength; r++) {
           const roundData: any = { round: r }
-          controlTeamLabels3.forEach((teamLabel, idx) => {
-            const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
-            const teamData = teamName 
-              ? controlTeamsData.find(t => t.team_name === teamName)
-              : controlTeamsData[idx]
-            roundData[`${teamLabel} (Control)`] = teamData ? getMetricValue(teamData.stats, r) : 0
-          })
-          affectedTeamLabels3.forEach((teamLabel, idx) => {
-            const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
-            const teamData = teamName 
-              ? affectedTeamsData.find(t => t.team_name === teamName)
-              : affectedTeamsData[idx]
-            roundData[`${teamLabel} (Public Goods)`] = teamData ? getMetricValue(teamData.stats, r) : 0
-          })
+          if (isUniverseGame) {
+            const controlValue = controlTeamsData[0] ? getMetricValue(controlTeamsData[0].stats, r) : 0
+            const publicGoodsValue = publicGoodsTeamsData[0] ? getMetricValue(publicGoodsTeamsData[0].stats, r) : 0
+            roundData["Control Teams"] = controlValue
+            roundData["Public Goods Teams"] = publicGoodsValue
+          } else {
+            controlTeamLabels3.forEach((teamLabel, idx) => {
+              const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
+              const teamData = teamName 
+                ? controlTeamsData.find(t => t.team_name === teamName)
+                : controlTeamsData[idx]
+              roundData[`${teamLabel} (Control)`] = teamData ? getMetricValue(teamData.stats, r) : 0
+            })
+            publicGoodsTeamLabels3.forEach((teamLabel, idx) => {
+              const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
+              const teamData = teamName 
+                ? publicGoodsTeamsData.find(t => t.team_name === teamName)
+                : publicGoodsTeamsData[idx]
+              roundData[`${teamLabel} (Public Goods)`] = teamData ? getMetricValue(teamData.stats, r) : 0
+            })
+          }
           lineData.push(roundData)
         }
         if (lineData.length > 0) {
           const controlKeys3: string[] = []
-          const affectedKeys3: string[] = []
+          const publicGoodsKeys3: string[] = []
           
           if (lineData.length > 0) {
             Object.keys(lineData[0]).forEach(key => {
               if (key !== 'round') {
-                if (key.includes('(Control)')) {
-                  controlKeys3.push(key)
-                } else if (key.includes('(Public Goods)')) {
-                  affectedKeys3.push(key)
+                if (isUniverseGame) {
+                  if (key === "Control Teams") controlKeys3.push(key)
+                  else if (key === "Public Goods Teams") publicGoodsKeys3.push(key)
+                } else {
+                  if (key.includes('(Control)')) controlKeys3.push(key)
+                  else if (key.includes('(Public Goods)')) publicGoodsKeys3.push(key)
                 }
               }
             })
@@ -567,87 +605,109 @@ export default function ScenarioAnalysis({
             data: lineData,
             teamGroups: {
               control: controlKeys3,
-              affected: affectedKeys3
+              affected: publicGoodsKeys3
             }
           })
         }
 
       } else if (scenarioData.id === "2b") {
-        // Scenario 2b: Reward Pool
-        const affectedTeams = Array.isArray(teamDist) ? teamDist : []
+        // Scenario 2b: Reward Pooling
+        const rewardPoolingTeams = Array.isArray(teamDist) ? teamDist : []
         const controlTeams = [1, 2]
-        const otherTeams = isLong ? [3, 5, 7, 9] : [3, 4, 5, 6, 7, 8]
+        const publicGoodsTeams = [7, 8]
+        const coerciveTeams = [3, 4]
+        const mimeticTeams = [5, 6]
         
-        // Within team: Rounds 1-2 VS 3-5 (short) or 9-11 (long)
-        const beforeRounds = [1, 2]
-        const afterRounds = isLong ? [9, 10, 11] : [3, 4, 5]
+        // Use averaging for universe-based games
+        let rewardPoolingTeamsData: TeamRoundData[]
+        let controlTeamsData: TeamRoundData[]
+        let publicGoodsTeamsData: TeamRoundData[]
+        let coerciveTeamsData: TeamRoundData[]
+        let mimeticTeamsData: TeamRoundData[]
         
-        const affectedTeamsData = await getTeamsByNumbers(gameMode, affectedTeams, sessionName || undefined)
-        const withinTeamData = affectedTeamsData.map((team, idx) => ({
-          name: team.team_name || `Team ${affectedTeams[idx]}`,
-          "Before Scenario": getAverageMetricValue(team.stats, beforeRounds),
-          "After Scenario": getAverageMetricValue(team.stats, afterRounds),
-        }))
-        if (withinTeamData.length > 0) {
-          newCharts.push({ type: "bar", title: `Within Team: Rounds 1-2 VS ${afterRounds[0]}-${afterRounds[afterRounds.length - 1]}`, data: withinTeamData })
+        if (isUniverseGame) {
+          const controlGroup = await getAveragedTeamGroup(gameMode, controlTeams, "Control Teams", sessionName || undefined)
+          const rewardPoolingGroup = await getAveragedTeamGroup(gameMode, rewardPoolingTeams, "Reward Pooling Teams", sessionName || undefined)
+          const publicGoodsGroup = await getAveragedTeamGroup(gameMode, publicGoodsTeams, "Public Goods Teams", sessionName || undefined)
+          const coerciveGroup = await getAveragedTeamGroup(gameMode, coerciveTeams, "Coercive Teams", sessionName || undefined)
+          const mimeticGroup = await getAveragedTeamGroup(gameMode, mimeticTeams, "Mimetic Teams", sessionName || undefined)
+          controlTeamsData = controlGroup ? [controlGroup] : []
+          rewardPoolingTeamsData = rewardPoolingGroup ? [rewardPoolingGroup] : []
+          publicGoodsTeamsData = publicGoodsGroup ? [publicGoodsGroup] : []
+          coerciveTeamsData = coerciveGroup ? [coerciveGroup] : []
+          mimeticTeamsData = mimeticGroup ? [mimeticGroup] : []
+        } else {
+          rewardPoolingTeamsData = await getTeamsByNumbers(gameMode, rewardPoolingTeams, sessionName || undefined)
+          controlTeamsData = await getTeamsByNumbers(gameMode, controlTeams, sessionName || undefined)
+          publicGoodsTeamsData = await getTeamsByNumbers(gameMode, publicGoodsTeams, sessionName || undefined)
+          coerciveTeamsData = await getTeamsByNumbers(gameMode, coerciveTeams, sessionName || undefined)
+          mimeticTeamsData = await getTeamsByNumbers(gameMode, mimeticTeams, sessionName || undefined)
         }
 
-        // Between teams: Reward Pooling vs Control
-        const controlTeamsData = await getTeamsByNumbers(gameMode, controlTeams, sessionName || undefined)
+        // Graph 1: Control vs Reward Pooling
         const lineData1: any[] = []
         
-        const controlTeamLabels4 = controlTeams.map((num, idx) => {
-          const teamName = controlTeamsData[idx]?.team_name || currentTeamsMap.get(num)
-          if (teamName && teamName.trim() && teamName.trim().length > 0) {
-            return `${num}.${teamName.trim()}`
-          }
-          return `Team ${num}`
-        })
-        const affectedTeamLabels4 = affectedTeams.map((num, idx) => {
-          const teamName = affectedTeamsData[idx]?.team_name || currentTeamsMap.get(num)
-          if (teamName && teamName.trim() && teamName.trim().length > 0) {
-            return `${num}.${teamName.trim()}`
-          }
-          return `Team ${num}`
-        })
+        const controlTeamLabels4 = isUniverseGame
+          ? ["Control Teams"]
+          : controlTeams.map((num, idx) => {
+              const teamName = controlTeamsData[idx]?.team_name || currentTeamsMap.get(num)
+              if (teamName && teamName.trim() && teamName.trim().length > 0) {
+                return `${num}.${teamName.trim()}`
+              }
+              return `Team ${num}`
+            })
+        const rewardPoolingTeamLabels1 = isUniverseGame
+          ? ["Reward Pooling Teams"]
+          : rewardPoolingTeams.map((num, idx) => {
+              const teamName = rewardPoolingTeamsData[idx]?.team_name || currentTeamsMap.get(num)
+              if (teamName && teamName.trim() && teamName.trim().length > 0) {
+                return `${num}.${teamName.trim()}`
+              }
+              return `Team ${num}`
+            })
         
         for (let r = 1; r <= gameLength; r++) {
           const roundData: any = { round: r }
-          controlTeamLabels4.forEach((teamLabel, idx) => {
-            const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
-            const teamData = teamName 
-              ? controlTeamsData.find(t => t.team_name === teamName)
-              : controlTeamsData[idx]
-            roundData[`${teamLabel} (Control)`] = teamData ? getMetricValue(teamData.stats, r) : 0
-          })
-          affectedTeamLabels4.forEach((teamLabel, idx) => {
-            const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
-            const teamData = teamName 
-              ? affectedTeamsData.find(t => t.team_name === teamName)
-              : affectedTeamsData[idx]
-            roundData[`${teamLabel} (Reward Pooling)`] = teamData ? getMetricValue(teamData.stats, r) : 0
-          })
+          if (isUniverseGame) {
+            const controlValue = controlTeamsData[0] ? getMetricValue(controlTeamsData[0].stats, r) : 0
+            const rewardPoolingValue = rewardPoolingTeamsData[0] ? getMetricValue(rewardPoolingTeamsData[0].stats, r) : 0
+            roundData["Control Teams"] = controlValue
+            roundData["Reward Pooling Teams"] = rewardPoolingValue
+          } else {
+            controlTeamLabels4.forEach((teamLabel, idx) => {
+              const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
+              const teamData = teamName 
+                ? controlTeamsData.find(t => t.team_name === teamName)
+                : controlTeamsData[idx]
+              roundData[`${teamLabel} (Control)`] = teamData ? getMetricValue(teamData.stats, r) : 0
+            })
+            rewardPoolingTeamLabels1.forEach((teamLabel, idx) => {
+              const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
+              const teamData = teamName 
+                ? rewardPoolingTeamsData.find(t => t.team_name === teamName)
+                : rewardPoolingTeamsData[idx]
+              roundData[`${teamLabel} (Reward Pooling)`] = teamData ? getMetricValue(teamData.stats, r) : 0
+            })
+          }
           lineData1.push(roundData)
         }
         if (lineData1.length > 0) {
           const controlKeys4: string[] = []
-          const affectedKeys4: string[] = []
+          const rewardPoolingKeys1: string[] = []
           
           if (lineData1.length > 0) {
             Object.keys(lineData1[0]).forEach(key => {
               if (key !== 'round') {
-                if (key.includes('(Control)')) {
-                  controlKeys4.push(key)
-                } else if (key.includes('(Reward Pooling)')) {
-                  affectedKeys4.push(key)
+                if (isUniverseGame) {
+                  if (key === "Control Teams") controlKeys4.push(key)
+                  else if (key === "Reward Pooling Teams") rewardPoolingKeys1.push(key)
+                } else {
+                  if (key.includes('(Control)')) controlKeys4.push(key)
+                  else if (key.includes('(Reward Pooling)')) rewardPoolingKeys1.push(key)
                 }
               }
             })
           }
-          
-          // Sort to ensure order: 1,2,9,10
-          controlKeys4.sort()
-          affectedKeys4.sort()
           
           newCharts.push({ 
             type: "line", 
@@ -655,86 +715,96 @@ export default function ScenarioAnalysis({
             data: lineData1,
             teamGroups: {
               control: controlKeys4,
-              affected: affectedKeys4
+              affected: rewardPoolingKeys1
             }
           })
         }
 
-        // Reward Pooling vs Public Goods vs Control (teams 1,2,7,8,9,10)
-        const publicGoodsTeams = isLong ? [7, 8] : [7, 8]
-        const publicGoodsTeamsData = await getTeamsByNumbers(gameMode, publicGoodsTeams, sessionName || undefined)
+        // Graph 2: Control vs Reward Pooling vs Public Goods
         const lineData2: any[] = []
         
-        const controlTeamLabels5 = controlTeams.map((num, idx) => {
-          const teamName = controlTeamsData[idx]?.team_name || currentTeamsMap.get(num)
-          if (teamName && teamName.trim() && teamName.trim().length > 0) {
-            return `${num}.${teamName.trim()}`
-          }
-          return `Team ${num}`
-        })
-        const publicGoodsTeamLabels = publicGoodsTeams.map((num, idx) => {
-          const teamName = publicGoodsTeamsData[idx]?.team_name || currentTeamsMap.get(num)
-          if (teamName && teamName.trim() && teamName.trim().length > 0) {
-            return `${num}.${teamName.trim()}`
-          }
-          return `Team ${num}`
-        })
-        const rewardPoolingTeamLabels = affectedTeams.map((num, idx) => {
-          const teamName = affectedTeamsData[idx]?.team_name || currentTeamsMap.get(num)
-          if (teamName && teamName.trim() && teamName.trim().length > 0) {
-            return `${num}.${teamName.trim()}`
-          }
-          return `Team ${num}`
-        })
+        const controlTeamLabels5 = isUniverseGame
+          ? ["Control Teams"]
+          : controlTeams.map((num, idx) => {
+              const teamName = controlTeamsData[idx]?.team_name || currentTeamsMap.get(num)
+              if (teamName && teamName.trim() && teamName.trim().length > 0) {
+                return `${num}.${teamName.trim()}`
+              }
+              return `Team ${num}`
+            })
+        const publicGoodsTeamLabels = isUniverseGame
+          ? ["Public Goods Teams"]
+          : publicGoodsTeams.map((num, idx) => {
+              const teamName = publicGoodsTeamsData[idx]?.team_name || currentTeamsMap.get(num)
+              if (teamName && teamName.trim() && teamName.trim().length > 0) {
+                return `${num}.${teamName.trim()}`
+              }
+              return `Team ${num}`
+            })
+        const rewardPoolingTeamLabels2 = isUniverseGame
+          ? ["Reward Pooling Teams"]
+          : rewardPoolingTeams.map((num, idx) => {
+              const teamName = rewardPoolingTeamsData[idx]?.team_name || currentTeamsMap.get(num)
+              if (teamName && teamName.trim() && teamName.trim().length > 0) {
+                return `${num}.${teamName.trim()}`
+              }
+              return `Team ${num}`
+            })
         
         for (let r = 1; r <= gameLength; r++) {
           const roundData: any = { round: r }
-          controlTeamLabels5.forEach((teamLabel, idx) => {
-            const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
-            const teamData = teamName 
-              ? controlTeamsData.find(t => t.team_name === teamName)
-              : controlTeamsData[idx]
-            roundData[`${teamLabel} (Control)`] = teamData ? getMetricValue(teamData.stats, r) : 0
-          })
-          publicGoodsTeamLabels.forEach((teamLabel, idx) => {
-            const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
-            const teamData = teamName 
-              ? publicGoodsTeamsData.find(t => t.team_name === teamName)
-              : publicGoodsTeamsData[idx]
-            roundData[`${teamLabel} (Public Goods)`] = teamData ? getMetricValue(teamData.stats, r) : 0
-          })
-          rewardPoolingTeamLabels.forEach((teamLabel, idx) => {
-            const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
-            const teamData = teamName 
-              ? affectedTeamsData.find(t => t.team_name === teamName)
-              : affectedTeamsData[idx]
-            roundData[`${teamLabel} (Reward Pooling)`] = teamData ? getMetricValue(teamData.stats, r) : 0
-          })
+          if (isUniverseGame) {
+            const controlValue = controlTeamsData[0] ? getMetricValue(controlTeamsData[0].stats, r) : 0
+            const publicGoodsValue = publicGoodsTeamsData[0] ? getMetricValue(publicGoodsTeamsData[0].stats, r) : 0
+            const rewardPoolingValue = rewardPoolingTeamsData[0] ? getMetricValue(rewardPoolingTeamsData[0].stats, r) : 0
+            roundData["Control Teams"] = controlValue
+            roundData["Public Goods Teams"] = publicGoodsValue
+            roundData["Reward Pooling Teams"] = rewardPoolingValue
+          } else {
+            controlTeamLabels5.forEach((teamLabel, idx) => {
+              const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
+              const teamData = teamName 
+                ? controlTeamsData.find(t => t.team_name === teamName)
+                : controlTeamsData[idx]
+              roundData[`${teamLabel} (Control)`] = teamData ? getMetricValue(teamData.stats, r) : 0
+            })
+            publicGoodsTeamLabels.forEach((teamLabel, idx) => {
+              const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
+              const teamData = teamName 
+                ? publicGoodsTeamsData.find(t => t.team_name === teamName)
+                : publicGoodsTeamsData[idx]
+              roundData[`${teamLabel} (Public Goods)`] = teamData ? getMetricValue(teamData.stats, r) : 0
+            })
+            rewardPoolingTeamLabels2.forEach((teamLabel, idx) => {
+              const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
+              const teamData = teamName 
+                ? rewardPoolingTeamsData.find(t => t.team_name === teamName)
+                : rewardPoolingTeamsData[idx]
+              roundData[`${teamLabel} (Reward Pooling)`] = teamData ? getMetricValue(teamData.stats, r) : 0
+            })
+          }
           lineData2.push(roundData)
         }
         if (lineData2.length > 0) {
           const controlKeys5: string[] = []
           const publicGoodsKeys: string[] = []
-          const rewardPoolingKeys: string[] = []
+          const rewardPoolingKeys2: string[] = []
           
           if (lineData2.length > 0) {
             Object.keys(lineData2[0]).forEach(key => {
               if (key !== 'round') {
-                if (key.includes('(Control)')) {
-                  controlKeys5.push(key)
-                } else if (key.includes('(Public Goods)')) {
-                  publicGoodsKeys.push(key)
-                } else if (key.includes('(Reward Pooling)')) {
-                  rewardPoolingKeys.push(key)
+                if (isUniverseGame) {
+                  if (key === "Control Teams") controlKeys5.push(key)
+                  else if (key === "Public Goods Teams") publicGoodsKeys.push(key)
+                  else if (key === "Reward Pooling Teams") rewardPoolingKeys2.push(key)
+                } else {
+                  if (key.includes('(Control)')) controlKeys5.push(key)
+                  else if (key.includes('(Public Goods)')) publicGoodsKeys.push(key)
+                  else if (key.includes('(Reward Pooling)')) rewardPoolingKeys2.push(key)
                 }
               }
             })
           }
-          
-          // Sort to ensure proper order
-          controlKeys5.sort()
-          publicGoodsKeys.sort()
-          rewardPoolingKeys.sort()
           
           newCharts.push({ 
             type: "line", 
@@ -743,91 +813,110 @@ export default function ScenarioAnalysis({
             teamGroups: {
               control: controlKeys5,
               other: publicGoodsKeys,
-              affected: rewardPoolingKeys
+              affected: rewardPoolingKeys2
             }
           })
         }
 
-        // All groups comparison: Control, Coercive, Mimetic, Public Goods, Reward Pooling
-        const coerciveTeams = [3, 4]
-        const mimeticTeams = isLong ? [5, 6] : [5, 6]
-        const coerciveTeamsData = await getTeamsByNumbers(gameMode, coerciveTeams, sessionName || undefined)
-        const mimeticTeamsData = await getTeamsByNumbers(gameMode, mimeticTeams, sessionName || undefined)
+        // Graph 3: All 5 groups - Control, Coercive, Mimetic, Public Goods, Reward Pooling
         const lineData3: any[] = []
         
-        const controlTeamLabels6 = controlTeams.map((num, idx) => {
-          const teamName = controlTeamsData[idx]?.team_name || currentTeamsMap.get(num)
-          if (teamName && teamName.trim() && teamName.trim().length > 0) {
-            return `${num}.${teamName.trim()}`
-          }
-          return `Team ${num}`
-        })
-        const coerciveTeamLabels = coerciveTeams.map((num, idx) => {
-          const teamName = coerciveTeamsData[idx]?.team_name || currentTeamsMap.get(num)
-          if (teamName && teamName.trim() && teamName.trim().length > 0) {
-            return `${num}.${teamName.trim()}`
-          }
-          return `Team ${num}`
-        })
-        const mimeticTeamLabels = mimeticTeams.map((num, idx) => {
-          const teamName = mimeticTeamsData[idx]?.team_name || currentTeamsMap.get(num)
-          if (teamName && teamName.trim() && teamName.trim().length > 0) {
-            return `${num}.${teamName.trim()}`
-          }
-          return `Team ${num}`
-        })
-        const publicGoodsTeamLabels2 = publicGoodsTeams.map((num, idx) => {
-          const teamName = publicGoodsTeamsData[idx]?.team_name || currentTeamsMap.get(num)
-          if (teamName && teamName.trim() && teamName.trim().length > 0) {
-            return `${num}.${teamName.trim()}`
-          }
-          return `Team ${num}`
-        })
-        const rewardPoolingTeamLabels2 = affectedTeams.map((num, idx) => {
-          const teamName = affectedTeamsData[idx]?.team_name || currentTeamsMap.get(num)
-          if (teamName && teamName.trim() && teamName.trim().length > 0) {
-            return `${num}.${teamName.trim()}`
-          }
-          return `Team ${num}`
-        })
+        const controlTeamLabels6 = isUniverseGame
+          ? ["Control Teams"]
+          : controlTeams.map((num, idx) => {
+              const teamName = controlTeamsData[idx]?.team_name || currentTeamsMap.get(num)
+              if (teamName && teamName.trim() && teamName.trim().length > 0) {
+                return `${num}.${teamName.trim()}`
+              }
+              return `Team ${num}`
+            })
+        const coerciveTeamLabels = isUniverseGame
+          ? ["Coercive Teams"]
+          : coerciveTeams.map((num, idx) => {
+              const teamName = coerciveTeamsData[idx]?.team_name || currentTeamsMap.get(num)
+              if (teamName && teamName.trim() && teamName.trim().length > 0) {
+                return `${num}.${teamName.trim()}`
+              }
+              return `Team ${num}`
+            })
+        const mimeticTeamLabels = isUniverseGame
+          ? ["Mimetic Teams"]
+          : mimeticTeams.map((num, idx) => {
+              const teamName = mimeticTeamsData[idx]?.team_name || currentTeamsMap.get(num)
+              if (teamName && teamName.trim() && teamName.trim().length > 0) {
+                return `${num}.${teamName.trim()}`
+              }
+              return `Team ${num}`
+            })
+        const publicGoodsTeamLabels2 = isUniverseGame
+          ? ["Public Goods Teams"]
+          : publicGoodsTeams.map((num, idx) => {
+              const teamName = publicGoodsTeamsData[idx]?.team_name || currentTeamsMap.get(num)
+              if (teamName && teamName.trim() && teamName.trim().length > 0) {
+                return `${num}.${teamName.trim()}`
+              }
+              return `Team ${num}`
+            })
+        const rewardPoolingTeamLabels3 = isUniverseGame
+          ? ["Reward Pooling Teams"]
+          : rewardPoolingTeams.map((num, idx) => {
+              const teamName = rewardPoolingTeamsData[idx]?.team_name || currentTeamsMap.get(num)
+              if (teamName && teamName.trim() && teamName.trim().length > 0) {
+                return `${num}.${teamName.trim()}`
+              }
+              return `Team ${num}`
+            })
         
         for (let r = 1; r <= gameLength; r++) {
           const roundData: any = { round: r }
-          controlTeamLabels6.forEach((teamLabel, idx) => {
-            const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
-            const teamData = teamName 
-              ? controlTeamsData.find(t => t.team_name === teamName)
-              : controlTeamsData[idx]
-            roundData[`${teamLabel} (Control)`] = teamData ? getMetricValue(teamData.stats, r) : 0
-          })
-          coerciveTeamLabels.forEach((teamLabel, idx) => {
-            const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
-            const teamData = teamName 
-              ? coerciveTeamsData.find(t => t.team_name === teamName)
-              : coerciveTeamsData[idx]
-            roundData[`${teamLabel} (Coercive)`] = teamData ? getMetricValue(teamData.stats, r) : 0
-          })
-          mimeticTeamLabels.forEach((teamLabel, idx) => {
-            const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
-            const teamData = teamName 
-              ? mimeticTeamsData.find(t => t.team_name === teamName)
-              : mimeticTeamsData[idx]
-            roundData[`${teamLabel} (Mimetic)`] = teamData ? getMetricValue(teamData.stats, r) : 0
-          })
-          publicGoodsTeamLabels2.forEach((teamLabel, idx) => {
-            const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
-            const teamData = teamName 
-              ? publicGoodsTeamsData.find(t => t.team_name === teamName)
-              : publicGoodsTeamsData[idx]
-            roundData[`${teamLabel} (Public Goods)`] = teamData ? getMetricValue(teamData.stats, r) : 0
-          })
-          rewardPoolingTeamLabels2.forEach((teamLabel, idx) => {
-            const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
-            const teamData = teamName 
-              ? affectedTeamsData.find(t => t.team_name === teamName)
-              : affectedTeamsData[idx]
-            roundData[`${teamLabel} (Reward Pooling)`] = teamData ? getMetricValue(teamData.stats, r) : 0
-          })
+          if (isUniverseGame) {
+            const controlValue = controlTeamsData[0] ? getMetricValue(controlTeamsData[0].stats, r) : 0
+            const coerciveValue = coerciveTeamsData[0] ? getMetricValue(coerciveTeamsData[0].stats, r) : 0
+            const mimeticValue = mimeticTeamsData[0] ? getMetricValue(mimeticTeamsData[0].stats, r) : 0
+            const publicGoodsValue = publicGoodsTeamsData[0] ? getMetricValue(publicGoodsTeamsData[0].stats, r) : 0
+            const rewardPoolingValue = rewardPoolingTeamsData[0] ? getMetricValue(rewardPoolingTeamsData[0].stats, r) : 0
+            roundData["Control Teams"] = controlValue
+            roundData["Coercive Teams"] = coerciveValue
+            roundData["Mimetic Teams"] = mimeticValue
+            roundData["Public Goods Teams"] = publicGoodsValue
+            roundData["Reward Pooling Teams"] = rewardPoolingValue
+          } else {
+            controlTeamLabels6.forEach((teamLabel, idx) => {
+              const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
+              const teamData = teamName 
+                ? controlTeamsData.find(t => t.team_name === teamName)
+                : controlTeamsData[idx]
+              roundData[`${teamLabel} (Control)`] = teamData ? getMetricValue(teamData.stats, r) : 0
+            })
+            coerciveTeamLabels.forEach((teamLabel, idx) => {
+              const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
+              const teamData = teamName 
+                ? coerciveTeamsData.find(t => t.team_name === teamName)
+                : coerciveTeamsData[idx]
+              roundData[`${teamLabel} (Coercive)`] = teamData ? getMetricValue(teamData.stats, r) : 0
+            })
+            mimeticTeamLabels.forEach((teamLabel, idx) => {
+              const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
+              const teamData = teamName 
+                ? mimeticTeamsData.find(t => t.team_name === teamName)
+                : mimeticTeamsData[idx]
+              roundData[`${teamLabel} (Mimetic)`] = teamData ? getMetricValue(teamData.stats, r) : 0
+            })
+            publicGoodsTeamLabels2.forEach((teamLabel, idx) => {
+              const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
+              const teamData = teamName 
+                ? publicGoodsTeamsData.find(t => t.team_name === teamName)
+                : publicGoodsTeamsData[idx]
+              roundData[`${teamLabel} (Public Goods)`] = teamData ? getMetricValue(teamData.stats, r) : 0
+            })
+            rewardPoolingTeamLabels3.forEach((teamLabel, idx) => {
+              const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
+              const teamData = teamName 
+                ? rewardPoolingTeamsData.find(t => t.team_name === teamName)
+                : rewardPoolingTeamsData[idx]
+              roundData[`${teamLabel} (Reward Pooling)`] = teamData ? getMetricValue(teamData.stats, r) : 0
+            })
+          }
           lineData3.push(roundData)
         }
         if (lineData3.length > 0) {
@@ -835,32 +924,27 @@ export default function ScenarioAnalysis({
           const coerciveKeys: string[] = []
           const mimeticKeys: string[] = []
           const publicGoodsKeys2: string[] = []
-          const rewardPoolingKeys2: string[] = []
+          const rewardPoolingKeys3: string[] = []
           
           if (lineData3.length > 0) {
             Object.keys(lineData3[0]).forEach(key => {
               if (key !== 'round') {
-                if (key.includes('(Control)')) {
-                  controlKeys6.push(key)
-                } else if (key.includes('(Coercive)')) {
-                  coerciveKeys.push(key)
-                } else if (key.includes('(Mimetic)')) {
-                  mimeticKeys.push(key)
-                } else if (key.includes('(Public Goods)')) {
-                  publicGoodsKeys2.push(key)
-                } else if (key.includes('(Reward Pooling)')) {
-                  rewardPoolingKeys2.push(key)
+                if (isUniverseGame) {
+                  if (key === "Control Teams") controlKeys6.push(key)
+                  else if (key === "Coercive Teams") coerciveKeys.push(key)
+                  else if (key === "Mimetic Teams") mimeticKeys.push(key)
+                  else if (key === "Public Goods Teams") publicGoodsKeys2.push(key)
+                  else if (key === "Reward Pooling Teams") rewardPoolingKeys3.push(key)
+                } else {
+                  if (key.includes('(Control)')) controlKeys6.push(key)
+                  else if (key.includes('(Coercive)')) coerciveKeys.push(key)
+                  else if (key.includes('(Mimetic)')) mimeticKeys.push(key)
+                  else if (key.includes('(Public Goods)')) publicGoodsKeys2.push(key)
+                  else if (key.includes('(Reward Pooling)')) rewardPoolingKeys3.push(key)
                 }
               }
             })
           }
-          
-          // Sort to ensure proper order
-          controlKeys6.sort()
-          coerciveKeys.sort()
-          mimeticKeys.sort()
-          publicGoodsKeys2.sort()
-          rewardPoolingKeys2.sort()
           
           newCharts.push({ 
             type: "line", 
@@ -868,7 +952,7 @@ export default function ScenarioAnalysis({
             data: lineData3,
             teamGroups: {
               control: controlKeys6,
-              other: [...coerciveKeys, ...mimeticKeys, ...publicGoodsKeys2, ...rewardPoolingKeys2]
+              other: [...coerciveKeys, ...mimeticKeys, ...publicGoodsKeys2, ...rewardPoolingKeys3]
             }
           })
         }

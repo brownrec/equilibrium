@@ -73,12 +73,26 @@ export default function LineChartComponent({
   // Team color mapping
   const getTeamColor = (key: string, index?: number): string => {
     // Check if this is a universe-based game with group names
-    // Check for both with and without group labels
-    if (key && typeof key === 'string' && (key.includes("Control Teams") || key === "Control Teams")) {
-      return "#8e9aaf" // grey (team 2's color)
-    }
-    if (key && typeof key === 'string' && (key.includes("Affected Teams") || key === "Affected Teams")) {
-      return "#a7c957" // light green (team 4's color)
+    if (key && typeof key === 'string') {
+      if (key.includes("Control Teams") || key === "Control Teams") {
+        return "#8e9aaf" // light grey
+      }
+      if (key.includes("Coercive Teams") || key === "Coercive Teams") {
+        return "#a7c957" // light green
+      }
+      if (key.includes("Mimetic Teams") || key === "Mimetic Teams") {
+        return "#fb8b24" // orange
+      }
+      if (key.includes("Public Goods Teams") || key === "Public Goods Teams") {
+        return "#f0a6ca" // pink
+      }
+      if (key.includes("Reward Pooling Teams") || key === "Reward Pooling Teams") {
+        return "#5fa8d3" // blue
+      }
+      // Legacy support for "Affected Teams"
+      if (key.includes("Affected Teams") || key === "Affected Teams") {
+        return "#a7c957" // light green
+      }
     }
     
     // For Promise Check scenario, use specific colors based on number of groups
@@ -150,9 +164,19 @@ export default function LineChartComponent({
           />
           {/* Custom Legend - Group teams by category with group names on left */}
           {(() => {
+            // Check if this is a universe game (has group names without parentheses)
+            const isUniverseGame = teamKeys.some(k => 
+              k === "Control Teams" || k === "Coercive Teams" || k === "Mimetic Teams" || 
+              k === "Public Goods Teams" || k === "Reward Pooling Teams" || k === "Affected Teams"
+            )
+            
             // Determine group name from key (Control, Coercive, Mimetic, Public Goods, Reward Pooling)
             // For Promise Check scenario, don't use "Other" group
+            // For universe games, return empty string to hide group name column
             const getGroupName = (key: string): string => {
+              // For universe games, don't show group names in the first column
+              if (isUniverseGame) return ''
+              
               if (key.includes('(Control)')) return 'Control'
               if (key.includes('(Coercive)')) return 'Coercive'
               if (key.includes('(Mimetic)')) return 'Mimetic'
@@ -175,11 +199,24 @@ export default function LineChartComponent({
             const getDisplayName = (key: string): string => {
               if (!key || typeof key !== 'string') return key || ''
               
-              // For universe-based games, return group names as-is
-              if (key.includes("Control Teams")) {
+              // For universe-based games, return group names as-is (without group label column)
+              if (key === "Control Teams" || key.includes("Control Teams")) {
                 return "Control Teams"
               }
-              if (key.includes("Affected Teams")) {
+              if (key === "Coercive Teams" || key.includes("Coercive Teams")) {
+                return "Coercive Teams"
+              }
+              if (key === "Mimetic Teams" || key.includes("Mimetic Teams")) {
+                return "Mimetic Teams"
+              }
+              if (key === "Public Goods Teams" || key.includes("Public Goods Teams")) {
+                return "Public Goods Teams"
+              }
+              if (key === "Reward Pooling Teams" || key.includes("Reward Pooling Teams")) {
+                return "Reward Pooling Teams"
+              }
+              // Legacy support
+              if (key === "Affected Teams" || key.includes("Affected Teams")) {
                 return "Affected Teams"
               }
               
@@ -377,10 +414,10 @@ export default function LineChartComponent({
                       <div style={{ paddingTop: "20px", fontSize: '0.875rem', width: '100%' }}>
                         <div style={{ 
                           display: 'grid', 
-                          gridTemplateColumns: isPromiseCheckScenario 
+                          gridTemplateColumns: (isPromiseCheckScenario || isUniverseGame)
                             ? `${maxTeamColumn1Width}px ${maxTeamColumn2Width}px` 
                             : `${maxGroupNameWidth}px ${maxTeamColumn1Width}px ${maxTeamColumn2Width}px`,
-                          gap: isPromiseCheckScenario ? '2rem' : '1.5rem 2rem',
+                          gap: (isPromiseCheckScenario || isUniverseGame) ? '2rem' : '1.5rem 2rem',
                           alignItems: 'start',
                           justifyItems: 'start',
                           width: 'fit-content',
@@ -394,7 +431,7 @@ export default function LineChartComponent({
                             
                             return (
                               <React.Fragment key={rowIdx}>
-                                {!isPromiseCheckScenario && (
+                                {!(isPromiseCheckScenario || isUniverseGame) && (
                                   <div style={{ 
                                     fontStyle: 'italic',
                                     color: '#000000',
@@ -415,7 +452,7 @@ export default function LineChartComponent({
                                     <div style={{ width: '20px', height: '3px', backgroundColor: team1Color!, flexShrink: 0, marginRight: '0.5rem' }} />
                                     <span style={{ color: team1Color!, whiteSpace: 'nowrap' }}>{team1Display}</span>
                                   </div>
-                                ) : !isPromiseCheckScenario ? <div /> : null}
+                                ) : !(isPromiseCheckScenario || isUniverseGame) ? <div /> : null}
                                 {row.team2 ? (
                                   <div style={{ 
                                     display: 'flex', 
