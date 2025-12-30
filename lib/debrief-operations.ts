@@ -534,7 +534,7 @@ export async function getAggregatedTeamRoundStats(
 
   try {
     // Get all teams at the specified positions from all selected sessions
-    const allTeamsAtPositions: TeamData[] = []
+    const allTeamsAtPositions: Array<{ id: string }> = []
     
     for (const sessionName of sessionNames) {
       // Get teams from this session
@@ -549,8 +549,8 @@ export async function getAggregatedTeamRoundStats(
       // Get teams at the specified positions (1-indexed)
       teamNumbers.forEach(num => {
         const team = teams[num - 1]
-        if (team) {
-          allTeamsAtPositions.push(team)
+        if (team && team.id) {
+          allTeamsAtPositions.push({ id: team.id })
         }
       })
     }
