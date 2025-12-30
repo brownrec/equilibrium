@@ -255,7 +255,7 @@ export async function getAveragedTeamGroup(
   const allTeams = await getAllTeams(gameMode, "all", sessionName)
   
   // Group teams by universe
-  const teamsByUniverse: Record<string, typeof allTeams> = {}
+  const teamsByUniverse: Record<string, TeamData[]> = {}
   allTeams.forEach(team => {
     const universe = team.universe || "Unassigned"
     if (!teamsByUniverse[universe]) {
@@ -265,7 +265,7 @@ export async function getAveragedTeamGroup(
   })
   
   // Collect all teams at the specified positions from all universes
-  const allTeamsAtPositions: typeof allTeams = []
+  const allTeamsAtPositions: TeamData[] = []
   Object.values(teamsByUniverse).forEach(universeTeams => {
     const sorted = universeTeams.sort((a, b) => 
       new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime()
