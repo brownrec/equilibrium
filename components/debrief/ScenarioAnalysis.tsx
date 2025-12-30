@@ -174,7 +174,7 @@ export default function ScenarioAnalysis({
       if (scenarioData.id === "1a") {
         // Scenario 1a: Coercive Pressure
         const affectedTeams = Array.isArray(teamDist) ? teamDist : []
-        const controlTeams = [1, 2]
+        const controlTeams = [1, 6]
         
         // Within team: Rounds 1-2 VS 3-5 (short) or 3-5 (long)
         const beforeRounds = isLong ? [1, 2] : [1, 2]
@@ -319,8 +319,8 @@ export default function ScenarioAnalysis({
       } else if (scenarioData.id === "1b") {
         // Scenario 1b: Mimetic Pressure
         const mimeticTeams = Array.isArray(teamDist) ? teamDist : []
-        const controlTeams = [1, 2]
-        const coerciveTeams = [3, 4]
+        const controlTeams = [1, 6]
+        const coerciveTeams = [2, 7]
         
         // Use averaging for universe-based games
         let mimeticTeamsData: TeamRoundData[]
@@ -518,7 +518,7 @@ export default function ScenarioAnalysis({
       } else if (scenarioData.id === "2a") {
         // Scenario 2a: Public Goods
         const publicGoodsTeams = Array.isArray(teamDist) ? teamDist : []
-        const controlTeams = [1, 2]
+        const controlTeams = [1, 6]
         
         // Use averaging for universe-based games
         let publicGoodsTeamsData: TeamRoundData[]
@@ -613,10 +613,10 @@ export default function ScenarioAnalysis({
       } else if (scenarioData.id === "2b") {
         // Scenario 2b: Reward Pooling
         const rewardPoolingTeams = Array.isArray(teamDist) ? teamDist : []
-        const controlTeams = [1, 2]
-        const publicGoodsTeams = [7, 8]
-        const coerciveTeams = [3, 4]
-        const mimeticTeams = [5, 6]
+        const controlTeams = [1, 6]
+        const publicGoodsTeams = [4, 9]
+        const coerciveTeams = [2, 7]
+        const mimeticTeams = [3, 8]
         
         // Use averaging for universe-based games
         let rewardPoolingTeamsData: TeamRoundData[]
@@ -1156,7 +1156,7 @@ export default function ScenarioAnalysis({
 
     if (scenarioId === "1a") {
       const affectedTeams = Array.isArray(teamDist) ? teamDist : []
-      const controlTeams = [1, 2]
+      const controlTeams = [1, 6]
       const affectedNames = getTeamNames(affectedTeams)
       const controlNames = getTeamNames(controlTeams)
       return (
@@ -1171,7 +1171,7 @@ export default function ScenarioAnalysis({
       )
     } else if (scenarioId === "1b") {
       const affectedTeams = Array.isArray(teamDist) ? teamDist : []
-      const controlTeams = [1, 2]
+      const controlTeams = [1, 6]
       const affectedNames = getTeamNames(affectedTeams)
       const controlNames = getTeamNames(controlTeams)
       return (
@@ -1186,7 +1186,7 @@ export default function ScenarioAnalysis({
       )
     } else if (scenarioId === "2a") {
       const affectedTeams = Array.isArray(teamDist) ? teamDist : []
-      const controlTeams = [1, 2]
+      const controlTeams = [1, 6]
       const affectedNames = getTeamNames(affectedTeams)
       const controlNames = getTeamNames(controlTeams)
       return (
@@ -1201,7 +1201,7 @@ export default function ScenarioAnalysis({
       )
     } else if (scenarioId === "2b") {
       const affectedTeams = Array.isArray(teamDist) ? teamDist : []
-      const controlTeams = [1, 2]
+      const controlTeams = [1, 6]
       const affectedNames = getTeamNames(affectedTeams)
       const controlNames = getTeamNames(controlTeams)
       return (

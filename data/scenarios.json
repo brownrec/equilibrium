@@ -6,8 +6,8 @@
     "round": 3,
     "affectedRounds": [3, 4],
     "teamDistribution": {
-      "short": [3, 4],
-      "long": [3, 5, 7, 9]
+      "short": [2, 7],
+      "long": [2, 7]
     },
     "briefing": "As part of a major sustainability push, your customer - AGCA Apparel - now requires all suppliers to use certified organic cotton. This is a key requirement for all future business.\n\nFor the next 2 rounds, all C & D Order Cards will have a new, non-negotiable requirement: \"Organic Cotton Certified (C1)\" Teams without this specific investment cannot bid on these orders.",
     "effects": {
@@ -23,8 +23,8 @@
     "round": 3,
     "affectedRounds": [3, 4],
     "teamDistribution": {
-      "short": [5, 6],
-      "long": [4, 6, 8, 10]
+      "short": [3, 8],
+      "long": [3, 8]
     },
     "briefing": "AGCA is launching a new supplier ranking system based on environmental efficiency. Top-ranked suppliers will be prioritised for future orders as part of their new sustainability showcase.\n\nFor any C & D orders for 2 rounds, bidding teams from this \"Environmental Efficiency Leaderboard\" will be prioritised.",
     "effects": {
@@ -41,8 +41,8 @@
     "round": 3,
     "affectedRounds": [3],
     "teamDistribution": {
-      "short": [7, 8],
-      "long": [3, 5, 7, 9]
+      "short": [4, 9],
+      "long": [4, 9]
     },
     "roundLong": 9,
     "affectedRoundsLong": [9],
@@ -62,8 +62,8 @@
     "round": 3,
     "affectedRounds": [3],
     "teamDistribution": {
-      "short": [9, 10],
-      "long": [4, 6, 8, 10]
+      "short": [5, 10],
+      "long": [5, 10]
     },
     "roundLong": 9,
     "affectedRoundsLong": [9],
