@@ -277,21 +277,30 @@ export default function LineChartComponent({
                     
                     // Build groupedByCategory from the actual payload keys
                     const groupedByCategory: { [category: string]: string[] } = {}
+                    // For universe games, collect all team keys directly
+                    const universeGameKeys: string[] = []
+                    
                     payload.forEach((p: any) => {
                       const key = p.dataKey || p.value || ''
                       if (key && key !== 'round') {
-                        const category = getGroupName(key)
-                        // Skip empty categories (for Promise Check scenario)
-                        if (category && category !== 'Other') {
-                          if (!groupedByCategory[category]) {
-                            groupedByCategory[category] = []
+                        // For universe games, collect keys directly
+                        if (isUniverseGame) {
+                          universeGameKeys.push(key)
+                        } else {
+                          const category = getGroupName(key)
+                          // Skip empty categories (for Promise Check scenario)
+                          if (category && category !== 'Other') {
+                            if (!groupedByCategory[category]) {
+                              groupedByCategory[category] = []
+                            }
+                            groupedByCategory[category].push(key)
                           }
-                          groupedByCategory[category].push(key)
                         }
                       }
                     })
                     
                     // For Promise Check scenario, flatten all teams into a single list (no category grouping)
+                    // For universe games, use the collected keys directly
                     // For other scenarios, group by category
                     let allTeamKeys: string[] = []
                     let orderedCategories: string[] = []
@@ -304,6 +313,9 @@ export default function LineChartComponent({
                         const numB = getTeamNumber(b)
                         return numA - numB
                       })
+                    } else if (isUniverseGame) {
+                      // For universe games, use the keys directly (they're already group names like "Control Teams", "Coercive Teams")
+                      allTeamKeys = universeGameKeys
                     } else {
                       // Define order for categories
                       const categoryOrder = ['Control', 'Coercive', 'Mimetic', 'Public Goods', 'Reward Pooling', 'Affected']
@@ -316,8 +328,8 @@ export default function LineChartComponent({
                     let maxTeamColumn1Width = 0
                     let maxTeamColumn2Width = 0
                     
-                    if (isPromiseCheckScenario) {
-                      // For Promise Check, calculate widths from all teams
+                    if (isPromiseCheckScenario || isUniverseGame) {
+                      // For Promise Check and universe games, calculate widths from all teams
                       const column1Keys = allTeamKeys.filter((_: string, idx: number) => idx % 2 === 0)
                       const column2Keys = allTeamKeys.filter((_: string, idx: number) => idx % 2 === 1)
                       
@@ -373,8 +385,8 @@ export default function LineChartComponent({
                     // Build a flat list of all rows for grid layout
                     const allRows: Array<{ category?: string; team1?: string; team2?: string }> = []
                     
-                    if (isPromiseCheckScenario) {
-                      // For Promise Check: just teams, no categories
+                    if (isPromiseCheckScenario || isUniverseGame) {
+                      // For Promise Check and universe games: just teams, no categories
                       const column1Keys = allTeamKeys.filter((_: string, idx: number) => idx % 2 === 0)
                       const column2Keys = allTeamKeys.filter((_: string, idx: number) => idx % 2 === 1)
                       const maxRows = Math.max(column1Keys.length, column2Keys.length)
