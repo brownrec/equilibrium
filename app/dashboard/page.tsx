@@ -852,11 +852,15 @@ export default function DashboardPage() {
   
   const currentRoundOrders = getCurrentRoundOrders()
 
-  // Get available investments (filter by tier and round based on game mode)
+  // Get available investments (filter by tier and round based on game mode, and exclude already purchased ones)
   const gameMode = typeof window !== "undefined" ? (localStorage.getItem("gameMode") || "executive") : "executive"
   const availableInvestments = (investmentsData as Investment[]).filter((inv) => {
     // Filter by tier and round based on game mode
-    return shouldShowInvestment(inv, currentRound, gameMode)
+    if (!shouldShowInvestment(inv, currentRound, gameMode)) {
+      return false
+    }
+    // Exclude investments that have already been purchased (they should only show in team portfolio)
+    return !purchasedInvestments.has(inv.id)
   })
 
   // Handle investment purchase confirmation
@@ -2080,36 +2084,46 @@ export default function DashboardPage() {
       {/* Contribution Result Popup (shown at start of next round) */}
       {showContributionResult && contributionResult && (
         <div className="fixed inset-0 flex items-center justify-center" style={{ zIndex: 9999, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17, 24, 39, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <Card className="bg-white shadow-xl" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: '33.333%', minWidth: '400px', maxWidth: '500px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative' }}>
-            <CardHeader>
-              <CardTitle className="text-xl">
+          <Card className="bg-white shadow-xl relative" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: '90%', maxWidth: '500px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative', padding: '1.5rem' }}>
+            <button
+              onClick={() => setShowContributionResult(false)}
+              className="absolute top-3 right-3 p-1 hover:bg-gray-100 rounded-full transition-colors"
+              style={{ position: 'absolute', top: '0.75rem', right: '0.75rem', padding: '0.25rem', borderRadius: '9999px', border: 'none', background: 'transparent', cursor: 'pointer' }}
+            >
+              <XCircle className="h-5 w-5 text-gray-500 hover:text-gray-700" style={{ width: '1.25rem', height: '1.25rem', color: '#6b7280' }} />
+            </button>
+            <CardHeader style={{ padding: '0 0 1rem 0', paddingRight: '2.5rem' }}>
+              <CardTitle className="text-xl" style={{ fontWeight: '600', color: '#111827', fontSize: '1.25rem', marginBottom: '0.5rem' }}>
                 {contributionResult.targetReached ? "✓ Target Reached!" : "✗ Target Not Met"}
               </CardTitle>
-              <CardDescription>Fund Farmer Training Results</CardDescription>
+              <CardDescription style={{ fontSize: '0.875rem', color: '#64748b' }}>Fund Farmer Training Results</CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent style={{ padding: '0 0 1.5rem 0' }}>
               {contributionResult.targetReached ? (
-                <div className="bg-green-50 p-4 rounded-lg border border-green-300">
-                  <p className="text-green-800 font-semibold mb-2">
+                <div style={{ backgroundColor: '#ecfdf5', padding: '1rem', borderRadius: '0.5rem', border: '1px solid #86efac' }}>
+                  <p style={{ color: '#166534', fontWeight: '600', marginBottom: '0.5rem', fontSize: '0.875rem', lineHeight: '1.5' }}>
                     Congratulations! The collective target of 30 credits was reached.
                   </p>
-                  <p className="text-green-700">
+                  <p style={{ color: '#15803d', fontSize: '0.875rem', lineHeight: '1.5', margin: 0 }}>
                     All teams have received +10 Social Points as a bonus.
                   </p>
                 </div>
               ) : (
-                <div className="bg-red-50 p-4 rounded-lg border border-red-300">
-                  <p className="text-red-800 font-semibold mb-2">
+                <div style={{ backgroundColor: '#fef2f2', padding: '1rem', borderRadius: '0.5rem', border: '1px solid #fca5a5' }}>
+                  <p style={{ color: '#991b1b', fontWeight: '600', marginBottom: '0.5rem', fontSize: '0.875rem', lineHeight: '1.5' }}>
                     The collective target of 30 credits was not reached.
                   </p>
-                  <p className="text-red-700">
+                  <p style={{ color: '#b91c1c', fontSize: '0.875rem', lineHeight: '1.5', margin: 0 }}>
                     All contributed credits have been lost. No bonus points were awarded.
                   </p>
                 </div>
               )}
             </CardContent>
-            <CardFooter>
-              <Button onClick={() => setShowContributionResult(false)} className="w-full" style={{ borderRadius: '0.375rem', padding: '0.5rem 1rem' }}>
+            <CardFooter style={{ padding: '0', display: 'flex', justifyContent: 'center' }}>
+              <Button 
+                onClick={() => setShowContributionResult(false)} 
+                style={{ borderRadius: '0.375rem', padding: '0.5rem 1.5rem', backgroundColor: '#1e293b', color: '#ffffff', border: 'none', width: '100%' }}
+              >
                 Continue
               </Button>
             </CardFooter>
