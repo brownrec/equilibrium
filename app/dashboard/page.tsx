@@ -1403,18 +1403,22 @@ export default function DashboardPage() {
       {/* Badge Path Opt-In Popup (Round 1) */}
       {showBadgePathOptIn && currentScenario && currentScenario.id === "3-badge" && (
         <div className="fixed inset-0 flex items-center justify-center" style={{ zIndex: 9999, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17, 24, 39, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <Card className="max-h-[90vh] overflow-y-auto bg-white shadow-xl" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: '90%', maxWidth: '800px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative' }}>
-            <CardHeader>
-              <CardTitle className="text-2xl text-emerald-600">{currentScenario.headline}</CardTitle>
-              <CardDescription>Round {currentRound} - Optional Path</CardDescription>
+          <Card className="max-h-[90vh] overflow-y-auto bg-white shadow-xl" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: 'fit-content', minWidth: '400px', maxWidth: '500px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative', padding: '1.5rem' }}>
+            <CardHeader style={{ padding: '0 0 1rem 0' }}>
+              <CardTitle style={{ fontSize: '1.5rem', fontWeight: '600', color: '#059669', letterSpacing: '-0.02em', marginBottom: '0.5rem' }}>
+                {currentScenario.headline}
+              </CardTitle>
+              <CardDescription style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em' }}>
+                Round {currentRound} - Optional Path
+              </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="bg-slate-50 p-4 rounded-lg border border-slate-200">
-                <p className="text-slate-700 whitespace-pre-line leading-relaxed">
+            <CardContent style={{ padding: '0 0 1.5rem 0' }}>
+              <div style={{ backgroundColor: '#f1f5f9', padding: '1rem', borderRadius: '0.5rem', border: '1px solid #e2e8f0', marginBottom: '1.5rem' }}>
+                <p style={{ fontSize: '0.875rem', color: '#334155', letterSpacing: '-0.02em', lineHeight: '1.75', whiteSpace: 'pre-line', margin: 0 }}>
                   {currentScenario.briefing}
                 </p>
               </div>
-              <div className="flex items-center space-x-2">
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.75rem' }}>
                 <input
                   type="checkbox"
                   id="badgePathOptIn"
@@ -1422,14 +1426,14 @@ export default function DashboardPage() {
                   onChange={(e) => {
                     setBadgePathOptedIn(e.target.checked)
                   }}
-                  className="h-4 w-4 text-emerald-600 focus:ring-emerald-500 border-gray-300 rounded"
+                  style={{ marginTop: '0.125rem', width: '1rem', height: '1rem', cursor: 'pointer' }}
                 />
-                <label htmlFor="badgePathOptIn" className="text-sm font-medium text-slate-700">
+                <label htmlFor="badgePathOptIn" style={{ fontSize: '0.875rem', fontWeight: '500', color: '#334155', letterSpacing: '-0.02em', lineHeight: '1.5', cursor: 'pointer' }}>
                   I want to be included in the "Verified Ethical Badge" path
                 </label>
               </div>
             </CardContent>
-            <CardFooter>
+            <CardFooter style={{ padding: '0', display: 'flex', justifyContent: 'center' }}>
               <Button
                 onClick={async () => {
                   if (badgePathOptedIn && teamId) {
@@ -1438,8 +1442,18 @@ export default function DashboardPage() {
                   setShowBadgePathOptIn(false)
                   setCurrentScenario(null)
                 }}
-                className="w-full bg-emerald-600 hover:bg-emerald-700"
-                style={{ borderRadius: '0.375rem', padding: '0.5rem 1rem' }}
+                style={{ 
+                  backgroundColor: '#0f172a', 
+                  color: '#ffffff', 
+                  border: 'none', 
+                  borderRadius: '0.5rem', 
+                  padding: '0.5rem 2rem', 
+                  fontSize: '0.875rem', 
+                  fontWeight: '500', 
+                  cursor: 'pointer',
+                  letterSpacing: '-0.02em',
+                  minWidth: '120px'
+                }}
               >
                 Continue
               </Button>
