@@ -1427,7 +1427,138 @@ export default function DashboardPage() {
   const timeString = `${minutes}:${seconds.toString().padStart(2, "0")}`
 
   return (
-    <div className="min-h-screen bg-slate-50" style={{ backgroundColor: '#f8fafc', minHeight: '100vh' }}>
+    <>
+      <style jsx global>{`
+        @media (max-width: 768px) {
+          /* Mobile header adjustments */
+          .dashboard-header {
+            flex-direction: column !important;
+            align-items: stretch !important;
+            gap: 1rem !important;
+            padding: 1rem !important;
+          }
+          
+          .dashboard-header-left {
+            justify-content: space-between !important;
+            width: 100% !important;
+          }
+          
+          .dashboard-header-center {
+            justify-content: space-around !important;
+            width: 100% !important;
+            gap: 0.5rem !important;
+            flex-wrap: wrap !important;
+          }
+          
+          .dashboard-header-right {
+            justify-content: space-between !important;
+            width: 100% !important;
+            flex-wrap: wrap !important;
+          }
+          
+          /* Mobile metrics - smaller */
+          .metric-box {
+            padding: 0.375rem 0.5rem !important;
+            font-size: 0.75rem !important;
+          }
+          
+          .metric-icon {
+            width: 1rem !important;
+            height: 1rem !important;
+          }
+          
+          .metric-value {
+            font-size: 0.875rem !important;
+          }
+          
+          /* Mobile main content */
+          .dashboard-main {
+            padding: 1rem 0.75rem !important;
+            max-width: 100% !important;
+          }
+          
+          /* Mobile tabs */
+          .dashboard-tabs-list {
+            width: 100% !important;
+            max-width: 100% !important;
+            gap: 0.25rem !important;
+          }
+          
+          .dashboard-tab-trigger {
+            padding: 0.5rem 0.75rem !important;
+            font-size: 0.875rem !important;
+          }
+          
+          /* Mobile cards */
+          .investment-card, .order-card {
+            width: 100% !important;
+            margin-bottom: 1rem !important;
+          }
+          
+          /* Mobile pop-ups */
+          .modal-overlay {
+            padding: 1rem !important;
+          }
+          
+          .modal-content {
+            width: calc(100% - 2rem) !important;
+            max-width: 100% !important;
+            margin: 0 !important;
+            padding: 1rem !important;
+            max-height: 90vh !important;
+            overflow-y: auto !important;
+            min-width: auto !important;
+          }
+          
+          .modal-title {
+            font-size: 1.125rem !important;
+            margin-bottom: 0.75rem !important;
+          }
+          
+          .modal-text {
+            font-size: 0.875rem !important;
+            line-height: 1.5 !important;
+          }
+          
+          /* Mobile buttons */
+          .modal-button {
+            width: 100% !important;
+            margin-top: 0.5rem !important;
+            padding: 0.75rem !important;
+          }
+          
+          /* Hide divider on mobile */
+          .header-divider {
+            display: none !important;
+          }
+        }
+        
+        @media (max-width: 480px) {
+          /* Extra small mobile */
+          .dashboard-header {
+            padding: 0.75rem !important;
+          }
+          
+          .metric-box {
+            padding: 0.25rem 0.375rem !important;
+            font-size: 0.7rem !important;
+          }
+          
+          .dashboard-tab-trigger {
+            padding: 0.5rem !important;
+            font-size: 0.8rem !important;
+          }
+          
+          .team-name {
+            font-size: 1rem !important;
+          }
+          
+          .credits-text {
+            font-size: 1.25rem !important;
+          }
+        }
+      `}</style>
+      <div className="min-h-screen bg-slate-50" style={{ backgroundColor: '#f8fafc', minHeight: '100vh' }}>
       {/* Countdown Overlay */}
       {showCountdown && !roundEnded && (
         <div className="fixed inset-0 flex items-center justify-center" style={{ zIndex: 9999, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17, 24, 39, 0.7)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -1448,10 +1579,10 @@ export default function DashboardPage() {
 
       {/* Badge Path Opt-In Popup (Round 1) */}
       {showBadgePathOptIn && currentScenario && currentScenario.id === "3-badge" && (
-        <div className="fixed inset-0 flex items-center justify-center" style={{ zIndex: 9999, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17, 24, 39, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <Card className="max-h-[90vh] overflow-y-auto bg-white shadow-xl" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: 'fit-content', minWidth: '400px', maxWidth: '500px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative', padding: '1.5rem' }}>
+        <div className="modal-overlay fixed inset-0 flex items-center justify-center" style={{ zIndex: 9999, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17, 24, 39, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <Card className="modal-content max-h-[90vh] overflow-y-auto bg-white shadow-xl" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: 'fit-content', minWidth: '400px', maxWidth: '500px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative', padding: '1.5rem' }}>
             <CardHeader style={{ padding: '0 0 1rem 0' }}>
-              <CardTitle style={{ fontSize: '1.5rem', fontWeight: '600', color: '#059669', letterSpacing: '-0.02em', marginBottom: '0.5rem' }}>
+              <CardTitle className="modal-title" style={{ fontSize: '1.5rem', fontWeight: '600', color: '#059669', letterSpacing: '-0.02em', marginBottom: '0.5rem' }}>
                 {currentScenario.headline}
               </CardTitle>
               <CardDescription style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em' }}>
@@ -2407,11 +2538,11 @@ export default function DashboardPage() {
                   priority
                 />
               </button>
-              <span className="font-bold text-gray-900 text-lg whitespace-nowrap" style={{ fontWeight: 'bold', color: '#111827', fontSize: '1.125rem', whiteSpace: 'nowrap' }}>{teamName}</span>
+              <span className="team-name font-bold text-gray-900 text-lg whitespace-nowrap" style={{ fontWeight: 'bold', color: '#111827', fontSize: '1.125rem', whiteSpace: 'nowrap' }}>{teamName}</span>
             </div>
             
             {/* Divider */}
-            <div className="h-10 w-px bg-gray-200 flex-shrink-0" style={{ height: '2.5rem', width: '1px', backgroundColor: '#e5e7eb', flexShrink: 0 }} />
+            <div className="header-divider h-10 w-px bg-gray-200 flex-shrink-0" style={{ height: '2.5rem', width: '1px', backgroundColor: '#e5e7eb', flexShrink: 0 }} />
             
             {/* Credits */}
             <div className="flex items-center gap-3 flex-shrink-0" style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexShrink: 0 }}>
@@ -2420,7 +2551,7 @@ export default function DashboardPage() {
               </div>
               <div className="flex flex-col flex-shrink-0" style={{ display: 'flex', flexDirection: 'column', flexShrink: 0 }}>
                 <span className="text-xs font-bold text-gray-500 uppercase tracking-wide whitespace-nowrap" style={{ fontSize: '0.75rem', fontWeight: 'bold', color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.05em', whiteSpace: 'nowrap' }}>Credits:</span>
-                <span className={`text-2xl font-bold leading-none whitespace-nowrap ${isBankrupt ? 'text-red-600' : 'text-gray-900'}`} style={{ fontSize: '1.5rem', fontWeight: 'bold', lineHeight: '1', whiteSpace: 'nowrap', color: isBankrupt ? '#dc2626' : '#111827' }}>
+                <span className={`credits-text text-2xl font-bold leading-none whitespace-nowrap ${isBankrupt ? 'text-red-600' : 'text-gray-900'}`} style={{ fontSize: '1.5rem', fontWeight: 'bold', lineHeight: '1', whiteSpace: 'nowrap', color: isBankrupt ? '#dc2626' : '#111827' }}>
                   {Math.round(credits)}
                 </span>
               </div>
@@ -2428,31 +2559,31 @@ export default function DashboardPage() {
           </div>
 
           {/* Centre: Game Metrics */}
-          <div className="flex items-center justify-center gap-8" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '2rem' }}>
+          <div className="dashboard-header-center flex items-center justify-center gap-8" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '2rem' }}>
             {/* Eco */}
-            <div className="flex items-center gap-2 whitespace-nowrap" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', whiteSpace: 'nowrap', padding: '0.5rem 0.75rem', backgroundColor: '#ffffff', borderRadius: '0.5rem', boxShadow: '0 2px 4px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06)' }}>
-              <DollarSign className="w-6 h-6 text-yellow-500 flex-shrink-0" style={{ width: '1.5rem', height: '1.5rem', color: '#eab308', flexShrink: 0, strokeWidth: 2.5 }} />
+            <div className="metric-box flex items-center gap-2 whitespace-nowrap" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', whiteSpace: 'nowrap', padding: '0.5rem 0.75rem', backgroundColor: '#ffffff', borderRadius: '0.5rem', boxShadow: '0 2px 4px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06)' }}>
+              <DollarSign className="metric-icon w-6 h-6 text-yellow-500 flex-shrink-0" style={{ width: '1.5rem', height: '1.5rem', color: '#eab308', flexShrink: 0, strokeWidth: 2.5 }} />
               <span className="text-gray-600 font-medium" style={{ color: '#4b5563', fontWeight: '500' }}>Eco:</span>
-              <span className="text-yellow-500 font-bold text-lg" style={{ color: '#eab308', fontWeight: 'bold', fontSize: '1.125rem' }}>{ecoPoints}</span>
+              <span className="metric-value text-yellow-500 font-bold text-lg" style={{ color: '#eab308', fontWeight: 'bold', fontSize: '1.125rem' }}>{ecoPoints}</span>
             </div>
 
             {/* Env */}
-            <div className="flex items-center gap-2 whitespace-nowrap" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', whiteSpace: 'nowrap', padding: '0.5rem 0.75rem', backgroundColor: '#ffffff', borderRadius: '0.5rem', boxShadow: '0 2px 4px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06)' }}>
-              <Leaf className="w-6 h-6 text-emerald-500 flex-shrink-0" style={{ width: '1.5rem', height: '1.5rem', color: '#10b981', flexShrink: 0, strokeWidth: 2.5 }} />
+            <div className="metric-box flex items-center gap-2 whitespace-nowrap" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', whiteSpace: 'nowrap', padding: '0.5rem 0.75rem', backgroundColor: '#ffffff', borderRadius: '0.5rem', boxShadow: '0 2px 4px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06)' }}>
+              <Leaf className="metric-icon w-6 h-6 text-emerald-500 flex-shrink-0" style={{ width: '1.5rem', height: '1.5rem', color: '#10b981', flexShrink: 0, strokeWidth: 2.5 }} />
               <span className="text-gray-600 font-medium" style={{ color: '#4b5563', fontWeight: '500' }}>Env:</span>
-              <span className="text-emerald-500 font-bold text-lg" style={{ color: '#10b981', fontWeight: 'bold', fontSize: '1.125rem' }}>{envPoints}</span>
+              <span className="metric-value text-emerald-500 font-bold text-lg" style={{ color: '#10b981', fontWeight: 'bold', fontSize: '1.125rem' }}>{envPoints}</span>
             </div>
 
             {/* Soc */}
-            <div className="flex items-center gap-2 whitespace-nowrap" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', whiteSpace: 'nowrap', padding: '0.5rem 0.75rem', backgroundColor: '#ffffff', borderRadius: '0.5rem', boxShadow: '0 2px 4px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06)' }}>
-              <Users className="w-6 h-6 text-orange-500 flex-shrink-0" style={{ width: '1.5rem', height: '1.5rem', color: '#f97316', flexShrink: 0, strokeWidth: 2.5 }} />
+            <div className="metric-box flex items-center gap-2 whitespace-nowrap" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', whiteSpace: 'nowrap', padding: '0.5rem 0.75rem', backgroundColor: '#ffffff', borderRadius: '0.5rem', boxShadow: '0 2px 4px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06)' }}>
+              <Users className="metric-icon w-6 h-6 text-orange-500 flex-shrink-0" style={{ width: '1.5rem', height: '1.5rem', color: '#f97316', flexShrink: 0, strokeWidth: 2.5 }} />
               <span className="text-gray-600 font-medium" style={{ color: '#4b5563', fontWeight: '500' }}>Soc:</span>
-              <span className="text-orange-500 font-bold text-lg" style={{ color: '#f97316', fontWeight: 'bold', fontSize: '1.125rem' }}>{socPoints}</span>
+              <span className="metric-value text-orange-500 font-bold text-lg" style={{ color: '#f97316', fontWeight: 'bold', fontSize: '1.125rem' }}>{socPoints}</span>
             </div>
           </div>
 
           {/* Right: Game State & Actions */}
-          <div className="flex items-center justify-end gap-4" style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '1rem' }}>
+          <div className="dashboard-header-right flex items-center justify-end gap-4" style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '1rem' }}>
             {/* Round Info */}
             <div className="px-4 py-2 bg-gray-100 rounded-full whitespace-nowrap flex-shrink-0" style={{ paddingLeft: '1rem', paddingRight: '1rem', paddingTop: '0.5rem', paddingBottom: '0.5rem', backgroundColor: '#f3f4f6', borderRadius: '9999px', whiteSpace: 'nowrap', flexShrink: 0 }}>
               <span className="text-sm font-medium text-gray-700" style={{ fontSize: '0.875rem', fontWeight: '500', color: '#374151' }}>
@@ -2487,13 +2618,13 @@ export default function DashboardPage() {
       </header>
 
       {/* Main Content */}
-      <main className="mx-auto max-w-7xl px-6 py-8" style={{ margin: '0 auto', maxWidth: '80rem', paddingLeft: '1.5rem', paddingRight: '1.5rem', paddingTop: '2rem', paddingBottom: '2rem' }}>
+      <main className="dashboard-main mx-auto max-w-7xl px-6 py-8" style={{ margin: '0 auto', maxWidth: '80rem', paddingLeft: '1.5rem', paddingRight: '1.5rem', paddingTop: '2rem', paddingBottom: '2rem' }}>
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
           <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '1.5rem' }}>
-            <TabsList className="mb-6 grid w-full max-w-md grid-cols-2 h-auto bg-transparent p-0 rounded-none" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', width: '100%', maxWidth: '28rem', height: 'auto', backgroundColor: 'transparent', padding: 0, borderRadius: 0, gap: '0.5rem' }}>
+            <TabsList className="dashboard-tabs-list mb-6 grid w-full max-w-md grid-cols-2 h-auto bg-transparent p-0 rounded-none" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', width: '100%', maxWidth: '28rem', height: 'auto', backgroundColor: 'transparent', padding: 0, borderRadius: 0, gap: '0.5rem' }}>
               <TabsTrigger 
                 value="investments"
-                className="rounded-none border-b-2 border-transparent data-[state=active]:border-slate-900 data-[state=active]:bg-transparent data-[state=active]:shadow-none bg-transparent"
+                className="dashboard-tab-trigger rounded-none border-b-2 border-transparent data-[state=active]:border-slate-900 data-[state=active]:bg-transparent data-[state=active]:shadow-none bg-transparent"
                 style={{ 
                   borderRadius: '0.5rem', 
                   border: activeTab === 'investments' ? '1px solid #e2e8f0' : 'none', 
@@ -2510,7 +2641,7 @@ export default function DashboardPage() {
               </TabsTrigger>
               <TabsTrigger 
                 value="opportunities"
-                className="rounded-none border-b-2 border-transparent data-[state=active]:border-slate-900 data-[state=active]:bg-transparent data-[state=active]:shadow-none bg-transparent"
+                className="dashboard-tab-trigger rounded-none border-b-2 border-transparent data-[state=active]:border-slate-900 data-[state=active]:bg-transparent data-[state=active]:shadow-none bg-transparent"
                 style={{ 
                   borderRadius: '0.5rem', 
                   border: activeTab === 'opportunities' ? '1px solid #e2e8f0' : 'none', 
@@ -2875,5 +3006,6 @@ export default function DashboardPage() {
         </div>
       )}
     </div>
+    </>
   )
 }
