@@ -67,6 +67,14 @@ export default function LineChartComponent({
   
   // Team color mapping
   const getTeamColor = (key: string, index?: number): string => {
+    // Check if this is a universe-based game with group names
+    if (key.includes("Control Teams")) {
+      return "#8e9aaf" // grey (team 2's color)
+    }
+    if (key.includes("Affected Teams")) {
+      return "#a7c957" // light green (team 4's color)
+    }
+    
     // For Promise Check scenario, use specific colors based on number of groups
     if (isPromiseCheckScenario) {
       const promiseCheckColors = ["#3b82f6", "#ef4444", "#10b981", "#f59e0b"] // blue, red, green, yellow/orange
@@ -161,6 +169,14 @@ export default function LineChartComponent({
             const getDisplayName = (key: string): string => {
               if (!key || typeof key !== 'string') return key || ''
               
+              // For universe-based games, return group names as-is
+              if (key.includes("Control Teams")) {
+                return "Control Teams"
+              }
+              if (key.includes("Affected Teams")) {
+                return "Affected Teams"
+              }
+              
               // Remove group label first (e.g., "(Control)", "(Mimetic)", "(Affected)", "(Public Goods)", "(Reward Pooling)")
               // The key format should be like "1.a111 (Control)" or "Team 1 (Control)"
               // Try multiple patterns to remove the group label
@@ -206,7 +222,7 @@ export default function LineChartComponent({
             
             return (
               <>
-                <Legend 
+          <Legend 
                   content={({ payload }) => {
                     if (!payload) return null
                     // Create a map of dataKey/value to color for quick lookup
@@ -418,13 +434,13 @@ export default function LineChartComponent({
                   const color = getTeamColor(key, index)
                   
                   return (
-                    <Line
-                      key={key}
-                      type="monotone"
-                      dataKey={key}
+            <Line
+              key={key}
+              type="monotone"
+              dataKey={key}
                       stroke={color}
-                      strokeWidth={3}
-                      name={key}
+              strokeWidth={3}
+              name={key}
                       dot={{ r: 5, fill: color }}
                       activeDot={{ r: 7, fill: color }}
                     />
