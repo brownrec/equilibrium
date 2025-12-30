@@ -52,23 +52,31 @@ export default function DebriefPage() {
   // Filter sessions based on selected filters
   const filteredSessions = allSessions.filter(session => {
     // Filter by game mode
-    if (selectedGameModes.length > 0 && session.game_mode) {
-      if (!selectedGameModes.includes(session.game_mode)) return false
+    if (selectedGameModes.length > 0) {
+      if (!session.game_mode || !selectedGameModes.includes(session.game_mode)) {
+        return false
+      }
     }
     
-    // Filter by date
-    if (dateFilter.type !== "all" && session.session_end_time) {
-      const endDate = new Date(session.session_end_time)
+    // Filter by date (use session_end_time if available, otherwise session_started_at)
+    if (dateFilter.type !== "all") {
+      const dateToCheck = session.session_end_time || session.session_started_at
+      if (!dateToCheck) {
+        // If no date available and we're filtering by date, exclude it
+        return false
+      }
+      
+      const checkDate = new Date(dateToCheck)
       if (dateFilter.type === "before" && dateFilter.date1) {
         const beforeDate = new Date(dateFilter.date1)
-        if (endDate > beforeDate) return false
+        if (checkDate > beforeDate) return false
       } else if (dateFilter.type === "after" && dateFilter.date1) {
         const afterDate = new Date(dateFilter.date1)
-        if (endDate < afterDate) return false
+        if (checkDate < afterDate) return false
       } else if (dateFilter.type === "between" && dateFilter.date1 && dateFilter.date2) {
         const startDate = new Date(dateFilter.date1)
         const endDate2 = new Date(dateFilter.date2)
-        if (endDate < startDate || endDate > endDate2) return false
+        if (checkDate < startDate || checkDate > endDate2) return false
       }
     }
     

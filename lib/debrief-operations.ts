@@ -476,48 +476,102 @@ export type SessionInfo = {
 
 export async function getAllSessions(): Promise<SessionInfo[]> {
   try {
-    const { data, error } = await supabase
+    // Get all unique session names from teams table (this includes all sessions, even ended ones)
+    const { data: teamsData, error: teamsError } = await supabase
+      .from("teams")
+      .select("session_name, game_mode, created_at")
+      .not("session_name", "is", null)
+
+    if (teamsError) {
+      console.error("Error fetching sessions from teams:", teamsError)
+    }
+
+    // Get session metadata from game_state table
+    const { data: gameStateData, error: gameStateError } = await supabase
       .from("game_state")
       .select("session_name, session_end_time, session_started_at")
       .not("session_name", "is", null)
-      .order("session_started_at", { ascending: false })
 
-    if (error || !data) {
-      console.error("Error fetching sessions:", error)
-      return []
+    if (gameStateError) {
+      console.error("Error fetching sessions from game_state:", gameStateError)
     }
 
-    // Get game_mode from teams for each session
-    const sessionsWithMode: SessionInfo[] = []
-    for (const session of data) {
-      if (!session.session_name) continue
+    // Create a map of session names to their metadata
+    const sessionMap = new Map<string, SessionInfo>()
+
+    // First, add all sessions from teams table (this ensures we get all sessions)
+    if (teamsData) {
+      const sessionNamesFromTeams = new Set<string>()
+      const sessionGameModes = new Map<string, string>()
       
-      // Get teams for this session to determine game_mode
-      const { data: teams } = await supabase
-        .from("teams")
-        .select("game_mode")
-        .eq("session_name", session.session_name)
-        .limit(1)
-      
-      const game_mode = teams && teams.length > 0 ? teams[0].game_mode : null
-      
-      sessionsWithMode.push({
-        session_name: session.session_name,
-        session_end_time: session.session_end_time,
-        game_mode: game_mode,
-        session_started_at: session.session_started_at
+      teamsData.forEach(team => {
+        if (team.session_name) {
+          sessionNamesFromTeams.add(team.session_name)
+          if (team.game_mode && !sessionGameModes.has(team.session_name)) {
+            sessionGameModes.set(team.session_name, team.game_mode)
+          }
+        }
+      })
+
+      // Add sessions from teams table
+      sessionNamesFromTeams.forEach(sessionName => {
+        sessionMap.set(sessionName, {
+          session_name: sessionName,
+          session_end_time: null,
+          game_mode: sessionGameModes.get(sessionName) || null,
+          session_started_at: null
+        })
       })
     }
 
-    // Remove duplicates (same session_name)
-    const uniqueSessions = new Map<string, SessionInfo>()
-    sessionsWithMode.forEach(session => {
-      if (!uniqueSessions.has(session.session_name)) {
-        uniqueSessions.set(session.session_name, session)
+    // Then, update with metadata from game_state table
+    if (gameStateData) {
+      gameStateData.forEach(state => {
+        if (state.session_name) {
+          const existing = sessionMap.get(state.session_name)
+          if (existing) {
+            // Update existing session with game_state metadata
+            existing.session_end_time = state.session_end_time
+            existing.session_started_at = state.session_started_at
+          } else {
+            // Add new session from game_state (in case it doesn't have teams yet)
+            sessionMap.set(state.session_name, {
+              session_name: state.session_name,
+              session_end_time: state.session_end_time,
+              game_mode: null, // Will be set from teams if available
+              session_started_at: state.session_started_at
+            })
+          }
+        }
+      })
+    }
+
+    // Get game_mode for sessions that don't have it yet
+    for (const [sessionName, sessionInfo] of sessionMap.entries()) {
+      if (!sessionInfo.game_mode) {
+        const { data: teams } = await supabase
+          .from("teams")
+          .select("game_mode")
+          .eq("session_name", sessionName)
+          .limit(1)
+        
+        if (teams && teams.length > 0 && teams[0].game_mode) {
+          sessionInfo.game_mode = teams[0].game_mode
+        }
       }
+    }
+
+    // Sort by session_started_at (most recent first), then by session_name
+    const sessionsArray = Array.from(sessionMap.values()).sort((a, b) => {
+      if (a.session_started_at && b.session_started_at) {
+        return new Date(b.session_started_at).getTime() - new Date(a.session_started_at).getTime()
+      }
+      if (a.session_started_at) return -1
+      if (b.session_started_at) return 1
+      return b.session_name.localeCompare(a.session_name)
     })
 
-    return Array.from(uniqueSessions.values())
+    return sessionsArray
   } catch (error) {
     console.error("Error in getAllSessions:", error)
     return []
