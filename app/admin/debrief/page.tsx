@@ -68,20 +68,28 @@ export default function DebriefPage() {
   const loadGameMode = async () => {
     try {
       const gameState = await getGameState()
-      if (gameState?.session_name) {
-        setSessionName(gameState.session_name)
+      const currentSessionName = (gameState?.session_name && !gameState?.session_end_time) 
+        ? gameState.session_name 
+        : null
+      
+      if (currentSessionName) {
+        setSessionName(currentSessionName)
       }
       
-      const teams = await getAllTeams()
+      // Get teams from the current active session only
+      const teams = await getAllTeams(undefined, undefined, currentSessionName || undefined)
       if (teams.length > 0) {
-        // Get most common game mode
+        // Get most common game mode from current session teams
         const gameModeCounts: Record<string, number> = {}
         teams.forEach(team => {
           const mode = team.game_mode || "executive"
           gameModeCounts[mode] = (gameModeCounts[mode] || 0) + 1
         })
         const mostCommonMode = Object.entries(gameModeCounts).sort((a, b) => b[1] - a[1])[0]?.[0] || "executive"
+        console.log("Debrief page - Detected gameMode:", mostCommonMode, "from", teams.length, "teams in session:", currentSessionName)
         setGameMode(mostCommonMode)
+      } else {
+        console.log("Debrief page - No teams found for session:", currentSessionName)
       }
     } catch (error) {
       console.error("Error loading game mode:", error)
