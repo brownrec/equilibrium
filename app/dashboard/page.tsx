@@ -94,6 +94,7 @@ export default function DashboardPage() {
   const [showBadgePathReminder, setShowBadgePathReminder] = useState(false)
   const [badgePathReminderMessage, setBadgePathReminderMessage] = useState<string>("")
   const [badgePathOptInShownForRound, setBadgePathOptInShownForRound] = useState<number | null>(null)
+  const previousRoundStartTimeRef = useRef<string | null>(null)
   const [greenwashingBlocked, setGreenwashingBlocked] = useState(false) // Block D orders if penalized
   const [showInvestmentConfirm, setShowInvestmentConfirm] = useState(false)
   const [pendingInvestment, setPendingInvestment] = useState<Investment | null>(null)
@@ -619,14 +620,19 @@ export default function DashboardPage() {
           }
           
           // Check for badge path opt-in when round 1 starts (only after admin starts the round)
-          // Only show if round has actually started (round_start_time exists and is in the past)
+          // Only show if round has actually started (round_start_time exists and round is active)
+          // IMPORTANT: Only check in polling, not on initial load, to ensure admin has started the round
           if (gameState.current_round === 1 && gameState.round_start_time && !gameState.round_ended) {
             const roundStartTime = new Date(gameState.round_start_time).getTime()
             const now = Date.now()
-            const roundStarted = roundStartTime > 0 && now >= roundStartTime // Round has actually started
+            // Round has started if round_start_time exists and is valid (not too far in the past from session start)
+            // Check that round_start_time is within the last hour (to avoid showing for old sessions)
+            const timeSinceRoundStart = now - roundStartTime
+            const roundStarted = roundStartTime > 0 && timeSinceRoundStart >= 0 && timeSinceRoundStart < 3600000 // Within last hour
             const alreadyShown = badgePathOptInShownForRound === 1
             
-            if (roundStarted && !alreadyShown && teamId) {
+            // Only show if round was started recently (within polling interval) and hasn't been shown yet
+            if (roundStarted && !alreadyShown && teamId && timeSinceRoundStart < 60000) { // Only show if started within last minute
               try {
                 const badgeStatus = await getBadgePathStatus(teamId)
                 if (badgeStatus && !badgeStatus.opted_in) {
