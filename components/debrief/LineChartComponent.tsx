@@ -56,9 +56,9 @@ export default function LineChartComponent({
   let maxValue = -Infinity
   filteredData.forEach(d => {
     teamKeys.forEach(key => {
-      const value = d[key] || 0
-      if (value < minValue) minValue = value
-      if (value > maxValue) maxValue = value
+      const value = typeof d[key] === 'number' ? d[key] : (typeof d[key] === 'string' ? parseFloat(d[key]) || 0 : 0)
+      if (typeof value === 'number' && value < minValue) minValue = value
+      if (typeof value === 'number' && value > maxValue) maxValue = value
     })
   })
   
