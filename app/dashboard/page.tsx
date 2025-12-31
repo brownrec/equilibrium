@@ -636,9 +636,16 @@ export default function DashboardPage() {
             const currentRoundStartTime = gameState.round_start_time
             const previousRoundStartTime = previousRoundStartTimeRef.current
             
-            // Only show modal if round_start_time just changed from null/undefined to a value
-            // This means the admin just started the round
-            const roundJustStarted = previousRoundStartTime === null && currentRoundStartTime !== null
+            // Initialize ref on first check if not already set (prevents showing modal on initial load)
+            if (previousRoundStartTime === null) {
+              previousRoundStartTimeRef.current = currentRoundStartTime
+              // Don't show modal on initialization - only show when value changes
+              return
+            }
+            
+            // Only show modal if round_start_time just changed from one value to another
+            // This means the admin just started the round (changed from null/undefined to a value)
+            const roundJustStarted = previousRoundStartTime !== currentRoundStartTime
             const alreadyShown = badgePathOptInShownForRound === 1
             
             // Update the ref to track the current round_start_time
