@@ -51,9 +51,27 @@ export default function LineChartComponent({
   })
   const teamKeys = Array.from(allKeys)
   
-  // Debug: Log team keys
+  // Calculate min and max values across all data points and all team keys
+  let minValue = Infinity
+  let maxValue = -Infinity
+  filteredData.forEach(d => {
+    teamKeys.forEach(key => {
+      const value = d[key] || 0
+      if (value < minValue) minValue = value
+      if (value > maxValue) maxValue = value
+    })
+  })
+  
+  // If all values are 0, set a minimum domain so lines are visible
+  const yAxisDomain = minValue === 0 && maxValue === 0 
+    ? [0, 10] // Show 0-10 range when all values are 0
+    : [Math.max(0, Math.floor(minValue * 0.9)), Math.ceil(maxValue * 1.1)] // Add 10% padding
+  
+  // Debug: Log team keys and values
   console.log("LineChartComponent - Extracted team keys:", teamKeys)
   console.log("LineChartComponent - Will render", teamKeys.length, "lines")
+  console.log("LineChartComponent - Value range: min =", minValue, ", max =", maxValue)
+  console.log("LineChartComponent - Y-axis domain:", yAxisDomain)
   
   // Debug: Log team keys to see what we're working with
   if (teamKeys.some(k => k.includes("Control Teams") || k.includes("Affected Teams"))) {
@@ -228,7 +246,7 @@ export default function LineChartComponent({
           <YAxis 
             label={{ value: metricLabel, angle: -90, position: "insideLeft", style: { fontSize: '0.875rem', fill: '#64748b', textAnchor: 'middle' } }}
             tick={{ fontSize: 12, fill: '#64748b' }}
-            domain={[0, 'auto']}
+            domain={yAxisDomain}
             allowDataOverflow={false}
           />
           <Tooltip 
