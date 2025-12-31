@@ -278,16 +278,22 @@ export async function getAveragedTeamGroup(
     })
   })
   
-  if (allTeamsAtPositions.length === 0) return null
+  if (allTeamsAtPositions.length === 0) {
+    console.log(`getAveragedTeamGroup - No teams found at positions ${teamNumbers.join(', ')} for gameMode ${gameMode}, sessionName ${sessionName}`)
+    return null
+  }
   
   const teamIds = allTeamsAtPositions.map(t => t.id)
+  console.log(`getAveragedTeamGroup - Found ${allTeamsAtPositions.length} teams at positions ${teamNumbers.join(', ')}, teamIds:`, teamIds)
   const allStats = await getTeamsRoundStats(teamIds)
+  console.log(`getAveragedTeamGroup - Fetched stats for ${allStats.length} teams, total stats entries:`, allStats.reduce((sum, s) => sum + s.stats.length, 0))
   
   // Get all unique rounds
   const allRounds = new Set<number>()
   allStats.forEach(stat => {
     stat.stats.forEach(s => allRounds.add(s.round))
   })
+  console.log(`getAveragedTeamGroup - Found rounds:`, Array.from(allRounds).sort((a, b) => a - b))
   
   // Average stats for each round across all teams
   const averagedStats: RoundStats[] = []

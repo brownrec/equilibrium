@@ -260,6 +260,16 @@ export default function ScenarioAnalysis({
             const coerciveValue = coerciveData ? getMetricValue(coerciveData.stats, r) : 0
             roundData["Control Teams"] = controlValue
             roundData["Coercive Teams"] = coerciveValue
+            if (r === 1) {
+              console.log(`Round ${r} - Control data:`, controlData ? `Found, stats count: ${controlData.stats.length}` : "Not found")
+              console.log(`Round ${r} - Coercive data:`, coerciveData ? `Found, stats count: ${coerciveData.stats.length}` : "Not found")
+              if (controlData && controlData.stats.length > 0) {
+                console.log(`Round ${r} - Control stats:`, controlData.stats)
+              }
+              if (coerciveData && coerciveData.stats.length > 0) {
+                console.log(`Round ${r} - Coercive stats:`, coerciveData.stats)
+              }
+            }
             console.log(`Round ${r} - Control Teams: ${controlValue}, Coercive Teams: ${coerciveValue}`)
           } else {
             // Original logic for non-universe games
