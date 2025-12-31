@@ -618,9 +618,12 @@ export default function DashboardPage() {
             setIsReady(false) // Reset ready status when round changes
           }
           
-          // Check for badge path opt-in when round 1 starts
+          // Check for badge path opt-in when round 1 starts (only after admin starts the round)
+          // Only show if round has actually started (round_start_time exists and is in the past)
           if (gameState.current_round === 1 && gameState.round_start_time && !gameState.round_ended) {
-            const roundStarted = !!gameState.round_start_time
+            const roundStartTime = new Date(gameState.round_start_time).getTime()
+            const now = Date.now()
+            const roundStarted = roundStartTime > 0 && now >= roundStartTime // Round has actually started
             const alreadyShown = badgePathOptInShownForRound === 1
             
             if (roundStarted && !alreadyShown && teamId) {
