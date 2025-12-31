@@ -2805,7 +2805,13 @@ export default function DashboardPage() {
                   color: activeTab === 'investments' ? '#111827' : '#9ca3af', 
                   fontWeight: activeTab === 'investments' ? '600' : '400',
                   boxShadow: activeTab === 'investments' ? '0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06)' : 'none',
-                  transition: 'all 0.2s ease-in-out'
+                  transition: 'all 0.2s ease-in-out',
+                  whiteSpace: 'normal',
+                  wordBreak: 'break-word',
+                  overflowWrap: 'break-word',
+                  hyphens: 'none',
+                  textAlign: 'center',
+                  lineHeight: '1.4'
                 }}
               >
                 Strategic Investments
@@ -2822,7 +2828,13 @@ export default function DashboardPage() {
                   color: activeTab === 'opportunities' ? '#111827' : '#9ca3af', 
                   fontWeight: activeTab === 'opportunities' ? '600' : '400',
                   boxShadow: activeTab === 'opportunities' ? '0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06)' : 'none',
-                  transition: 'all 0.2s ease-in-out'
+                  transition: 'all 0.2s ease-in-out',
+                  whiteSpace: 'normal',
+                  wordBreak: 'break-word',
+                  overflowWrap: 'break-word',
+                  hyphens: 'none',
+                  textAlign: 'center',
+                  lineHeight: '1.4'
                 }}
               >
                 Market Opportunities
