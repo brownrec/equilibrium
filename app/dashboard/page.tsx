@@ -1402,62 +1402,57 @@ export default function DashboardPage() {
             padding: 1rem !important;
           }
           
-          .dashboard-header-left {
-            justify-content: flex-start !important;
-            width: 100% !important;
-            gap: 1rem !important;
+          /* Change grid to single column on mobile */
+          .dashboard-header-grid {
+            grid-template-columns: 1fr !important;
+            gap: 0.75rem !important;
+            display: flex !important;
             flex-direction: column !important;
-            align-items: flex-start !important;
           }
           
-          /* Combine center (metrics) and right (round/ready) into one right-aligned column */
+          /* Row 1: Logo/Team name on left, Credits on right */
+          .dashboard-header-left {
+            justify-content: space-between !important;
+            width: 100% !important;
+            gap: 0.75rem !important;
+            flex-direction: row !important;
+            align-items: center !important;
+          }
+          
+          /* Hide divider on mobile */
+          .dashboard-header-left .header-divider {
+            display: none !important;
+          }
+          
+          /* Keep credits visible in left section, align to right */
+          .dashboard-header-left > div:last-child {
+            margin-left: auto !important;
+          }
+          
+          /* Hide mobile credits in center section */
+          .mobile-credits {
+            display: none !important;
+          }
+          
+          /* Row 2: Metrics (Eco, Env, Soc) - horizontal row, centered */
           .dashboard-header-center {
-            justify-content: flex-end !important;
+            justify-content: center !important;
             width: 100% !important;
             gap: 0.5rem !important;
             flex-wrap: nowrap !important;
-            padding: 0.5rem 0 !important;
-            align-self: flex-end !important;
-            flex-direction: column !important;
-            align-items: flex-end !important;
+            padding: 0 !important;
+            flex-direction: row !important;
+            align-items: center !important;
           }
           
+          /* Row 3: Round info - horizontal row, left-aligned */
           .dashboard-header-right {
             justify-content: flex-start !important;
             width: 100% !important;
             flex-wrap: wrap !important;
-            gap: 0.75rem !important;
-            flex-direction: column !important;
-            align-items: flex-start !important;
-          }
-          
-          /* On mobile, move credits to the right column with metrics */
-          header > div[style*="grid"] {
-            grid-template-columns: 1fr !important;
-          }
-          
-          /* Stack credits with metrics on the right */
-          .dashboard-header-left > div:last-child {
-            order: 2 !important;
-          }
-          
-          .dashboard-header-center {
-            order: 3 !important;
-            flex-direction: column !important;
-            align-items: flex-end !important;
-          }
-          
-          .dashboard-header-right {
-            order: 1 !important;
-          }
-          
-          /* Add spacing between header elements */
-          header > div > div {
-            gap: 1rem !important;
-          }
-          
-          header > div > div > div {
-            gap: 0.75rem !important;
+            gap: 0.5rem !important;
+            flex-direction: row !important;
+            align-items: center !important;
           }
           
           /* Mobile metrics - smaller */
