@@ -1445,14 +1445,26 @@ export default function DashboardPage() {
             align-items: center !important;
           }
           
-          /* Row 3: Round info - horizontal row, left-aligned */
+          /* Row 3: Round info - horizontal row, centered */
           .dashboard-header-right {
-            justify-content: flex-start !important;
+            justify-content: center !important;
             width: 100% !important;
             flex-wrap: wrap !important;
             gap: 0.5rem !important;
             flex-direction: row !important;
             align-items: center !important;
+          }
+          
+          /* Round info buttons - same size and corner radius */
+          .dashboard-header-right > div:first-child,
+          .dashboard-header-right > [class*="Badge"] {
+            padding: 0.5rem 1rem !important;
+            border-radius: 0.375rem !important;
+            min-width: fit-content !important;
+            width: auto !important;
+            height: auto !important;
+            font-size: 0.875rem !important;
+            font-weight: 500 !important;
           }
           
           /* Mobile metrics - smaller */
