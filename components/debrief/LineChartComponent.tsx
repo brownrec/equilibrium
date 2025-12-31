@@ -31,6 +31,13 @@ export default function LineChartComponent({
   // Filter data to max rounds if specified
   const filteredData = maxRounds ? data.filter(d => d.round <= maxRounds) : data
 
+  // Debug: Log data to see what we're working with
+  console.log("LineChartComponent - Received data:", filteredData.length, "points")
+  if (filteredData.length > 0) {
+    console.log("LineChartComponent - First data point keys:", Object.keys(filteredData[0]))
+    console.log("LineChartComponent - First data point:", filteredData[0])
+  }
+
   // Get all team keys (excluding 'round') and sort by team number
   // Check all data points, not just the first one, in case keys vary
   const allKeys = new Set<string>()
@@ -42,6 +49,9 @@ export default function LineChartComponent({
     })
   })
   const teamKeys = Array.from(allKeys)
+  
+  // Debug: Log team keys
+  console.log("LineChartComponent - Extracted team keys:", teamKeys)
   
   // Debug: Log team keys to see what we're working with
   if (teamKeys.some(k => k.includes("Control Teams") || k.includes("Affected Teams"))) {
@@ -138,6 +148,49 @@ export default function LineChartComponent({
   const titleParts = processedTitle.split(":")
   const mainTitle = titleParts[0]?.trim() || processedTitle
   const subtitle = titleParts.length > 1 ? titleParts.slice(1).join(":").trim() : null
+
+  // Check if we have data and team keys
+  if (filteredData.length === 0) {
+    console.log("LineChartComponent - No data points available")
+    return (
+      <div className="space-y-4">
+        <div style={{ textAlign: 'center' }}>
+          <h3 style={{ fontSize: '1rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', marginBottom: '0.25rem' }}>
+            {mainTitle}
+          </h3>
+          {subtitle && (
+            <p style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em', margin: 0 }}>
+              {subtitle}
+            </p>
+          )}
+        </div>
+        <div style={{ textAlign: 'center', padding: '2rem', color: '#64748b' }}>
+          No data available for this chart.
+        </div>
+      </div>
+    )
+  }
+  
+  if (teamKeys.length === 0) {
+    console.log("LineChartComponent - No team keys found in data")
+    return (
+      <div className="space-y-4">
+        <div style={{ textAlign: 'center' }}>
+          <h3 style={{ fontSize: '1rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', marginBottom: '0.25rem' }}>
+            {mainTitle}
+          </h3>
+          {subtitle && (
+            <p style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em', margin: 0 }}>
+              {subtitle}
+            </p>
+          )}
+        </div>
+        <div style={{ textAlign: 'center', padding: '2rem', color: '#64748b' }}>
+          No team data found. Make sure round stats have been recorded.
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-4">

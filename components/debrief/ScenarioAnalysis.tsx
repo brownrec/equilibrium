@@ -126,11 +126,13 @@ export default function ScenarioAnalysis({
   }
 
   const loadChartData = async (scenarioData: any) => {
+    console.log("ScenarioAnalysis - loadChartData called for scenario:", scenarioData.id, "gameMode:", gameMode, "sessionName:", sessionName)
     // Load teams directly to get fresh data (don't rely on state)
     let currentTeamsMap = allTeamsMap
     if (currentTeamsMap.size === 0) {
       // Load teams and create map directly
       const allTeams = await getAllTeams(gameMode, undefined, sessionName || undefined)
+      console.log("ScenarioAnalysis - Loaded teams:", allTeams.length)
       const sortedTeams = allTeams.sort((a, b) => 
         new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime()
       )
@@ -142,6 +144,7 @@ export default function ScenarioAnalysis({
       })
       currentTeamsMap = teamMap
       setAllTeamsMap(teamMap) // Update state for future use
+      console.log("ScenarioAnalysis - Created team map with", teamMap.size, "entries")
     }
     
     const isLong = isLongGame(gameMode)
@@ -1142,9 +1145,17 @@ export default function ScenarioAnalysis({
         }
       }
 
+      console.log("ScenarioAnalysis - Setting charts, count:", newCharts.length)
+      if (newCharts.length > 0) {
+        console.log("ScenarioAnalysis - First chart data:", newCharts[0].data.length, "points")
+        if (newCharts[0].data.length > 0) {
+          console.log("ScenarioAnalysis - First chart first data point:", newCharts[0].data[0])
+        }
+      }
       setCharts(newCharts)
     } catch (error) {
       console.error("Error loading chart data:", error)
+      setCharts([]) // Set empty charts on error
     }
   }
 
