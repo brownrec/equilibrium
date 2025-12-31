@@ -194,6 +194,13 @@ export default function LineChartComponent({
     )
   }
 
+  // Debug info (can be removed later)
+  const debugInfo = process.env.NODE_ENV === 'development' ? (
+    <div style={{ fontSize: '0.75rem', color: '#64748b', padding: '0.5rem', backgroundColor: '#f8f9fa', borderRadius: '4px', marginBottom: '1rem' }}>
+      <strong>Debug:</strong> Data points: {filteredData.length}, Team keys: {teamKeys.length} ({teamKeys.join(', ')})
+    </div>
+  ) : null
+
   return (
     <div className="space-y-4">
       <div style={{ textAlign: 'center' }}>
@@ -206,6 +213,7 @@ export default function LineChartComponent({
           </p>
         )}
       </div>
+      {debugInfo}
       <ResponsiveContainer width="100%" height={450}>
         <LineChart 
           data={filteredData}
