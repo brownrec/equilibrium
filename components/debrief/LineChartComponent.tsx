@@ -550,6 +550,10 @@ export default function LineChartComponent({
                   // Use specific team colors - for Promise Check, use index-based colors
                   const color = getTeamColor(key, index)
                   
+                  // Debug: Check if this key has data
+                  const hasData = filteredData.some(d => d[key] !== undefined && d[key] !== null)
+                  console.log(`LineChartComponent - Rendering line for key "${key}", hasData: ${hasData}, color: ${color}`)
+                  
                   return (
             <Line
               key={key}
