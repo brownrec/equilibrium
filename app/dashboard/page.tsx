@@ -1403,24 +1403,29 @@ export default function DashboardPage() {
           }
           
           .dashboard-header-left {
-            justify-content: space-between !important;
+            justify-content: flex-start !important;
             width: 100% !important;
             gap: 1rem !important;
+            flex-direction: column !important;
+            align-items: flex-start !important;
           }
           
           .dashboard-header-center {
-            justify-content: space-around !important;
+            justify-content: flex-end !important;
             width: 100% !important;
-            gap: 0.75rem !important;
-            flex-wrap: wrap !important;
+            gap: 0.5rem !important;
+            flex-wrap: nowrap !important;
             padding: 0.5rem 0 !important;
+            align-self: flex-end !important;
           }
           
           .dashboard-header-right {
-            justify-content: space-between !important;
+            justify-content: flex-start !important;
             width: 100% !important;
             flex-wrap: wrap !important;
             gap: 0.75rem !important;
+            flex-direction: column !important;
+            align-items: flex-start !important;
           }
           
           /* Add spacing between header elements */
@@ -1458,6 +1463,20 @@ export default function DashboardPage() {
             width: 100% !important;
             max-width: 100% !important;
             gap: 0.25rem !important;
+            justify-content: center !important;
+            display: flex !important;
+          }
+          
+          /* Center cards and grids */
+          .dashboard-main > div > div[class*="grid"] {
+            justify-content: center !important;
+            display: flex !important;
+            flex-wrap: wrap !important;
+          }
+          
+          .dashboard-main > div > div[class*="grid"] > div {
+            width: 100% !important;
+            max-width: 100% !important;
           }
           
           .dashboard-tab-trigger {
@@ -2790,19 +2809,19 @@ export default function DashboardPage() {
                             </div>
                             <div className="mt-1 flex items-center gap-3" style={{ marginTop: '0.25rem', display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
                               <span className="text-sm font-medium text-slate-500" style={{ fontSize: '0.875rem', fontWeight: '500', color: '#64748b' }}>{investment.cost} Cr</span>
-                              <div className="flex gap-2" style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', maxWidth: '100%' }}>
+                              <div className="flex gap-2" style={{ display: 'flex', gap: '0.5rem', flexWrap: 'nowrap', maxWidth: '100%', overflowX: 'auto' }}>
                                 {investment.eco_points > 0 && (
-                                  <Badge variant="secondary" className="bg-yellow-50 text-yellow-700" style={{ backgroundColor: '#fef9c3', color: '#a16207', padding: '0.25rem 0.5rem', borderRadius: '0.375rem', fontSize: '0.75rem', fontWeight: '500' }}>
+                                  <Badge variant="secondary" className="bg-yellow-50 text-yellow-700" style={{ backgroundColor: '#fef9c3', color: '#a16207', padding: '0.25rem 0.5rem', borderRadius: '0.375rem', fontSize: '0.75rem', fontWeight: '500', whiteSpace: 'nowrap', flexShrink: 0 }}>
                                     +{investment.eco_points} Eco
                                   </Badge>
                                 )}
                                 {investment.env_points > 0 && (
-                                  <Badge variant="secondary" className="bg-emerald-50 text-emerald-700" style={{ backgroundColor: '#ecfdf5', color: '#047857', padding: '0.25rem 0.5rem', borderRadius: '0.375rem', fontSize: '0.75rem', fontWeight: '500' }}>
+                                  <Badge variant="secondary" className="bg-emerald-50 text-emerald-700" style={{ backgroundColor: '#ecfdf5', color: '#047857', padding: '0.25rem 0.5rem', borderRadius: '0.375rem', fontSize: '0.75rem', fontWeight: '500', whiteSpace: 'nowrap', flexShrink: 0 }}>
                                     +{investment.env_points} Env
                                   </Badge>
                                 )}
                                 {investment.soc_points > 0 && (
-                                  <Badge variant="secondary" className="bg-orange-50 text-orange-700" style={{ backgroundColor: '#fff7ed', color: '#c2410c', padding: '0.25rem 0.5rem', borderRadius: '0.375rem', fontSize: '0.75rem', fontWeight: '500' }}>
+                                  <Badge variant="secondary" className="bg-orange-50 text-orange-700" style={{ backgroundColor: '#fff7ed', color: '#c2410c', padding: '0.25rem 0.5rem', borderRadius: '0.375rem', fontSize: '0.75rem', fontWeight: '500', whiteSpace: 'nowrap', flexShrink: 0 }}>
                                     +{investment.soc_points} Soc
                                   </Badge>
                                 )}
@@ -3052,8 +3071,8 @@ export default function DashboardPage() {
 
       {/* Info Message Modal */}
       {infoMessage && (
-        <div className="fixed inset-0 flex items-center justify-center" style={{ zIndex: 9999, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17, 24, 39, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <Card className="bg-white shadow-xl relative" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: '33.333%', minWidth: '400px', maxWidth: '500px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative', padding: '16px' }}>
+        <div className="fixed inset-0 flex items-center justify-center modal-overlay" style={{ zIndex: 9999, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17, 24, 39, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
+          <Card className="bg-white shadow-xl relative modal-content" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: '100%', maxWidth: '500px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative', padding: '1.5rem', maxHeight: '90vh', overflowY: 'auto', boxSizing: 'border-box' }}>
             <button
               onClick={() => setInfoMessage(null)}
               className="absolute top-3 right-3 p-1 hover:bg-gray-100 rounded-full transition-colors"

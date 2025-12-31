@@ -1258,7 +1258,7 @@ export default function AdminPage() {
                                 {teamsByUniverse[universe].map((team, index) => (
                                   <div key={team.team_id} style={{ fontSize: '0.875rem', letterSpacing: '-0.02em', textAlign: 'center', width: '100%' }}>
                                     <span style={{
-                                      color: team.is_ready ? '#00798c' : '#6b7280',
+                                      color: team.is_ready ? '#16a34a' : '#6b7280',
                                       fontWeight: team.is_ready ? '700' : '400'
                                     }}>
                                       {index + 1}. {team.team_name}
@@ -1297,7 +1297,7 @@ export default function AdminPage() {
                             {teamsReadyStatus.slice(0, Math.ceil(teamsReadyStatus.length / 2)).map((team, index) => (
                               <div key={team.team_id} style={{ fontSize: '0.875rem', letterSpacing: '-0.02em', textAlign: 'center', width: '100%' }}>
                                 <span style={{
-                                  color: team.is_ready ? '#00798c' : '#6b7280',
+                                  color: team.is_ready ? '#16a34a' : '#6b7280',
                                   fontWeight: team.is_ready ? '700' : '400'
                                 }}>
                                   {index + 1}. {team.team_name}
@@ -1310,7 +1310,7 @@ export default function AdminPage() {
                             {teamsReadyStatus.slice(Math.ceil(teamsReadyStatus.length / 2)).map((team, index) => (
                               <div key={team.team_id} style={{ fontSize: '0.875rem', letterSpacing: '-0.02em', textAlign: 'center', width: '100%' }}>
                                 <span style={{
-                                  color: team.is_ready ? '#00798c' : '#6b7280',
+                                  color: team.is_ready ? '#16a34a' : '#6b7280',
                                   fontWeight: team.is_ready ? '700' : '400'
                                 }}>
                                   {Math.ceil(teamsReadyStatus.length / 2) + index + 1}. {team.team_name}
