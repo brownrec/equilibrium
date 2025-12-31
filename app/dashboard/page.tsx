@@ -3052,8 +3052,10 @@ export default function DashboardPage() {
 
           {/* Tab 2: Market Opportunities */}
           <TabsContent value="opportunities">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 order-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.5rem', width: '100%', maxWidth: '100%', boxSizing: 'border-box', paddingLeft: '0', paddingRight: '0', marginLeft: '0', marginRight: '0' }}>
-              {currentRoundOrders.map((order) => {
+            <div className="order-grid-container" style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', width: '100%', maxWidth: '100%', boxSizing: 'border-box', alignItems: 'center' }}>
+              {/* First row: 3 cards */}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1.5rem', width: '100%', maxWidth: '100%', justifyContent: 'center' }}>
+                {currentRoundOrders.slice(0, 3).map((order) => {
                 const hasBid = submittedBids[order.id] !== undefined
                 const hasWon = wonOrders.has(order.id)
                 const hasAnyBid = Object.keys(submittedBids).length > 0
@@ -3086,7 +3088,10 @@ export default function DashboardPage() {
                       ...backgroundStyle,
                       borderRadius: '0.5rem', 
                       boxShadow: isPremium ? '0 2px 4px 0 rgba(245, 158, 11, 0.2), 0 1px 2px 0 rgba(0, 0, 0, 0.1)' : '0 1px 2px 0 rgba(0, 0, 0, 0.05)',
-                      opacity: hasAnyBid && !hasBid ? 0.6 : 1
+                      opacity: hasAnyBid && !hasBid ? 0.6 : 1,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      height: '100%'
                     }}
                   >
                     <CardHeader className="pb-3" style={{ paddingBottom: '0.75rem', paddingTop: '1.5rem', paddingLeft: '1.5rem', paddingRight: '1.5rem' }}>
@@ -3097,7 +3102,7 @@ export default function DashboardPage() {
                         </Badge>
                       </div>
                     </CardHeader>
-                    <CardContent className="space-y-4" style={{ paddingLeft: '1.5rem', paddingRight: '1.5rem', paddingBottom: '1.5rem' }}>
+                    <CardContent className="space-y-4" style={{ paddingLeft: '1.5rem', paddingRight: '1.5rem', paddingBottom: '1.5rem', flex: 1, display: 'flex', flexDirection: 'column' }}>
                       <CardDescription className="text-slate-600" style={{ color: '#475569', fontSize: '0.875rem', lineHeight: '1.5', marginBottom: '1rem' }}>{order.description}</CardDescription>
                       <div className="space-y-2" style={{ marginBottom: '1rem' }}>
                         <span className="text-sm font-medium text-slate-700" style={{ fontSize: '0.875rem', fontWeight: '500', color: '#334155', display: 'block', marginBottom: '0.5rem' }}>Requirements</span>
@@ -3128,7 +3133,7 @@ export default function DashboardPage() {
                         </Badge>
                       )}
                     </CardContent>
-                    <CardFooter className="flex items-center gap-4 border-t border-slate-100 pt-4" style={{ display: 'flex', alignItems: 'center', gap: '1rem', borderTop: '1px solid #f1f5f9', paddingTop: '1rem', paddingBottom: '1.5rem', paddingLeft: '1.5rem', paddingRight: '1.5rem' }}>
+                    <CardFooter className="flex items-center gap-4 border-t border-slate-100 pt-4" style={{ display: 'flex', alignItems: 'center', gap: '1rem', borderTop: '1px solid #f1f5f9', paddingTop: '1rem', paddingBottom: '1.5rem', paddingLeft: '1.5rem', paddingRight: '1.5rem', marginTop: 'auto' }}>
                       <span className="text-sm text-slate-500" style={{ fontSize: '0.875rem', color: '#64748b' }}>Min Bid: {Math.ceil(order.min_bid)} Cr</span>
                       <div className="flex flex-1 items-center gap-2" style={{ display: 'flex', flex: 1, alignItems: 'center', gap: '0.5rem' }}>
                         <Input
