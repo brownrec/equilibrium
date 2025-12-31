@@ -228,7 +228,8 @@ export default function LineChartComponent({
           <YAxis 
             label={{ value: metricLabel, angle: -90, position: "insideLeft", style: { fontSize: '0.875rem', fill: '#64748b', textAnchor: 'middle' } }}
             tick={{ fontSize: 12, fill: '#64748b' }}
-            domain={['auto', 'auto']}
+            domain={[0, 'auto']}
+            allowDataOverflow={false}
           />
           <Tooltip 
             contentStyle={{ backgroundColor: "white", border: "1px solid #e2e8f0", borderRadius: "6px", fontSize: '0.875rem' }}
