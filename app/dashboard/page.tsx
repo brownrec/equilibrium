@@ -620,19 +620,21 @@ export default function DashboardPage() {
           }
           
           // Check for badge path opt-in when round 1 starts (only after admin starts the round)
-          // Only show if round has actually started (round_start_time exists and round is active)
-          // IMPORTANT: Only check in polling, not on initial load, to ensure admin has started the round
+          // Only show if round_start_time just appeared (was null/undefined, now has a value)
+          // This ensures the modal only shows when admin clicks "Start Round 1", not when player first enters
           if (gameState.current_round === 1 && gameState.round_start_time && !gameState.round_ended) {
-            const roundStartTime = new Date(gameState.round_start_time).getTime()
-            const now = Date.now()
-            // Round has started if round_start_time exists and is valid (not too far in the past from session start)
-            // Check that round_start_time is within the last hour (to avoid showing for old sessions)
-            const timeSinceRoundStart = now - roundStartTime
-            const roundStarted = roundStartTime > 0 && timeSinceRoundStart >= 0 && timeSinceRoundStart < 3600000 // Within last hour
+            const currentRoundStartTime = gameState.round_start_time
+            const previousRoundStartTime = previousRoundStartTimeRef.current
+            
+            // Only show modal if round_start_time just changed from null/undefined to a value
+            // This means the admin just started the round
+            const roundJustStarted = previousRoundStartTime === null && currentRoundStartTime !== null
             const alreadyShown = badgePathOptInShownForRound === 1
             
-            // Only show if round was started recently (within polling interval) and hasn't been shown yet
-            if (roundStarted && !alreadyShown && teamId && timeSinceRoundStart < 60000) { // Only show if started within last minute
+            // Update the ref to track the current round_start_time
+            previousRoundStartTimeRef.current = currentRoundStartTime
+            
+            if (roundJustStarted && !alreadyShown && teamId) {
               try {
                 const badgeStatus = await getBadgePathStatus(teamId)
                 if (badgeStatus && !badgeStatus.opted_in) {
@@ -652,6 +654,9 @@ export default function DashboardPage() {
                 // Ignore errors
               }
             }
+          } else if (!gameState.round_start_time) {
+            // Reset the ref when round_start_time is cleared (round ended or not started)
+            previousRoundStartTimeRef.current = null
           }
           
           // Update timer and check for scenarios
