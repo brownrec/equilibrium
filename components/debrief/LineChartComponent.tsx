@@ -35,7 +35,8 @@ export default function LineChartComponent({
   console.log("LineChartComponent - Received data:", filteredData.length, "points")
   if (filteredData.length > 0) {
     console.log("LineChartComponent - First data point keys:", Object.keys(filteredData[0]))
-    console.log("LineChartComponent - First data point:", filteredData[0])
+    console.log("LineChartComponent - First data point:", JSON.stringify(filteredData[0], null, 2))
+    console.log("LineChartComponent - All data points:", JSON.stringify(filteredData, null, 2))
   }
 
   // Get all team keys (excluding 'round') and sort by team number
@@ -52,6 +53,7 @@ export default function LineChartComponent({
   
   // Debug: Log team keys
   console.log("LineChartComponent - Extracted team keys:", teamKeys)
+  console.log("LineChartComponent - Will render", teamKeys.length, "lines")
   
   // Debug: Log team keys to see what we're working with
   if (teamKeys.some(k => k.includes("Control Teams") || k.includes("Affected Teams"))) {
