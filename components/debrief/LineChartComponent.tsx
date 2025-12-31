@@ -32,9 +32,16 @@ export default function LineChartComponent({
   const filteredData = maxRounds ? data.filter(d => d.round <= maxRounds) : data
 
   // Get all team keys (excluding 'round') and sort by team number
-  const teamKeys = data.length > 0 
-    ? Object.keys(data[0]).filter(k => k !== "round")
-    : []
+  // Check all data points, not just the first one, in case keys vary
+  const allKeys = new Set<string>()
+  filteredData.forEach(d => {
+    Object.keys(d).forEach(k => {
+      if (k !== "round") {
+        allKeys.add(k)
+      }
+    })
+  })
+  const teamKeys = Array.from(allKeys)
   
   // Debug: Log team keys to see what we're working with
   if (teamKeys.some(k => k.includes("Control Teams") || k.includes("Affected Teams"))) {
