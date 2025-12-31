@@ -1410,6 +1410,7 @@ export default function DashboardPage() {
             align-items: flex-start !important;
           }
           
+          /* Combine center (metrics) and right (round/ready) into one right-aligned column */
           .dashboard-header-center {
             justify-content: flex-end !important;
             width: 100% !important;
@@ -1417,6 +1418,8 @@ export default function DashboardPage() {
             flex-wrap: nowrap !important;
             padding: 0.5rem 0 !important;
             align-self: flex-end !important;
+            flex-direction: column !important;
+            align-items: flex-end !important;
           }
           
           .dashboard-header-right {
@@ -1426,6 +1429,26 @@ export default function DashboardPage() {
             gap: 0.75rem !important;
             flex-direction: column !important;
             align-items: flex-start !important;
+          }
+          
+          /* On mobile, move credits to the right column with metrics */
+          header > div[style*="grid"] {
+            grid-template-columns: 1fr !important;
+          }
+          
+          /* Stack credits with metrics on the right */
+          .dashboard-header-left > div:last-child {
+            order: 2 !important;
+          }
+          
+          .dashboard-header-center {
+            order: 3 !important;
+            flex-direction: column !important;
+            align-items: flex-end !important;
+          }
+          
+          .dashboard-header-right {
+            order: 1 !important;
           }
           
           /* Add spacing between header elements */
@@ -1469,12 +1492,27 @@ export default function DashboardPage() {
           
           /* Center cards and grids */
           .dashboard-main > div > div[class*="grid"] {
-            justify-content: center !important;
-            display: flex !important;
-            flex-wrap: wrap !important;
+            display: grid !important;
+            grid-template-columns: 1fr !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            justify-items: center !important;
+            margin: 0 auto !important;
           }
           
-          .dashboard-main > div > div[class*="grid"] > div {
+          .dashboard-main > div > div[class*="grid"] > div,
+          .dashboard-main > div > div[class*="grid"] > [class*="Card"],
+          .dashboard-main > div > div[class*="grid"] > [class*="card"] {
+            width: 100% !important;
+            max-width: 100% !important;
+            margin-left: auto !important;
+            margin-right: auto !important;
+          }
+          
+          /* Center investment and order cards */
+          .investment-card, .order-card {
+            margin-left: auto !important;
+            margin-right: auto !important;
             width: 100% !important;
             max-width: 100% !important;
           }
@@ -2540,8 +2578,8 @@ export default function DashboardPage() {
       )}
 
       {/* Header - Grid Layout */}
-      <header className="sticky top-0 z-40 bg-white py-4 px-6 border-b border-gray-200" style={{ backgroundColor: '#ffffff', paddingTop: '1rem', paddingBottom: '1rem', paddingLeft: '1.5rem', paddingRight: '1.5rem', borderBottom: '1px solid #e5e7eb', position: 'sticky', top: 0, zIndex: 40 }}>
-        <div className="grid grid-cols-3 items-center w-full" style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'center', width: '100%' }}>
+      <header className="sticky top-0 z-40 bg-white py-4 px-6 border-b border-gray-200 dashboard-header" style={{ backgroundColor: '#ffffff', paddingTop: '1rem', paddingBottom: '1rem', paddingLeft: '1.5rem', paddingRight: '1.5rem', borderBottom: '1px solid #e5e7eb', position: 'sticky', top: 0, zIndex: 40 }}>
+        <div className="grid grid-cols-3 items-center w-full dashboard-header-grid" style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'center', width: '100%' }}>
           {/* Left: Branding & Currency */}
           <div className="flex items-center gap-6 dashboard-header-left" style={{ display: 'flex', alignItems: 'center', gap: '1.5rem', flexWrap: 'wrap' }}>
             {/* Brand */}
@@ -2612,6 +2650,19 @@ export default function DashboardPage() {
 
           {/* Centre: Game Metrics */}
           <div className="dashboard-header-center flex items-center justify-center gap-8" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '1.5rem', flexWrap: 'wrap' }}>
+            {/* Credits (shown on mobile in this section) */}
+            <div className="mobile-credits flex items-center gap-3 flex-shrink-0" style={{ display: 'none', alignItems: 'center', gap: '0.75rem', flexShrink: 0 }}>
+              <div className="p-1.5 bg-orange-100 rounded-full flex-shrink-0" style={{ padding: '0.375rem', backgroundColor: '#ffedd5', borderRadius: '9999px', flexShrink: 0 }}>
+                <Coins className="w-6 h-6 text-orange-500" style={{ width: '1.5rem', height: '1.5rem', color: '#f97316' }} />
+              </div>
+              <div className="flex flex-col flex-shrink-0" style={{ display: 'flex', flexDirection: 'column', flexShrink: 0 }}>
+                <span className="text-xs font-bold text-gray-500 uppercase tracking-wide whitespace-nowrap" style={{ fontSize: '0.75rem', fontWeight: 'bold', color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.05em', whiteSpace: 'nowrap' }}>Credits:</span>
+                <span className={`credits-text text-2xl font-bold leading-none whitespace-nowrap ${isBankrupt ? 'text-red-600' : 'text-gray-900'}`} style={{ fontSize: '1.5rem', fontWeight: 'bold', lineHeight: '1', whiteSpace: 'nowrap', color: isBankrupt ? '#dc2626' : '#111827' }}>
+                  {Math.round(credits)}
+                </span>
+              </div>
+            </div>
+            
             {/* Eco */}
             <div className="metric-box flex items-center gap-2 whitespace-nowrap" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', whiteSpace: 'nowrap', padding: '0.5rem 0.75rem', backgroundColor: '#ffffff', borderRadius: '0.5rem', boxShadow: '0 2px 4px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06)' }}>
               <DollarSign className="metric-icon w-6 h-6 text-yellow-500 flex-shrink-0" style={{ width: '1.5rem', height: '1.5rem', color: '#eab308', flexShrink: 0, strokeWidth: 2.5 }} />
@@ -2788,7 +2839,7 @@ export default function DashboardPage() {
                 </p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.5rem', width: '100%', maxWidth: '100%', boxSizing: 'border-box' }}>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.5rem', width: '100%', maxWidth: '100%', boxSizing: 'border-box', justifyContent: 'center' }}>
                 {availableInvestments.map((investment) => {
                   return (
                     <Card 
