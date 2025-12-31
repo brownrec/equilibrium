@@ -1576,6 +1576,25 @@ export default function DashboardPage() {
             padding: 0 !important;
           }
           
+          /* Order cards layout: 3-2 on desktop, single column on mobile */
+          .order-grid-container {
+            width: 100% !important;
+            max-width: 100% !important;
+          }
+          
+          .order-grid-container > div[style*="gridTemplateColumns"] {
+            grid-template-columns: 1fr !important;
+            gap: 1rem !important;
+          }
+          
+          /* Ensure purchase buttons are inside investment cards */
+          .investment-card .card-content,
+          .investment-card [class*="CardContent"] {
+            display: flex !important;
+            align-items: center !important;
+            justify-content: space-between !important;
+          }
+          
           .dashboard-tab-trigger {
             padding: 0.5rem 0.75rem !important;
             font-size: 0.875rem !important;
