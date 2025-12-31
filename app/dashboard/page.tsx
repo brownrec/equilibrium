@@ -345,6 +345,11 @@ export default function DashboardPage() {
             setCurrentRound(gameState.current_round)
             setRoundEnded(gameState.round_ended || false)
             
+            // Initialize the round_start_time ref on first load to prevent showing modal on initial entry
+            if (previousRoundStartTimeRef.current === null && gameState.round_start_time) {
+              previousRoundStartTimeRef.current = gameState.round_start_time
+            }
+            
             // Reset scenarios shown when round changes
             if (previousRound !== gameState.current_round) {
               scenariosShownRef.current = new Set()
@@ -600,6 +605,11 @@ export default function DashboardPage() {
           const previousRound = currentRound
           setCurrentRound(gameState.current_round)
           setRoundEnded(gameState.round_ended || false)
+          
+          // Initialize the round_start_time ref on first poll if not already set
+          if (previousRoundStartTimeRef.current === null && gameState.round_start_time) {
+            previousRoundStartTimeRef.current = gameState.round_start_time
+          }
           
           // Load all won orders to check if premium orders have been won
           try {
