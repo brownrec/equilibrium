@@ -1548,6 +1548,34 @@ export default function DashboardPage() {
           .dashboard-tab-trigger {
             padding: 0.5rem 0.75rem !important;
             font-size: 0.875rem !important;
+            word-break: break-word !important;
+            overflow-wrap: break-word !important;
+            hyphens: none !important;
+            white-space: normal !important;
+          }
+          
+          /* Prevent word breaking in tab names - wrap whole words, no hyphenation */
+          [class*="TabsTrigger"],
+          [class*="tabs-trigger"],
+          button[role="tab"],
+          .dashboard-tab-trigger {
+            word-break: break-word !important;
+            overflow-wrap: break-word !important;
+            hyphens: none !important;
+            white-space: normal !important;
+            text-align: center !important;
+            line-height: 1.4 !important;
+          }
+          
+          /* Specifically target tab trigger text content */
+          [class*="TabsTrigger"] span,
+          [class*="TabsTrigger"] *,
+          .dashboard-tab-trigger span,
+          .dashboard-tab-trigger * {
+            word-break: break-word !important;
+            overflow-wrap: break-word !important;
+            hyphens: none !important;
+            white-space: normal !important;
           }
           
           /* Mobile cards */
