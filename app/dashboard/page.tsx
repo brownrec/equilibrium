@@ -1504,12 +1504,33 @@ export default function DashboardPage() {
             margin-right: auto !important;
           }
           
-          /* Center investment and order cards */
+          /* Center investment and order cards - ensure equal padding on both sides */
+          .dashboard-main {
+            padding-left: 1rem !important;
+            padding-right: 1rem !important;
+          }
+          
+          .dashboard-main > div > div[class*="grid"] {
+            padding-left: 0 !important;
+            padding-right: 0 !important;
+            margin-left: 0 !important;
+            margin-right: 0 !important;
+          }
+          
           .investment-card, .order-card {
-            margin-left: auto !important;
-            margin-right: auto !important;
+            margin-left: 0 !important;
+            margin-right: 0 !important;
             width: 100% !important;
             max-width: 100% !important;
+            box-sizing: border-box !important;
+          }
+          
+          /* Ensure grid container is centered with equal padding */
+          .dashboard-main > div > div[class*="grid"] {
+            width: 100% !important;
+            max-width: 100% !important;
+            margin: 0 auto !important;
+            padding: 0 !important;
           }
           
           .dashboard-tab-trigger {
@@ -1534,11 +1555,23 @@ export default function DashboardPage() {
             box-sizing: border-box !important;
           }
           
-          /* Ensure all text fits */
+          /* Ensure all text fits - prevent hyphenation, use word wrapping instead */
           h1, h2, h3, h4, h5, h6, p, span, div {
             word-wrap: break-word !important;
             overflow-wrap: break-word !important;
+            word-break: break-word !important;
+            hyphens: none !important;
             max-width: 100% !important;
+          }
+          
+          /* Prevent hyphenation in investment/order card titles */
+          .investment-card h3,
+          .order-card h3,
+          [class*="Card"] h3 {
+            word-break: break-word !important;
+            overflow-wrap: break-word !important;
+            hyphens: none !important;
+            white-space: normal !important;
           }
           
           /* Fix button text overflow */
@@ -2683,7 +2716,7 @@ export default function DashboardPage() {
           {/* Right: Game State & Actions */}
           <div className="dashboard-header-right flex items-center justify-end gap-4" style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.75rem', flexWrap: 'wrap' }}>
             {/* Round Info */}
-            <div className="px-4 py-2 bg-gray-100 rounded-full whitespace-nowrap flex-shrink-0" style={{ paddingLeft: '1rem', paddingRight: '1rem', paddingTop: '0.5rem', paddingBottom: '0.5rem', backgroundColor: '#f3f4f6', borderRadius: '9999px', whiteSpace: 'nowrap', flexShrink: 0 }}>
+            <div className="px-4 py-2 bg-gray-100 rounded-md whitespace-nowrap flex-shrink-0" style={{ paddingLeft: '1rem', paddingRight: '1rem', paddingTop: '0.5rem', paddingBottom: '0.5rem', backgroundColor: '#f3f4f6', borderRadius: '0.375rem', whiteSpace: 'nowrap', flexShrink: 0 }}>
               <span className="text-sm font-medium text-gray-700" style={{ fontSize: '0.875rem', fontWeight: '500', color: '#374151' }}>
                 Round {currentRound} of {typeof window !== "undefined" ? getGameLength(localStorage.getItem("gameMode") || "executive") : 8}
               </span>
@@ -2707,7 +2740,7 @@ export default function DashboardPage() {
               </Badge>
             )}
             {roundEnded && (
-              <Badge className="bg-red-100 text-red-700 px-3 py-1.5 text-sm font-medium whitespace-nowrap flex-shrink-0" style={{ backgroundColor: '#fee2e2', color: '#b91c1c', paddingLeft: '0.75rem', paddingRight: '0.75rem', paddingTop: '0.375rem', paddingBottom: '0.375rem', fontSize: '0.875rem', fontWeight: '500', whiteSpace: 'nowrap', flexShrink: 0, borderRadius: '0.375rem' }}>
+              <Badge className="bg-red-100 text-red-700 px-4 py-2 text-sm font-medium whitespace-nowrap flex-shrink-0" style={{ backgroundColor: '#fee2e2', color: '#b91c1c', paddingLeft: '1rem', paddingRight: '1rem', paddingTop: '0.5rem', paddingBottom: '0.5rem', fontSize: '0.875rem', fontWeight: '500', whiteSpace: 'nowrap', flexShrink: 0, borderRadius: '0.375rem' }}>
                 Round Ended
               </Badge>
             )}
@@ -2839,12 +2872,15 @@ export default function DashboardPage() {
                   return (
                     <Card 
                       key={investment.id} 
-                      className="border border-slate-200 bg-white shadow-sm"
+                      className="border border-slate-200 bg-white shadow-sm investment-card"
                       style={{ 
                         border: `4px solid ${(investment as any).color || '#e2e8f0'}`, 
                         backgroundColor: '#ffffff', 
                         borderRadius: '0.5rem', 
-                        boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)'
+                        boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)',
+                        width: '100%',
+                        maxWidth: '100%',
+                        boxSizing: 'border-box'
                       }}
                     >
                       <CardContent className="flex items-center justify-between py-5" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: '1.25rem', paddingBottom: '1.25rem', paddingLeft: '1.5rem', paddingRight: '1.5rem' }}>
@@ -2933,7 +2969,7 @@ export default function DashboardPage() {
 
           {/* Tab 2: Market Opportunities */}
           <TabsContent value="opportunities">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.5rem', width: '100%', maxWidth: '100%', boxSizing: 'border-box' }}>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 order-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.5rem', width: '100%', maxWidth: '100%', boxSizing: 'border-box', paddingLeft: '0', paddingRight: '0', marginLeft: '0', marginRight: '0' }}>
               {currentRoundOrders.map((order) => {
                 const hasBid = submittedBids[order.id] !== undefined
                 const hasWon = wonOrders.has(order.id)
