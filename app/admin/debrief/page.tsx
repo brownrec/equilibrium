@@ -796,6 +796,62 @@ export default function DebriefPage() {
             gap: 0.375rem !important;
           }
         }
+
+        @media (max-width: 480px) {
+          .debrief-page {
+            padding: 0.5rem !important;
+          }
+
+          .debrief-page h1 {
+            font-size: 1.85rem !important;
+            margin-bottom: 0.125rem !important;
+          }
+
+          .debrief-page p {
+            font-size: 0.95rem !important;
+            line-height: 1.25 !important;
+          }
+
+          .debrief-tab-trigger {
+            padding: 0.425rem 0.2rem !important;
+            font-size: 0.73rem !important;
+            line-height: 1.08 !important;
+            border-radius: 0.4rem !important;
+          }
+
+          .scenario-selection-card {
+            border-radius: 0.45rem !important;
+          }
+
+          .scenario-selection-card [class*="CardHeader"] {
+            padding: 0.85rem !important;
+          }
+
+          .scenario-selection-card [class*="CardTitle"] {
+            font-size: 1rem !important;
+            line-height: 1.2 !important;
+          }
+
+          .scenario-selection-card [class*="CardDescription"] {
+            font-size: 0.78rem !important;
+            line-height: 1.3 !important;
+          }
+
+          .scenario-back-button,
+          .scenario-metric-button {
+            min-height: 2.1rem !important;
+            font-size: 0.72rem !important;
+            padding: 0.4rem 0.2rem !important;
+          }
+
+          .scenario-analysis-root [class*="CardContent"] {
+            padding: 0.85rem !important;
+          }
+
+          .cumulative-analysis-header button {
+            font-size: 0.75rem !important;
+          }
+        }
       `}</style>
     </div>
   )
