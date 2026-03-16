@@ -1422,7 +1422,7 @@ export default function DashboardPage() {
   const timeString = `${minutes}:${seconds.toString().padStart(2, "0")}`
 
   return (
-    <>
+    <div className="min-h-screen bg-slate-50" style={{ backgroundColor: '#f8fafc', minHeight: '100vh' }}>
       <style jsx global>{`
         @media (max-width: 768px) {
           /* Mobile header adjustments */
@@ -1770,7 +1770,6 @@ export default function DashboardPage() {
           }
         }
       `}</style>
-      <div className="min-h-screen bg-slate-50" style={{ backgroundColor: '#f8fafc', minHeight: '100vh' }}>
       {/* Countdown Overlay removed - it was blocking access to the screen. Beeping only in last 15 seconds. */}
 
       {/* Badge Path Opt-In Popup (Round 1) */}
@@ -3185,6 +3184,7 @@ export default function DashboardPage() {
                 )
               })}
             </div>
+          </div>
           </TabsContent>
         </Tabs>
       </main>
@@ -3320,6 +3320,5 @@ export default function DashboardPage() {
       )}
 
     </div>
-    </>
   )
 }
