@@ -1,7 +1,7 @@
 "use client"
 
 import React from "react"
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, ReferenceLine } from "recharts"
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine } from "recharts"
 
 interface LineChartData {
   round: number
@@ -62,11 +62,13 @@ export default function LineChartComponent({
     })
   })
   
-  // If all values are 0, center zero in domain so lines are visible.
+  // Keep a visible vertical range even when all values are zero.
   const allValuesZero = minValue === 0 && maxValue === 0
   const yAxisDomain = allValuesZero
-    ? [-1, 1]
-    : [Math.max(0, Math.floor(minValue * 0.9)), Math.ceil(maxValue * 1.1)] // Add 10% padding
+    ? [0, 4]
+    : minValue === maxValue
+      ? [Math.max(0, minValue - 1), maxValue + 1]
+      : [Math.max(0, Math.floor(minValue * 0.9)), Math.ceil(maxValue * 1.1)] // Add 10% padding
   
   // Debug: Log team keys and values
   console.log("LineChartComponent - Extracted team keys:", teamKeys)
@@ -188,19 +190,30 @@ export default function LineChartComponent({
     return withoutGroup || key
   }
 
-  const getLuminance = (hex: string): number => {
-    const cleaned = hex.replace("#", "")
-    if (cleaned.length !== 6) return 0.5
-    const r = parseInt(cleaned.slice(0, 2), 16) / 255
-    const g = parseInt(cleaned.slice(2, 4), 16) / 255
-    const b = parseInt(cleaned.slice(4, 6), 16) / 255
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+  // Check if this is a universe game (group names as keys)
+  const isUniverseGame = teamKeys.some(k =>
+    k === "Control Teams" || k === "Coercive Teams" || k === "Mimetic Teams" ||
+    k === "Public Goods Teams" || k === "Reward Pooling Teams" || k === "Affected Teams"
+  )
+
+  const getGroupName = (key: string): string => {
+    if (isUniverseGame) return ""
+    if (key.includes("(Control)")) return "Control"
+    if (key.includes("(Coercive)")) return "Coercive"
+    if (key.includes("(Mimetic)")) return "Mimetic"
+    if (key.includes("(Public Goods)")) return "Public Goods"
+    if (key.includes("(Reward Pooling)")) return "Reward Pooling"
+    if (key.includes("(Affected)")) return "Affected"
+    if (key.includes("Opt-in Teams") || key.includes("Opt-in Penalized") || key.includes("Opt-in Threatened") || key.includes("Opt-in Incentivized")) return "Opt-in"
+    if (key.includes("Non Opt-in") || key.includes("Opt-out")) return "Non Opt-in"
+    if (key.includes("Penalized")) return "Penalized"
+    if (key.includes("Non-Penalized")) return "Non-Penalized"
+    if (key.includes("Threatened")) return "Threatened"
+    if (key.includes("Incentivized")) return "Incentivized"
+    return isPromiseCheckScenario ? "" : "Other"
   }
 
-  // Draw lighter lines first so darker lines remain visible when overlapping at zero.
-  const renderedTeamKeys = [...sortedTeamKeys].sort(
-    (a, b) => getLuminance(getTeamColor(b)) - getLuminance(getTeamColor(a))
-  )
+  const renderedTeamKeys = [...sortedTeamKeys]
 
   // Process title: remove "Between Teams" prefix and split by ":"
   let processedTitle = title
@@ -294,61 +307,9 @@ export default function LineChartComponent({
             domain={yAxisDomain}
             allowDataOverflow={false}
           />
-          <ReferenceLine y={0} stroke="#334155" strokeWidth={2} strokeDasharray="4 4" />
+          <ReferenceLine y={0} stroke="#94a3b8" strokeDasharray="4 4" />
           <Tooltip 
             contentStyle={{ backgroundColor: "white", border: "1px solid #e2e8f0", borderRadius: "6px", fontSize: '0.875rem' }}
-          />
-          <Legend
-            verticalAlign="bottom"
-            wrapperStyle={{ paddingTop: "12px", maxWidth: "100%" }}
-            content={({ payload }) => {
-              if (!payload || payload.length === 0) return null
-              return (
-                <div style={{ width: "100%", paddingTop: "8px" }}>
-                  <div
-                    style={{
-                      display: "flex",
-                      flexWrap: "wrap",
-                      justifyContent: "center",
-                      alignItems: "center",
-                      gap: "0.5rem 1rem",
-                      maxWidth: "100%",
-                    }}
-                  >
-                    {payload.map((entry: any, idx: number) => {
-                      const key = (entry?.dataKey || entry?.value || "") as string
-                      const color = (entry?.color as string) || getTeamColor(key, idx)
-                      return (
-                        <div
-                          key={`${key}-${idx}`}
-                          style={{
-                            display: "flex",
-                            alignItems: "center",
-                            gap: "0.5rem",
-                            minWidth: "160px",
-                            maxWidth: "48%",
-                            overflow: "hidden",
-                          }}
-                        >
-                          <div style={{ width: "20px", height: "3px", backgroundColor: color, flexShrink: 0 }} />
-                          <span
-                            style={{
-                              color,
-                              whiteSpace: "nowrap",
-                              overflow: "hidden",
-                              textOverflow: "ellipsis",
-                            }}
-                            title={getDisplayName(key)}
-                          >
-                            {getDisplayName(key)}
-                          </span>
-                        </div>
-                      )
-                    })}
-                  </div>
-                </div>
-              )
-            }}
           />
           {renderedTeamKeys.map((key, index) => {
             const color = getTeamColor(key, index)
@@ -364,13 +325,77 @@ export default function LineChartComponent({
                 strokeWidth={3}
                 name={key}
                 connectNulls={true}
-                dot={{ r: 4, fill: color, stroke: "#ffffff", strokeWidth: 1 }}
-                activeDot={{ r: 6, fill: color, stroke: "#ffffff", strokeWidth: 1 }}
+                dot={{ r: 5, fill: color }}
+                activeDot={{ r: 7, fill: color }}
               />
             )
           })}
         </LineChart>
       </ResponsiveContainer>
+      {/* Custom legend below chart - constrained within card */}
+      <div style={{ paddingTop: "0.5rem", width: "100%", maxWidth: "100%", overflow: "hidden" }}>
+        {(() => {
+          if (isUniverseGame || isPromiseCheckScenario) {
+            const rows = []
+            for (let i = 0; i < renderedTeamKeys.length; i += 2) {
+              rows.push([renderedTeamKeys[i], renderedTeamKeys[i + 1]])
+            }
+            return (
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(160px, 1fr))", gap: "0.75rem 1rem", width: "100%", maxWidth: "100%" }}>
+                {rows.flat().filter(Boolean).map((key, idx) => {
+                  const color = getTeamColor(key!, idx)
+                  return (
+                    <div key={key} style={{ display: "flex", alignItems: "center", gap: "0.5rem", minWidth: 0 }}>
+                      <div style={{ width: "20px", height: "3px", backgroundColor: color, flexShrink: 0 }} />
+                      <span style={{ color, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }} title={getDisplayName(key!)}>
+                        {getDisplayName(key!)}
+                      </span>
+                    </div>
+                  )
+                })}
+              </div>
+            )
+          }
+
+          const grouped: Record<string, string[]> = {}
+          renderedTeamKeys.forEach((key) => {
+            const group = getGroupName(key)
+            if (!group) return
+            if (!grouped[group]) grouped[group] = []
+            grouped[group].push(key)
+          })
+
+          const groupOrder = ["Control", "Coercive", "Mimetic", "Public Goods", "Reward Pooling", "Affected", "Opt-in", "Non Opt-in", "Penalized", "Non-Penalized", "Threatened", "Incentivized", "Other"]
+          const groupsToRender = groupOrder.filter((group) => grouped[group]?.length)
+
+          return (
+            <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem", width: "100%", maxWidth: "100%" }}>
+              {groupsToRender.map((group) => {
+                const keys = grouped[group]
+                const rows = []
+                for (let i = 0; i < keys.length; i += 2) rows.push([keys[i], keys[i + 1]])
+                return rows.map((pair, idx) => (
+                  <div key={`${group}-${idx}`} style={{ display: "grid", gridTemplateColumns: "minmax(90px, 120px) minmax(150px, 1fr) minmax(150px, 1fr)", gap: "0.75rem 1rem", alignItems: "center", width: "100%", maxWidth: "100%" }}>
+                    <div style={{ fontStyle: "italic", color: "#000000", fontWeight: 500, minWidth: 0 }}>{idx === 0 ? group : ""}</div>
+                    {[pair[0], pair[1]].map((key, colIdx) => {
+                      if (!key) return <div key={`${group}-${idx}-empty-${colIdx}`} />
+                      const color = getTeamColor(key)
+                      return (
+                        <div key={key} style={{ display: "flex", alignItems: "center", gap: "0.5rem", minWidth: 0 }}>
+                          <div style={{ width: "20px", height: "3px", backgroundColor: color, flexShrink: 0 }} />
+                          <span style={{ color, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }} title={getDisplayName(key)}>
+                            {getDisplayName(key)}
+                          </span>
+                        </div>
+                      )
+                    })}
+                  </div>
+                ))
+              })}
+            </div>
+          )
+        })()}
+      </div>
     </div>
   )
 }
