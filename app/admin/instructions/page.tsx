@@ -179,7 +179,27 @@ function AdminInstructionsContent() {
                 </li>
                 <li style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.6', display: 'flex', gap: '0.5rem' }}>
                   <span style={{ color: '#f59e0b', fontWeight: '600', minWidth: '1.5rem' }}>3.</span>
-                  <span>Each mode can vary emphasis (competition vs. pedagogy, length, complexity).</span>
+                  <div>
+                    <span>Each mode has a distinct profile in competition intensity, pedagogy, game length, and cohort size:</span>
+                    <ul style={{ listStyle: 'none', padding: 0, margin: '0.5rem 0 0 0', display: 'flex', flexDirection: 'column', gap: '0.375rem' }}>
+                      <li style={{ display: 'flex', gap: '0.5rem' }}>
+                        <span style={{ color: '#f59e0b', fontWeight: '600' }}>•</span>
+                        <span><strong>Executive:</strong> high competition, moderate pedagogy, standard length (8 rounds), best for small-to-medium cohorts.</span>
+                      </li>
+                      <li style={{ display: 'flex', gap: '0.5rem' }}>
+                        <span style={{ color: '#f59e0b', fontWeight: '600' }}>•</span>
+                        <span><strong>Educative:</strong> lower competition, highest pedagogy and reflection support, standard length (8 rounds), best for classroom learning cohorts.</span>
+                      </li>
+                      <li style={{ display: 'flex', gap: '0.5rem' }}>
+                        <span style={{ color: '#f59e0b', fontWeight: '600' }}>•</span>
+                        <span><strong>Champions League:</strong> highest competition and complexity, stronger pressure effects, standard length (8 rounds), suited for advanced teams.</span>
+                      </li>
+                      <li style={{ display: 'flex', gap: '0.5rem' }}>
+                        <span style={{ color: '#f59e0b', fontWeight: '600' }}>•</span>
+                        <span><strong>Executive Series:</strong> competitive with deeper progression, longer format (11 rounds), designed for larger cohorts and richer debrief comparisons.</span>
+                      </li>
+                    </ul>
+                  </div>
                 </li>
                 <li style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.6', display: 'flex', gap: '0.5rem' }}>
                   <span style={{ color: '#f59e0b', fontWeight: '600', minWidth: '1.5rem' }}>4.</span>

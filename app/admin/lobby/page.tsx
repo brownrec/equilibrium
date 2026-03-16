@@ -27,20 +27,20 @@ const GAME_MODES = [
     description: "Learning-focused mode with guidance"
   },
   {
-    id: "champions-league",
-    name: "Champions League",
-    icon: Award,
-    iconBg: "#fb8500",
-    buttonBg: "#fb8500",
-    description: "Elite competition mode"
-  },
-  {
     id: "executive-series",
     name: "Executive Series",
     icon: Gamepad2,
     iconBg: "#023047",
     buttonBg: "#023047",
     description: "Extended executive experience"
+  },
+  {
+    id: "champions-league",
+    name: "Champions League",
+    icon: Award,
+    iconBg: "#fb8500",
+    buttonBg: "#fb8500",
+    description: "Elite competition mode"
   },
 ]
 
