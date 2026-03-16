@@ -1,7 +1,7 @@
 "use client"
 
-import React from "react"
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine } from "recharts"
+import React, { useEffect, useRef, useState } from "react"
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine } from "recharts"
 
 interface LineChartData {
   round: number
@@ -27,6 +27,8 @@ export default function LineChartComponent({
 }: LineChartComponentProps) {
   const metricKey = `${metric}_points`
   const metricLabel = metric === "eco" ? "Eco Points" : metric === "env" ? "Env Points" : "Soc Points"
+  const chartContainerRef = useRef<HTMLDivElement | null>(null)
+  const [chartWidth, setChartWidth] = useState(800)
 
   // Filter data to max rounds if specified
   const filteredData = maxRounds ? data.filter(d => d.round <= maxRounds) : data
@@ -277,6 +279,23 @@ export default function LineChartComponent({
     </div>
   ) : null
 
+  useEffect(() => {
+    const updateWidth = () => {
+      const measuredWidth = chartContainerRef.current?.clientWidth || 0
+      // Fallback width prevents blank charts when container is hidden during first render.
+      setChartWidth(measuredWidth > 320 ? measuredWidth : 800)
+    }
+
+    updateWidth()
+    const timeoutId = window.setTimeout(updateWidth, 120)
+    window.addEventListener("resize", updateWidth)
+
+    return () => {
+      window.removeEventListener("resize", updateWidth)
+      window.clearTimeout(timeoutId)
+    }
+  }, [title, filteredData.length])
+
   return (
     <div className="space-y-4">
       <div style={{ textAlign: 'center' }}>
@@ -290,8 +309,10 @@ export default function LineChartComponent({
         )}
       </div>
       {debugInfo}
-      <ResponsiveContainer width="100%" height={450}>
+      <div ref={chartContainerRef} style={{ width: "100%", overflowX: "auto", overflowY: "hidden" }}>
         <LineChart 
+          width={chartWidth}
+          height={450}
           data={filteredData}
           margin={{ top: 20, right: 30, left: 60, bottom: 60 }}
         >
@@ -332,7 +353,7 @@ export default function LineChartComponent({
             )
           })}
         </LineChart>
-      </ResponsiveContainer>
+      </div>
       {/* Custom legend below chart - constrained within card */}
       <div style={{ paddingTop: "0.5rem", width: "100%", maxWidth: "100%", overflow: "hidden" }}>
         {(() => {
