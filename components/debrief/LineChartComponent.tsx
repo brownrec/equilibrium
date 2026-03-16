@@ -113,23 +113,23 @@ export default function LineChartComponent({
     // Check if this is a universe-based game with group names
     if (key && typeof key === 'string') {
       if (key.includes("Control Teams") || key === "Control Teams") {
-        return "#8e9aaf" // light grey
+        return "#111827" // dark slate
       }
       if (key.includes("Coercive Teams") || key === "Coercive Teams") {
-        return "#a7c957" // light green
+        return "#1d4ed8" // blue
       }
       if (key.includes("Mimetic Teams") || key === "Mimetic Teams") {
-        return "#fb8b24" // orange
+        return "#166534" // green
       }
       if (key.includes("Public Goods Teams") || key === "Public Goods Teams") {
-        return "#f0a6ca" // pink
+        return "#b45309" // amber
       }
       if (key.includes("Reward Pooling Teams") || key === "Reward Pooling Teams") {
-        return "#5fa8d3" // blue
+        return "#7c3aed" // violet
       }
       // Legacy support for "Affected Teams"
       if (key.includes("Affected Teams") || key === "Affected Teams") {
-        return "#a7c957" // light green
+        return "#1d4ed8" // blue
       }
     }
     
@@ -145,18 +145,62 @@ export default function LineChartComponent({
     const teamNum = getTeamNumber(key)
     const teamColors: Record<number, string> = {
       1: "#000000", // black
-      2: "#8e9aaf",
-      3: "#4f772d", // updated
-      4: "#a7c957", // updated
-      5: "#9a031e",
-      6: "#fb8b24",
-      7: "#7209b7",
-      8: "#f0a6ca",
-      9: "#003f88",
-      10: "#5fa8d3"
+      2: "#64748b",
+      3: "#3f6212",
+      4: "#65a30d",
+      5: "#991b1b",
+      6: "#ea580c",
+      7: "#6d28d9",
+      8: "#be185d",
+      9: "#1d4ed8",
+      10: "#0f766e"
     }
     return teamColors[teamNum] || colors[teamNum % colors.length]
   }
+
+  const getDisplayName = (key: string): string => {
+    if (!key || typeof key !== "string") return key || ""
+    if (
+      key === "Control Teams" ||
+      key === "Coercive Teams" ||
+      key === "Mimetic Teams" ||
+      key === "Public Goods Teams" ||
+      key === "Reward Pooling Teams" ||
+      key === "Affected Teams"
+    ) {
+      return key
+    }
+
+    const withoutGroup = key
+      .replace(/\s*\(Control\)\s*$/i, "")
+      .replace(/\s*\(Mimetic\)\s*$/i, "")
+      .replace(/\s*\(Coercive\)\s*$/i, "")
+      .replace(/\s*\(Affected\)\s*$/i, "")
+      .replace(/\s*\(Public Goods\)\s*$/i, "")
+      .replace(/\s*\(Reward Pooling\)\s*$/i, "")
+      .replace(/\s*\([^)]*\)\s*$/, "")
+      .trim()
+
+    const numberNameMatch = withoutGroup.match(/^(\d+)\.(.+)$/)
+    if (numberNameMatch && numberNameMatch[1] && numberNameMatch[2]) {
+      return `Team ${numberNameMatch[1]} (${numberNameMatch[2].trim()})`
+    }
+    return withoutGroup || key
+  }
+
+  const getLuminance = (hex: string): number => {
+    const cleaned = hex.replace("#", "")
+    if (cleaned.length !== 6) return 0.5
+    const r = parseInt(cleaned.slice(0, 2), 16) / 255
+    const g = parseInt(cleaned.slice(2, 4), 16) / 255
+    const b = parseInt(cleaned.slice(4, 6), 16) / 255
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+  }
+
+  // Draw lighter lines first so darker lines remain visible when overlapping at zero.
+  const renderedTeamKeys = [...sortedTeamKeys].sort(
+    (a, b) => getLuminance(getTeamColor(b)) - getLuminance(getTeamColor(a))
+  )
 
   // Process title: remove "Between Teams" prefix and split by ":"
   let processedTitle = title
@@ -250,357 +294,81 @@ export default function LineChartComponent({
             domain={yAxisDomain}
             allowDataOverflow={false}
           />
-          <ReferenceLine y={0} stroke="#94a3b8" strokeDasharray="4 4" />
+          <ReferenceLine y={0} stroke="#334155" strokeWidth={2} strokeDasharray="4 4" />
           <Tooltip 
             contentStyle={{ backgroundColor: "white", border: "1px solid #e2e8f0", borderRadius: "6px", fontSize: '0.875rem' }}
           />
-          {/* Custom Legend - Group teams by category with group names on left */}
-          {(() => {
-            // Check if this is a universe game (has group names without parentheses)
-            const isUniverseGame = teamKeys.some(k => 
-              k === "Control Teams" || k === "Coercive Teams" || k === "Mimetic Teams" || 
-              k === "Public Goods Teams" || k === "Reward Pooling Teams" || k === "Affected Teams"
-            )
-            
-            // Determine group name from key (Control, Coercive, Mimetic, Public Goods, Reward Pooling)
-            // For Promise Check scenario, don't use "Other" group
-            // For universe games, return empty string to hide group name column
-            const getGroupName = (key: string): string => {
-              // For universe games, don't show group names in the first column
-              if (isUniverseGame) return ''
-              
-              if (key.includes('(Control)')) return 'Control'
-              if (key.includes('(Coercive)')) return 'Coercive'
-              if (key.includes('(Mimetic)')) return 'Mimetic'
-              if (key.includes('(Public Goods)')) return 'Public Goods'
-              if (key.includes('(Reward Pooling)')) return 'Reward Pooling'
-              if (key.includes('(Affected)')) return 'Affected'
-              // For Promise Check scenario keys, return appropriate group name
-              if (key.includes('Opt-in Teams') || key.includes('Opt-in Penalized') || key.includes('Opt-in Threatened') || key.includes('Opt-in Incentivized')) return 'Opt-in'
-              if (key.includes('Non Opt-in') || key.includes('Opt-out')) return 'Non Opt-in'
-              if (key.includes('Penalized')) return 'Penalized'
-              if (key.includes('Non-Penalized')) return 'Non-Penalized'
-              if (key.includes('Threatened')) return 'Threatened'
-              if (key.includes('Incentivized')) return 'Incentivized'
-              // Don't return "Other" for Promise Check scenario
-              if (isPromiseCheckScenario) return ''
-              return 'Other'
-            }
-            
-            // Format team name as "Team 1 (a111)" or "Team 1" if no name
-            const getDisplayName = (key: string): string => {
-              if (!key || typeof key !== 'string') return key || ''
-              
-              // For universe-based games, return group names as-is (without group label column)
-              if (key === "Control Teams" || key.includes("Control Teams")) {
-                return "Control Teams"
-              }
-              if (key === "Coercive Teams" || key.includes("Coercive Teams")) {
-                return "Coercive Teams"
-              }
-              if (key === "Mimetic Teams" || key.includes("Mimetic Teams")) {
-                return "Mimetic Teams"
-              }
-              if (key === "Public Goods Teams" || key.includes("Public Goods Teams")) {
-                return "Public Goods Teams"
-              }
-              if (key === "Reward Pooling Teams" || key.includes("Reward Pooling Teams")) {
-                return "Reward Pooling Teams"
-              }
-              // Legacy support
-              if (key === "Affected Teams" || key.includes("Affected Teams")) {
-                return "Affected Teams"
-              }
-              
-              // Remove group label first (e.g., "(Control)", "(Mimetic)", "(Affected)", "(Public Goods)", "(Reward Pooling)")
-              // The key format should be like "1.a111 (Control)" or "Team 1 (Control)"
-              // Try multiple patterns to remove the group label
-              let withoutGroup = key
-                .replace(/\s*\(Control\)\s*$/i, '')
-                .replace(/\s*\(Mimetic\)\s*$/i, '')
-                .replace(/\s*\(Coercive\)\s*$/i, '')
-                .replace(/\s*\(Affected\)\s*$/i, '')
-                .replace(/\s*\(Public Goods\)\s*$/i, '')
-                .replace(/\s*\(Reward Pooling\)\s*$/i, '')
-                .replace(/\s*\([^)]*\)\s*$/, '')
-                .trim()
-              
-              // Check if format is "1.a111" (number dot name) - this is the expected format
-              // Examples: "1.a111", "2.a1212", etc.
-              const numberNameMatch = withoutGroup.match(/^(\d+)\.(.+)$/)
-              if (numberNameMatch && numberNameMatch[1] && numberNameMatch[2]) {
-                const teamNum = numberNameMatch[1]
-                const teamName = numberNameMatch[2].trim()
-                // Only add name in brackets if it exists, is not empty, and is not just "Team"
-                if (teamName && teamName.length > 0 && teamName.toLowerCase() !== 'team' && teamName !== '') {
-                  return `Team ${teamNum} (${teamName})`
-                } else {
-                  return `Team ${teamNum}`
-                }
-              }
-              
-              // Check if format is "Team 1" (already formatted, no name available)
-              const teamNumberMatch = withoutGroup.match(/^Team\s+(\d+)$/i)
-              if (teamNumberMatch && teamNumberMatch[1]) {
-                return withoutGroup
-              }
-              
-              // Try to extract just the number if it starts with a digit (fallback)
-              const justNumberMatch = withoutGroup.match(/^(\d+)/)
-              if (justNumberMatch && justNumberMatch[1]) {
-                return `Team ${justNumberMatch[1]}`
-              }
-              
-              // Fallback - return as is
-              return withoutGroup || key
-            }
-            
-            return (
-              <>
-          <Legend 
-                  content={({ payload }) => {
-                    if (!payload) return null
-                    // Create a map of dataKey/value to color for quick lookup
-                    const payloadColorMap = new Map<string, string>()
-                    payload.forEach((p: any) => {
-                      const key = p.dataKey || p.value || ''
-                      if (key && p.color) payloadColorMap.set(key, p.color)
-                    })
-                    
-                    // Build groupedByCategory from the actual payload keys
-                    const groupedByCategory: { [category: string]: string[] } = {}
-                    // For universe games, collect all team keys directly
-                    const universeGameKeys: string[] = []
-                    
-                    payload.forEach((p: any) => {
-                      const key = p.dataKey || p.value || ''
-                      if (key && key !== 'round') {
-                        // For universe games, collect keys directly
-                        if (isUniverseGame) {
-                          universeGameKeys.push(key)
-                        } else {
-                          const category = getGroupName(key)
-                          // Skip empty categories (for Promise Check scenario)
-                          if (category && category !== 'Other') {
-                            if (!groupedByCategory[category]) {
-                              groupedByCategory[category] = []
-                            }
-                            groupedByCategory[category].push(key)
-                          }
-                        }
-                      }
-                    })
-                    
-                    // For Promise Check scenario, flatten all teams into a single list (no category grouping)
-                    // For universe games, use the collected keys directly
-                    // For other scenarios, group by category
-                    let allTeamKeys: string[] = []
-                    let orderedCategories: string[] = []
-                    
-                    if (isPromiseCheckScenario) {
-                      // Flatten all teams into a single list, sorted by team number
-                      allTeamKeys = Object.values(groupedByCategory).flat()
-                      allTeamKeys.sort((a: string, b: string) => {
-                        const numA = getTeamNumber(a)
-                        const numB = getTeamNumber(b)
-                        return numA - numB
-                      })
-                    } else if (isUniverseGame) {
-                      // For universe games, use the keys directly (they're already group names like "Control Teams", "Coercive Teams")
-                      allTeamKeys = universeGameKeys
-                    } else {
-                      // Define order for categories
-                      const categoryOrder = ['Control', 'Coercive', 'Mimetic', 'Public Goods', 'Reward Pooling', 'Affected']
-                      orderedCategories = categoryOrder.filter(cat => groupedByCategory[cat] && groupedByCategory[cat].length > 0)
-                    }
-                    
-                    // First pass: Calculate maximum widths across ALL categories for vertical alignment
-                    const getTextWidth = (text: string) => text.length * 8
-                    let maxGroupNameWidth = 0
-                    let maxTeamColumn1Width = 0
-                    let maxTeamColumn2Width = 0
-                    
-                    if (isPromiseCheckScenario || isUniverseGame) {
-                      // For Promise Check and universe games, calculate widths from all teams
-                      const column1Keys = allTeamKeys.filter((_: string, idx: number) => idx % 2 === 0)
-                      const column2Keys = allTeamKeys.filter((_: string, idx: number) => idx % 2 === 1)
-                      
-                      const column1Texts = column1Keys.map(key => getDisplayName(key))
-                      const column2Texts = column2Keys.map(key => getDisplayName(key))
-                      
-                      const width1 = column1Texts.length > 0 ? Math.max(...column1Texts.map(getTextWidth)) : 0
-                      const width2 = column2Texts.length > 0 ? Math.max(...column2Texts.map(getTextWidth)) : 0
-                      
-                      maxTeamColumn1Width = Math.max(width1, 120)
-                      maxTeamColumn2Width = Math.max(width2, 120)
-                    } else {
-                      // For other scenarios, calculate widths per category
-                      orderedCategories.forEach((category) => {
-                        const teamsInCategory = groupedByCategory[category]
-                        if (!teamsInCategory || teamsInCategory.length === 0) return
-                        
-                        // Calculate group name width
-                        const groupNameWidth = getTextWidth(category)
-                        maxGroupNameWidth = Math.max(maxGroupNameWidth, groupNameWidth)
-                        
-                        // Calculate team column widths
-                        const sortedTeamKeys = [...teamsInCategory].sort((a: string, b: string) => {
-                          const numA = getTeamNumber(a)
-                          const numB = getTeamNumber(b)
-                          return numA - numB
-                        })
-                        
-                        const column1Keys = sortedTeamKeys.filter((_: string, idx: number) => idx % 2 === 0)
-                        const column2Keys = sortedTeamKeys.filter((_: string, idx: number) => idx % 2 === 1)
-                        
-                        const column1Texts = column1Keys.map(key => getDisplayName(key))
-                        const column2Texts = column2Keys.map(key => getDisplayName(key))
-                        
-                        const width1 = column1Texts.length > 0 ? Math.max(...column1Texts.map(getTextWidth)) : 0
-                        const width2 = column2Texts.length > 0 ? Math.max(...column2Texts.map(getTextWidth)) : 0
-                        
-                        maxTeamColumn1Width = Math.max(maxTeamColumn1Width, width1)
-                        maxTeamColumn2Width = Math.max(maxTeamColumn2Width, width2)
-                      })
-                      
-                      // Apply minimum widths
-                      maxGroupNameWidth = Math.max(maxGroupNameWidth, 100) // Minimum 100px for group names
-                      maxTeamColumn1Width = Math.max(maxTeamColumn1Width, 120) // Minimum 120px for team columns
-                      maxTeamColumn2Width = Math.max(maxTeamColumn2Width, 120)
-                      
-                      // Use the same width for both columns to ensure perfect vertical alignment
-                      const maxTeamColumnWidth = Math.max(maxTeamColumn1Width, maxTeamColumn2Width)
-                      maxTeamColumn1Width = maxTeamColumnWidth
-                      maxTeamColumn2Width = maxTeamColumnWidth
-                    }
-                    
-                    // Build a flat list of all rows for grid layout
-                    const allRows: Array<{ category?: string; team1?: string; team2?: string }> = []
-                    
-                    if (isPromiseCheckScenario || isUniverseGame) {
-                      // For Promise Check and universe games: just teams, no categories
-                      const column1Keys = allTeamKeys.filter((_: string, idx: number) => idx % 2 === 0)
-                      const column2Keys = allTeamKeys.filter((_: string, idx: number) => idx % 2 === 1)
-                      const maxRows = Math.max(column1Keys.length, column2Keys.length)
-                      for (let i = 0; i < maxRows; i++) {
-                        allRows.push({
-                          team1: column1Keys[i],
-                          team2: column2Keys[i]
-                        })
-                      }
-                    } else {
-                      // For other scenarios: group by category
-                      orderedCategories.forEach((category) => {
-                        const teamsInCategory = groupedByCategory[category]
-                        if (!teamsInCategory || teamsInCategory.length === 0) return
-                        
-                        const sortedTeamKeys = [...teamsInCategory].sort((a: string, b: string) => {
-                          const numA = getTeamNumber(a)
-                          const numB = getTeamNumber(b)
-                          return numA - numB
-                        })
-                        
-                        const column1Keys = sortedTeamKeys.filter((_: string, idx: number) => idx % 2 === 0)
-                        const column2Keys = sortedTeamKeys.filter((_: string, idx: number) => idx % 2 === 1)
-                        const maxRows = Math.max(column1Keys.length, column2Keys.length)
-                        
-                        for (let i = 0; i < maxRows; i++) {
-                          allRows.push({
-                            category: i === 0 ? category : undefined, // Only show category name on first row
-                            team1: column1Keys[i],
-                            team2: column2Keys[i]
-                          })
-                        }
-                      })
-                    }
-                    
-                    return (
-                      <div style={{ paddingTop: "20px", fontSize: '0.875rem', width: '100%' }}>
-                        <div style={{ 
-                          display: 'grid', 
-                          gridTemplateColumns: (isPromiseCheckScenario || isUniverseGame)
-                            ? `${maxTeamColumn1Width}px ${maxTeamColumn2Width}px` 
-                            : `${maxGroupNameWidth}px ${maxTeamColumn1Width}px ${maxTeamColumn2Width}px`,
-                          gap: (isPromiseCheckScenario || isUniverseGame) ? '2rem' : '1.5rem 2rem',
-                          alignItems: 'start',
-                          justifyItems: 'start',
-                          width: 'fit-content',
-                          margin: '0 auto'
-                        }}>
-                          {allRows.map((row, rowIdx) => {
-                            const team1Color = row.team1 ? (payloadColorMap.get(row.team1) || getTeamColor(row.team1, 0)) : null
-                            const team2Color = row.team2 ? (payloadColorMap.get(row.team2) || getTeamColor(row.team2, 0)) : null
-                            const team1Display = row.team1 ? getDisplayName(row.team1) : ''
-                            const team2Display = row.team2 ? getDisplayName(row.team2) : ''
-                            
-                            return (
-                              <React.Fragment key={rowIdx}>
-                                {!(isPromiseCheckScenario || isUniverseGame) && (
-                                  <div style={{ 
-                                    fontStyle: 'italic',
-                                    color: '#000000',
-                                    fontWeight: '500',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    minHeight: '1.5rem'
-                                  }}>
-                                    {row.category || ''}
-                                  </div>
-                                )}
-                                {row.team1 ? (
-                                  <div style={{ 
-                                    display: 'flex', 
-                                    alignItems: 'center', 
-                                    minHeight: '1.5rem'
-                                  }}>
-                                    <div style={{ width: '20px', height: '3px', backgroundColor: team1Color!, flexShrink: 0, marginRight: '0.5rem' }} />
-                                    <span style={{ color: team1Color!, whiteSpace: 'nowrap' }}>{team1Display}</span>
-                                  </div>
-                                ) : !(isPromiseCheckScenario || isUniverseGame) ? <div /> : null}
-                                {row.team2 ? (
-                                  <div style={{ 
-                                    display: 'flex', 
-                                    alignItems: 'center', 
-                                    minHeight: '1.5rem'
-                                  }}>
-                                    <div style={{ width: '20px', height: '3px', backgroundColor: team2Color!, flexShrink: 0, marginRight: '0.5rem' }} />
-                                    <span style={{ color: team2Color!, whiteSpace: 'nowrap' }}>{team2Display}</span>
-                                  </div>
-                                ) : !isPromiseCheckScenario ? <div /> : null}
-                              </React.Fragment>
-                            )
-                          })}
+          <Legend
+            verticalAlign="bottom"
+            wrapperStyle={{ paddingTop: "12px", maxWidth: "100%" }}
+            content={({ payload }) => {
+              if (!payload || payload.length === 0) return null
+              return (
+                <div style={{ width: "100%", paddingTop: "8px" }}>
+                  <div
+                    style={{
+                      display: "flex",
+                      flexWrap: "wrap",
+                      justifyContent: "center",
+                      alignItems: "center",
+                      gap: "0.5rem 1rem",
+                      maxWidth: "100%",
+                    }}
+                  >
+                    {payload.map((entry: any, idx: number) => {
+                      const key = (entry?.dataKey || entry?.value || "") as string
+                      const color = (entry?.color as string) || getTeamColor(key, idx)
+                      return (
+                        <div
+                          key={`${key}-${idx}`}
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: "0.5rem",
+                            minWidth: "160px",
+                            maxWidth: "48%",
+                            overflow: "hidden",
+                          }}
+                        >
+                          <div style={{ width: "20px", height: "3px", backgroundColor: color, flexShrink: 0 }} />
+                          <span
+                            style={{
+                              color,
+                              whiteSpace: "nowrap",
+                              overflow: "hidden",
+                              textOverflow: "ellipsis",
+                            }}
+                            title={getDisplayName(key)}
+                          >
+                            {getDisplayName(key)}
+                          </span>
                         </div>
-                      </div>
-                    )
-                  }}
-                  verticalAlign="bottom"
-                />
-                {sortedTeamKeys.map((key, index) => {
-                  // Use specific team colors - for Promise Check, use index-based colors
-                  const color = getTeamColor(key, index)
-                  
-                  // Debug: Check if this key has data
-                  const hasData = filteredData.some(d => d[key] !== undefined && d[key] !== null)
-                  console.log(`LineChartComponent - Rendering line for key "${key}", hasData: ${hasData}, color: ${color}`)
-                  
-                  return (
-            <Line
-              key={key}
-              type="monotone"
-              dataKey={key}
-                      stroke={color}
-              strokeWidth={3}
-              name={key}
-                      connectNulls={true}
-                      dot={{ r: 5, fill: color }}
-                      activeDot={{ r: 7, fill: color }}
-                    />
-                  )
-                })}
-              </>
+                      )
+                    })}
+                  </div>
+                </div>
+              )
+            }}
+          />
+          {renderedTeamKeys.map((key, index) => {
+            const color = getTeamColor(key, index)
+            const hasData = filteredData.some(d => d[key] !== undefined && d[key] !== null)
+            console.log(`LineChartComponent - Rendering line for key "${key}", hasData: ${hasData}, color: ${color}`)
+
+            return (
+              <Line
+                key={key}
+                type="monotone"
+                dataKey={key}
+                stroke={color}
+                strokeWidth={3}
+                name={key}
+                connectNulls={true}
+                dot={{ r: 4, fill: color, stroke: "#ffffff", strokeWidth: 1 }}
+                activeDot={{ r: 6, fill: color, stroke: "#ffffff", strokeWidth: 1 }}
+              />
             )
-          })()}
+          })}
         </LineChart>
       </ResponsiveContainer>
     </div>
