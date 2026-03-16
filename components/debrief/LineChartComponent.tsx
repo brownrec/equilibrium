@@ -65,7 +65,7 @@ export default function LineChartComponent({
   // Keep a visible vertical range even when all values are zero.
   const allValuesZero = minValue === 0 && maxValue === 0
   const yAxisDomain = allValuesZero
-    ? [0, 4]
+    ? [-0.5, 4]
     : minValue === maxValue
       ? [Math.max(0, minValue - 1), maxValue + 1]
       : [Math.max(0, Math.floor(minValue * 0.9)), Math.ceil(maxValue * 1.1)] // Add 10% padding
@@ -310,6 +310,7 @@ export default function LineChartComponent({
           <ReferenceLine y={0} stroke="#94a3b8" strokeDasharray="4 4" />
           <Tooltip 
             contentStyle={{ backgroundColor: "white", border: "1px solid #e2e8f0", borderRadius: "6px", fontSize: '0.875rem' }}
+            cursor={{ stroke: "#94a3b8", strokeWidth: 1 }}
           />
           {renderedTeamKeys.map((key, index) => {
             const color = getTeamColor(key, index)
@@ -341,13 +342,13 @@ export default function LineChartComponent({
               rows.push([renderedTeamKeys[i], renderedTeamKeys[i + 1]])
             }
             return (
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(160px, 1fr))", gap: "0.75rem 1rem", width: "100%", maxWidth: "100%" }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: "0.5rem 1rem", width: "100%", maxWidth: "100%" }}>
                 {rows.flat().filter(Boolean).map((key, idx) => {
                   const color = getTeamColor(key!, idx)
                   return (
                     <div key={key} style={{ display: "flex", alignItems: "center", gap: "0.5rem", minWidth: 0 }}>
                       <div style={{ width: "20px", height: "3px", backgroundColor: color, flexShrink: 0 }} />
-                      <span style={{ color, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }} title={getDisplayName(key!)}>
+                      <span style={{ color, whiteSpace: "normal", overflowWrap: "anywhere", lineHeight: 1.35 }} title={getDisplayName(key!)}>
                         {getDisplayName(key!)}
                       </span>
                     </div>
@@ -375,7 +376,7 @@ export default function LineChartComponent({
                 const rows = []
                 for (let i = 0; i < keys.length; i += 2) rows.push([keys[i], keys[i + 1]])
                 return rows.map((pair, idx) => (
-                  <div key={`${group}-${idx}`} style={{ display: "grid", gridTemplateColumns: "minmax(90px, 120px) minmax(150px, 1fr) minmax(150px, 1fr)", gap: "0.75rem 1rem", alignItems: "center", width: "100%", maxWidth: "100%" }}>
+                  <div key={`${group}-${idx}`} style={{ display: "grid", gridTemplateColumns: "minmax(70px, 110px) minmax(0, 1fr) minmax(0, 1fr)", gap: "0.5rem 0.75rem", alignItems: "center", width: "100%", maxWidth: "100%" }}>
                     <div style={{ fontStyle: "italic", color: "#000000", fontWeight: 500, minWidth: 0 }}>{idx === 0 ? group : ""}</div>
                     {[pair[0], pair[1]].map((key, colIdx) => {
                       if (!key) return <div key={`${group}-${idx}-empty-${colIdx}`} />
@@ -383,7 +384,7 @@ export default function LineChartComponent({
                       return (
                         <div key={key} style={{ display: "flex", alignItems: "center", gap: "0.5rem", minWidth: 0 }}>
                           <div style={{ width: "20px", height: "3px", backgroundColor: color, flexShrink: 0 }} />
-                          <span style={{ color, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }} title={getDisplayName(key)}>
+                          <span style={{ color, whiteSpace: "normal", overflowWrap: "anywhere", lineHeight: 1.35 }} title={getDisplayName(key)}>
                             {getDisplayName(key)}
                           </span>
                         </div>
