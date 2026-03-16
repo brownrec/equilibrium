@@ -1123,13 +1123,13 @@ export default function AdminPage() {
         ) : (
           /* Current Round Orders View */
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-            {/* Order Cards - 5 in One Line, No Scroll */}
-            <div style={{ 
-              display: 'flex', 
-              flexWrap: 'nowrap', 
-              gap: '0.75rem', 
+            {/* Order Cards - Responsive grid */}
+            <div style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+              gap: '0.75rem',
               justifyContent: 'center',
-              alignItems: 'flex-start',
+              alignItems: 'stretch',
               width: '100%',
               padding: '0 1rem',
               boxSizing: 'border-box'
@@ -1140,9 +1140,9 @@ export default function AdminPage() {
                   <Card 
                     key={order.id} 
                     style={{ 
-                      width: 'calc((100% - 3rem) / 5)',
+                      width: '100%',
                       minWidth: '0',
-                      flexShrink: 0,
+                      maxWidth: '100%',
                       height: '380px',
                       backgroundColor: isPremium ? '#ffffff' : '#ffffff',
                       border: isPremium ? '2px solid #fbbf24' : '1px solid #e2e8f0',
@@ -1150,15 +1150,16 @@ export default function AdminPage() {
                       boxShadow: isPremium ? '0 4px 6px -1px rgba(0, 0, 0, 0.1)' : '0 1px 3px 0 rgba(0, 0, 0, 0.1)',
                       background: isPremium ? 'linear-gradient(135deg, #fef3c7 0%, #fde68a 50%, #fcd34d 100%)' : undefined,
                       display: 'flex',
-                      flexDirection: 'column'
+                      flexDirection: 'column',
+                      overflow: 'hidden'
                     }}
                   >
                     <CardHeader style={{ padding: '1rem', paddingBottom: '0.75rem' }}>
-                      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '0.5rem', gap: '0.5rem' }}>
-                        <CardTitle style={{ fontSize: '1rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', flex: 1 }}>
+                      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '0.5rem', gap: '0.5rem', width: '100%', minWidth: 0 }}>
+                        <CardTitle style={{ fontSize: '1rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', flex: 1, minWidth: 0 }}>
                           {order.id}. {order.name}
                         </CardTitle>
-                        <Badge style={{ backgroundColor: '#4ade80', color: '#ffffff', padding: '0.25rem 0.5rem', fontSize: '0.75rem', letterSpacing: '-0.02em', borderRadius: '0.375rem', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', flexShrink: 0, alignSelf: 'flex-start' }}>
+                        <Badge style={{ backgroundColor: '#4ade80', color: '#ffffff', padding: '0.25rem 0.5rem', fontSize: '0.75rem', letterSpacing: '-0.02em', borderRadius: '0.375rem', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', flexShrink: 0, alignSelf: 'flex-start', marginLeft: '0.25rem' }}>
                         {order.revenue} Cr
                       </Badge>
                     </div>
