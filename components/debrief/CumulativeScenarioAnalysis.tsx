@@ -381,8 +381,8 @@ export default function CumulativeScenarioAnalysis({
 
   if (!selectedScenario) {
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', maxWidth: '75%', margin: '0 auto' }}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1rem' }}>
+      <div className="cumulative-scenario-grid-wrap" style={{ display: 'flex', flexDirection: 'column', gap: '1rem', maxWidth: '75%', margin: '0 auto' }}>
+        <div className="cumulative-scenario-grid-row1" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1rem' }}>
           {availableScenarios.slice(0, 3).map((scenario: any) => (
             <Card
               key={scenario.id}
@@ -411,7 +411,7 @@ export default function CumulativeScenarioAnalysis({
             </Card>
           ))}
         </div>
-        <div style={{ display: 'flex', justifyContent: 'center', gap: '1rem', marginTop: '1rem' }}>
+        <div className="cumulative-scenario-grid-row2" style={{ display: 'flex', justifyContent: 'center', gap: '1rem', marginTop: '1rem' }}>
           {availableScenarios.slice(3).map((scenario: any) => (
             <Card
               key={scenario.id}
@@ -448,8 +448,8 @@ export default function CumulativeScenarioAnalysis({
   const scenario = availableScenarios.find(s => s.id === selectedScenario)
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+    <div className="cumulative-analysis-root" style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+      <div className="cumulative-analysis-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
         <Button
           variant="outline"
           onClick={() => setSelectedScenario(null)}
@@ -465,7 +465,7 @@ export default function CumulativeScenarioAnalysis({
         >
           ← Back to Scenarios
         </Button>
-        <div style={{ display: 'flex', gap: '0.5rem' }}>
+        <div className="cumulative-analysis-metric-selector" style={{ display: 'flex', gap: '0.5rem' }}>
           {(["eco", "env", "soc"] as Metric[]).map(metric => (
             <Button
               key={metric}

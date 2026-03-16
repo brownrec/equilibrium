@@ -198,8 +198,8 @@ export default function DebriefPage() {
   }
 
   return (
-    <div style={{ minHeight: '100vh', backgroundColor: '#f8fafc', padding: '2rem' }}>
-      <div style={{ maxWidth: '1200px', margin: '0 auto' }}>
+    <div className="debrief-page" style={{ minHeight: '100vh', backgroundColor: '#f8fafc', padding: '2rem' }}>
+      <div className="debrief-container" style={{ maxWidth: '1200px', margin: '0 auto' }}>
         {/* Header */}
         <div style={{ marginBottom: '2rem' }}>
           <Button
@@ -239,10 +239,11 @@ export default function DebriefPage() {
 
         <Tabs value={activeTab} onValueChange={(value) => { setActiveTab(value); setSelectedView(value as "main" | "scenario") }} className="w-full">
           <TabsList 
-            className="bg-transparent border-none p-0 gap-2 mb-6"
+            className="debrief-tabs-list bg-transparent border-none p-0 gap-2 mb-6"
             style={{ marginBottom: '1.5rem', backgroundColor: 'transparent', border: 'none', borderRadius: '0', padding: 0, gap: '0.5rem', display: 'flex', justifyContent: 'center' }}
           >
             <TabsTrigger 
+              className="debrief-tab-trigger"
               value="main" 
               style={{ 
                 letterSpacing: '-0.02em',
@@ -260,6 +261,7 @@ export default function DebriefPage() {
               Main Analyses
             </TabsTrigger>
             <TabsTrigger 
+              className="debrief-tab-trigger"
               value="scenario" 
               style={{ 
                 letterSpacing: '-0.02em',
@@ -277,6 +279,7 @@ export default function DebriefPage() {
               Scenario-Based Analyses
             </TabsTrigger>
             <TabsTrigger 
+              className="debrief-tab-trigger"
               value="further" 
               style={{ 
                 letterSpacing: '-0.02em',
@@ -306,9 +309,9 @@ export default function DebriefPage() {
           <TabsContent value="scenario">
             {!selectedScenario ? (
               /* Scenario Selection Grid - 3 in first row, 2 centered in second row */
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', maxWidth: '75%', margin: '0 auto' }}>
+              <div className="scenario-selection-grid-wrap" style={{ display: 'flex', flexDirection: 'column', gap: '1rem', maxWidth: '75%', margin: '0 auto' }}>
                 {/* First row: 3 cards */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1rem' }}>
+                <div className="scenario-selection-grid-row1" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1rem' }}>
                   {availableScenarios.slice(0, 3).map((scenario: any) => {
                     const teamDist = isLong ? scenario.teamDistribution?.long : scenario.teamDistribution?.short
                     const round = isLong ? (scenario.roundLong || scenario.round) : scenario.round
@@ -318,6 +321,7 @@ export default function DebriefPage() {
                     
                     return (
                       <Card
+                        className="scenario-selection-card"
                         key={scenario.id}
                         style={{
                           backgroundColor: '#ffffff',
@@ -357,7 +361,7 @@ export default function DebriefPage() {
                 </div>
                 {/* Second row: 2 cards centered */}
                 {availableScenarios.length > 3 && (
-                  <div style={{ display: 'flex', justifyContent: 'center', gap: '1rem' }}>
+                  <div className="scenario-selection-grid-row2" style={{ display: 'flex', justifyContent: 'center', gap: '1rem' }}>
                     {availableScenarios.slice(3, 5).map((scenario: any) => {
                       const teamDist = isLong ? scenario.teamDistribution?.long : scenario.teamDistribution?.short
                       const round = isLong ? (scenario.roundLong || scenario.round) : scenario.round
@@ -367,6 +371,7 @@ export default function DebriefPage() {
                       
                       return (
                         <Card
+                          className="scenario-selection-card"
                           key={scenario.id}
                           style={{
                             backgroundColor: '#ffffff',
@@ -412,6 +417,7 @@ export default function DebriefPage() {
               <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
                 {/* Sticky Header with Navigation and Metric Selector */}
                 <div 
+                  className="scenario-sticky-header"
                   style={{ 
                     position: 'sticky',
                     top: 0,
@@ -426,6 +432,7 @@ export default function DebriefPage() {
                   }}
                 >
                   <Button
+                    className="scenario-back-button"
                     variant="outline"
                     onClick={() => {
                       setSelectedScenario(null)
@@ -448,9 +455,10 @@ export default function DebriefPage() {
                   </Button>
                   
                   {/* Metric Selector */}
-                  <div style={{ display: 'flex', gap: '0.5rem' }}>
+                  <div className="scenario-metric-selector" style={{ display: 'flex', gap: '0.5rem' }}>
                     {(['eco', 'env', 'soc'] as const).map((metric) => (
                       <Button
+                        className="scenario-metric-button"
                         key={metric}
                         variant={selectedMetric === metric ? "default" : "outline"}
                         onClick={() => setSelectedMetric(metric)}
@@ -671,6 +679,124 @@ export default function DebriefPage() {
           </TabsContent>
         </Tabs>
       </div>
+      <style jsx global>{`
+        @media (max-width: 768px) {
+          .debrief-page {
+            padding: 0.75rem !important;
+          }
+
+          .debrief-container {
+            max-width: 100% !important;
+          }
+
+          .debrief-page h1 {
+            font-size: 2rem !important;
+            line-height: 1.1 !important;
+            overflow-wrap: anywhere !important;
+          }
+
+          .debrief-page p {
+            overflow-wrap: anywhere !important;
+          }
+
+          .debrief-tabs-list {
+            width: 100% !important;
+            display: grid !important;
+            grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+            gap: 0.375rem !important;
+            justify-content: stretch !important;
+          }
+
+          .debrief-tab-trigger {
+            min-width: 0 !important;
+            width: 100% !important;
+            padding: 0.5rem 0.375rem !important;
+            font-size: 0.8rem !important;
+            line-height: 1.15 !important;
+            white-space: normal !important;
+            word-break: normal !important;
+            overflow-wrap: anywhere !important;
+            text-align: center !important;
+          }
+
+          .scenario-selection-grid-wrap {
+            max-width: 100% !important;
+          }
+
+          .scenario-selection-grid-row1,
+          .scenario-selection-grid-row2 {
+            display: grid !important;
+            grid-template-columns: 1fr !important;
+            gap: 0.75rem !important;
+            width: 100% !important;
+            justify-content: stretch !important;
+          }
+
+          .scenario-selection-card {
+            width: 100% !important;
+            max-width: 100% !important;
+          }
+
+          .scenario-sticky-header {
+            position: static !important;
+            flex-direction: column !important;
+            align-items: stretch !important;
+            gap: 0.625rem !important;
+            padding: 0.5rem 0 !important;
+            margin-bottom: 0.5rem !important;
+          }
+
+          .scenario-back-button {
+            width: 100% !important;
+            justify-content: center !important;
+          }
+
+          .scenario-metric-selector {
+            width: 100% !important;
+            display: grid !important;
+            grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+            gap: 0.375rem !important;
+          }
+
+          .scenario-metric-button {
+            width: 100% !important;
+            min-width: 0 !important;
+            padding: 0.45rem 0.25rem !important;
+            font-size: 0.75rem !important;
+          }
+
+          .scenario-analysis-root {
+            max-width: 100% !important;
+            margin: 0 !important;
+          }
+
+          .cumulative-scenario-grid-wrap {
+            max-width: 100% !important;
+          }
+
+          .cumulative-scenario-grid-row1,
+          .cumulative-scenario-grid-row2 {
+            display: grid !important;
+            grid-template-columns: 1fr !important;
+            gap: 0.75rem !important;
+            width: 100% !important;
+            justify-content: stretch !important;
+          }
+
+          .cumulative-analysis-header {
+            flex-direction: column !important;
+            align-items: stretch !important;
+            gap: 0.625rem !important;
+          }
+
+          .cumulative-analysis-metric-selector {
+            width: 100% !important;
+            display: grid !important;
+            grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+            gap: 0.375rem !important;
+          }
+        }
+      `}</style>
     </div>
   )
 }

@@ -1272,7 +1272,7 @@ export default function ScenarioAnalysis({
   const affectedRounds = getScenarioAffectedRounds(scenario, gameMode)
 
   return (
-    <div className="space-y-6" style={{ maxWidth: '50%', margin: '0 auto' }}>
+    <div className="space-y-6 scenario-analysis-root" style={{ maxWidth: '50%', margin: '0 auto' }}>
       {/* Scenario Brief */}
       <Card style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1)', border: '1px solid #e2e8f0' }}>
         <CardHeader style={{ padding: '1.5rem', paddingBottom: '1rem' }}>
