@@ -363,18 +363,28 @@ export default function LineChartComponent({
               rows.push([renderedTeamKeys[i], renderedTeamKeys[i + 1]])
             }
             return (
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: "0.5rem 1rem", width: "100%", maxWidth: "100%" }}>
-                {rows.flat().filter(Boolean).map((key, idx) => {
-                  const color = getTeamColor(key!, idx)
-                  return (
-                    <div key={key} style={{ display: "flex", alignItems: "center", gap: "0.5rem", minWidth: 0 }}>
-                      <div style={{ width: "20px", height: "3px", backgroundColor: color, flexShrink: 0 }} />
-                      <span style={{ color, whiteSpace: "normal", overflowWrap: "anywhere", lineHeight: 1.35 }} title={getDisplayName(key!)}>
-                        {getDisplayName(key!)}
-                      </span>
-                    </div>
-                  )
-                })}
+              <div style={{ display: "flex", justifyContent: "center", width: "100%" }}>
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(2, minmax(170px, 1fr))",
+                    gap: "0.5rem 1.5rem",
+                    width: "100%",
+                    maxWidth: "520px",
+                  }}
+                >
+                  {rows.flat().filter(Boolean).map((key, idx) => {
+                    const color = getTeamColor(key!, idx)
+                    return (
+                      <div key={key} style={{ display: "flex", alignItems: "center", gap: "0.5rem", minWidth: 0 }}>
+                        <div style={{ width: "20px", height: "3px", backgroundColor: color, flexShrink: 0 }} />
+                        <span style={{ color, whiteSpace: "normal", overflowWrap: "anywhere", lineHeight: 1.35 }} title={getDisplayName(key!)}>
+                          {getDisplayName(key!)}
+                        </span>
+                      </div>
+                    )
+                  })}
+                </div>
               </div>
             )
           }
