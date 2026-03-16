@@ -1,7 +1,7 @@
 "use client"
 
 import React from "react"
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from "recharts"
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, ReferenceLine } from "recharts"
 
 interface LineChartData {
   round: number
@@ -62,9 +62,10 @@ export default function LineChartComponent({
     })
   })
   
-  // If all values are 0, set a minimum domain so lines are visible
-  const yAxisDomain = minValue === 0 && maxValue === 0 
-    ? [0, 10] // Show 0-10 range when all values are 0
+  // If all values are 0, center zero in domain so lines are visible.
+  const allValuesZero = minValue === 0 && maxValue === 0
+  const yAxisDomain = allValuesZero
+    ? [-1, 1]
     : [Math.max(0, Math.floor(minValue * 0.9)), Math.ceil(maxValue * 1.1)] // Add 10% padding
   
   // Debug: Log team keys and values
@@ -249,6 +250,7 @@ export default function LineChartComponent({
             domain={yAxisDomain}
             allowDataOverflow={false}
           />
+          <ReferenceLine y={0} stroke="#94a3b8" strokeDasharray="4 4" />
           <Tooltip 
             contentStyle={{ backgroundColor: "white", border: "1px solid #e2e8f0", borderRadius: "6px", fontSize: '0.875rem' }}
           />
@@ -590,6 +592,7 @@ export default function LineChartComponent({
                       stroke={color}
               strokeWidth={3}
               name={key}
+                      connectNulls={true}
                       dot={{ r: 5, fill: color }}
                       activeDot={{ r: 7, fill: color }}
                     />

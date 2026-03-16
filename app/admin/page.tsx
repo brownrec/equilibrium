@@ -1123,12 +1123,12 @@ export default function AdminPage() {
         ) : (
           /* Current Round Orders View */
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-            {/* Order Cards - Responsive grid */}
+            {/* Order Cards - Wrapped and centered */}
             <div style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-              gap: '0.75rem',
+              display: 'flex',
+              flexWrap: 'wrap',
               justifyContent: 'center',
+              gap: '0.75rem',
               alignItems: 'stretch',
               width: '100%',
               padding: '0 1rem',
@@ -1140,9 +1140,9 @@ export default function AdminPage() {
                   <Card 
                     key={order.id} 
                     style={{ 
-                      width: '100%',
-                      minWidth: '0',
-                      maxWidth: '100%',
+                      width: '220px',
+                      minWidth: '220px',
+                      maxWidth: '220px',
                       height: '380px',
                       backgroundColor: isPremium ? '#ffffff' : '#ffffff',
                       border: isPremium ? '2px solid #fbbf24' : '1px solid #e2e8f0',
