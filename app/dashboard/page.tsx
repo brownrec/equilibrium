@@ -3073,9 +3073,7 @@ export default function DashboardPage() {
 
           {/* Tab 2: Market Opportunities */}
           <TabsContent value="opportunities">
-            <div className="order-grid-container" style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', width: '100%', maxWidth: '100%', boxSizing: 'border-box', alignItems: 'center' }}>
-              {/* First row: 3 cards */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1.5rem', width: '100%', maxWidth: '100%', justifyContent: 'center' }}>
+            <div className="order-grid-container" style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '1.5rem', width: '100%', maxWidth: '100%', boxSizing: 'border-box' }}>
                 {currentRoundOrders.map((order) => {
                 const hasBid = submittedBids[order.id] !== undefined
                 const hasWon = wonOrders.has(order.id)
@@ -3099,7 +3097,7 @@ export default function DashboardPage() {
                 return (
                   <Card 
                     key={order.id} 
-                    className={`border border-slate-200 bg-white shadow-sm ${
+                    className={`border border-slate-200 bg-white shadow-sm order-card ${
                       hasWon ? 'border-emerald-500 bg-emerald-50' : 
                       hasBid ? 'border-blue-500 bg-blue-50' : 
                       hasAnyBid && !hasBid ? 'opacity-60' : ''
@@ -3112,7 +3110,11 @@ export default function DashboardPage() {
                       opacity: hasAnyBid && !hasBid ? 0.6 : 1,
                       display: 'flex',
                       flexDirection: 'column',
-                      height: '100%'
+                      height: '100%',
+                      width: '100%',
+                      minWidth: '280px',
+                      maxWidth: '390px',
+                      flex: '0 1 390px'
                     }}
                   >
                     <CardHeader className="pb-3" style={{ paddingBottom: '0.75rem', paddingTop: '1.5rem', paddingLeft: '1.5rem', paddingRight: '1.5rem' }}>
@@ -3186,7 +3188,6 @@ export default function DashboardPage() {
                   </Card>
                 )
               })}
-            </div>
           </div>
           </TabsContent>
         </Tabs>
