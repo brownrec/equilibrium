@@ -1591,7 +1591,8 @@ export default function DashboardPage() {
           .investment-card .card-content,
           .investment-card [class*="CardContent"] {
             display: flex !important;
-            align-items: center !important;
+            flex-direction: column !important;
+            align-items: stretch !important;
             justify-content: space-between !important;
           }
           
@@ -2981,34 +2982,33 @@ export default function DashboardPage() {
                         boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)',
                         width: '100%',
                         maxWidth: '100%',
-                        boxSizing: 'border-box'
+                        boxSizing: 'border-box',
+                        height: '100%'
                       }}
                     >
-                      <CardContent className="flex items-center justify-between py-5" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: '1.25rem', paddingBottom: '1.25rem', paddingLeft: '1.5rem', paddingRight: '1.5rem', gap: '0.75rem' }}>
-                        <div className="flex items-center gap-6" style={{ display: 'flex', alignItems: 'center', gap: '1.5rem', flex: 1, minWidth: 0 }}>
-                          <div>
-                            <div className="flex items-center gap-2" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                              <h3 className="font-semibold text-slate-800" style={{ fontWeight: '600', color: '#1e293b', overflowWrap: 'anywhere' }}>{investment.id}. {investment.name}</h3>
-                            </div>
-                            <div className="mt-1 flex items-center gap-3" style={{ marginTop: '0.25rem', display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-                              <span className="text-sm font-medium text-slate-500" style={{ fontSize: '0.875rem', fontWeight: '500', color: '#64748b' }}>{investment.cost} Cr</span>
-                              <div className="flex gap-2" style={{ display: 'flex', gap: '0.5rem', flexWrap: 'nowrap', maxWidth: '100%', overflowX: 'auto' }}>
-                                {investment.eco_points > 0 && (
-                                  <Badge variant="secondary" className="bg-yellow-50 text-yellow-700" style={{ backgroundColor: '#fef9c3', color: '#a16207', padding: '0.25rem 0.5rem', borderRadius: '0.375rem', fontSize: '0.75rem', fontWeight: '500', whiteSpace: 'nowrap', flexShrink: 0 }}>
-                                    +{investment.eco_points} Eco
-                                  </Badge>
-                                )}
-                                {investment.env_points > 0 && (
-                                  <Badge variant="secondary" className="bg-emerald-50 text-emerald-700" style={{ backgroundColor: '#ecfdf5', color: '#047857', padding: '0.25rem 0.5rem', borderRadius: '0.375rem', fontSize: '0.75rem', fontWeight: '500', whiteSpace: 'nowrap', flexShrink: 0 }}>
-                                    +{investment.env_points} Env
-                                  </Badge>
-                                )}
-                                {investment.soc_points > 0 && (
-                                  <Badge variant="secondary" className="bg-orange-50 text-orange-700" style={{ backgroundColor: '#fff7ed', color: '#c2410c', padding: '0.25rem 0.5rem', borderRadius: '0.375rem', fontSize: '0.75rem', fontWeight: '500', whiteSpace: 'nowrap', flexShrink: 0 }}>
-                                    +{investment.soc_points} Soc
-                                  </Badge>
-                                )}
-                              </div>
+                      <CardContent className="py-5" style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', justifyContent: 'space-between', gap: '1rem', paddingTop: '1.25rem', paddingBottom: '1.25rem', paddingLeft: '1.5rem', paddingRight: '1.5rem', height: '100%' }}>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', minWidth: 0 }}>
+                          <h3 className="font-semibold text-slate-800" style={{ fontWeight: '600', color: '#1e293b', overflowWrap: 'anywhere', lineHeight: '1.35', margin: 0 }}>
+                            {investment.id}. {investment.name}
+                          </h3>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                            <span className="text-sm font-medium text-slate-500" style={{ fontSize: '0.875rem', fontWeight: '500', color: '#64748b' }}>{investment.cost} Cr</span>
+                            <div className="flex gap-2" style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', maxWidth: '100%' }}>
+                              {investment.eco_points > 0 && (
+                                <Badge variant="secondary" className="bg-yellow-50 text-yellow-700" style={{ backgroundColor: '#fef9c3', color: '#a16207', padding: '0.25rem 0.5rem', borderRadius: '0.375rem', fontSize: '0.75rem', fontWeight: '500', whiteSpace: 'nowrap' }}>
+                                  +{investment.eco_points} Eco
+                                </Badge>
+                              )}
+                              {investment.env_points > 0 && (
+                                <Badge variant="secondary" className="bg-emerald-50 text-emerald-700" style={{ backgroundColor: '#ecfdf5', color: '#047857', padding: '0.25rem 0.5rem', borderRadius: '0.375rem', fontSize: '0.75rem', fontWeight: '500', whiteSpace: 'nowrap' }}>
+                                  +{investment.env_points} Env
+                                </Badge>
+                              )}
+                              {investment.soc_points > 0 && (
+                                <Badge variant="secondary" className="bg-orange-50 text-orange-700" style={{ backgroundColor: '#fff7ed', color: '#c2410c', padding: '0.25rem 0.5rem', borderRadius: '0.375rem', fontSize: '0.75rem', fontWeight: '500', whiteSpace: 'nowrap' }}>
+                                  +{investment.soc_points} Soc
+                                </Badge>
+                              )}
                             </div>
                           </div>
                         </div>
@@ -3048,7 +3048,9 @@ export default function DashboardPage() {
                             fontWeight: '500',
                             cursor: (isBankrupt || roundEnded || (!purchasedInvestments.has(investment.id) && credits < investment.cost) || (purchasedInvestments.has(investment.id) && Object.keys(submittedBids).length > 0)) ? 'not-allowed' : 'pointer',
                             opacity: (isBankrupt || roundEnded || (!purchasedInvestments.has(investment.id) && credits < investment.cost) || (purchasedInvestments.has(investment.id) && Object.keys(submittedBids).length > 0)) ? 1 : 1,
-                            flexShrink: 0
+                            alignSelf: 'center',
+                            marginTop: 'auto',
+                            minWidth: '94px'
                           }}
                         >
                           {isBankrupt 
