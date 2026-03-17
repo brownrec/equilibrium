@@ -1592,7 +1592,7 @@ export default function DashboardPage() {
           .investment-card [class*="CardContent"] {
             display: flex !important;
             flex-direction: column !important;
-            align-items: stretch !important;
+            align-items: center !important;
             justify-content: space-between !important;
           }
           
@@ -2986,14 +2986,14 @@ export default function DashboardPage() {
                         height: '100%'
                       }}
                     >
-                      <CardContent className="py-5" style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', justifyContent: 'space-between', gap: '1rem', paddingTop: '1.25rem', paddingBottom: '1.25rem', paddingLeft: '1.5rem', paddingRight: '1.5rem', height: '100%' }}>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', minWidth: 0 }}>
-                          <h3 className="font-semibold text-slate-800" style={{ fontWeight: '600', color: '#1e293b', overflowWrap: 'anywhere', lineHeight: '1.35', margin: 0 }}>
+                      <CardContent className="py-5" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', paddingTop: '1.25rem', paddingBottom: '1.25rem', paddingLeft: '1.5rem', paddingRight: '1.5rem', height: '100%' }}>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', minWidth: 0, width: '100%', alignItems: 'center' }}>
+                          <h3 className="font-semibold text-slate-800" style={{ fontWeight: '600', color: '#1e293b', overflowWrap: 'anywhere', lineHeight: '1.35', margin: 0, width: '100%', textAlign: 'center', minHeight: '4.2rem', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                             {investment.id}. {investment.name}
                           </h3>
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                            <span className="text-sm font-medium text-slate-500" style={{ fontSize: '0.875rem', fontWeight: '500', color: '#64748b' }}>{investment.cost} Cr</span>
-                            <div className="flex gap-2" style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', maxWidth: '100%' }}>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', alignItems: 'center', width: '100%' }}>
+                            <span className="text-sm font-medium text-slate-500" style={{ fontSize: '0.875rem', fontWeight: '500', color: '#64748b', textAlign: 'center' }}>{investment.cost} Cr</span>
+                            <div className="flex gap-2" style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', maxWidth: '100%', justifyContent: 'center', alignItems: 'center', minHeight: '1.75rem' }}>
                               {investment.eco_points > 0 && (
                                 <Badge variant="secondary" className="bg-yellow-50 text-yellow-700" style={{ backgroundColor: '#fef9c3', color: '#a16207', padding: '0.25rem 0.5rem', borderRadius: '0.375rem', fontSize: '0.75rem', fontWeight: '500', whiteSpace: 'nowrap' }}>
                                   +{investment.eco_points} Eco
