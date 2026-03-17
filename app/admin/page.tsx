@@ -933,10 +933,11 @@ export default function AdminPage() {
                   </div>
       </header>
 
-      <main style={{ maxWidth: '1200px', margin: '0 auto', padding: '2rem', backgroundColor: '#f8fafc', minHeight: 'calc(100vh - 200px)' }}>
+      <main className="admin-main" style={{ maxWidth: '1200px', margin: '0 auto', padding: '2rem', backgroundColor: '#f8fafc', minHeight: 'calc(100vh - 200px)' }}>
         {/* Leaderboard and Debrief Buttons - Below Header */}
-        <div style={{ display: 'flex', justifyContent: 'center', gap: '1rem', marginBottom: '2rem' }}>
+        <div className="admin-top-actions" style={{ display: 'flex', justifyContent: 'center', gap: '1rem', marginBottom: '2rem' }}>
               <Button
+            className="admin-top-action-btn"
             onClick={() => setShowLeaderboard(!showLeaderboard)}
             style={{
               backgroundColor: '#fbbf24',
@@ -953,13 +954,18 @@ export default function AdminPage() {
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              gap: '0.5rem'
+              gap: '0.5rem',
+              whiteSpace: 'normal',
+              wordBreak: 'normal',
+              overflowWrap: 'normal',
+              hyphens: 'none'
             }}
           >
             <Trophy className="h-4 w-4" />
             {showLeaderboard ? 'Hide Leaderboard' : 'Show Leaderboard'}
               </Button>
               <Button
+                className="admin-top-action-btn"
                 onClick={() => router.push("/admin/debrief")}
             style={{
               backgroundColor: '#6b7280',
@@ -976,7 +982,11 @@ export default function AdminPage() {
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              gap: '0.5rem'
+              gap: '0.5rem',
+              whiteSpace: 'normal',
+              wordBreak: 'normal',
+              overflowWrap: 'normal',
+              hyphens: 'none'
             }}
           >
             <BarChart3 className="h-4 w-4" />
@@ -1534,6 +1544,49 @@ export default function AdminPage() {
           </Card>
         </div>
       )}
+      <style jsx global>{`
+        @media (max-width: 768px) {
+          .admin-main {
+            padding: 1rem 0.75rem !important;
+          }
+
+          .admin-top-actions {
+            flex-wrap: wrap !important;
+            gap: 0.625rem !important;
+            margin-bottom: 1.25rem !important;
+          }
+
+          .admin-top-action-btn {
+            flex: 1 1 145px !important;
+            max-width: 180px !important;
+            min-width: 145px !important;
+            width: auto !important;
+            font-size: 0.875rem !important;
+            line-height: 1.15 !important;
+            text-align: center !important;
+            white-space: normal !important;
+            word-break: keep-all !important;
+            overflow-wrap: normal !important;
+            hyphens: none !important;
+            padding: 0.5rem 0.75rem !important;
+          }
+        }
+
+        @media (max-width: 420px) {
+          .admin-top-actions {
+            display: grid !important;
+            grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+            width: 100% !important;
+          }
+
+          .admin-top-action-btn {
+            max-width: 100% !important;
+            min-width: 0 !important;
+            font-size: 0.8rem !important;
+            padding: 0.45rem 0.5rem !important;
+          }
+        }
+      `}</style>
     </div>
   )
 }

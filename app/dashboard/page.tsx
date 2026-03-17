@@ -2984,11 +2984,11 @@ export default function DashboardPage() {
                         boxSizing: 'border-box'
                       }}
                     >
-                      <CardContent className="flex items-center justify-between py-5" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: '1.25rem', paddingBottom: '1.25rem', paddingLeft: '1.5rem', paddingRight: '1.5rem' }}>
-                        <div className="flex items-center gap-6" style={{ display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
+                      <CardContent className="flex items-center justify-between py-5" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: '1.25rem', paddingBottom: '1.25rem', paddingLeft: '1.5rem', paddingRight: '1.5rem', gap: '0.75rem' }}>
+                        <div className="flex items-center gap-6" style={{ display: 'flex', alignItems: 'center', gap: '1.5rem', flex: 1, minWidth: 0 }}>
                           <div>
                             <div className="flex items-center gap-2" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                              <h3 className="font-semibold text-slate-800" style={{ fontWeight: '600', color: '#1e293b' }}>{investment.id}. {investment.name}</h3>
+                              <h3 className="font-semibold text-slate-800" style={{ fontWeight: '600', color: '#1e293b', overflowWrap: 'anywhere' }}>{investment.id}. {investment.name}</h3>
                             </div>
                             <div className="mt-1 flex items-center gap-3" style={{ marginTop: '0.25rem', display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
                               <span className="text-sm font-medium text-slate-500" style={{ fontSize: '0.875rem', fontWeight: '500', color: '#64748b' }}>{investment.cost} Cr</span>
@@ -3047,7 +3047,8 @@ export default function DashboardPage() {
                             fontSize: '0.875rem',
                             fontWeight: '500',
                             cursor: (isBankrupt || roundEnded || (!purchasedInvestments.has(investment.id) && credits < investment.cost) || (purchasedInvestments.has(investment.id) && Object.keys(submittedBids).length > 0)) ? 'not-allowed' : 'pointer',
-                            opacity: (isBankrupt || roundEnded || (!purchasedInvestments.has(investment.id) && credits < investment.cost) || (purchasedInvestments.has(investment.id) && Object.keys(submittedBids).length > 0)) ? 1 : 1
+                            opacity: (isBankrupt || roundEnded || (!purchasedInvestments.has(investment.id) && credits < investment.cost) || (purchasedInvestments.has(investment.id) && Object.keys(submittedBids).length > 0)) ? 1 : 1,
+                            flexShrink: 0
                           }}
                         >
                           {isBankrupt 
@@ -3073,7 +3074,7 @@ export default function DashboardPage() {
             <div className="order-grid-container" style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', width: '100%', maxWidth: '100%', boxSizing: 'border-box', alignItems: 'center' }}>
               {/* First row: 3 cards */}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1.5rem', width: '100%', maxWidth: '100%', justifyContent: 'center' }}>
-                {currentRoundOrders.slice(0, 3).map((order) => {
+                {currentRoundOrders.map((order) => {
                 const hasBid = submittedBids[order.id] !== undefined
                 const hasWon = wonOrders.has(order.id)
                 const hasAnyBid = Object.keys(submittedBids).length > 0
