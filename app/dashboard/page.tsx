@@ -869,6 +869,8 @@ export default function DashboardPage() {
   }
   
   const currentRoundOrders = getCurrentRoundOrders()
+  const primaryOpportunityOrders = currentRoundOrders.slice(0, 3)
+  const secondaryOpportunityOrders = currentRoundOrders.slice(3, 5)
 
   // Get available investments (filter by tier and round based on game mode, and exclude already purchased ones)
   const gameMode = typeof window !== "undefined" ? (localStorage.getItem("gameMode") || "executive") : "executive"
@@ -3084,8 +3086,23 @@ export default function DashboardPage() {
 
           {/* Tab 2: Market Opportunities */}
           <TabsContent value="opportunities">
-            <div className="order-grid-container" style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '1.5rem', width: '100%', maxWidth: '100%', boxSizing: 'border-box' }}>
-                {currentRoundOrders.map((order) => {
+            <div className="order-grid-container" style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', width: '100%', maxWidth: '100%', boxSizing: 'border-box', alignItems: 'center' }}>
+              {[primaryOpportunityOrders, secondaryOpportunityOrders].map((ordersRow, rowIndex) => (
+                ordersRow.length > 0 && (
+                  <div
+                    key={`opportunities-row-${rowIndex}`}
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: rowIndex === 0
+                        ? 'repeat(3, minmax(240px, 1fr))'
+                        : `repeat(${ordersRow.length}, minmax(240px, 1fr))`,
+                      gap: '1.5rem',
+                      width: '100%',
+                      maxWidth: rowIndex === 0 ? '1200px' : '800px',
+                      justifyContent: 'center'
+                    }}
+                  >
+                {ordersRow.map((order) => {
                 const hasBid = submittedBids[order.id] !== undefined
                 const hasWon = wonOrders.has(order.id)
                 const hasAnyBid = Object.keys(submittedBids).length > 0
@@ -3123,9 +3140,8 @@ export default function DashboardPage() {
                       flexDirection: 'column',
                       height: '100%',
                       width: '100%',
-                      minWidth: '280px',
-                      maxWidth: '390px',
-                      flex: '0 1 390px'
+                      minWidth: '0',
+                      maxWidth: '100%'
                     }}
                   >
                     <CardHeader className="pb-3" style={{ paddingBottom: '0.75rem', paddingTop: '1.5rem', paddingLeft: '1.5rem', paddingRight: '1.5rem' }}>
@@ -3199,6 +3215,9 @@ export default function DashboardPage() {
                   </Card>
                 )
               })}
+                  </div>
+                )
+              ))}
           </div>
           </TabsContent>
         </Tabs>
