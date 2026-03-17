@@ -64,10 +64,10 @@ export default function LineChartComponent({
     })
   })
   
-  // Keep a visible vertical range even when all values are zero.
+  // Keep a visible vertical range even when all values are zero, starting from 0.
   const allValuesZero = minValue === 0 && maxValue === 0
   const yAxisDomain = allValuesZero
-    ? [-0.5, 4]
+    ? [0, 4]
     : minValue === maxValue
       ? [Math.max(0, minValue - 1), maxValue + 1]
       : [Math.max(0, Math.floor(minValue * 0.9)), Math.ceil(maxValue * 1.1)] // Add 10% padding
