@@ -1739,6 +1739,17 @@ export default function DashboardPage() {
             margin-top: 0.5rem !important;
             padding: 0.75rem !important;
           }
+
+          /* Keep bid button label on one line on mobile */
+          .order-submit-bid-btn {
+            white-space: nowrap !important;
+            word-break: keep-all !important;
+            overflow-wrap: normal !important;
+            min-width: fit-content !important;
+            font-size: 0.8rem !important;
+            padding: 0.45rem 0.65rem !important;
+            line-height: 1.1 !important;
+          }
           
           /* Hide divider on mobile */
           .header-divider {
@@ -3170,7 +3181,7 @@ export default function DashboardPage() {
                         />
                         <Button 
                           size="sm" 
-                          className="bg-emerald-600 hover:bg-emerald-700"
+                          className="bg-emerald-600 hover:bg-emerald-700 order-submit-bid-btn"
                           onClick={(e) => {
                             e.preventDefault()
                             e.stopPropagation()
