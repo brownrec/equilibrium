@@ -1141,7 +1141,7 @@ export default function AdminPage() {
               gap: '0.75rem',
               alignItems: 'stretch',
               width: '100%',
-              padding: '0 1rem',
+              padding: '0',
               boxSizing: 'border-box'
             }}>
               {currentRoundOrders.map((order, index) => {
@@ -1150,9 +1150,10 @@ export default function AdminPage() {
                   <Card 
                     key={order.id} 
                     style={{ 
-                      width: '220px',
-                      minWidth: '220px',
+                      width: '100%',
+                      minWidth: '200px',
                       maxWidth: '220px',
+                      flex: '1 1 200px',
                       height: '380px',
                       backgroundColor: isPremium ? '#ffffff' : '#ffffff',
                       border: isPremium ? '2px solid #fbbf24' : '1px solid #e2e8f0',
