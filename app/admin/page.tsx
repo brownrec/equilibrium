@@ -1206,19 +1206,29 @@ export default function AdminPage() {
                           <span style={{ fontSize: '0.875rem', fontWeight: '600', color: '#374151', letterSpacing: '-0.02em' }}>{Math.ceil(order.min_bid)} Cr</span>
                     </div>
                       </div>
-                      {/* Winner Display - Show when round ends */}
-                      {roundEnded && winnersData.length > 0 && (() => {
+                      {/* Winner Display - Show for every order when round ends */}
+                      {roundEnded && (() => {
                         const winner = winnersData.find(w => w.orderName === order.id)
-                        if (winner && winner.winnerTeam !== "No bids" && winner.winnerTeam !== "No eligible winner") {
-                          return (
-                            <div style={{ marginTop: '0.5rem', paddingTop: '0.5rem', borderTop: '1px solid #e5e7eb' }}>
-                              <Badge style={{ backgroundColor: '#00798c', color: '#ffffff', padding: '0.25rem 0.5rem', fontSize: '0.75rem', letterSpacing: '-0.02em' }}>
-                                Winner: {winner.winnerTeam}
-                              </Badge>
-                            </div>
-                          )
-                        }
-                        return null
+                        const hasValidWinner =
+                          winner &&
+                          winner.winnerTeam !== "No bids" &&
+                          winner.winnerTeam !== "No eligible winner"
+
+                        return (
+                          <div style={{ marginTop: '0.5rem', paddingTop: '0.5rem', borderTop: '1px solid #e5e7eb' }}>
+                            <Badge
+                              style={{
+                                backgroundColor: hasValidWinner ? '#00798c' : '#6b7280',
+                                color: '#ffffff',
+                                padding: '0.25rem 0.5rem',
+                                fontSize: '0.75rem',
+                                letterSpacing: '-0.02em'
+                              }}
+                            >
+                              Winner: {hasValidWinner ? winner.winnerTeam : 'No Winner'}
+                            </Badge>
+                          </div>
+                        )
                       })()}
                   </CardContent>
                 </Card>
