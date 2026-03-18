@@ -95,6 +95,7 @@ export default function DashboardPage() {
   const [badgePathReminderMessage, setBadgePathReminderMessage] = useState<string>("")
   const [badgePathOptInShownForRound, setBadgePathOptInShownForRound] = useState<number | null>(null)
   const previousRoundStartTimeRef = useRef<string | null>(null)
+  const hasInitializedRoundStartTrackingRef = useRef(false)
   const [greenwashingBlocked, setGreenwashingBlocked] = useState(false) // Block D orders if penalized
   const [showInvestmentConfirm, setShowInvestmentConfirm] = useState(false)
   const [pendingInvestment, setPendingInvestment] = useState<Investment | null>(null)
@@ -629,33 +630,27 @@ export default function DashboardPage() {
             setIsReady(false) // Reset ready status when round changes
           }
           
-          // Check for badge path opt-in when round 1 starts (only after admin starts the round)
-          // Only show if round_start_time just appeared (was null/undefined, now has a value)
-          // This ensures the modal only shows when admin clicks "Start Round 1", not when player first enters
-          if (gameState.current_round === 1 && gameState.round_start_time && !gameState.round_ended) {
-            const currentRoundStartTime = gameState.round_start_time
+          // Check for badge path opt-in when Round 1 starts.
+          // Behavior target:
+          // - On initial page entry, players should see the main dashboard (no immediate pop-up).
+          // - When admin starts Round 1, the pop-up should appear for players already on this screen.
+          const isRoundOneActive = gameState.current_round === 1 && !!gameState.round_start_time && !gameState.round_ended
+          if (!hasInitializedRoundStartTrackingRef.current) {
+            hasInitializedRoundStartTrackingRef.current = true
+            previousRoundStartTimeRef.current = isRoundOneActive && typeof gameState.round_start_time === "string"
+              ? gameState.round_start_time
+              : null
+          } else if (isRoundOneActive) {
+            const currentRoundStartTime = gameState.round_start_time as string
             const previousRoundStartTime = previousRoundStartTimeRef.current
-            
-            // Initialize ref on first check if not already set (prevents showing modal on initial load)
-            if (previousRoundStartTime === null) {
-              previousRoundStartTimeRef.current = currentRoundStartTime
-              // Don't show modal on initialization - only show when value changes
-              return
-            }
-            
-            // Only show modal if round_start_time just changed from one value to another
-            // This means the admin just started the round (changed from null/undefined to a value)
-            const roundJustStarted = previousRoundStartTime !== currentRoundStartTime
+            const roundJustStarted = previousRoundStartTime === null || previousRoundStartTime !== currentRoundStartTime
             const alreadyShown = badgePathOptInShownForRound === 1
-            
-            // Update the ref to track the current round_start_time
             previousRoundStartTimeRef.current = currentRoundStartTime
-            
+
             if (roundJustStarted && !alreadyShown && teamId) {
               try {
                 const badgeStatus = await getBadgePathStatus(teamId)
                 if (badgeStatus && !badgeStatus.opted_in) {
-                  // Check if badge path scenario exists for round 1
                   const scenariosData = await import("@/data/scenarios.json").then(m => m.default)
                   const badgeScenario = (scenariosData as any[]).find((s: any) => s.id === "3-badge")
                   if (badgeScenario) {
@@ -672,7 +667,7 @@ export default function DashboardPage() {
               }
             }
           } else if (!gameState.round_start_time) {
-            // Reset the ref when round_start_time is cleared (round ended or not started)
+            // Reset the start-time tracker when round hasn't started or has been cleared.
             previousRoundStartTimeRef.current = null
           }
           
