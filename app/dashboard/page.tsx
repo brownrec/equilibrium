@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useRef } from "react"
 import { useRouter } from "next/navigation"
 import Image from "next/image"
-import { Leaf, Droplet, Users, RefreshCw, Coins, CheckCircle2, XCircle, Briefcase, Trophy, DollarSign, Star, CircleHelp } from "lucide-react"
+import { Leaf, Droplet, Users, RefreshCw, Coins, CheckCircle2, XCircle, Briefcase, Trophy, DollarSign, Star } from "lucide-react"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Button } from "@/components/ui/button"
@@ -139,6 +139,41 @@ export default function DashboardPage() {
       setShowBidConfirm(false)
     }
   }
+
+  const renderInfoArrow = (
+    top: string,
+    left: string,
+    width: string,
+    rotateDeg: number
+  ) => (
+    <div
+      style={{
+        position: "fixed",
+        top,
+        left,
+        width,
+        height: "4px",
+        backgroundColor: "#0b5f84",
+        borderRadius: "999px",
+        transform: `rotate(${rotateDeg}deg)`,
+        transformOrigin: "left center",
+        boxShadow: "0 2px 4px rgba(15, 23, 42, 0.2)"
+      }}
+    >
+      <div
+        style={{
+          position: "absolute",
+          right: "-1px",
+          top: "50%",
+          width: "14px",
+          height: "14px",
+          borderTop: "4px solid #0b5f84",
+          borderRight: "4px solid #0b5f84",
+          transform: "translateY(-50%) rotate(45deg)"
+        }}
+      />
+    </div>
+  )
 
   // Load contribution data for collective action scenarios
   const loadContributionData = async () => {
@@ -2966,20 +3001,32 @@ export default function DashboardPage() {
               variant="outline"
               title={showInfoMode ? "Close game info" : "Open game info"}
               style={{
-                backgroundColor: showInfoMode ? '#0b5f84' : '#ffffff',
-                color: showInfoMode ? '#ffffff' : '#0b5f84',
-                border: '1px solid #0b5f84',
-                borderRadius: '0.375rem',
-                padding: '0.5rem 0.625rem',
-                minWidth: '2.4rem',
-                height: '2.4rem',
+                backgroundColor: '#ffffff',
+                color: '#000000',
+                border: '3px solid #000000',
+                borderRadius: '9999px',
+                padding: 0,
+                minWidth: '2.55rem',
+                width: '2.55rem',
+                height: '2.55rem',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                flexShrink: 0
+                flexShrink: 0,
+                boxShadow: showInfoMode ? '0 0 0 3px rgba(14, 116, 144, 0.25)' : 'none'
               }}
             >
-              <CircleHelp className="h-4 w-4" style={{ width: '1rem', height: '1rem' }} />
+              <span
+                style={{
+                  fontSize: '1.55rem',
+                  fontWeight: 700,
+                  fontStyle: 'italic',
+                  lineHeight: 1,
+                  marginTop: '-0.05rem'
+                }}
+              >
+                i
+              </span>
             </Button>
           </div>
         </div>
@@ -3046,9 +3093,11 @@ export default function DashboardPage() {
                   <div className="info-guide-box" style={{ top: '108px', left: '26px', maxWidth: '270px' }}>
                     You can click here and see your portfolio: your investments and won orders!
                   </div>
+                  {renderInfoArrow('142px', '210px', '42px', -78)}
                   <div className="info-guide-box" style={{ top: '106px', right: '24px', maxWidth: '285px' }}>
                     Each round lasts for 4 mins! But if you finish your investment and bidding decisions earlier, you can click here!
                   </div>
+                  {renderInfoArrow('144px', 'calc(100% - 318px)', '55px', -60)}
                   <div className="info-guide-box" style={{ top: '250px', left: '35%', width: '380px' }}>
                     <div style={{ textAlign: 'left' }}>
                       <div>• You use credits to purchase investments.</div>
@@ -3057,27 +3106,34 @@ export default function DashboardPage() {
                       <div>• There are minimum point requirements for each order.</div>
                     </div>
                   </div>
+                  {renderInfoArrow('246px', 'calc(35% + 70px)', '88px', -125)}
+                  {renderInfoArrow('313px', 'calc(35% + 358px)', '122px', 10)}
                   <div className="info-guide-box" style={{ top: '445px', left: '18px', width: '200px' }}>
                     Order 1A, for example, requires min 5 ECO points to bid. The buyer is willing to pay you 12Cr, however, you can make discount for your offering and bid for a lower price (min 10Cr).
                   </div>
+                  {renderInfoArrow('526px', '122px', '44px', -90)}
                   <div className="info-guide-box" style={{ top: '448px', right: '18px', width: '210px' }}>
                     Order P1, on the other hand, requires much higher social points, and pays much higher. This golden order stays for 4 rounds, so you can make long-term strategies in your investments to be able to win this order!
                   </div>
+                  {renderInfoArrow('524px', 'calc(100% - 233px)', '64px', 180)}
                 </>
               ) : (
                 <>
                   <div className="info-guide-box" style={{ top: '108px', left: '26px', maxWidth: '270px' }}>
                     You can click here and see your portfolio: your investments and won orders!
                   </div>
+                  {renderInfoArrow('142px', '210px', '42px', -78)}
                   <div className="info-guide-box" style={{ top: '106px', right: '24px', maxWidth: '285px' }}>
                     Each round lasts for 4 mins! But if you finish your investment and bidding decisions earlier, you can click here!
                   </div>
+                  {renderInfoArrow('144px', 'calc(100% - 318px)', '55px', -60)}
                   <div className="info-guide-box" style={{ bottom: '22px', left: '50%', transform: 'translateX(-50%)', width: '430px' }}>
                     <div style={{ textAlign: 'left' }}>
                       <div>• Each skill investment has a price to purchase (K1, 14 Cr for example).</div>
                       <div>• They give you mentioned ECO, ENV and SOC points to improve your business portfolio, and become more competitive against other teams!</div>
                     </div>
                   </div>
+                  {renderInfoArrow('calc(100% - 186px)', 'calc(50% + 20px)', '58px', -88)}
                 </>
               )}
             </div>
