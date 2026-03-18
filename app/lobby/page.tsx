@@ -20,6 +20,7 @@ const GAME_MODE_NAMES: Record<string, string> = {
 }
 
 const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+const DUPLICATE_TEAM_NAME_MESSAGE = "This team name has been chosen by another team. Please create another team name!"
 
 function LobbyPageContent() {
   const router = useRouter()
@@ -130,7 +131,7 @@ function LobbyPageContent() {
         .single()
       
       if (nameTaken || existingTeam) {
-        setDuplicateNameError(`The team name "${teamName.trim()}" is already taken in this session. Please choose a different name.`)
+        setDuplicateNameError(DUPLICATE_TEAM_NAME_MESSAGE)
         setShowDuplicateNameModal(true)
         return
       }
@@ -197,7 +198,7 @@ function LobbyPageContent() {
         
         // Check if it's a duplicate name error from database constraint
         if (insertError?.code === "23505" || insertError?.message?.includes("duplicate") || insertError?.message?.includes("unique")) {
-          setDuplicateNameError(`The team name "${teamName.trim()}" is already taken in this session. Please choose a different name.`)
+          setDuplicateNameError(DUPLICATE_TEAM_NAME_MESSAGE)
           setShowDuplicateNameModal(true)
           setJoining(false)
           return
@@ -493,7 +494,7 @@ function LobbyPageContent() {
               <div style={{ borderTop: '1px solid #e5e7eb', margin: '12px 0' }}></div>
               <CardContent style={{ padding: '0' }}>
                 <p style={{ fontSize: '0.875rem', color: '#475569', margin: 0, letterSpacing: '-0.02em' }}>
-                  {duplicateNameError || "This team name is already taken. Please choose a different name."}
+                  {duplicateNameError || DUPLICATE_TEAM_NAME_MESSAGE}
                 </p>
               </CardContent>
               <CardFooter className="flex gap-2 justify-center" style={{ padding: '16px 0 0 0', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '0.5rem' }}>
