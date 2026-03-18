@@ -20,7 +20,7 @@ const GAME_MODE_NAMES: Record<string, string> = {
 }
 
 const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-const DUPLICATE_TEAM_NAME_MESSAGE = "This team name has been chosen by another team. Please create another team name!"
+const DUPLICATE_TEAM_NAME_MESSAGE = "This team name has already been set by another team in the session. Please create another team name!"
 
 function LobbyPageContent() {
   const router = useRouter()
