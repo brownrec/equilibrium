@@ -140,41 +140,6 @@ export default function DashboardPage() {
     }
   }
 
-  const renderInfoArrow = (
-    top: string,
-    left: string,
-    width: string,
-    rotateDeg: number
-  ) => (
-    <div
-      style={{
-        position: "fixed",
-        top,
-        left,
-        width,
-        height: "4px",
-        backgroundColor: "#0b5f84",
-        borderRadius: "999px",
-        transform: `rotate(${rotateDeg}deg)`,
-        transformOrigin: "left center",
-        boxShadow: "0 2px 4px rgba(15, 23, 42, 0.2)"
-      }}
-    >
-      <div
-        style={{
-          position: "absolute",
-          right: "-1px",
-          top: "50%",
-          width: "14px",
-          height: "14px",
-          borderTop: "4px solid #0b5f84",
-          borderRight: "4px solid #0b5f84",
-          transform: "translateY(-50%) rotate(45deg)"
-        }}
-      />
-    </div>
-  )
-
   // Load contribution data for collective action scenarios
   const loadContributionData = async () => {
     if (!teamId || !currentScenario || currentScenario.effects?.type !== "collectiveAction") return
@@ -3001,9 +2966,9 @@ export default function DashboardPage() {
               variant="outline"
               title={showInfoMode ? "Close game info" : "Open game info"}
               style={{
-                backgroundColor: '#ffffff',
-                color: '#000000',
-                border: '3px solid #000000',
+                backgroundColor: '#2f95df',
+                color: '#ffffff',
+                border: 'none',
                 borderRadius: '9999px',
                 padding: 0,
                 minWidth: '2.55rem',
@@ -3013,16 +2978,16 @@ export default function DashboardPage() {
                 alignItems: 'center',
                 justifyContent: 'center',
                 flexShrink: 0,
-                boxShadow: showInfoMode ? '0 0 0 3px rgba(14, 116, 144, 0.25)' : 'none'
+                boxShadow: showInfoMode ? '0 0 0 3px rgba(47, 149, 223, 0.35)' : '0 1px 3px rgba(15, 23, 42, 0.22)'
               }}
             >
               <span
                 style={{
-                  fontSize: '1.55rem',
-                  fontWeight: 700,
-                  fontStyle: 'italic',
+                  fontSize: '1.7rem',
+                  fontWeight: 800,
                   lineHeight: 1,
-                  marginTop: '-0.05rem'
+                  marginTop: '-0.05rem',
+                  color: '#ffffff'
                 }}
               >
                 i
@@ -3090,15 +3055,35 @@ export default function DashboardPage() {
             <div className="info-guide-overlay" style={{ position: 'fixed', inset: 0, zIndex: 45, pointerEvents: 'none' }}>
               {activeTab === "opportunities" ? (
                 <>
-                  <div className="info-guide-box" style={{ top: '108px', left: '26px', maxWidth: '270px' }}>
+                  <svg width="100%" height="100%" viewBox="0 0 1400 900" preserveAspectRatio="none" style={{ position: 'fixed', inset: 0 }}>
+                    <defs>
+                      <marker id="infoArrowHeadOpps" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+                        <path d="M 0 0 L 10 5 L 0 10 z" fill="#0b5f84" />
+                      </marker>
+                    </defs>
+                    {/* Top-left box -> game icon */}
+                    <path d="M 235 170 C 210 120, 165 90, 92 72" stroke="#0b5f84" strokeWidth="4" fill="none" strokeLinecap="round" markerEnd="url(#infoArrowHeadOpps)" />
+                    {/* Top-right box -> I'm Ready */}
+                    <path d="M 1080 170 C 1120 108, 1185 88, 1270 75" stroke="#0b5f84" strokeWidth="4" fill="none" strokeLinecap="round" markerEnd="url(#infoArrowHeadOpps)" />
+                    {/* Mid box -> Credits */}
+                    <path d="M 555 330 C 500 245, 425 165, 318 92" stroke="#0b5f84" strokeWidth="4" fill="none" strokeLinecap="round" markerEnd="url(#infoArrowHeadOpps)" />
+                    {/* Mid box -> Env */}
+                    <path d="M 690 325 C 704 238, 716 170, 718 96" stroke="#0b5f84" strokeWidth="4" fill="none" strokeLinecap="round" markerEnd="url(#infoArrowHeadOpps)" />
+                    {/* Mid box -> Min Env 4 on 1C */}
+                    <path d="M 800 366 C 930 352, 1008 347, 1068 343" stroke="#0b5f84" strokeWidth="4" fill="none" strokeLinecap="round" markerEnd="url(#infoArrowHeadOpps)" />
+                    {/* Left-bottom box -> 1A */}
+                    <path d="M 195 655 C 180 596, 168 537, 168 470" stroke="#0b5f84" strokeWidth="4" fill="none" strokeLinecap="round" markerEnd="url(#infoArrowHeadOpps)" />
+                    {/* Right-bottom box -> P1 */}
+                    <path d="M 1185 655 C 1105 612, 1028 580, 930 545" stroke="#0b5f84" strokeWidth="4" fill="none" strokeLinecap="round" markerEnd="url(#infoArrowHeadOpps)" />
+                  </svg>
+
+                  <div className="info-guide-box" style={{ top: '106px', left: '18px', maxWidth: '300px' }}>
                     You can click here and see your portfolio: your investments and won orders!
                   </div>
-                  {renderInfoArrow('142px', '210px', '42px', -78)}
-                  <div className="info-guide-box" style={{ top: '106px', right: '24px', maxWidth: '285px' }}>
+                  <div className="info-guide-box" style={{ top: '106px', right: '14px', maxWidth: '315px' }}>
                     Each round lasts for 4 mins! But if you finish your investment and bidding decisions earlier, you can click here!
                   </div>
-                  {renderInfoArrow('144px', 'calc(100% - 318px)', '55px', -60)}
-                  <div className="info-guide-box" style={{ top: '250px', left: '35%', width: '380px' }}>
+                  <div className="info-guide-box" style={{ top: '250px', left: '34%', width: '430px' }}>
                     <div style={{ textAlign: 'left' }}>
                       <div>• You use credits to purchase investments.</div>
                       <div>• Investments build of ENV, ECO and SOC points.</div>
@@ -3106,34 +3091,41 @@ export default function DashboardPage() {
                       <div>• There are minimum point requirements for each order.</div>
                     </div>
                   </div>
-                  {renderInfoArrow('246px', 'calc(35% + 70px)', '88px', -125)}
-                  {renderInfoArrow('313px', 'calc(35% + 358px)', '122px', 10)}
-                  <div className="info-guide-box" style={{ top: '445px', left: '18px', width: '200px' }}>
+                  <div className="info-guide-box" style={{ top: '498px', left: '20px', width: '215px' }}>
                     Order 1A, for example, requires min 5 ECO points to bid. The buyer is willing to pay you 12Cr, however, you can make discount for your offering and bid for a lower price (min 10Cr).
                   </div>
-                  {renderInfoArrow('526px', '122px', '44px', -90)}
-                  <div className="info-guide-box" style={{ top: '448px', right: '18px', width: '210px' }}>
+                  <div className="info-guide-box" style={{ top: '520px', right: '22px', width: '220px' }}>
                     Order P1, on the other hand, requires much higher social points, and pays much higher. This golden order stays for 4 rounds, so you can make long-term strategies in your investments to be able to win this order!
                   </div>
-                  {renderInfoArrow('524px', 'calc(100% - 233px)', '64px', 180)}
                 </>
               ) : (
                 <>
-                  <div className="info-guide-box" style={{ top: '108px', left: '26px', maxWidth: '270px' }}>
+                  <svg width="100%" height="100%" viewBox="0 0 1400 900" preserveAspectRatio="none" style={{ position: 'fixed', inset: 0 }}>
+                    <defs>
+                      <marker id="infoArrowHeadInv" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+                        <path d="M 0 0 L 10 5 L 0 10 z" fill="#0b5f84" />
+                      </marker>
+                    </defs>
+                    {/* Top-left box -> game icon */}
+                    <path d="M 235 170 C 210 120, 165 90, 92 72" stroke="#0b5f84" strokeWidth="4" fill="none" strokeLinecap="round" markerEnd="url(#infoArrowHeadInv)" />
+                    {/* Top-right box -> I'm Ready */}
+                    <path d="M 1080 170 C 1120 108, 1185 88, 1270 75" stroke="#0b5f84" strokeWidth="4" fill="none" strokeLinecap="round" markerEnd="url(#infoArrowHeadInv)" />
+                    {/* Bottom-right box -> K1 investment */}
+                    <path d="M 905 760 C 910 690, 910 610, 892 530" stroke="#0b5f84" strokeWidth="4" fill="none" strokeLinecap="round" markerEnd="url(#infoArrowHeadInv)" />
+                  </svg>
+
+                  <div className="info-guide-box" style={{ top: '106px', left: '18px', maxWidth: '300px' }}>
                     You can click here and see your portfolio: your investments and won orders!
                   </div>
-                  {renderInfoArrow('142px', '210px', '42px', -78)}
-                  <div className="info-guide-box" style={{ top: '106px', right: '24px', maxWidth: '285px' }}>
+                  <div className="info-guide-box" style={{ top: '106px', right: '14px', maxWidth: '315px' }}>
                     Each round lasts for 4 mins! But if you finish your investment and bidding decisions earlier, you can click here!
                   </div>
-                  {renderInfoArrow('144px', 'calc(100% - 318px)', '55px', -60)}
-                  <div className="info-guide-box" style={{ bottom: '22px', left: '50%', transform: 'translateX(-50%)', width: '430px' }}>
+                  <div className="info-guide-box" style={{ top: '620px', left: '62%', transform: 'translateX(-50%)', width: '440px' }}>
                     <div style={{ textAlign: 'left' }}>
                       <div>• Each skill investment has a price to purchase (K1, 14 Cr for example).</div>
                       <div>• They give you mentioned ECO, ENV and SOC points to improve your business portfolio, and become more competitive against other teams!</div>
                     </div>
                   </div>
-                  {renderInfoArrow('calc(100% - 186px)', 'calc(50% + 20px)', '58px', -88)}
                 </>
               )}
             </div>
