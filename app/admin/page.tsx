@@ -7,7 +7,7 @@ import { Trophy, RefreshCw, Eye, EyeOff, Play, Clock, CheckCircle, Settings, Bar
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { getAllTeams, getGameState, updateGameState, getAllBidsForRound, areAllTeamsReady, getAllWonOrders, detectGreenwashingTeams, applyGreenwashingPenalty, checkBadgePathResults, getAllTeamsReadyStatus } from "@/lib/team-operations"
+import { getAllTeams, getGameState, updateGameState, getAllBidsForRound, areAllTeamsReady, getAllWonOrders, detectGreenwashingTeams, applyGreenwashingPenalty, checkBadgePathResults, getAllTeamsReadyStatus, resetSessionTeamsForRoundStart } from "@/lib/team-operations"
 import { TeamData } from "@/lib/team-operations"
 import { Order, getRequirementDisplay, calculateOrderWinner, Bid } from "@/lib/game-utils"
 import ordersData from "@/data/orders.json"
@@ -184,6 +184,19 @@ export default function AdminPage() {
 
   // Start round timer
   const handleStartRound = async () => {
+    // For official Round 1 start, wipe any pre-round sandbox actions.
+    if (currentRound === 1 && sessionName) {
+      const resetSuccess = await resetSessionTeamsForRoundStart(adminGameMode, sessionName)
+      if (!resetSuccess) {
+        setAlertModalConfig({
+          title: "Reset Failed",
+          message: "Could not reset pre-round team actions before starting Round 1. Please try again."
+        })
+        setShowAlertModal(true)
+        return
+      }
+    }
+
     const now = new Date().toISOString()
     const nowTimestamp = Date.now()
     await updateGameState({

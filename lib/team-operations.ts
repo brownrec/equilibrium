@@ -1159,3 +1159,98 @@ export async function getTeamReadyStatus(teamId: string, round: number): Promise
   }
 }
 
+// Reset gameplay data for a session's teams when Round 1 is started.
+// This allows free pre-round exploration, then guarantees a clean official start.
+export async function resetSessionTeamsForRoundStart(
+  gameMode: string,
+  sessionName: string
+): Promise<boolean> {
+  try {
+    const teams = await getAllTeams(gameMode, "all", sessionName)
+    if (!teams.length) {
+      return true
+    }
+
+    const teamIds = teams.map((team) => team.id)
+    const now = new Date().toISOString()
+
+    const { error: teamResetError } = await supabase
+      .from("teams")
+      .update({
+        credits: 20,
+        eco_points: 0,
+        env_points: 0,
+        soc_points: 0,
+        current_round: 1,
+        consecutive_rounds_without_progress: 0,
+        is_bankrupt: false,
+        updated_at: now,
+      })
+      .in("id", teamIds)
+
+    if (teamResetError) {
+      console.error("Error resetting team base stats for round start:", teamResetError)
+      return false
+    }
+
+    const { error: investmentsResetError } = await supabase
+      .from("team_investments")
+      .delete()
+      .in("team_id", teamIds)
+    if (investmentsResetError) {
+      console.error("Error resetting team investments for round start:", investmentsResetError)
+      return false
+    }
+
+    const { error: bidsResetError } = await supabase
+      .from("team_bids")
+      .delete()
+      .in("team_id", teamIds)
+    if (bidsResetError) {
+      console.error("Error resetting team bids for round start:", bidsResetError)
+      return false
+    }
+
+    const { error: wonOrdersResetError } = await supabase
+      .from("team_won_orders")
+      .delete()
+      .in("team_id", teamIds)
+    if (wonOrdersResetError) {
+      console.error("Error resetting won orders for round start:", wonOrdersResetError)
+      return false
+    }
+
+    const { error: contributionsResetError } = await supabase
+      .from("scenario_contributions")
+      .delete()
+      .in("team_id", teamIds)
+    if (contributionsResetError) {
+      console.error("Error resetting scenario contributions for round start:", contributionsResetError)
+      return false
+    }
+
+    const { error: badgePathResetError } = await supabase
+      .from("team_badge_path")
+      .delete()
+      .in("team_id", teamIds)
+    if (badgePathResetError) {
+      console.error("Error resetting badge path records for round start:", badgePathResetError)
+      return false
+    }
+
+    const { error: readyResetError } = await supabase
+      .from("team_ready_status")
+      .delete()
+      .in("team_id", teamIds)
+    if (readyResetError) {
+      console.error("Error resetting team ready statuses for round start:", readyResetError)
+      return false
+    }
+
+    return true
+  } catch (error) {
+    console.error("Error resetting session teams for round start:", error)
+    return false
+  }
+}
+

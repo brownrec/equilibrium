@@ -649,6 +649,21 @@ export default function DashboardPage() {
 
             if (roundJustStarted && !alreadyShown && teamId) {
               try {
+                // Refresh local team state so any pre-round sandbox actions are cleared
+                // immediately when admin starts Round 1.
+                const latestTeamData = await loadTeamData(teamId)
+                if (latestTeamData) {
+                  setCredits(latestTeamData.credits)
+                  setEcoPoints(latestTeamData.eco_points)
+                  setEnvPoints(latestTeamData.env_points)
+                  setSocPoints(latestTeamData.soc_points)
+                }
+                const latestInvestments = await getPurchasedInvestments(teamId)
+                setPurchasedInvestments(new Set(latestInvestments))
+                setSubmittedBids({})
+                setBidInputs({})
+                setWonOrders(new Set())
+
                 const badgeStatus = await getBadgePathStatus(teamId)
                 if (badgeStatus && !badgeStatus.opted_in) {
                   const scenariosData = await import("@/data/scenarios.json").then(m => m.default)
