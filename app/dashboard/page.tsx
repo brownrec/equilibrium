@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useRef } from "react"
 import { useRouter } from "next/navigation"
 import Image from "next/image"
-import { Leaf, Droplet, Users, RefreshCw, Coins, CheckCircle2, XCircle, Briefcase, Trophy, DollarSign, Star } from "lucide-react"
+import { Leaf, Droplet, Users, RefreshCw, Coins, CheckCircle2, XCircle, Briefcase, Trophy, DollarSign, Star, CircleHelp } from "lucide-react"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Button } from "@/components/ui/button"
@@ -128,6 +128,17 @@ export default function DashboardPage() {
   const [lastBeepSecond, setLastBeepSecond] = useState(-1)
   const [countdownJustStarted, setCountdownJustStarted] = useState(false)
   const [activeTab, setActiveTab] = useState("investments")
+  const [showInfoMode, setShowInfoMode] = useState(false)
+
+  const handleToggleInfoMode = () => {
+    const next = !showInfoMode
+    setShowInfoMode(next)
+    if (next) {
+      setShowPortfolio(false)
+      setShowInvestmentConfirm(false)
+      setShowBidConfirm(false)
+    }
+  }
 
   // Load contribution data for collective action scenarios
   const loadContributionData = async () => {
@@ -950,6 +961,7 @@ export default function DashboardPage() {
 
   // Handle investment purchase confirmation
   const handlePurchaseInvestment = async (investment: Investment) => {
+    if (showInfoMode) return
     if (!teamId) return
 
       if (isBankrupt) {
@@ -1085,6 +1097,7 @@ export default function DashboardPage() {
 
   // Handle bid submission - validation and show confirmation
   const handleSubmitBid = async (orderId: string, minBid: number) => {
+    if (showInfoMode) return
     if (!teamId) return
 
     if (isBankrupt) {
@@ -1219,6 +1232,7 @@ export default function DashboardPage() {
 
   // Handle marking team as ready
   const handleMarkReady = async () => {
+    if (showInfoMode) return
     if (!teamId) return
     
     if (isBankrupt) {
@@ -1507,7 +1521,26 @@ export default function DashboardPage() {
   return (
     <div className="min-h-screen bg-slate-50" style={{ backgroundColor: '#f8fafc', minHeight: '100vh' }}>
       <style jsx global>{`
+        .info-guide-box {
+          position: fixed;
+          background-color: #0b5f84;
+          color: #ffffff;
+          border: 2px solid #083d59;
+          border-radius: 1rem;
+          padding: 0.85rem 1rem;
+          font-size: 0.9rem;
+          font-weight: 600;
+          line-height: 1.35;
+          letter-spacing: -0.01em;
+          box-shadow: 0 8px 18px rgba(15, 23, 42, 0.2);
+          text-align: center;
+        }
+
         @media (max-width: 768px) {
+          .info-guide-overlay {
+            display: none !important;
+          }
+
           /* Mobile header adjustments */
           .dashboard-header {
             flex-direction: column !important;
@@ -2798,7 +2831,7 @@ export default function DashboardPage() {
             <div className="flex items-center gap-3" style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
               <button
                 onClick={async () => {
-                  if (!teamId) return
+                  if (showInfoMode || !teamId) return
                   setShowPortfolio(true)
                   const investmentIds = await getPurchasedInvestments(teamId)
                   const investments = (investmentsData as Investment[]).filter(inv => 
@@ -2826,7 +2859,7 @@ export default function DashboardPage() {
                   justifyContent: 'center', 
                   flexShrink: 0,
                   border: 'none',
-                  cursor: 'pointer',
+                  cursor: showInfoMode ? 'not-allowed' : 'pointer',
                   backgroundColor: 'transparent',
                   padding: 0
                 }}
@@ -2911,8 +2944,8 @@ export default function DashboardPage() {
               <Button
                 onClick={handleMarkReady}
                 className="bg-green-600 hover:bg-green-700 text-white flex items-center gap-2 flex-shrink-0 whitespace-nowrap"
-                disabled={isBankrupt}
-                style={{ backgroundColor: '#16a34a', color: '#ffffff', display: 'flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0, whiteSpace: 'nowrap', padding: '0.5rem 1rem', borderRadius: '0.375rem', border: 'none', cursor: isBankrupt ? 'not-allowed' : 'pointer', opacity: isBankrupt ? 0.5 : 1 }}
+                disabled={isBankrupt || showInfoMode}
+                style={{ backgroundColor: '#16a34a', color: '#ffffff', display: 'flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0, whiteSpace: 'nowrap', padding: '0.5rem 1rem', borderRadius: '0.375rem', border: 'none', cursor: (isBankrupt || showInfoMode) ? 'not-allowed' : 'pointer', opacity: (isBankrupt || showInfoMode) ? 0.5 : 1 }}
               >
                 <CheckCircle2 className="h-4 w-4" style={{ width: '1rem', height: '1rem' }} />
                 I'm Ready
@@ -2928,6 +2961,26 @@ export default function DashboardPage() {
                 Round Ended
               </Badge>
             )}
+            <Button
+              onClick={handleToggleInfoMode}
+              variant="outline"
+              title={showInfoMode ? "Close game info" : "Open game info"}
+              style={{
+                backgroundColor: showInfoMode ? '#0b5f84' : '#ffffff',
+                color: showInfoMode ? '#ffffff' : '#0b5f84',
+                border: '1px solid #0b5f84',
+                borderRadius: '0.375rem',
+                padding: '0.5rem 0.625rem',
+                minWidth: '2.4rem',
+                height: '2.4rem',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0
+              }}
+            >
+              <CircleHelp className="h-4 w-4" style={{ width: '1rem', height: '1rem' }} />
+            </Button>
           </div>
         </div>
       </header>
@@ -2986,6 +3039,50 @@ export default function DashboardPage() {
             </TabsList>
           </div>
 
+          {showInfoMode && (
+            <div className="info-guide-overlay" style={{ position: 'fixed', inset: 0, zIndex: 45, pointerEvents: 'none' }}>
+              {activeTab === "opportunities" ? (
+                <>
+                  <div className="info-guide-box" style={{ top: '108px', left: '26px', maxWidth: '270px' }}>
+                    You can click here and see your portfolio: your investments and won orders!
+                  </div>
+                  <div className="info-guide-box" style={{ top: '106px', right: '24px', maxWidth: '285px' }}>
+                    Each round lasts for 4 mins! But if you finish your investment and bidding decisions earlier, you can click here!
+                  </div>
+                  <div className="info-guide-box" style={{ top: '250px', left: '35%', width: '380px' }}>
+                    <div style={{ textAlign: 'left' }}>
+                      <div>• You use credits to purchase investments.</div>
+                      <div>• Investments build of ENV, ECO and SOC points.</div>
+                      <div>• These points will be needed throughout the game for bidding on orders in the "Market Opportunities".</div>
+                      <div>• There are minimum point requirements for each order.</div>
+                    </div>
+                  </div>
+                  <div className="info-guide-box" style={{ top: '445px', left: '18px', width: '200px' }}>
+                    Order 1A, for example, requires min 5 ECO points to bid. The buyer is willing to pay you 12Cr, however, you can make discount for your offering and bid for a lower price (min 10Cr).
+                  </div>
+                  <div className="info-guide-box" style={{ top: '448px', right: '18px', width: '210px' }}>
+                    Order P1, on the other hand, requires much higher social points, and pays much higher. This golden order stays for 4 rounds, so you can make long-term strategies in your investments to be able to win this order!
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="info-guide-box" style={{ top: '108px', left: '26px', maxWidth: '270px' }}>
+                    You can click here and see your portfolio: your investments and won orders!
+                  </div>
+                  <div className="info-guide-box" style={{ top: '106px', right: '24px', maxWidth: '285px' }}>
+                    Each round lasts for 4 mins! But if you finish your investment and bidding decisions earlier, you can click here!
+                  </div>
+                  <div className="info-guide-box" style={{ bottom: '22px', left: '50%', transform: 'translateX(-50%)', width: '430px' }}>
+                    <div style={{ textAlign: 'left' }}>
+                      <div>• Each skill investment has a price to purchase (K1, 14 Cr for example).</div>
+                      <div>• They give you mentioned ECO, ENV and SOC points to improve your business portfolio, and become more competitive against other teams!</div>
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+
           {/* Info Box - Appears in both tabs when bid is submitted */}
           {Object.keys(submittedBids).length > 0 && (
             <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '1.5rem' }}>
@@ -3038,7 +3135,7 @@ export default function DashboardPage() {
                     variant="link"
                     className="p-0 h-auto text-emerald-600 underline"
                     onClick={async () => {
-                      if (!teamId) return
+                      if (showInfoMode || !teamId) return
                       setShowPortfolio(true)
                       const investmentIds = await getPurchasedInvestments(teamId)
                       const investments = (investmentsData as Investment[]).filter(inv => 
@@ -3057,6 +3154,7 @@ export default function DashboardPage() {
                       }).filter((item): item is { order: Order; round: number; revenue: number } => item !== null)
                       setPortfolioWonOrders(wonOrdersWithDetails)
                     }}
+                    disabled={showInfoMode}
                   >
                     Team Portfolio
                   </Button>
@@ -3115,6 +3213,7 @@ export default function DashboardPage() {
                           }
                           onClick={() => handlePurchaseInvestment(investment)}
                           disabled={
+                            showInfoMode ||
                             isBankrupt || 
                             roundEnded || 
                             (!purchasedInvestments.has(investment.id) && credits < investment.cost) ||
@@ -3140,7 +3239,7 @@ export default function DashboardPage() {
                             borderRadius: '0.375rem',
                             fontSize: '0.875rem',
                             fontWeight: '500',
-                            cursor: (isBankrupt || roundEnded || (!purchasedInvestments.has(investment.id) && credits < investment.cost) || (purchasedInvestments.has(investment.id) && Object.keys(submittedBids).length > 0)) ? 'not-allowed' : 'pointer',
+                            cursor: (showInfoMode || isBankrupt || roundEnded || (!purchasedInvestments.has(investment.id) && credits < investment.cost) || (purchasedInvestments.has(investment.id) && Object.keys(submittedBids).length > 0)) ? 'not-allowed' : 'pointer',
                             opacity: (isBankrupt || roundEnded || (!purchasedInvestments.has(investment.id) && credits < investment.cost) || (purchasedInvestments.has(investment.id) && Object.keys(submittedBids).length > 0)) ? 1 : 1,
                             alignSelf: 'center',
                             marginTop: 'auto',
@@ -3187,7 +3286,7 @@ export default function DashboardPage() {
                 const hasBid = submittedBids[order.id] !== undefined
                 const hasWon = wonOrders.has(order.id)
                 const hasAnyBid = Object.keys(submittedBids).length > 0
-                const isDisabled = hasAnyBid || hasWon || roundEnded || isBankrupt
+                const isDisabled = showInfoMode || hasAnyBid || hasWon || roundEnded || isBankrupt
                 const isPremium = order.id.startsWith("P")
                 // Determine background: premium orders get shiny golden gradient, won/bid states override
                 let backgroundStyle: React.CSSProperties = {}
