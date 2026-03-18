@@ -16,7 +16,7 @@ export default function MostPopularInvestments({ gameMode, sessionName }: { game
 
   const loadInvestments = async () => {
     try {
-      const data = await getInvestmentPopularity(gameMode, sessionName || undefined)
+      const data = await getInvestmentPopularity(gameMode, undefined, sessionName || undefined)
       setInvestments(data)
     } catch (error) {
       console.error("Error loading investment popularity:", error)

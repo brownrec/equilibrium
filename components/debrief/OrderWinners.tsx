@@ -16,7 +16,7 @@ export default function OrderWinners({ gameMode, sessionName }: { gameMode: stri
 
   const loadWinners = async () => {
     try {
-      const data = await getOrderWinnersCount(gameMode, sessionName || undefined)
+      const data = await getOrderWinnersCount(gameMode, undefined, sessionName || undefined)
       setWinners(data)
     } catch (error) {
       console.error("Error loading order winners:", error)

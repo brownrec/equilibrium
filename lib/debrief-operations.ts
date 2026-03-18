@@ -415,8 +415,12 @@ export async function getBadgePathPenalizedTeams(gameMode: string, universe?: st
 }
 
 // Get total orders won per team
-export async function getOrderWinnersCount(gameMode: string, universe?: string): Promise<Array<{ team_name: string; orders_won: number }>> {
-  const allTeams = await getAllTeams(gameMode, universe)
+export async function getOrderWinnersCount(
+  gameMode: string,
+  universe?: string,
+  sessionName?: string | null
+): Promise<Array<{ team_name: string; orders_won: number }>> {
+  const allTeams = await getAllTeams(gameMode, universe, sessionName)
   const results: Array<{ team_name: string; orders_won: number }> = []
   
   for (const team of allTeams) {
@@ -431,9 +435,13 @@ export async function getOrderWinnersCount(gameMode: string, universe?: string):
 }
 
 // Get investment popularity (count of teams that purchased each investment)
-export async function getInvestmentPopularity(gameMode: string, universe?: string): Promise<Array<{ investment_id: string; investment_name: string; teams_count: number }>> {
+export async function getInvestmentPopularity(
+  gameMode: string,
+  universe?: string,
+  sessionName?: string | null
+): Promise<Array<{ investment_id: string; investment_name: string; teams_count: number }>> {
   const { supabase } = await import("./supabase")
-  const allTeams = await getAllTeams(gameMode, universe)
+  const allTeams = await getAllTeams(gameMode, universe, sessionName)
   
   // Get all investments from all teams
   const investmentCounts: Record<string, number> = {}
