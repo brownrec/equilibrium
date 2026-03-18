@@ -3066,15 +3066,15 @@ export default function DashboardPage() {
                     {/* Top-right box -> I'm Ready */}
                     <path d="M 1080 170 C 1120 108, 1185 88, 1270 75" stroke="#0b5f84" strokeWidth="4" fill="none" strokeLinecap="round" markerEnd="url(#infoArrowHeadOpps)" />
                     {/* Mid box -> Credits */}
-                    <path d="M 555 330 C 500 245, 425 165, 318 92" stroke="#0b5f84" strokeWidth="4" fill="none" strokeLinecap="round" markerEnd="url(#infoArrowHeadOpps)" />
+                    <path d="M 560 330 C 510 248, 435 168, 252 88" stroke="#0b5f84" strokeWidth="4" fill="none" strokeLinecap="round" markerEnd="url(#infoArrowHeadOpps)" />
                     {/* Mid box -> Env */}
                     <path d="M 690 325 C 704 238, 716 170, 718 96" stroke="#0b5f84" strokeWidth="4" fill="none" strokeLinecap="round" markerEnd="url(#infoArrowHeadOpps)" />
                     {/* Mid box -> Min Env 4 on 1C */}
-                    <path d="M 800 366 C 930 352, 1008 347, 1068 343" stroke="#0b5f84" strokeWidth="4" fill="none" strokeLinecap="round" markerEnd="url(#infoArrowHeadOpps)" />
+                    <path d="M 806 368 C 902 355, 960 346, 1022 335" stroke="#0b5f84" strokeWidth="4" fill="none" strokeLinecap="round" markerEnd="url(#infoArrowHeadOpps)" />
                     {/* Left-bottom box -> 1A */}
-                    <path d="M 195 655 C 180 596, 168 537, 168 470" stroke="#0b5f84" strokeWidth="4" fill="none" strokeLinecap="round" markerEnd="url(#infoArrowHeadOpps)" />
+                    <path d="M 158 594 C 158 560, 162 515, 170 470" stroke="#0b5f84" strokeWidth="4" fill="none" strokeLinecap="round" markerEnd="url(#infoArrowHeadOpps)" />
                     {/* Right-bottom box -> P1 */}
-                    <path d="M 1185 655 C 1105 612, 1028 580, 930 545" stroke="#0b5f84" strokeWidth="4" fill="none" strokeLinecap="round" markerEnd="url(#infoArrowHeadOpps)" />
+                    <path d="M 1140 610 C 1085 585, 1018 562, 942 542" stroke="#0b5f84" strokeWidth="4" fill="none" strokeLinecap="round" markerEnd="url(#infoArrowHeadOpps)" />
                   </svg>
 
                   <div className="info-guide-box" style={{ top: '106px', left: '18px', maxWidth: '300px' }}>
@@ -3091,10 +3091,10 @@ export default function DashboardPage() {
                       <div>• There are minimum point requirements for each order.</div>
                     </div>
                   </div>
-                  <div className="info-guide-box" style={{ top: '498px', left: '20px', width: '215px' }}>
+                  <div className="info-guide-box" style={{ top: '535px', left: '22px', width: '218px' }}>
                     Order 1A, for example, requires min 5 ECO points to bid. The buyer is willing to pay you 12Cr, however, you can make discount for your offering and bid for a lower price (min 10Cr).
                   </div>
-                  <div className="info-guide-box" style={{ top: '520px', right: '22px', width: '220px' }}>
+                  <div className="info-guide-box" style={{ top: '565px', right: '26px', width: '220px' }}>
                     Order P1, on the other hand, requires much higher social points, and pays much higher. This golden order stays for 4 rounds, so you can make long-term strategies in your investments to be able to win this order!
                   </div>
                 </>
@@ -3111,7 +3111,7 @@ export default function DashboardPage() {
                     {/* Top-right box -> I'm Ready */}
                     <path d="M 1080 170 C 1120 108, 1185 88, 1270 75" stroke="#0b5f84" strokeWidth="4" fill="none" strokeLinecap="round" markerEnd="url(#infoArrowHeadInv)" />
                     {/* Bottom-right box -> K1 investment */}
-                    <path d="M 905 760 C 910 690, 910 610, 892 530" stroke="#0b5f84" strokeWidth="4" fill="none" strokeLinecap="round" markerEnd="url(#infoArrowHeadInv)" />
+                    <path d="M 895 642 C 900 600, 900 565, 892 530" stroke="#0b5f84" strokeWidth="4" fill="none" strokeLinecap="round" markerEnd="url(#infoArrowHeadInv)" />
                   </svg>
 
                   <div className="info-guide-box" style={{ top: '106px', left: '18px', maxWidth: '300px' }}>
@@ -3120,7 +3120,7 @@ export default function DashboardPage() {
                   <div className="info-guide-box" style={{ top: '106px', right: '14px', maxWidth: '315px' }}>
                     Each round lasts for 4 mins! But if you finish your investment and bidding decisions earlier, you can click here!
                   </div>
-                  <div className="info-guide-box" style={{ top: '620px', left: '62%', transform: 'translateX(-50%)', width: '440px' }}>
+                  <div className="info-guide-box" style={{ top: '650px', left: '62%', transform: 'translateX(-50%)', width: '440px' }}>
                     <div style={{ textAlign: 'left' }}>
                       <div>• Each skill investment has a price to purchase (K1, 14 Cr for example).</div>
                       <div>• They give you mentioned ECO, ENV and SOC points to improve your business portfolio, and become more competitive against other teams!</div>
