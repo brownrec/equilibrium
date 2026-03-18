@@ -5,6 +5,7 @@
 CREATE TABLE IF NOT EXISTS teams (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   team_name TEXT UNIQUE NOT NULL,
+  team_log_id TEXT,
   credits NUMERIC(10, 2) DEFAULT 20.0,
   eco_points INTEGER DEFAULT 0,
   env_points INTEGER DEFAULT 0,
@@ -71,6 +72,8 @@ CREATE INDEX IF NOT EXISTS idx_team_bids_team_id ON team_bids(team_id);
 CREATE INDEX IF NOT EXISTS idx_team_bids_round ON team_bids(round);
 CREATE INDEX IF NOT EXISTS idx_team_won_orders_team_id ON team_won_orders(team_id);
 CREATE INDEX IF NOT EXISTS idx_team_won_orders_round ON team_won_orders(round);
+CREATE UNIQUE INDEX IF NOT EXISTS teams_team_log_id_unique_idx ON teams(LOWER(team_log_id));
+CREATE INDEX IF NOT EXISTS teams_team_log_id_idx ON teams(team_log_id);
 
 -- Enable Row Level Security (RLS)
 ALTER TABLE teams ENABLE ROW LEVEL SECURITY;

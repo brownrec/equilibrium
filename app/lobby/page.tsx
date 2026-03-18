@@ -19,6 +19,8 @@ const GAME_MODE_NAMES: Record<string, string> = {
   "executive-series": "Executive Series",
 }
 
+const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+
 function LobbyPageContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -31,6 +33,36 @@ function LobbyPageContent() {
   const [joining, setJoining] = useState(false)
   const [showDuplicateNameModal, setShowDuplicateNameModal] = useState(false)
   const [duplicateNameError, setDuplicateNameError] = useState<string | null>(null)
+
+  const getNextTeamLogId = async (baseTeamName: string): Promise<string> => {
+    const trimmedBase = baseTeamName.trim()
+    if (!trimmedBase) return ""
+
+    const { data, error } = await supabase
+      .from("teams")
+      .select("team_log_id, team_name")
+      .ilike("team_name", `${trimmedBase}%`)
+
+    if (error || !data || data.length === 0) {
+      return trimmedBase
+    }
+
+    const baseRegex = new RegExp(`^${escapeRegex(trimmedBase)}(\\d+)?$`, "i")
+    let maxSuffix = 0
+
+    data.forEach((row: any) => {
+      const candidate = (row.team_log_id || row.team_name || "").trim()
+      const match = candidate.match(baseRegex)
+      if (!match) return
+      const suffix = match[1] ? parseInt(match[1], 10) : 1
+      if (Number.isFinite(suffix) && suffix > maxSuffix) {
+        maxSuffix = suffix
+      }
+    })
+
+    if (maxSuffix <= 0) return trimmedBase
+    return `${trimmedBase}${maxSuffix + 1}`
+  }
 
   // Load existing teams for this game mode
   useEffect(() => {
@@ -98,7 +130,7 @@ function LobbyPageContent() {
         .single()
       
       if (nameTaken || existingTeam) {
-        setDuplicateNameError(`The team name "${teamName.trim()}" is already taken in this game mode. Please choose a different name.`)
+        setDuplicateNameError(`The team name "${teamName.trim()}" is already taken in this session. Please choose a different name.`)
         setShowDuplicateNameModal(true)
         return
       }
@@ -123,43 +155,64 @@ function LobbyPageContent() {
       }
       
       // Create new team pinned to URL session (universe will be null for large games until allocated)
-      const { data, error } = await supabase
-        .from("teams")
-        .insert({
-          team_name: teamName.trim(),
-          game_mode: gameMode,
-          universe: universe,
-          session_name: sessionName,
-          credits: 20,
-          eco_points: 0,
-          env_points: 0,
-          soc_points: 0,
-          current_round: 1,
-        })
-        .select()
-        .single()
+      // with historical log id (Alpha, Alpha2, Alpha3...) across sessions.
+      let createdTeam: any = null
+      let insertError: any = null
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const teamLogId = await getNextTeamLogId(teamName.trim())
+        const { data, error } = await supabase
+          .from("teams")
+          .insert({
+            team_name: teamName.trim(),
+            team_log_id: teamLogId,
+            game_mode: gameMode,
+            universe: universe,
+            session_name: sessionName,
+            credits: 20,
+            eco_points: 0,
+            env_points: 0,
+            soc_points: 0,
+            current_round: 1,
+          })
+          .select()
+          .single()
 
-      if (error) {
-        console.error("Supabase insert error:", error)
+        if (!error) {
+          createdTeam = data
+          insertError = null
+          break
+        }
+
+        insertError = error
+        const details = `${error.code || ""} ${error.message || ""} ${error.details || ""}`.toLowerCase()
+        const isTeamLogIdConflict = error.code === "23505" && details.includes("team_log_id")
+        if (isTeamLogIdConflict) {
+          continue
+        }
+        break
+      }
+
+      if (insertError || !createdTeam) {
+        console.error("Supabase insert error:", insertError)
         
         // Check if it's a duplicate name error from database constraint
-        if (error.code === "23505" || error.message?.includes("duplicate") || error.message?.includes("unique")) {
-          setDuplicateNameError(`The team name "${teamName.trim()}" is already taken in this game mode. Please choose a different name.`)
+        if (insertError?.code === "23505" || insertError?.message?.includes("duplicate") || insertError?.message?.includes("unique")) {
+          setDuplicateNameError(`The team name "${teamName.trim()}" is already taken in this session. Please choose a different name.`)
           setShowDuplicateNameModal(true)
           setJoining(false)
           return
         }
         
-        throw error
+        throw insertError || new Error("Failed to create team")
       }
 
       // Store team ID and universe in localStorage for session
-      localStorage.setItem("teamId", data.id)
-      localStorage.setItem("teamName", data.team_name)
+      localStorage.setItem("teamId", createdTeam.id)
+      localStorage.setItem("teamName", createdTeam.team_name)
       localStorage.setItem("gameMode", gameMode)
       localStorage.setItem("sessionName", sessionName)
-      if (data.universe) {
-        localStorage.setItem("universe", data.universe.toString())
+      if (createdTeam.universe) {
+        localStorage.setItem("universe", createdTeam.universe.toString())
       }
 
       // Navigate to dashboard
