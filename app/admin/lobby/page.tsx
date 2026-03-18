@@ -439,36 +439,8 @@ export default function AdminLobbyPage() {
             </div>
           </div>
 
-        {/* Demo + Instructor Guidance Buttons - Bottom */}
-        <div style={{ display: 'flex', justifyContent: 'center', gap: '0.75rem', marginTop: '3rem', marginBottom: '2rem' }}>
-          <Button
-            type="button"
-            onClick={() => router.push("/admin/demo")}
-            style={{
-              backgroundColor: '#0f172a',
-              color: '#ffffff',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.5rem',
-              padding: '0.75rem 1.5rem',
-              borderRadius: '0.5rem',
-              fontSize: '0.875rem',
-              fontWeight: '500',
-              cursor: 'pointer',
-              border: 'none',
-              whiteSpace: 'nowrap',
-              letterSpacing: '-0.02em'
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.backgroundColor = '#1e293b'
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.backgroundColor = '#0f172a'
-            }}
-          >
-            <Gamepad2 className="h-4 w-4" style={{ width: '1rem', height: '1rem' }} />
-            Demo
-          </Button>
+        {/* Instructor Guidance Button - Bottom */}
+        <div style={{ display: 'flex', justifyContent: 'center', marginTop: '3rem', marginBottom: '2rem' }}>
           <Button
             type="button"
             onClick={() => router.push("/admin/instructions?from=lobby")}

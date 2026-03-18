@@ -3,7 +3,7 @@
 import { useState, useEffect, useMemo } from "react"
 import { useRouter } from "next/navigation"
 import Image from "next/image"
-import { Trophy, RefreshCw, Eye, EyeOff, Play, Clock, CheckCircle, Settings, BarChart3, X, TrendingUp, XCircle, AlertCircle } from "lucide-react"
+import { Trophy, RefreshCw, Eye, EyeOff, Play, Clock, CheckCircle, Settings, BarChart3, X, TrendingUp, XCircle, AlertCircle, Gamepad2 } from "lucide-react"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -1464,6 +1464,29 @@ export default function AdminPage() {
               End Session
             </Button>
           )}
+          <Button
+            onClick={() => router.push("/dashboard?demo=1")}
+            style={{
+              backgroundColor: '#0f172a',
+              color: '#ffffff',
+              border: 'none',
+              borderRadius: '0.5rem',
+              padding: '0.5rem 1.5rem',
+              fontSize: '0.875rem',
+              fontWeight: '500',
+              cursor: 'pointer',
+              letterSpacing: '-0.02em',
+              width: '180px',
+              height: 'auto',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '0.5rem'
+            }}
+          >
+            <Gamepad2 className="h-4 w-4" />
+            Demo
+          </Button>
           <Button
             onClick={() => router.push("/admin/instructions?from=admin")}
             style={{

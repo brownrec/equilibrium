@@ -49,6 +49,7 @@ import {
 
 export default function DashboardPage() {
   const router = useRouter()
+  const isDemoMode = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("demo") === "1"
   
   // Team identification
   const [teamId, setTeamId] = useState<string | null>(null)
@@ -257,6 +258,28 @@ export default function DashboardPage() {
     
     const loadTeam = async () => {
       console.log("Starting loadTeam...")
+
+      if (isDemoMode) {
+        if (!isMounted) return
+        setTeamId("demo-team")
+        setTeamName("Demo")
+        setCurrentRound(1)
+        setCredits(20)
+        setEcoPoints(0)
+        setEnvPoints(0)
+        setSocPoints(0)
+        setRoundEnded(false)
+        setPurchasedInvestments(new Set())
+        setSubmittedBids({})
+        setBidInputs({})
+        setWonOrders(new Set())
+        setAllWonOrders(new Set())
+        setIsReady(false)
+        setIsBankrupt(false)
+        setLoading(false)
+        loadingCompleted = true
+        return
+      }
       
       // Set a maximum timeout to ensure loading always completes
       const maxTimeout = setTimeout(() => {
@@ -593,11 +616,11 @@ export default function DashboardPage() {
     return () => {
       isMounted = false
     }
-  }, [router]) // Only depend on router
+  }, [router, isDemoMode]) // Only depend on router and demo mode
   
   // Poll for game state updates every 1 second (for timer and scenario checks)
   useEffect(() => {
-    if (!teamId) return
+    if (isDemoMode || !teamId) return
     
     const interval = setInterval(async () => {
       if (teamId) {
@@ -735,7 +758,7 @@ export default function DashboardPage() {
     }, 2000) // Changed from 1000ms to 2000ms to reduce polling frequency
 
     return () => clearInterval(interval)
-  }, [teamId, currentRound])
+  }, [teamId, currentRound, isDemoMode])
 
   // Poll for contribution updates when collective action scenario is active
   useEffect(() => {
@@ -939,12 +962,14 @@ export default function DashboardPage() {
         setPendingInvestment(null)
         return
       }
-      const success = await removeInvestment(teamId, investment.id)
-      if (!success) {
-        setErrorMessage("Error removing investment. Please try again.")
-        setShowInvestmentConfirm(false)
-        setPendingInvestment(null)
-        return
+      if (!isDemoMode) {
+        const success = await removeInvestment(teamId, investment.id)
+        if (!success) {
+          setErrorMessage("Error removing investment. Please try again.")
+          setShowInvestmentConfirm(false)
+          setPendingInvestment(null)
+          return
+        }
       }
 
       // Refund credits and remove stats
@@ -964,13 +989,15 @@ export default function DashboardPage() {
       })
       setInvestmentsPurchasedThisRound(prev => Math.max(0, prev - 1)) // Decrease counter
 
-      // Update team stats in Supabase
-      await updateTeamStats(teamId, {
-        credits: newCredits,
-        eco_points: newEco,
-        env_points: newEnv,
-        soc_points: newSoc,
-      })
+      // Update team stats in Supabase (skip in demo mode)
+      if (!isDemoMode) {
+        await updateTeamStats(teamId, {
+          credits: newCredits,
+          eco_points: newEco,
+          env_points: newEnv,
+          soc_points: newSoc,
+        })
+      }
       
       setShowInvestmentConfirm(false)
       setPendingInvestment(null)
@@ -986,12 +1013,14 @@ export default function DashboardPage() {
     }
 
     // Purchase the investment
-    const success = await purchaseInvestment(teamId, investment.id)
-    if (!success) {
-        setErrorMessage("Error purchasing investment. Please try again.")
-      setShowInvestmentConfirm(false)
-      setPendingInvestment(null)
-      return
+    if (!isDemoMode) {
+      const success = await purchaseInvestment(teamId, investment.id)
+      if (!success) {
+          setErrorMessage("Error purchasing investment. Please try again.")
+        setShowInvestmentConfirm(false)
+        setPendingInvestment(null)
+        return
+      }
     }
 
     // Update local state
@@ -1008,13 +1037,15 @@ export default function DashboardPage() {
     setInvestmentsPurchasedThisRound(prev => prev + 1) // Track investments this round
 
     // Update team stats in Supabase - reset consecutive rounds without progress since they made progress
-    await updateTeamStats(teamId, {
-      credits: newCredits,
-      eco_points: newEco,
-      env_points: newEnv,
-      soc_points: newSoc,
-      consecutive_rounds_without_progress: 0, // Reset since they made progress
-    })
+    if (!isDemoMode) {
+      await updateTeamStats(teamId, {
+        credits: newCredits,
+        eco_points: newEco,
+        env_points: newEnv,
+        soc_points: newSoc,
+        consecutive_rounds_without_progress: 0, // Reset since they made progress
+      })
+    }
     
     setShowInvestmentConfirm(false)
     setPendingInvestment(null)
@@ -1124,15 +1155,17 @@ export default function DashboardPage() {
     const orderId = pendingBidOrder.id
     const bidAmount = pendingBidAmount
 
-    // Save to Supabase
-    const success = await submitBid(teamId, orderId, currentRound, bidAmount)
-    if (!success) {
-        setErrorMessage("Error submitting bid. Please try again.")
-      setShowBidConfirm(false)
-      setPendingBidOrder(null)
-      setPendingBidAmount(null)
-      setPendingMinBid(0)
-      return
+    // Save to Supabase (skip in demo mode)
+    if (!isDemoMode) {
+      const success = await submitBid(teamId, orderId, currentRound, bidAmount)
+      if (!success) {
+          setErrorMessage("Error submitting bid. Please try again.")
+        setShowBidConfirm(false)
+        setPendingBidOrder(null)
+        setPendingBidAmount(null)
+        setPendingMinBid(0)
+        return
+      }
     }
 
     // Update local state
@@ -1188,6 +1221,12 @@ export default function DashboardPage() {
     if (!teamId) return
     setShowReadyConfirmModal(false)
     
+    if (isDemoMode) {
+      setIsReady(true)
+      setInfoMessage("Demo mode: actions are local only and are not logged.")
+      return
+    }
+
     const success = await markTeamReady(teamId, currentRound)
     if (success) {
       setIsReady(true)
@@ -3232,6 +3271,27 @@ export default function DashboardPage() {
           </TabsContent>
         </Tabs>
       </main>
+
+      {isDemoMode && (
+        <div style={{ position: "fixed", left: "1rem", bottom: "1rem", zIndex: 40 }}>
+          <Button
+            onClick={() => router.push("/admin")}
+            style={{
+              backgroundColor: "#0f172a",
+              color: "#ffffff",
+              border: "none",
+              borderRadius: "0.5rem",
+              display: "flex",
+              alignItems: "center",
+              gap: "0.45rem",
+              padding: "0.5rem 0.85rem",
+            }}
+          >
+            <XCircle className="h-4 w-4" style={{ width: "1rem", height: "1rem" }} />
+            Back to Main Screen
+          </Button>
+        </div>
+      )}
 
       {/* Ready Confirm Modal */}
       {showReadyConfirmModal && (
