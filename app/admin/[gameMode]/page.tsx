@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { useRouter, useParams } from "next/navigation"
+import { useRouter, useParams, useSearchParams } from "next/navigation"
 import Image from "next/image"
 import { QRCodeSVG } from "qrcode.react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card"
@@ -29,7 +29,9 @@ const GAME_MODE_COLORS: Record<string, string> = {
 export default function GameModePage() {
   const router = useRouter()
   const params = useParams()
+  const searchParams = useSearchParams()
   const gameMode = params.gameMode as string
+  const sessionFromUrl = searchParams.get("session")
   const gameModeName = GAME_MODE_NAMES[gameMode] || gameMode
   const gameModeColor = GAME_MODE_COLORS[gameMode] || "#0f172a"
 
@@ -43,27 +45,36 @@ export default function GameModePage() {
   const [confirmModalConfig, setConfirmModalConfig] = useState<{ title: string; message: string; onConfirm: () => void } | null>(null)
 
   const [lobbyUrl, setLobbyUrl] = useState("")
+  const [resolvedSessionName, setResolvedSessionName] = useState<string | null>(sessionFromUrl)
 
   useEffect(() => {
-    if (typeof window !== "undefined") {
+    if (typeof window !== "undefined" && resolvedSessionName) {
       const baseUrl = window.location.origin
-      setLobbyUrl(`${baseUrl}/lobby?gameMode=${gameMode}`)
+      setLobbyUrl(
+        `${baseUrl}/lobby?gameMode=${encodeURIComponent(gameMode)}&session=${encodeURIComponent(resolvedSessionName)}`
+      )
+    } else {
+      setLobbyUrl("")
     }
-  }, [gameMode])
+  }, [gameMode, resolvedSessionName])
 
   useEffect(() => {
     loadTeams()
     const interval = setInterval(loadTeams, 2000)
     return () => clearInterval(interval)
-  }, [gameMode])
+  }, [gameMode, sessionFromUrl])
 
   const loadTeams = async () => {
     try {
       setLoading(true)
-      const gameState = await getGameState()
-      const currentSessionName = (gameState?.session_name && !gameState?.session_end_time) 
-        ? gameState.session_name 
-        : null
+      let currentSessionName = sessionFromUrl
+      if (!currentSessionName) {
+        const gameState = await getGameState()
+        currentSessionName = (gameState?.session_name && !gameState?.session_end_time)
+          ? gameState.session_name
+          : null
+      }
+      setResolvedSessionName(currentSessionName || null)
       
       if (!currentSessionName) {
         setTeams([])
@@ -97,6 +108,7 @@ export default function GameModePage() {
   }
 
   const copyToClipboard = async () => {
+    if (!lobbyUrl) return
     try {
       await navigator.clipboard.writeText(lobbyUrl)
       setCopied(true)
@@ -215,12 +227,18 @@ export default function GameModePage() {
             </CardHeader>
             <CardContent style={{ padding: '0 1.5rem 1.5rem 1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
               <div style={{ display: 'flex', justifyContent: 'center', padding: '1.5rem', backgroundColor: '#ffffff', borderRadius: '0.5rem' }}>
-                <QRCodeSVG
-                  value={lobbyUrl}
-                  size={256}
-                  level="H"
-                  includeMargin={true}
-                />
+                {lobbyUrl ? (
+                  <QRCodeSVG
+                    value={lobbyUrl}
+                    size={256}
+                    level="H"
+                    includeMargin={true}
+                  />
+                ) : (
+                  <div style={{ color: '#64748b', fontSize: '0.875rem', textAlign: 'center' }}>
+                    No session link available yet.
+                  </div>
+                )}
               </div>
 
               {/* URL Display */}
@@ -243,9 +261,11 @@ export default function GameModePage() {
                   onClick={copyToClipboard}
                   variant="outline"
                   size="sm"
+                  disabled={!lobbyUrl}
                   style={{
                     whiteSpace: 'nowrap',
-                    letterSpacing: '-0.02em'
+                    letterSpacing: '-0.02em',
+                    opacity: lobbyUrl ? 1 : 0.6
                   }}
                 >
                   {copied ? (

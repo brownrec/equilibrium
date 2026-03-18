@@ -760,6 +760,38 @@ export default function DashboardPage() {
     return () => clearInterval(interval)
   }, [teamId, currentRound, isDemoMode])
 
+  // Keep order-win status synced from DB when admin ends a round.
+  useEffect(() => {
+    if (isDemoMode || !teamId) return
+
+    if (!roundEnded) {
+      setWonOrders(new Set())
+      return
+    }
+
+    let isCancelled = false
+    const loadRoundWonOrders = async () => {
+      try {
+        const wonOrdersData = await getTeamWonOrders(teamId)
+        const wonThisRound = new Set(
+          wonOrdersData
+            .filter((won) => won.round === currentRound)
+            .map((won) => won.order_id)
+        )
+        if (!isCancelled) {
+          setWonOrders(wonThisRound)
+        }
+      } catch (error) {
+        console.error("Error loading team won orders for round result:", error)
+      }
+    }
+
+    loadRoundWonOrders()
+    return () => {
+      isCancelled = true
+    }
+  }, [teamId, currentRound, roundEnded, isDemoMode])
+
   // Poll for contribution updates when collective action scenario is active
   useEffect(() => {
     if (!teamId || !currentScenario || currentScenario.effects?.type !== "collectiveAction") return
@@ -3224,6 +3256,22 @@ export default function DashboardPage() {
                       {hasWon && (
                         <Badge className="bg-emerald-600 text-white" style={{ backgroundColor: '#059669', color: '#ffffff', padding: '0.375rem 0.75rem', borderRadius: '0.375rem', fontSize: '0.875rem', fontWeight: '500', display: 'inline-block', marginBottom: '0.5rem' }}>
                           ✓ Won this order
+                        </Badge>
+                      )}
+                      {roundEnded && hasBid && (
+                        <Badge
+                          style={{
+                            backgroundColor: hasWon ? (isPremium ? '#b45309' : '#059669') : '#dc2626',
+                            color: '#ffffff',
+                            padding: '0.4rem 0.75rem',
+                            borderRadius: '0.375rem',
+                            fontSize: '0.875rem',
+                            fontWeight: '600',
+                            display: 'inline-block',
+                            marginBottom: '0.5rem'
+                          }}
+                        >
+                          {hasWon ? "Order Result: You won this order" : "Order Result: You did not win this order"}
                         </Badge>
                       )}
                       {hasAnyBid && !hasBid && (
