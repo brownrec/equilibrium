@@ -6,7 +6,7 @@ import Image from "next/image"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Gamepad2, Trophy, BookOpen, Award, FileText, AlertCircle } from "lucide-react"
+import { Gamepad2, Trophy, BookOpen, Award, FileText, AlertCircle, Link as LinkIcon, Check } from "lucide-react"
 import { getGameState, updateGameState } from "@/lib/team-operations"
 
 const GAME_MODES = [
@@ -54,6 +54,7 @@ export default function AdminLobbyPage() {
   const [alertModalConfig, setAlertModalConfig] = useState<{ title: string; message: string } | null>(null)
   const [showConfirmModal, setShowConfirmModal] = useState(false)
   const [confirmModalConfig, setConfirmModalConfig] = useState<{ title: string; message: string; onConfirm: () => void } | null>(null)
+  const [copiedModeId, setCopiedModeId] = useState<string | null>(null)
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -155,7 +156,38 @@ export default function AdminLobbyPage() {
       return
     }
     
-    window.location.href = `/admin/${gameModeId}`
+    window.location.href = `/admin/${gameModeId}${currentSessionName ? `?session=${encodeURIComponent(currentSessionName)}` : ""}`
+  }
+
+  const getPlayerJoinLink = (gameModeId: string) => {
+    if (typeof window === "undefined" || !currentSessionName) return ""
+    const origin = window.location.origin
+    return `${origin}/lobby?gameMode=${encodeURIComponent(gameModeId)}&session=${encodeURIComponent(currentSessionName)}`
+  }
+
+  const handleCopyPlayerLink = async (gameModeId: string) => {
+    if (!currentSessionName) {
+      setAlertModalConfig({
+        title: "No Session Name",
+        message: "Start or continue a session first to generate a session-specific player link."
+      })
+      setShowAlertModal(true)
+      return
+    }
+
+    const link = getPlayerJoinLink(gameModeId)
+    if (!link) return
+    try {
+      await navigator.clipboard.writeText(link)
+      setCopiedModeId(gameModeId)
+      setTimeout(() => setCopiedModeId((prev) => (prev === gameModeId ? null : prev)), 1800)
+    } catch (error) {
+      setAlertModalConfig({
+        title: "Copy Failed",
+        message: `Could not copy automatically. Use this link:\n${link}`
+      })
+      setShowAlertModal(true)
+    }
   }
 
   return (
@@ -339,6 +371,7 @@ export default function AdminLobbyPage() {
                       </div>
                     </CardHeader>
                     <CardContent style={{ padding: '0 1.5rem 1.5rem 1.5rem', marginTop: 'auto' }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.625rem' }}>
                       <Button
                         type="button"
                         onClick={() => handleSelectGameMode(mode.id)}
@@ -363,6 +396,42 @@ export default function AdminLobbyPage() {
                       >
                         Open {mode.name} Game
                       </Button>
+                        <Button
+                          type="button"
+                          onClick={() => handleCopyPlayerLink(mode.id)}
+                          disabled={!currentSessionName}
+                          variant="outline"
+                          style={{
+                            width: '100%',
+                            backgroundColor: '#ffffff',
+                            color: '#374151',
+                            border: '1px solid #e2e8f0',
+                            borderRadius: '0.5rem',
+                            padding: '0.625rem 1.5rem',
+                            fontSize: '0.8rem',
+                            fontWeight: '500',
+                            cursor: currentSessionName ? 'pointer' : 'not-allowed',
+                            letterSpacing: '-0.02em',
+                            opacity: currentSessionName ? 1 : 0.55,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: '0.45rem'
+                          }}
+                        >
+                          {copiedModeId === mode.id ? (
+                            <>
+                              <Check className="h-4 w-4" style={{ width: '1rem', height: '1rem', color: '#059669' }} />
+                              Link Copied
+                            </>
+                          ) : (
+                            <>
+                              <LinkIcon className="h-4 w-4" style={{ width: '1rem', height: '1rem' }} />
+                              Copy Player Link
+                            </>
+                          )}
+                        </Button>
+                      </div>
                     </CardContent>
                   </Card>
                 )

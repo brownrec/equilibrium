@@ -10,7 +10,6 @@ import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { supabase } from "@/lib/supabase"
 import { isLargeCohortGame, getUniverseDisplay, getGameLength } from "@/lib/game-mode-utils"
-import { getGameState } from "@/lib/team-operations"
 import { XCircle } from "lucide-react"
 
 const GAME_MODE_NAMES: Record<string, string> = {
@@ -24,6 +23,7 @@ function LobbyPageContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const gameMode = searchParams.get("gameMode") || "executive"
+  const sessionName = (searchParams.get("session") || "").trim()
   const gameModeName = GAME_MODE_NAMES[gameMode] || gameMode
 
   const [teamName, setTeamName] = useState("")
@@ -38,30 +38,11 @@ function LobbyPageContent() {
     // Poll for team updates less frequently to reduce noise
     const interval = setInterval(loadTeams, 5000) // Changed from 2000ms to 5000ms
     return () => clearInterval(interval)
-  }, [gameMode])
+  }, [gameMode, sessionName])
 
   const loadTeams = async () => {
     try {
-      // Get current session state to filter teams
-      const gameState = await getGameState()
-      
-      // Only show teams from ACTIVE sessions (has name and hasn't ended)
-      // If session_end_time column doesn't exist yet, treat null/undefined as active
-      const hasSessionName = gameState?.session_name && String(gameState.session_name).trim().length > 0
-      const hasEndTime = gameState?.session_end_time !== null && 
-                        gameState?.session_end_time !== undefined && 
-                        String(gameState.session_end_time).trim().length > 0
-      const isSessionEnded = hasEndTime
-      const currentSessionName = (hasSessionName && !isSessionEnded) 
-        ? String(gameState.session_name).trim()
-        : null
-      
-      // Debug: Log session filtering
-      console.log("Loading teams for game mode:", gameMode, "Active Session:", currentSessionName)
-      
-      if (!currentSessionName) {
-        // No active session - return empty array (don't show any teams)
-        console.log("No active session - showing empty team list")
+      if (!sessionName) {
         setTeams([])
         return
       }
@@ -70,7 +51,7 @@ function LobbyPageContent() {
         .from("teams")
         .select("*")
         .eq("game_mode", gameMode)
-        .eq("session_name", currentSessionName) // Only teams from this active session
+        .eq("session_name", sessionName) // Only teams from URL session
       
       query = query.order("created_at", { ascending: true })
 
@@ -82,7 +63,7 @@ function LobbyPageContent() {
         return
       }
       
-      console.log(`Found ${data?.length || 0} teams for active session "${currentSessionName}"`)
+      console.log(`Found ${data?.length || 0} teams for session "${sessionName}"`)
       setTeams(data || [])
     } catch (error) {
       console.error("Error loading teams:", error)
@@ -103,10 +84,16 @@ function LobbyPageContent() {
     
     // Also check in database (in case teams list is not up to date)
     try {
+      if (!sessionName) {
+        alert("Invalid join link. Please use the session-specific link or QR provided by your instructor.")
+        return
+      }
+
       const { data: existingTeam } = await supabase
         .from("teams")
         .select("team_name")
         .eq("game_mode", gameMode)
+        .eq("session_name", sessionName)
         .ilike("team_name", teamName.trim())
         .single()
       
@@ -122,29 +109,8 @@ function LobbyPageContent() {
 
     setJoining(true)
     try {
-      // Get current ACTIVE session name (must have name and not be ended)
-      const gameState = await getGameState()
-      console.log("Game state when joining:", gameState)
-      
-      // Check if session is active: has name, and either no end_time or end_time is null/undefined
-      // If session_end_time column doesn't exist, it will be undefined, which we treat as active
-      const hasSessionName = gameState?.session_name && String(gameState.session_name).trim().length > 0
-      
-      // Session is ended only if session_end_time exists AND has a value (not null, not undefined, not empty string)
-      const hasEndTime = gameState?.session_end_time !== null && 
-                        gameState?.session_end_time !== undefined && 
-                        String(gameState.session_end_time).trim().length > 0
-      const isSessionEnded = hasEndTime
-      
-      const currentSessionName = (hasSessionName && !isSessionEnded) 
-        ? String(gameState.session_name).trim()
-        : null
-      
-      console.log("Session check - hasName:", hasSessionName, "hasEndTime:", hasEndTime, "isEnded:", isSessionEnded, "sessionName:", currentSessionName)
-      console.log("Raw session_name:", gameState?.session_name, "Raw session_end_time:", gameState?.session_end_time)
-      
-      if (!currentSessionName) {
-        alert("No active session found. Please ask the admin to start a session first.")
+      if (!sessionName) {
+        alert("Invalid join link. Please use the session-specific link or QR provided by your instructor.")
         setJoining(false)
         return
       }
@@ -156,14 +122,14 @@ function LobbyPageContent() {
         universe = "A" // Small games always use universe A
       }
       
-      // Create new team with game mode and active session name (universe will be null for large games until allocated)
+      // Create new team pinned to URL session (universe will be null for large games until allocated)
       const { data, error } = await supabase
         .from("teams")
         .insert({
           team_name: teamName.trim(),
           game_mode: gameMode,
           universe: universe,
-          session_name: currentSessionName, // Only assign to active session
+          session_name: sessionName,
           credits: 20,
           eco_points: 0,
           env_points: 0,
@@ -191,6 +157,7 @@ function LobbyPageContent() {
       localStorage.setItem("teamId", data.id)
       localStorage.setItem("teamName", data.team_name)
       localStorage.setItem("gameMode", gameMode)
+      localStorage.setItem("sessionName", sessionName)
       if (data.universe) {
         localStorage.setItem("universe", data.universe.toString())
       }
@@ -313,11 +280,21 @@ function LobbyPageContent() {
             <div>
               <h1 className="lobby-title text-2xl font-bold text-gray-900" style={{ fontSize: '1.5rem', fontWeight: '700', color: '#111827', letterSpacing: '-0.02em' }}>Game Lobby</h1>
               <p className="lobby-subtitle text-sm text-gray-600" style={{ fontSize: '0.875rem', color: '#4b5563', letterSpacing: '-0.02em' }}>
-                {gameModeName} Mode - Join as a team to start playing
+                {gameModeName} Mode - Session: {sessionName || "Missing session link"}
               </p>
             </div>
           </div>
         </div>
+
+        {!sessionName && (
+          <Card style={{ backgroundColor: '#fff7ed', border: '1px solid #fdba74', borderRadius: '0.5rem', width: '100%' }}>
+            <CardContent style={{ padding: '0.75rem 1rem' }}>
+              <p style={{ margin: 0, color: '#9a3412', fontSize: '0.875rem', letterSpacing: '-0.02em' }}>
+                Invalid link: missing session. Please scan the session QR or open the session-specific link from your instructor.
+              </p>
+            </CardContent>
+          </Card>
+        )}
 
         {/* Join a Team Card */}
         <Card className="lobby-card bg-white shadow-sm" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)', border: '1px solid #e5e7eb', padding: '0.5rem', width: '100%' }}>
@@ -351,9 +328,9 @@ function LobbyPageContent() {
               </div>
               <Button
                 onClick={handleJoinGame}
-                disabled={!teamName.trim() || joining}
+                disabled={!teamName.trim() || joining || !sessionName}
                 className="lobby-button bg-emerald-600 hover:bg-emerald-700 text-white flex items-center gap-2"
-                style={{ backgroundColor: '#059669', color: '#ffffff', display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.5rem 1rem', borderRadius: '0.375rem', border: 'none', cursor: (!teamName.trim() || joining) ? 'not-allowed' : 'pointer', opacity: (!teamName.trim() || joining) ? 0.5 : 1 }}
+                style={{ backgroundColor: '#059669', color: '#ffffff', display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.5rem 1rem', borderRadius: '0.375rem', border: 'none', cursor: (!teamName.trim() || joining || !sessionName) ? 'not-allowed' : 'pointer', opacity: (!teamName.trim() || joining || !sessionName) ? 0.5 : 1 }}
               >
                 {joining ? (
                   <>
