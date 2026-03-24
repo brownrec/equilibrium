@@ -36,6 +36,7 @@ export default function AdminPage() {
   const [timeRemaining, setTimeRemaining] = useState(240) // 4 minutes in seconds
   const [calculatingWinners, setCalculatingWinners] = useState(false)
   const [winnersData, setWinnersData] = useState<Array<{
+    orderId: string
     orderName: string
     winnerTeam: string
     bidAmount: number
@@ -216,7 +217,7 @@ export default function AdminPage() {
   // Calculate winners and update leaderboard
   const handleCalculateWinners = async () => {
     setCalculatingWinners(true)
-    const winners: Array<{ orderName: string; winnerTeam: string; bidAmount: number; universe?: string | null }> = []
+    const winners: Array<{ orderId: string; orderName: string; winnerTeam: string; bidAmount: number; universe?: string | null }> = []
     
     try {
       // For large cohort games, calculate winners per universe
@@ -231,6 +232,7 @@ export default function AdminPage() {
             const orderBids = universeBids.filter(b => b.order_id === order.id)
             if (orderBids.length === 0) {
               winners.push({
+                orderId: order.id,
                 orderName: `${order.id}. ${order.name}`,
                 winnerTeam: "No bids",
                 bidAmount: 0,
@@ -275,6 +277,7 @@ export default function AdminPage() {
               const winningTeam = universeTeams.find(t => t.id === winner.teamId)
               
               winners.push({
+                orderId: order.id,
                 orderName: `${order.id}. ${order.name}`,
                 winnerTeam: winningTeam?.team_name || "Unknown",
                 bidAmount: winner.bidAmount,
@@ -289,6 +292,7 @@ export default function AdminPage() {
               }
             } else {
               winners.push({
+                orderId: order.id,
                 orderName: `${order.id}. ${order.name}`,
                 winnerTeam: "No eligible winner",
                 bidAmount: 0,
@@ -322,6 +326,7 @@ export default function AdminPage() {
           const orderBids = filteredBids.filter(b => b.order_id === order.id)
           if (orderBids.length === 0) {
             winners.push({
+              orderId: order.id,
               orderName: `${order.id}. ${order.name}`,
               winnerTeam: "No bids",
               bidAmount: 0,
@@ -371,6 +376,7 @@ export default function AdminPage() {
             
             // Store winner info
             winners.push({
+              orderId: order.id,
               orderName: `${order.id}. ${order.name}`,
               winnerTeam: winningTeam?.team_name || "Unknown",
               bidAmount: winner.bidAmount,
@@ -386,6 +392,7 @@ export default function AdminPage() {
             }
           } else {
             winners.push({
+              orderId: order.id,
               orderName: `${order.id}. ${order.name}`,
               winnerTeam: "No eligible winner",
               bidAmount: 0,
@@ -1208,25 +1215,77 @@ export default function AdminPage() {
                       </div>
                       {/* Winner Display - Show for every order when round ends */}
                       {roundEnded && (() => {
-                        const winner = winnersData.find(w => w.orderName === order.id)
-                        const hasValidWinner =
-                          winner &&
-                          winner.winnerTeam !== "No bids" &&
-                          winner.winnerTeam !== "No eligible winner"
+                        const isUniverseGame = isLargeCohortGame(adminGameMode)
+                        const winnersForOrder = winnersData.filter((w) => w.orderId === order.id)
+
+                        const sortedUniverseWinners = [...winnersForOrder].sort((a, b) => {
+                          const left = a.universe || ""
+                          const right = b.universe || ""
+                          return left.localeCompare(right)
+                        })
 
                         return (
                           <div style={{ marginTop: '0.5rem', paddingTop: '0.5rem', borderTop: '1px solid #e5e7eb' }}>
-                            <Badge
-                              style={{
-                                backgroundColor: hasValidWinner ? '#00798c' : '#6b7280',
-                                color: '#ffffff',
-                                padding: '0.25rem 0.5rem',
-                                fontSize: '0.75rem',
-                                letterSpacing: '-0.02em'
-                              }}
-                            >
-                              Winner: {hasValidWinner ? winner.winnerTeam : 'No Winner'}
-                            </Badge>
+                            {isUniverseGame && selectedUniverse === "all" ? (
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                                {sortedUniverseWinners.length > 0 ? (
+                                  sortedUniverseWinners.map((winnerRow) => {
+                                    const hasValidWinner =
+                                      winnerRow.winnerTeam !== "No bids" &&
+                                      winnerRow.winnerTeam !== "No eligible winner"
+                                    return (
+                                      <Badge
+                                        key={`${order.id}-${winnerRow.universe || "all"}`}
+                                        style={{
+                                          backgroundColor: hasValidWinner ? '#00798c' : '#6b7280',
+                                          color: '#ffffff',
+                                          padding: '0.25rem 0.5rem',
+                                          fontSize: '0.75rem',
+                                          letterSpacing: '-0.02em',
+                                          width: 'fit-content'
+                                        }}
+                                      >
+                                        {(winnerRow.universe ? getUniverseDisplay(winnerRow.universe) : "Universe")}: {hasValidWinner ? winnerRow.winnerTeam : 'No Winner'}
+                                      </Badge>
+                                    )
+                                  })
+                                ) : (
+                                  <Badge
+                                    style={{
+                                      backgroundColor: '#6b7280',
+                                      color: '#ffffff',
+                                      padding: '0.25rem 0.5rem',
+                                      fontSize: '0.75rem',
+                                      letterSpacing: '-0.02em'
+                                    }}
+                                  >
+                                    Winner: No Winner
+                                  </Badge>
+                                )}
+                              </div>
+                            ) : (
+                              (() => {
+                                const winner = winnersForOrder[0]
+                                const hasValidWinner =
+                                  winner &&
+                                  winner.winnerTeam !== "No bids" &&
+                                  winner.winnerTeam !== "No eligible winner"
+
+                                return (
+                                  <Badge
+                                    style={{
+                                      backgroundColor: hasValidWinner ? '#00798c' : '#6b7280',
+                                      color: '#ffffff',
+                                      padding: '0.25rem 0.5rem',
+                                      fontSize: '0.75rem',
+                                      letterSpacing: '-0.02em'
+                                    }}
+                                  >
+                                    Winner: {hasValidWinner ? winner.winnerTeam : 'No Winner'}
+                                  </Badge>
+                                )
+                              })()
+                            )}
                           </div>
                         )
                       })()}
