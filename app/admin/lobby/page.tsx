@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Gamepad2, Trophy, BookOpen, Award, FileText, AlertCircle } from "lucide-react"
 import { getGameState, updateGameState } from "@/lib/team-operations"
+import { supabase } from "@/lib/supabase"
 
 const GAME_MODES = [
   {
@@ -43,6 +44,8 @@ const GAME_MODES = [
     description: "Elite competition mode"
   },
 ]
+
+const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 
 export default function AdminLobbyPage() {
   const router = useRouter()
@@ -88,6 +91,37 @@ export default function AdminLobbyPage() {
     }
   }
 
+  const getNextSessionLogName = async (baseSessionName: string): Promise<string> => {
+    const trimmedBase = baseSessionName.trim()
+    if (!trimmedBase) return ""
+
+    const { data, error } = await supabase
+      .from("teams")
+      .select("session_name")
+      .not("session_name", "is", null)
+      .ilike("session_name", `${trimmedBase}%`)
+
+    if (error || !data || data.length === 0) {
+      return trimmedBase
+    }
+
+    const baseRegex = new RegExp(`^${escapeRegex(trimmedBase)}(\\d+)?$`, "i")
+    let maxSuffix = 0
+
+    data.forEach((row: { session_name: string | null }) => {
+      const candidate = (row.session_name || "").trim()
+      const match = candidate.match(baseRegex)
+      if (!match) return
+      const suffix = match[1] ? parseInt(match[1], 10) : 1
+      if (Number.isFinite(suffix) && suffix > maxSuffix) {
+        maxSuffix = suffix
+      }
+    })
+
+    if (maxSuffix <= 0) return trimmedBase
+    return `${trimmedBase}${maxSuffix + 1}`
+  }
+
   const handleSetSessionName = async () => {
     if (!sessionName || sessionName.trim().length === 0) {
       setAlertModalConfig({
@@ -100,11 +134,12 @@ export default function AdminLobbyPage() {
 
     try {
       const trimmedName = sessionName.trim()
+      const nextSessionName = await getNextSessionLogName(trimmedName)
       const now = new Date().toISOString()
       
       // Reset game state when starting a new session
       const success = await updateGameState({
-        session_name: trimmedName,
+        session_name: nextSessionName,
         session_started_at: now,
         session_end_time: null,
         current_round: 1, // Reset to round 1 for new session
@@ -113,11 +148,11 @@ export default function AdminLobbyPage() {
       })
       
       if (success) {
-        setCurrentSessionName(trimmedName)
+        setCurrentSessionName(nextSessionName)
         setSessionStartedAt(now)
         setAlertModalConfig({
           title: "Session Started",
-          message: `Session "${trimmedName}" has been started!`
+          message: `Session "${nextSessionName}" has been started!`
         })
         setShowAlertModal(true)
         setSessionName("") // Clear input
