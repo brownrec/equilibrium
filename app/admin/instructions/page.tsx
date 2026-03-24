@@ -184,19 +184,19 @@ function AdminInstructionsContent() {
                     <ul style={{ listStyle: 'none', padding: 0, margin: '0.5rem 0 0 0', display: 'flex', flexDirection: 'column', gap: '0.375rem' }}>
                       <li style={{ display: 'flex', gap: '0.5rem' }}>
                         <span style={{ color: '#f59e0b', fontWeight: '600' }}>•</span>
-                        <span><strong>Executive:</strong> high competition, moderate pedagogy, standard length (8 rounds), best for small-to-medium cohorts.</span>
+                        <span><strong>Executive:</strong> Short game (8 rounds) for low number of participants (up to 30). Best for shorter sessions with small executive groups.</span>
                       </li>
                       <li style={{ display: 'flex', gap: '0.5rem' }}>
                         <span style={{ color: '#f59e0b', fontWeight: '600' }}>•</span>
-                        <span><strong>Educative:</strong> lower competition, highest pedagogy and reflection support, standard length (8 rounds), best for classroom learning cohorts.</span>
+                        <span><strong>Educative:</strong> Longer game (11 rounds) for a better learning. Ideal for small student groups (up to 30) in module seminar/workshop activities.</span>
                       </li>
                       <li style={{ display: 'flex', gap: '0.5rem' }}>
                         <span style={{ color: '#f59e0b', fontWeight: '600' }}>•</span>
-                        <span><strong>Champions League:</strong> highest competition and complexity, stronger pressure effects, standard length (8 rounds), suited for advanced teams.</span>
+                        <span><strong>Champions League:</strong> Longer game (11 rounds) for a better learning. Ideal for large student groups (30-150) in module seminar/workshop activities.</span>
                       </li>
                       <li style={{ display: 'flex', gap: '0.5rem' }}>
                         <span style={{ color: '#f59e0b', fontWeight: '600' }}>•</span>
-                        <span><strong>Executive Series:</strong> competitive with deeper progression, longer format (11 rounds), designed for larger cohorts and richer debrief comparisons.</span>
+                        <span><strong>Executive Series:</strong> Short game (8 rounds) for high number of participants (approximately 30-150). Best for shorter sessions with larger professional cohorts (like seminars or conferences).</span>
                       </li>
                     </ul>
                   </div>
@@ -225,15 +225,23 @@ function AdminInstructionsContent() {
               <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                 <li style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.6', display: 'flex', gap: '0.5rem' }}>
                   <span style={{ color: '#dc2626', fontWeight: '600' }}>•</span>
-                  <span>Scenarios introduce coercive, mimetic, public-goods, or media/reward-pool pressures.</span>
+                  <span><strong>Coercive Pressure:</strong> Formal regulatory frameworks and institutional mandates that enforce standardisation through punitive sanctions or the threat of legal and administrative exclusion.</span>
                 </li>
                 <li style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.6', display: 'flex', gap: '0.5rem' }}>
                   <span style={{ color: '#dc2626', fontWeight: '600' }}>•</span>
-                  <span>They are allocated to specific teams and rounds; affected teams see prompts and modified payoffs.</span>
+                  <span><strong>Mimetic Pressure:</strong> The strategic adoption of industry "best practices" and established organisational models as a risk-mitigation response to environmental ambiguity and high-uncertainty scenarios.</span>
                 </li>
                 <li style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.6', display: 'flex', gap: '0.5rem' }}>
                   <span style={{ color: '#dc2626', fontWeight: '600' }}>•</span>
-                  <span>Use these to prompt discussion on how firms react to regulations, competitors, and public scrutiny.</span>
+                  <span><strong>Public-Goods Pressure:</strong> The management of collective action dilemmas involving non-excludable resources, where systemic viability depends on balancing individual extraction against the maintenance of shared infrastructure.</span>
+                </li>
+                <li style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.6', display: 'flex', gap: '0.5rem' }}>
+                  <span style={{ color: '#dc2626', fontWeight: '600' }}>•</span>
+                  <span><strong>Reward-Pool Pressure:</strong> Game-theoretic dynamics centred on the optimisation of performance-indexed incentives within a finite distribution framework, driving intense competitive positioning.</span>
+                </li>
+                <li style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.6', display: 'flex', gap: '0.5rem' }}>
+                  <span style={{ color: '#dc2626', fontWeight: '600' }}>•</span>
+                  <span><strong>Media Pressure:</strong> The tactical navigation of reputational risk and narrative framing, where public discourse and stakeholder perception dictate an actor's social capital and "licence to operate."</span>
                 </li>
               </ul>
             </CardContent>
