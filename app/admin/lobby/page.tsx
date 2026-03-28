@@ -206,8 +206,14 @@ export default function AdminLobbyPage() {
                     type="button"
                     key={mode.id}
                     onClick={() => setSelectedGameMode(mode.id)}
-                    onMouseEnter={() => setHoveredGameMode(mode.id)}
-                    onMouseLeave={() => setHoveredGameMode(null)}
+                    onMouseEnter={(e) => {
+                      setHoveredGameMode(mode.id)
+                      e.currentTarget.style.opacity = '0.92'
+                    }}
+                    onMouseLeave={(e) => {
+                      setHoveredGameMode(null)
+                      e.currentTarget.style.opacity = '1'
+                    }}
                     onFocus={() => setHoveredGameMode(mode.id)}
                     onBlur={() => setHoveredGameMode(null)}
                     style={{
@@ -228,12 +234,6 @@ export default function AdminLobbyPage() {
                       fontWeight: '600',
                       letterSpacing: '-0.02em',
                       cursor: 'pointer'
-                    }}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.opacity = '0.92'
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.opacity = '1'
                     }}
                   >
                     <Icon className="h-4 w-4" style={{ color: '#ffffff' }} />
