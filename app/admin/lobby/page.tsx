@@ -17,7 +17,7 @@ const GAME_MODES = [
     icon: Trophy,
     iconBg: "#4aa8c3",
     buttonBg: "#4aa8c3",
-    description: "Competitive mode for experienced teams"
+    description: "Short game (8 rounds) for low number of participants (up to 30). Best for shorter sessions with small executive groups."
   },
   {
     id: "educative",
@@ -25,7 +25,7 @@ const GAME_MODES = [
     icon: BookOpen,
     iconBg: "#e3b54a",
     buttonBg: "#e3b54a",
-    description: "Learning-focused mode with guidance"
+    description: "Longer game (11 rounds) for a better learning. Ideal for small student groups (up to 30) in module seminar/workshop activities."
   },
   {
     id: "executive-series",
@@ -33,7 +33,7 @@ const GAME_MODES = [
     icon: Gamepad2,
     iconBg: "#2f4f64",
     buttonBg: "#2f4f64",
-    description: "Extended executive experience"
+    description: "Short game (8 rounds) for high number of participants (approximately 30-150). Best for shorter sessions with larger professional cohorts (like seminars or conferences)."
   },
   {
     id: "champions-league",
@@ -41,7 +41,7 @@ const GAME_MODES = [
     icon: Award,
     iconBg: "#df8b35",
     buttonBg: "#df8b35",
-    description: "Elite competition mode"
+    description: "Longer game (11 rounds) for a better learning. Ideal for large student groups (30-150) in module seminar/workshop activities."
   },
 ]
 
@@ -204,6 +204,7 @@ export default function AdminLobbyPage() {
                     type="button"
                     key={mode.id}
                     onClick={() => setSelectedGameMode(mode.id)}
+                    title={mode.description}
                     style={{
                       width: '100%',
                       backgroundColor: mode.buttonBg,
