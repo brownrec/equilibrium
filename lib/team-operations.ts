@@ -1165,6 +1165,31 @@ export async function resetSessionTeamsForRoundStart(
   gameMode: string,
   sessionName: string
 ): Promise<boolean> {
+  const isMissingTableError = (error: any): boolean => {
+    const code = String(error?.code || "").toUpperCase()
+    const text = `${error?.message || ""} ${error?.details || ""}`.toLowerCase()
+    return code === "42P01" || code === "PGRST205" || text.includes("does not exist")
+  }
+
+  const resetOptionalTable = async (
+    tableName: string,
+    teamIds: string[]
+  ): Promise<boolean> => {
+    const { error } = await supabase
+      .from(tableName)
+      .delete()
+      .in("team_id", teamIds)
+
+    if (!error) return true
+    if (isMissingTableError(error)) {
+      console.warn(`Optional table "${tableName}" not available during Round 1 reset. Continuing without clearing it.`)
+      return true
+    }
+
+    console.error(`Error resetting ${tableName} for round start:`, error)
+    return false
+  }
+
   try {
     const teams = await getAllTeams(gameMode, "all", sessionName)
     if (!teams.length) {
@@ -1220,30 +1245,18 @@ export async function resetSessionTeamsForRoundStart(
       return false
     }
 
-    const { error: contributionsResetError } = await supabase
-      .from("scenario_contributions")
-      .delete()
-      .in("team_id", teamIds)
-    if (contributionsResetError) {
-      console.error("Error resetting scenario contributions for round start:", contributionsResetError)
+    const contributionsResetSuccess = await resetOptionalTable("scenario_contributions", teamIds)
+    if (!contributionsResetSuccess) {
       return false
     }
 
-    const { error: badgePathResetError } = await supabase
-      .from("team_badge_path")
-      .delete()
-      .in("team_id", teamIds)
-    if (badgePathResetError) {
-      console.error("Error resetting badge path records for round start:", badgePathResetError)
+    const badgePathResetSuccess = await resetOptionalTable("team_badge_path", teamIds)
+    if (!badgePathResetSuccess) {
       return false
     }
 
-    const { error: readyResetError } = await supabase
-      .from("team_ready_status")
-      .delete()
-      .in("team_id", teamIds)
-    if (readyResetError) {
-      console.error("Error resetting team ready statuses for round start:", readyResetError)
+    const readyResetSuccess = await resetOptionalTable("team_ready_status", teamIds)
+    if (!readyResetSuccess) {
       return false
     }
 
