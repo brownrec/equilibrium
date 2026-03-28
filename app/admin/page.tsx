@@ -977,7 +977,7 @@ export default function AdminPage() {
           width: '2.5rem',
           height: '2.5rem',
           padding: 0,
-          display: 'flex',
+          display: sideMenuOpen ? 'none' : 'flex',
           alignItems: 'center',
           justifyContent: 'center',
           boxShadow: '0 4px 12px rgba(15, 23, 42, 0.25)'
