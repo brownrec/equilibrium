@@ -1019,6 +1019,16 @@ export default function AdminPage() {
           }}
         >
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'center', paddingTop: '0.15rem', paddingBottom: '0.35rem' }}>
+              <Image
+                src="/equilibrium-logo.png"
+                alt="Equilibrium Logo"
+                width={210}
+                height={54}
+                style={{ objectFit: 'contain', width: '100%', maxWidth: '210px', height: 'auto' }}
+                priority
+              />
+            </div>
             <Button
               onClick={() => setShowLeaderboard(!showLeaderboard)}
               style={{ backgroundColor: '#fbbf24', color: '#ffffff', border: 'none', borderRadius: '0.5rem', padding: '0.6rem 0.75rem', fontSize: '0.875rem', fontWeight: '600', width: '100%', justifyContent: 'flex-start', display: 'flex', alignItems: 'center', gap: '0.5rem' }}
