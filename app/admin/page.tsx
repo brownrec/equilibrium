@@ -3,7 +3,7 @@
 import { useState, useEffect, useMemo } from "react"
 import { useRouter } from "next/navigation"
 import Image from "next/image"
-import { Trophy, RefreshCw, Eye, EyeOff, Play, Clock, CheckCircle, Settings, BarChart3, X, TrendingUp, XCircle, AlertCircle, Gamepad2, ArrowLeft } from "lucide-react"
+import { Trophy, RefreshCw, Eye, EyeOff, Play, Clock, CheckCircle, Settings, BarChart3, X, TrendingUp, XCircle, AlertCircle, Gamepad2, ArrowLeft, Menu } from "lucide-react"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -951,6 +951,32 @@ export default function AdminPage() {
           </div>
                   </div>
       </header>
+
+      {/* Top-left menu opener */}
+      <Button
+        type="button"
+        onClick={() => setSideMenuOpen((prev) => !prev)}
+        style={{
+          position: 'fixed',
+          top: '1rem',
+          left: '1rem',
+          zIndex: 1301,
+          backgroundColor: '#0f172a',
+          color: '#ffffff',
+          border: '1px solid #334155',
+          borderRadius: '0.6rem',
+          width: '2.5rem',
+          height: '2.5rem',
+          padding: 0,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          boxShadow: '0 4px 12px rgba(15, 23, 42, 0.25)'
+        }}
+        aria-label="Toggle side menu"
+      >
+        <Menu className="h-5 w-5" />
+      </Button>
 
       {/* Hover-open left side menu */}
       <div
