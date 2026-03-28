@@ -15,32 +15,32 @@ const GAME_MODES = [
     id: "executive",
     name: "Executive",
     icon: Trophy,
-    iconBg: "#219ebc",
-    buttonBg: "#219ebc",
+    iconBg: "#4aa8c3",
+    buttonBg: "#4aa8c3",
     description: "Competitive mode for experienced teams"
   },
   {
     id: "educative",
     name: "Educative",
     icon: BookOpen,
-    iconBg: "#ffb703",
-    buttonBg: "#ffb703",
+    iconBg: "#e3b54a",
+    buttonBg: "#e3b54a",
     description: "Learning-focused mode with guidance"
   },
   {
     id: "executive-series",
     name: "Executive Series",
     icon: Gamepad2,
-    iconBg: "#023047",
-    buttonBg: "#023047",
+    iconBg: "#2f4f64",
+    buttonBg: "#2f4f64",
     description: "Extended executive experience"
   },
   {
     id: "champions-league",
     name: "Champions League",
     icon: Award,
-    iconBg: "#fb8500",
-    buttonBg: "#fb8500",
+    iconBg: "#df8b35",
+    buttonBg: "#df8b35",
     description: "Elite competition mode"
   },
 ]
@@ -350,7 +350,15 @@ export default function AdminLobbyPage() {
         </div>
 
         {/* Game Modes Section */}
-        <div style={{ marginBottom: '2rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '2rem' }}>
+          <Card style={{
+            width: '50%',
+            backgroundColor: '#ffffff',
+            borderRadius: '0.5rem',
+            boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06)',
+            border: '1px solid #e2e8f0'
+          }}>
+            <CardContent style={{ padding: '1.5rem' }}>
             <div style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
               <h2 style={{ fontSize: '1.5rem', fontWeight: '700', color: '#0f172a', marginBottom: '0.5rem', letterSpacing: '-0.02em' }}>
                 Game Modes
@@ -359,7 +367,7 @@ export default function AdminLobbyPage() {
                 Select a game mode to manage and configure
               </p>
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', maxWidth: '420px', margin: '0 auto' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', width: '100%', margin: '0 auto' }}>
               {GAME_MODES.map((mode) => {
                 const Icon = mode.icon
                 const isSelected = selectedGameMode === mode.id
@@ -375,7 +383,7 @@ export default function AdminLobbyPage() {
                       border: isSelected ? '2px solid #0f172a' : '1px solid transparent',
                       borderRadius: '0.5rem',
                       boxShadow: isSelected
-                        ? '0 0 0 3px rgba(15, 23, 42, 0.18), 0 6px 14px rgba(15, 23, 42, 0.2)'
+                        ? '0 0 0 3px rgba(15, 23, 42, 0.12), 0 6px 14px rgba(15, 23, 42, 0.12)'
                         : '0 1px 3px 0 rgba(0, 0, 0, 0.1)',
                       display: 'flex',
                       alignItems: 'center',
@@ -400,7 +408,9 @@ export default function AdminLobbyPage() {
                 )
               })}
             </div>
-          </div>
+            </CardContent>
+          </Card>
+        </div>
 
         {/* Instructor Guidance Button - Bottom */}
         <div style={{ display: 'flex', justifyContent: 'center', marginTop: '3rem', marginBottom: '2rem' }}>
