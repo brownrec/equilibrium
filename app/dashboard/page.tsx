@@ -1579,7 +1579,18 @@ export default function DashboardPage() {
 
   if (sessionEndedForPlayer) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center px-4">
+      <div
+        className="bg-slate-50"
+        style={{
+          position: "fixed",
+          inset: 0,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          padding: "1rem",
+          zIndex: 9999,
+        }}
+      >
         <Card style={{ width: "100%", maxWidth: "520px", border: "1px solid #e5e7eb", borderRadius: "0.75rem", boxShadow: "0 10px 25px -5px rgba(0,0,0,0.08)" }}>
           <CardHeader style={{ textAlign: "center", paddingBottom: "0.75rem" }}>
             <CardTitle style={{ fontSize: "1.75rem", fontWeight: "700", color: "#0f172a", letterSpacing: "-0.02em" }}>
