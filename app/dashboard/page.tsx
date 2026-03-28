@@ -101,6 +101,7 @@ export default function DashboardPage() {
   const [badgePathOptInShownForRound, setBadgePathOptInShownForRound] = useState<number | null>(null)
   const previousRoundStartTimeRef = useRef<string | null>(null)
   const hasInitializedRoundStartTrackingRef = useRef(false)
+  const allowBrowserHistoryLeaveRef = useRef(false)
   const [greenwashingBlocked, setGreenwashingBlocked] = useState(false) // Block D orders if penalized
   const [showInvestmentConfirm, setShowInvestmentConfirm] = useState(false)
   const [pendingInvestment, setPendingInvestment] = useState<Investment | null>(null)
@@ -151,20 +152,52 @@ export default function DashboardPage() {
     }
   }, [])
 
+  const clearTeamSessionStorage = () => {
+    if (typeof window === "undefined") return
+    localStorage.removeItem("teamId")
+    localStorage.removeItem("teamName")
+    localStorage.removeItem("universe")
+    localStorage.removeItem("gameMode")
+    // Keep sessionName for clearer context in join/lobby flows.
+  }
+
   const disconnectForEndedSession = () => {
     if (sessionEndedForPlayer) return
-
-    if (typeof window !== "undefined") {
-      localStorage.removeItem("teamId")
-      localStorage.removeItem("teamName")
-      localStorage.removeItem("universe")
-      localStorage.removeItem("gameMode")
-      // Keep sessionName for clearer context in join/lobby flows.
-    }
+    clearTeamSessionStorage()
 
     setSessionEndedForPlayer(true)
     setLoading(false)
   }
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !teamId || isDemoMode || sessionEndedForPlayer) return
+
+    const warningMessage = "You are leaving this session and will be disconnected from the game. Do you want to continue?"
+    window.history.pushState({ dashboardGuard: true }, "", window.location.href)
+
+    const handlePopState = () => {
+      if (allowBrowserHistoryLeaveRef.current) {
+        allowBrowserHistoryLeaveRef.current = false
+        return
+      }
+
+      const shouldLeave = window.confirm(warningMessage)
+      if (shouldLeave) {
+        clearTeamSessionStorage()
+        allowBrowserHistoryLeaveRef.current = true
+        window.history.back()
+        return
+      }
+
+      // Reinsert guard state so subsequent back/forward attempts are still intercepted.
+      window.history.pushState({ dashboardGuard: true }, "", window.location.href)
+    }
+
+    window.addEventListener("popstate", handlePopState)
+    return () => {
+      window.removeEventListener("popstate", handlePopState)
+    }
+  }, [teamId, isDemoMode, sessionEndedForPlayer])
 
   const handleToggleInfoMode = () => {
     const next = !showInfoMode
