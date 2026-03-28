@@ -63,6 +63,7 @@ export default function AdminPage() {
   } | null>(null)
   const [showAlertModal, setShowAlertModal] = useState(false)
   const [alertModalConfig, setAlertModalConfig] = useState<{ title: string; message: string } | null>(null)
+  const [sideMenuOpen, setSideMenuOpen] = useState(false)
 
   // Get current round orders (including premium orders P1, P2, and P3 for long games, but exclude if already won)
   // Note: Admin page manages all game modes, so we need to get game mode from teams or make it configurable
@@ -761,23 +762,27 @@ export default function AdminPage() {
     <div style={{ minHeight: '100vh', backgroundColor: '#f8fafc' }}>
       {/* All Teams Ready Notification */}
       {showAllReadyNotification && allTeamsReady && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-          <Card className="w-full max-w-md">
-            <CardHeader className="bg-green-50">
-              <CardTitle className="text-xl text-green-800 flex items-center gap-2">
-                <CheckCircle className="h-5 w-5" />
-                All Teams Ready
-              </CardTitle>
+        <div className="fixed inset-0 flex items-center justify-center" style={{ zIndex: 9999, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17, 24, 39, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <Card className="bg-white shadow-xl relative" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: 'fit-content', minWidth: '420px', maxWidth: '520px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative', padding: '16px' }}>
+            <CardHeader style={{ padding: '0 0 12px 0' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <CheckCircle className="h-5 w-5" style={{ color: '#16a34a', width: '1.25rem', height: '1.25rem' }} />
+                <CardTitle style={{ fontWeight: '600', color: '#166534', fontSize: '1.25rem', marginBottom: '4px', letterSpacing: '-0.02em' }}>
+                  All Teams Ready
+                </CardTitle>
+              </div>
             </CardHeader>
-            <CardContent className="py-6">
-              <p className="text-slate-700 text-center">
+            <div style={{ borderTop: '1px solid #e5e7eb', margin: '12px 0' }}></div>
+            <CardContent style={{ padding: '0' }}>
+              <p style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.75', margin: 0 }}>
                 All teams have finished their investments and bidding decisions. You can end the round early.
               </p>
             </CardContent>
-            <CardFooter className="flex justify-end gap-2">
+            <CardFooter style={{ padding: '16px 0 0 0', display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
               <Button
                 variant="outline"
                 onClick={() => setShowAllReadyNotification(false)}
+                style={{ backgroundColor: '#ffffff', color: '#374151', border: '1px solid #e2e8f0', borderRadius: '0.5rem', padding: '0.5rem 1rem', fontSize: '0.875rem', fontWeight: '500', cursor: 'pointer' }}
               >
                 Dismiss
               </Button>
@@ -786,7 +791,7 @@ export default function AdminPage() {
                   setShowAllReadyNotification(false)
                   handleEndRoundEarly()
                 }}
-                className="bg-emerald-600 hover:bg-emerald-700"
+                style={{ backgroundColor: '#059669', color: '#ffffff', border: 'none', borderRadius: '0.5rem', padding: '0.5rem 1rem', fontSize: '0.875rem', fontWeight: '500', cursor: 'pointer' }}
               >
                 End Round Now
               </Button>
@@ -947,66 +952,89 @@ export default function AdminPage() {
                   </div>
       </header>
 
+      {/* Hover-open left side menu */}
+      <div
+        onMouseEnter={() => setSideMenuOpen(true)}
+        onMouseLeave={() => setSideMenuOpen(false)}
+        style={{
+          position: 'fixed',
+          left: 0,
+          top: 0,
+          bottom: 0,
+          width: sideMenuOpen ? '250px' : '18px',
+          zIndex: 1200
+        }}
+      >
+        <div
+          style={{
+            position: 'absolute',
+            left: 0,
+            top: 0,
+            bottom: 0,
+            width: '250px',
+            transform: sideMenuOpen ? 'translateX(0)' : 'translateX(-232px)',
+            transition: 'transform 0.2s ease',
+            backgroundColor: '#0f172a',
+            borderRight: '1px solid #1e293b',
+            boxShadow: '0 10px 25px rgba(15, 23, 42, 0.35)',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+            padding: '1rem 0.75rem'
+          }}
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+            <Button
+              onClick={() => setShowLeaderboard(!showLeaderboard)}
+              style={{ backgroundColor: '#fbbf24', color: '#ffffff', border: 'none', borderRadius: '0.5rem', padding: '0.6rem 0.75rem', fontSize: '0.875rem', fontWeight: '600', width: '100%', justifyContent: 'flex-start', display: 'flex', alignItems: 'center', gap: '0.5rem' }}
+            >
+              <Trophy className="h-4 w-4" />
+              {showLeaderboard ? "Hide Leaderboard" : "Show Leaderboard"}
+            </Button>
+            <Button
+              onClick={() => router.push("/admin/debrief")}
+              style={{ backgroundColor: '#6b7280', color: '#ffffff', border: 'none', borderRadius: '0.5rem', padding: '0.6rem 0.75rem', fontSize: '0.875rem', fontWeight: '600', width: '100%', justifyContent: 'flex-start', display: 'flex', alignItems: 'center', gap: '0.5rem' }}
+            >
+              <BarChart3 className="h-4 w-4" />
+              Debrief
+            </Button>
+            <Button
+              onClick={() => router.push("/dashboard?demo=1")}
+              style={{ backgroundColor: '#0f172a', color: '#ffffff', border: '1px solid #334155', borderRadius: '0.5rem', padding: '0.6rem 0.75rem', fontSize: '0.875rem', fontWeight: '600', width: '100%', justifyContent: 'flex-start', display: 'flex', alignItems: 'center', gap: '0.5rem' }}
+            >
+              <Gamepad2 className="h-4 w-4" />
+              Demo
+            </Button>
+            <Button
+              onClick={() => router.push("/admin/instructions?from=admin")}
+              style={{ backgroundColor: '#0f172a', color: '#ffffff', border: '1px solid #334155', borderRadius: '0.5rem', padding: '0.6rem 0.75rem', fontSize: '0.875rem', fontWeight: '600', width: '100%', justifyContent: 'flex-start', display: 'flex', alignItems: 'center', gap: '0.5rem' }}
+            >
+              <Settings className="h-4 w-4" />
+              Instructor Guidance
+            </Button>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+            <Button
+              onClick={handleBackToQr}
+              style={{ backgroundColor: '#0f172a', color: '#ffffff', border: '1px solid #334155', borderRadius: '0.5rem', padding: '0.6rem 0.75rem', fontSize: '0.875rem', fontWeight: '600', width: '100%', justifyContent: 'flex-start', display: 'flex', alignItems: 'center', gap: '0.5rem' }}
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Back
+            </Button>
+            {sessionName && (
+              <Button
+                onClick={handleEndSession}
+                style={{ backgroundColor: '#dc2626', color: '#ffffff', border: 'none', borderRadius: '0.5rem', padding: '0.6rem 0.75rem', fontSize: '0.875rem', fontWeight: '600', width: '100%', justifyContent: 'flex-start', display: 'flex', alignItems: 'center', gap: '0.5rem' }}
+              >
+                <X className="h-4 w-4" />
+                End Session
+              </Button>
+            )}
+          </div>
+        </div>
+      </div>
+
       <main className="admin-main" style={{ maxWidth: '1200px', margin: '0 auto', padding: '2rem', backgroundColor: '#f8fafc', minHeight: 'calc(100vh - 200px)' }}>
-        {/* Leaderboard and Debrief Buttons - Below Header */}
-        <div className="admin-top-actions" style={{ display: 'flex', justifyContent: 'center', gap: '1rem', marginBottom: '2rem' }}>
-              <Button
-            className="admin-top-action-btn"
-            onClick={() => setShowLeaderboard(!showLeaderboard)}
-            style={{
-              backgroundColor: '#fbbf24',
-              color: '#ffffff',
-              border: 'none',
-              borderRadius: '0.5rem',
-              padding: '0.5rem 1.5rem',
-              fontSize: '0.875rem',
-              fontWeight: '500',
-              cursor: 'pointer',
-              letterSpacing: '-0.02em',
-              width: '200px',
-              height: 'auto',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '0.5rem',
-              whiteSpace: 'normal',
-              wordBreak: 'normal',
-              overflowWrap: 'normal',
-              hyphens: 'none'
-            }}
-          >
-            <Trophy className="h-4 w-4" />
-            {showLeaderboard ? 'Hide Leaderboard' : 'Show Leaderboard'}
-              </Button>
-              <Button
-                className="admin-top-action-btn"
-                onClick={() => router.push("/admin/debrief")}
-            style={{
-              backgroundColor: '#6b7280',
-              color: '#ffffff',
-              border: 'none',
-              borderRadius: '0.5rem',
-              padding: '0.5rem 1.5rem',
-              fontSize: '0.875rem',
-              fontWeight: '500',
-              cursor: 'pointer',
-              letterSpacing: '-0.02em',
-              width: '200px',
-              height: 'auto',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '0.5rem',
-              whiteSpace: 'normal',
-              wordBreak: 'normal',
-              overflowWrap: 'normal',
-              hyphens: 'none'
-            }}
-          >
-            <BarChart3 className="h-4 w-4" />
-                Debrief
-              </Button>
-                </div>
 
         {showLeaderboard ? (
           /* Leaderboard View - Matching Debrief Page Quality */
@@ -1190,11 +1218,11 @@ export default function AdminPage() {
                     </div>
                   </CardHeader>
                     <CardContent style={{ padding: '0 1rem 1rem 1rem', display: 'flex', flexDirection: 'column', flex: 1, justifyContent: 'space-between' }}>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', flex: 1 }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
                         <CardDescription style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em', lineHeight: '1.5' }}>
                           {order.description}
                         </CardDescription>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginTop: 'auto', minHeight: '3.5rem' }}>
                           <span style={{ fontSize: '0.875rem', fontWeight: '500', color: '#374151', letterSpacing: '-0.02em' }}>Requirements</span>
                           <Badge variant="outline" style={{ borderColor: '#d1d5db', color: '#6b7280', padding: '0.25rem 0.5rem', fontSize: '0.75rem', letterSpacing: '-0.02em', width: 'fit-content', borderRadius: '0.375rem' }}>
                           {getRequirementDisplay(order)}
@@ -1429,29 +1457,6 @@ export default function AdminPage() {
       {/* Footer Controls */}
       <footer style={{ backgroundColor: '#ffffff', padding: '1rem 2rem', borderTop: '1px solid #e2e8f0', position: 'sticky', bottom: 0 }}>
         <div style={{ display: 'flex', justifyContent: 'center', gap: '1rem', maxWidth: '1200px', margin: '0 auto', flexWrap: 'wrap' }}>
-          <Button
-            onClick={handleBackToQr}
-            style={{
-              backgroundColor: '#0f172a',
-              color: '#ffffff',
-              border: 'none',
-              borderRadius: '0.5rem',
-              padding: '0.5rem 1.5rem',
-              fontSize: '0.875rem',
-              fontWeight: '500',
-              cursor: 'pointer',
-              letterSpacing: '-0.02em',
-              width: '180px',
-              height: 'auto',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '0.5rem'
-            }}
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Back
-          </Button>
           {roundStarted && !roundEnded && (
             <Button
               onClick={handleEndRoundEarly}
@@ -1502,76 +1507,6 @@ export default function AdminPage() {
               Next Round
             </Button>
           )}
-          {sessionName && (
-            <Button
-              onClick={handleEndSession}
-              style={{
-                backgroundColor: '#dc2626',
-                color: '#ffffff',
-                border: 'none',
-                borderRadius: '0.5rem',
-                padding: '0.5rem 1.5rem',
-                fontSize: '0.875rem',
-                fontWeight: '500',
-                cursor: 'pointer',
-                letterSpacing: '-0.02em',
-                width: '180px',
-                height: 'auto',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '0.5rem'
-              }}
-            >
-              <X className="h-4 w-4" />
-              End Session
-            </Button>
-          )}
-          <Button
-            onClick={() => router.push("/dashboard?demo=1")}
-            style={{
-              backgroundColor: '#0f172a',
-              color: '#ffffff',
-              border: 'none',
-              borderRadius: '0.5rem',
-              padding: '0.5rem 1.5rem',
-              fontSize: '0.875rem',
-              fontWeight: '500',
-              cursor: 'pointer',
-              letterSpacing: '-0.02em',
-              width: '180px',
-              height: 'auto',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '0.5rem'
-            }}
-          >
-            <Gamepad2 className="h-4 w-4" />
-            Demo
-          </Button>
-          <Button
-            onClick={() => router.push("/admin/instructions?from=admin")}
-            style={{
-              backgroundColor: '#0f172a',
-              color: '#ffffff',
-              border: 'none',
-              borderRadius: '0.5rem',
-              padding: '0.5rem 1.5rem',
-              fontSize: '0.875rem',
-              fontWeight: '500',
-              cursor: 'pointer',
-              letterSpacing: '-0.02em',
-              width: '180px',
-              height: 'auto',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '0.5rem'
-            }}
-          >
-            Instructor Guidance
-          </Button>
         </div>
       </footer>
 
