@@ -1,13 +1,13 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState } from "react"
 import { useRouter } from "next/navigation"
 import Image from "next/image"
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Gamepad2, Trophy, BookOpen, Award, FileText, AlertCircle } from "lucide-react"
-import { getGameState, updateGameState } from "@/lib/team-operations"
+import { updateGameState } from "@/lib/team-operations"
 import { supabase } from "@/lib/supabase"
 
 const GAME_MODES = [
@@ -51,82 +51,8 @@ export default function AdminLobbyPage() {
   const router = useRouter()
   const [sessionName, setSessionName] = useState("")
   const [selectedGameMode, setSelectedGameMode] = useState<string>(GAME_MODES[0].id)
-  const [currentSessionName, setCurrentSessionName] = useState<string | null>(null)
-  const [sessionStartedAt, setSessionStartedAt] = useState<string | null>(null)
-  const [openSessions, setOpenSessions] = useState<Array<{ name: string; startedAt: string | null }>>([])
-  const [loading, setLoading] = useState(false)
   const [showAlertModal, setShowAlertModal] = useState(false)
   const [alertModalConfig, setAlertModalConfig] = useState<{ title: string; message: string } | null>(null)
-  const [showConfirmModal, setShowConfirmModal] = useState(false)
-  const [confirmModalConfig, setConfirmModalConfig] = useState<{ title: string; message: string; onConfirm: () => void } | null>(null)
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      loadCurrentSession()
-    }, 100)
-    return () => clearTimeout(timer)
-  }, [])
-
-  const isSessionOpenByAge = (startedAt: string | null): boolean => {
-    if (!startedAt) return false
-    const openedAt = new Date(startedAt).getTime()
-    if (!Number.isFinite(openedAt)) return false
-    const ageMs = Date.now() - openedAt
-    const twentyFourHoursMs = 24 * 60 * 60 * 1000
-    return ageMs < twentyFourHoursMs
-  }
-
-  const loadCurrentSession = async () => {
-    if (typeof window === "undefined") return
-    
-    setLoading(true)
-    try {
-      let gameState = await getGameState()
-
-      if (gameState?.session_name && !gameState.session_end_time && gameState.session_started_at && !isSessionOpenByAge(gameState.session_started_at)) {
-        const now = new Date().toISOString()
-        await updateGameState({
-          session_end_time: now,
-          session_name: null,
-          session_started_at: null,
-          round_start_time: null,
-          round_ended: false,
-        })
-        gameState = await getGameState()
-      }
-
-      if (gameState && gameState.session_name && !gameState.session_end_time) {
-        setCurrentSessionName(gameState.session_name)
-        setSessionName(prev => prev || gameState.session_name || "")
-        if (gameState.session_started_at) {
-          setSessionStartedAt(gameState.session_started_at)
-        }
-        const activeSession = {
-          name: gameState.session_name,
-          startedAt: gameState.session_started_at || null
-        }
-        setOpenSessions(isSessionOpenByAge(activeSession.startedAt) ? [activeSession] : [])
-      } else {
-        setCurrentSessionName(null)
-        setSessionName(prev => prev || "")
-        setSessionStartedAt(null)
-        setOpenSessions([])
-      }
-    } catch (error) {
-      console.error("Error loading session:", error)
-      setCurrentSessionName(null)
-      setSessionStartedAt(null)
-      setOpenSessions([])
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const handleContinueSession = (session: { name: string; startedAt: string | null }) => {
-    setCurrentSessionName(session.name)
-    setSessionStartedAt(session.startedAt || null)
-    router.push(`/admin/${selectedGameMode}?session=${encodeURIComponent(session.name)}`)
-  }
 
   const getNextSessionLogName = async (baseSessionName: string): Promise<string> => {
     const trimmedBase = baseSessionName.trim()
@@ -185,15 +111,7 @@ export default function AdminLobbyPage() {
       })
       
       if (success) {
-        setCurrentSessionName(nextSessionName)
-        setSessionStartedAt(now)
-        setOpenSessions([{ name: nextSessionName, startedAt: now }])
-        setAlertModalConfig({
-          title: "Session Started",
-          message: `Session "${nextSessionName}" has been started!`
-        })
-        setShowAlertModal(true)
-        setSessionName("") // Clear input
+        router.push(`/admin/${selectedGameMode}?session=${encodeURIComponent(nextSessionName)}`)
       } else {
         setAlertModalConfig({
           title: "Error",
@@ -229,124 +147,34 @@ export default function AdminLobbyPage() {
 
       {/* Main Content */}
       <main style={{ maxWidth: '48rem', marginLeft: 'auto', marginRight: 'auto', padding: '2rem' }}>
-        {/* Session Management Card */}
+        {/* Session Name Input */}
         <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '2rem' }}>
-          <Card style={{ 
-            width: '50%', 
-            backgroundColor: '#ffffff', 
-            borderRadius: '0.5rem', 
-            boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06)', 
-            border: '1px solid #e2e8f0' 
-          }}>
-            <CardHeader style={{ padding: '1.5rem' }}>
-              <CardTitle style={{ fontSize: '1.125rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em' }}>
-                Session Management
-              </CardTitle>
-            </CardHeader>
-            <CardContent style={{ padding: '0 1.5rem 1.5rem 1.5rem' }}>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                {/* Open Sessions List */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                  <span style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em' }}>
-                    Currently open sessions
-                  </span>
-                  {openSessions.length > 0 ? (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                      {openSessions.map((session) => (
-                        <div key={session.name} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                          <span style={{ fontSize: '0.875rem', color: '#0f172a', letterSpacing: '-0.02em', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                            {session.name}
-                          </span>
-                          <Button
-                            type="button"
-                            onClick={() => handleContinueSession(session)}
-                            style={{
-                              backgroundColor: '#ffffff',
-                              color: '#0f172a',
-                              border: '1px solid #e2e8f0',
-                              borderRadius: '0.5rem',
-                              padding: '0.5rem 1rem',
-                              fontSize: '0.75rem',
-                              fontWeight: '500',
-                              cursor: 'pointer',
-                              letterSpacing: '-0.02em',
-                              height: '32px',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center'
-                            }}
-                          >
-                            Open
-                          </Button>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <span style={{ fontSize: '0.75rem', color: '#64748b', letterSpacing: '-0.02em' }}>
-                      No currently open sessions.
-                    </span>
-                  )}
-                </div>
-
-                {/* Horizontal Line Separator */}
-                {openSessions.length > 0 && (
-                  <div style={{ borderTop: '1px solid #e2e8f0', margin: '0.5rem 0' }} />
-                )}
-                
-                {/* Start New Session Row */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                  <Input
-                    type="text"
-                    placeholder="Write Session Name"
-                    value={sessionName || ""}
-                    onChange={(e) => setSessionName(e.target.value)}
-                    style={{
-                      flex: 1,
-                      backgroundColor: '#ffffff',
-                      border: '1px solid #e2e8f0',
-                      borderRadius: '0.5rem',
-                      padding: '0.5rem 0.75rem',
-                      fontSize: '0.875rem',
-                      letterSpacing: '-0.02em',
-                      height: '38px',
-                      boxSizing: 'border-box'
-                    }}
-                    maxLength={100}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" && sessionName && sessionName.trim().length > 0) {
-                        e.preventDefault()
-                        handleSetSessionName()
-                      }
-                    }}
-                  />
-                  <Button
-                    type="button"
-                    onClick={handleSetSessionName}
-                    disabled={!sessionName || !sessionName.trim() || sessionName.trim().length === 0}
-                    style={{
-                      backgroundColor: '#edae49',
-                      color: '#ffffff',
-                      border: 'none',
-                      borderRadius: '0.5rem',
-                      padding: '0.5rem 1.5rem',
-                      fontSize: '0.875rem',
-                      fontWeight: '500',
-                      cursor: (!sessionName || !sessionName.trim()) ? 'not-allowed' : 'pointer',
-                      letterSpacing: '-0.02em',
-                      opacity: (!sessionName || !sessionName.trim()) ? 0.5 : 1,
-                      width: '140px',
-                      height: '38px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center'
-                    }}
-                  >
-                    Start New Session
-                  </Button>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+          <div style={{ width: '50%' }}>
+            <Input
+              type="text"
+              placeholder="Write Session Name"
+              value={sessionName || ""}
+              onChange={(e) => setSessionName(e.target.value)}
+              style={{
+                width: '100%',
+                backgroundColor: '#ffffff',
+                border: '1px solid #e2e8f0',
+                borderRadius: '0.5rem',
+                padding: '0.6rem 0.85rem',
+                fontSize: '0.9rem',
+                letterSpacing: '-0.02em',
+                height: '42px',
+                boxSizing: 'border-box'
+              }}
+              maxLength={100}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && sessionName && sessionName.trim().length > 0) {
+                  e.preventDefault()
+                  handleSetSessionName()
+                }
+              }}
+            />
+          </div>
         </div>
 
         {/* Game Modes Section */}
@@ -412,6 +240,33 @@ export default function AdminLobbyPage() {
           </Card>
         </div>
 
+        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '2rem' }}>
+          <Button
+            type="button"
+            onClick={handleSetSessionName}
+            disabled={!sessionName || !sessionName.trim() || sessionName.trim().length === 0}
+            style={{
+              backgroundColor: '#edae49',
+              color: '#ffffff',
+              border: 'none',
+              borderRadius: '0.5rem',
+              padding: '0.7rem 1.75rem',
+              fontSize: '0.9rem',
+              fontWeight: '600',
+              cursor: (!sessionName || !sessionName.trim()) ? 'not-allowed' : 'pointer',
+              letterSpacing: '-0.02em',
+              opacity: (!sessionName || !sessionName.trim()) ? 0.5 : 1,
+              minWidth: '220px',
+              height: '42px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center'
+            }}
+          >
+            Start New Session
+          </Button>
+        </div>
+
         {/* Instructor Guidance Button - Bottom */}
         <div style={{ display: 'flex', justifyContent: 'center', marginTop: '3rem', marginBottom: '2rem' }}>
           <Button
@@ -444,43 +299,6 @@ export default function AdminLobbyPage() {
           </Button>
         </div>
       </main>
-
-      {/* Confirmation Modal */}
-      {showConfirmModal && confirmModalConfig && (
-        <div className="fixed inset-0 flex items-center justify-center" style={{ zIndex: 9999, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17, 24, 39, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <Card className="bg-white shadow-xl relative" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: 'fit-content', minWidth: '400px', maxWidth: '500px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative', padding: '16px' }}>
-            <CardHeader style={{ padding: '0 0 12px 0' }}>
-              <CardTitle style={{ fontWeight: '600', color: '#111827', fontSize: '1.25rem', marginBottom: '4px', letterSpacing: '-0.02em' }}>
-                {confirmModalConfig.title}
-              </CardTitle>
-            </CardHeader>
-            <div style={{ borderTop: '1px solid #e5e7eb', margin: '12px 0' }}></div>
-            <CardContent style={{ padding: '0' }}>
-              <p style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.75', whiteSpace: 'pre-line', margin: 0 }}>
-                {confirmModalConfig.message}
-              </p>
-            </CardContent>
-            <CardFooter style={{ padding: '16px 0 0 0', display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
-              <Button
-                onClick={() => {
-                  setShowConfirmModal(false)
-                  setConfirmModalConfig(null)
-                }}
-                variant="outline"
-                style={{ backgroundColor: '#ffffff', color: '#374151', border: '1px solid #e2e8f0', borderRadius: '0.5rem', padding: '0.5rem 1rem', fontSize: '0.875rem', fontWeight: '500', cursor: 'pointer' }}
-              >
-                Cancel
-              </Button>
-              <Button
-                onClick={confirmModalConfig.onConfirm}
-                style={{ backgroundColor: '#059669', color: '#ffffff', border: 'none', borderRadius: '0.5rem', padding: '0.5rem 1rem', fontSize: '0.875rem', fontWeight: '500', cursor: 'pointer' }}
-              >
-                Confirm
-              </Button>
-            </CardFooter>
-          </Card>
-        </div>
-      )}
 
       {/* Alert Modal */}
       {showAlertModal && alertModalConfig && (
