@@ -55,6 +55,7 @@ export default function DashboardPage() {
   const [teamId, setTeamId] = useState<string | null>(null)
   const [teamName, setTeamName] = useState<string>("Team")
   const [loading, setLoading] = useState(true)
+  const [sessionEndedForPlayer, setSessionEndedForPlayer] = useState(false)
   
   // Game State
   const [currentRound, setCurrentRound] = useState(1)
@@ -129,6 +130,21 @@ export default function DashboardPage() {
   const [countdownJustStarted, setCountdownJustStarted] = useState(false)
   const [activeTab, setActiveTab] = useState("investments")
   const [showInfoMode, setShowInfoMode] = useState(false)
+
+  const disconnectForEndedSession = () => {
+    if (sessionEndedForPlayer) return
+
+    if (typeof window !== "undefined") {
+      localStorage.removeItem("teamId")
+      localStorage.removeItem("teamName")
+      localStorage.removeItem("universe")
+      localStorage.removeItem("gameMode")
+      // Keep sessionName for clearer context in join/lobby flows.
+    }
+
+    setSessionEndedForPlayer(true)
+    setLoading(false)
+  }
 
   const handleToggleInfoMode = () => {
     const next = !showInfoMode
@@ -375,6 +391,16 @@ export default function DashboardPage() {
           )
           gameState = await Promise.race([gameStatePromise, timeoutPromise]) as any
           console.log("Game state loaded:", gameState)
+          const playerSessionName = (typeof window !== "undefined" ? (localStorage.getItem("sessionName") || "") : "").trim()
+          const activeSessionName = String(gameState?.session_name || "").trim()
+          const sessionEndedOrSwitched = !!playerSessionName && (!!gameState?.session_end_time || !activeSessionName || activeSessionName !== playerSessionName)
+          if (sessionEndedOrSwitched) {
+            disconnectForEndedSession()
+            clearTimeout(maxTimeout)
+            loadingCompleted = true
+            return
+          }
+
           if (gameState && isMounted) {
             const previousRound = currentRound
             setCurrentRound(gameState.current_round)
@@ -631,12 +657,20 @@ export default function DashboardPage() {
   
   // Poll for game state updates every 1 second (for timer and scenario checks)
   useEffect(() => {
-    if (isDemoMode || !teamId) return
+    if (isDemoMode || !teamId || sessionEndedForPlayer) return
     
     const interval = setInterval(async () => {
       if (teamId) {
         const gameState = await getGameState()
         if (gameState) {
+          const playerSessionName = (typeof window !== "undefined" ? (localStorage.getItem("sessionName") || "") : "").trim()
+          const activeSessionName = String(gameState.session_name || "").trim()
+          const sessionEndedOrSwitched = !!playerSessionName && (!!gameState.session_end_time || !activeSessionName || activeSessionName !== playerSessionName)
+          if (sessionEndedOrSwitched) {
+            disconnectForEndedSession()
+            return
+          }
+
           const previousRound = currentRound
           setCurrentRound(gameState.current_round)
           setRoundEnded(gameState.round_ended || false)
@@ -769,7 +803,7 @@ export default function DashboardPage() {
     }, 2000) // Changed from 1000ms to 2000ms to reduce polling frequency
 
     return () => clearInterval(interval)
-  }, [teamId, currentRound, isDemoMode])
+  }, [teamId, currentRound, isDemoMode, sessionEndedForPlayer])
 
   // Keep order-win status synced from DB when admin ends a round.
   useEffect(() => {
@@ -1498,6 +1532,31 @@ export default function DashboardPage() {
     // Mark round as ended
     setRoundEnded(true)
     await updateGameState({ round_ended: true })
+  }
+
+  if (sessionEndedForPlayer) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center px-4">
+        <Card style={{ width: "100%", maxWidth: "520px", border: "1px solid #e5e7eb", borderRadius: "0.75rem", boxShadow: "0 10px 25px -5px rgba(0,0,0,0.08)" }}>
+          <CardHeader style={{ textAlign: "center", paddingBottom: "0.75rem" }}>
+            <CardTitle style={{ fontSize: "1.75rem", fontWeight: "700", color: "#0f172a", letterSpacing: "-0.02em" }}>
+              Session Ended!
+            </CardTitle>
+            <CardDescription style={{ fontSize: "0.95rem", color: "#475569", marginTop: "0.25rem", letterSpacing: "-0.01em", lineHeight: 1.6 }}>
+              Your instructor has ended this session. You have been disconnected from the game.
+            </CardDescription>
+          </CardHeader>
+          <CardContent style={{ display: "flex", justifyContent: "center", paddingTop: "0.25rem", paddingBottom: "1.5rem" }}>
+            <Button
+              onClick={() => router.push("/lobby")}
+              style={{ backgroundColor: "#0f172a", color: "#ffffff", border: "none", borderRadius: "0.5rem", padding: "0.6rem 1.2rem", fontSize: "0.875rem", fontWeight: "600", cursor: "pointer" }}
+            >
+              Back to Lobby
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    )
   }
 
   if (loading) {
