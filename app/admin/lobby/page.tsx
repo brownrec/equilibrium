@@ -12,14 +12,6 @@ import { supabase } from "@/lib/supabase"
 
 const GAME_MODES = [
   {
-    id: "executive",
-    name: "Executive",
-    icon: Trophy,
-    iconBg: "#4aa8c3",
-    buttonBg: "#4aa8c3",
-    description: "Short game (8 rounds) for low number of participants (up to 30). Best for shorter sessions with small executive groups."
-  },
-  {
     id: "educative",
     name: "Educative",
     icon: BookOpen,
@@ -28,20 +20,28 @@ const GAME_MODES = [
     description: "Longer game (11 rounds) for a better learning. Ideal for small student groups (up to 30) in module seminar/workshop activities."
   },
   {
-    id: "executive-series",
-    name: "Executive Series",
-    icon: Gamepad2,
-    iconBg: "#2f4f64",
-    buttonBg: "#2f4f64",
-    description: "Short game (8 rounds) for high number of participants (approximately 30-150). Best for shorter sessions with larger professional cohorts (like seminars or conferences)."
-  },
-  {
     id: "champions-league",
     name: "Champions League",
     icon: Award,
     iconBg: "#df8b35",
     buttonBg: "#df8b35",
     description: "Longer game (11 rounds) for a better learning. Ideal for large student groups (30-150) in module seminar/workshop activities."
+  },
+  {
+    id: "executive",
+    name: "Executive",
+    icon: Trophy,
+    iconBg: "#4aa8c3",
+    buttonBg: "#4aa8c3",
+    description: "Short game (8 rounds) for low number of participants (up to 30). Best for shorter sessions with small executive groups."
+  },
+  {
+    id: "executive-series",
+    name: "Executive Series",
+    icon: Gamepad2,
+    iconBg: "#2f4f64",
+    buttonBg: "#2f4f64",
+    description: "Short game (8 rounds) for high number of participants (approximately 30-150). Best for shorter sessions with larger professional cohorts (like seminars or conferences)."
   },
 ]
 
