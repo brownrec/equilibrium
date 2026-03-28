@@ -75,52 +75,6 @@ export default function AdminLobbyPage() {
     return ageMs < twentyFourHoursMs
   }
 
-  const loadOpenSessions = async (activeSessionName?: string | null, activeSessionStartedAt?: string | null) => {
-    try {
-      const { data, error } = await supabase
-        .from("teams")
-        .select("session_name, created_at")
-        .not("session_name", "is", null)
-
-      const sessionMap = new Map<string, string | null>()
-      if (!error && data) {
-        data.forEach((row: { session_name: string | null; created_at?: string }) => {
-          const session = (row.session_name || "").trim()
-          if (!session) return
-          const createdAt = row.created_at || null
-          const existingStartedAt = sessionMap.get(session)
-
-          if (!existingStartedAt) {
-            sessionMap.set(session, createdAt)
-            return
-          }
-
-          if (createdAt && new Date(createdAt).getTime() < new Date(existingStartedAt).getTime()) {
-            sessionMap.set(session, createdAt)
-          }
-        })
-      }
-
-      if (activeSessionName && !sessionMap.has(activeSessionName)) {
-        sessionMap.set(activeSessionName, activeSessionStartedAt || null)
-      }
-
-      const filteredOpenSessions = Array.from(sessionMap.entries())
-        .map(([name, startedAt]) => ({ name, startedAt }))
-        .filter((session) => isSessionOpenByAge(session.startedAt))
-        .sort((a, b) => {
-          const left = a.startedAt ? new Date(a.startedAt).getTime() : 0
-          const right = b.startedAt ? new Date(b.startedAt).getTime() : 0
-          return right - left
-        })
-
-      setOpenSessions(filteredOpenSessions)
-    } catch (error) {
-      console.error("Error loading open sessions:", error)
-      setOpenSessions([])
-    }
-  }
-
   const loadCurrentSession = async () => {
     if (typeof window === "undefined") return
     
@@ -146,12 +100,16 @@ export default function AdminLobbyPage() {
         if (gameState.session_started_at) {
           setSessionStartedAt(gameState.session_started_at)
         }
-        await loadOpenSessions(gameState.session_name, gameState.session_started_at || null)
+        const activeSession = {
+          name: gameState.session_name,
+          startedAt: gameState.session_started_at || null
+        }
+        setOpenSessions(isSessionOpenByAge(activeSession.startedAt) ? [activeSession] : [])
       } else {
         setCurrentSessionName(null)
         setSessionName(prev => prev || "")
         setSessionStartedAt(null)
-        await loadOpenSessions(null, null)
+        setOpenSessions([])
       }
     } catch (error) {
       console.error("Error loading session:", error)
@@ -165,25 +123,8 @@ export default function AdminLobbyPage() {
 
   const handleContinueSession = async (session: { name: string; startedAt: string | null }) => {
     try {
-      const now = new Date().toISOString()
-      const startedAt = session.startedAt || now
-      const success = await updateGameState({
-        session_name: session.name,
-        session_started_at: startedAt,
-        session_end_time: null,
-      })
-
-      if (!success) {
-        setAlertModalConfig({
-          title: "Error",
-          message: "Could not open the selected session. Please try again."
-        })
-        setShowAlertModal(true)
-        return
-      }
-
       setCurrentSessionName(session.name)
-      setSessionStartedAt(startedAt)
+      setSessionStartedAt(session.startedAt || null)
       router.push("/admin")
     } catch (error) {
       console.error("Error continuing session:", error)
@@ -254,7 +195,7 @@ export default function AdminLobbyPage() {
       if (success) {
         setCurrentSessionName(nextSessionName)
         setSessionStartedAt(now)
-        await loadOpenSessions(nextSessionName, now)
+        setOpenSessions([{ name: nextSessionName, startedAt: now }])
         setAlertModalConfig({
           title: "Session Started",
           message: `Session "${nextSessionName}" has been started!`
