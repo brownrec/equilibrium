@@ -33,7 +33,6 @@ export default function AdminPage() {
   const [loading, setLoading] = useState(true)
   const [roundStarted, setRoundStarted] = useState(false)
   const [roundEnded, setRoundEnded] = useState(false)
-  const [timeRemaining, setTimeRemaining] = useState(240) // 4 minutes in seconds
   const [calculatingWinners, setCalculatingWinners] = useState(false)
   const [winnersData, setWinnersData] = useState<Array<{
     orderId: string
@@ -44,8 +43,6 @@ export default function AdminPage() {
   }>>([])
   const [allTeamsReady, setAllTeamsReady] = useState(false)
   const [showAllReadyNotification, setShowAllReadyNotification] = useState(false)
-  const [roundStartTime, setRoundStartTime] = useState<number | null>(null)
-  const [roundDuration, setRoundDuration] = useState(240)
   const [allWonOrders, setAllWonOrders] = useState<Set<string>>(new Set()) // Track all won orders across all teams (for premium orders)
   const [showGreenwashingPopup, setShowGreenwashingPopup] = useState(false)
   const [greenwashingTeams, setGreenwashingTeams] = useState<Array<{ team_id: string; team_name: string }>>([])
@@ -56,7 +53,13 @@ export default function AdminPage() {
   const [leaderboardSortDirection, setLeaderboardSortDirection] = useState<"asc" | "desc">("desc")
   const [winnersCalculatedForRound, setWinnersCalculatedForRound] = useState<number | null>(null)
   const [showConfirmModal, setShowConfirmModal] = useState(false)
-  const [confirmModalConfig, setConfirmModalConfig] = useState<{ title: string; message: string; onConfirm: () => void } | null>(null)
+  const [confirmModalConfig, setConfirmModalConfig] = useState<{
+    title: string
+    message: string
+    onConfirm: () => void
+    middleActionLabel?: string
+    onMiddleAction?: () => void
+  } | null>(null)
   const [showAlertModal, setShowAlertModal] = useState(false)
   const [alertModalConfig, setAlertModalConfig] = useState<{ title: string; message: string } | null>(null)
 
@@ -159,21 +162,11 @@ export default function AdminPage() {
           console.log("No active session in game state")
         }
         
-        // Calculate time remaining if round is active
+        // Treat a round as started when start time exists and it is not ended.
         if (gameState.round_start_time && !gameState.round_ended) {
-          const startTime = new Date(gameState.round_start_time).getTime()
-          const now = Date.now()
-          const elapsed = Math.floor((now - startTime) / 1000)
-          const duration = gameState.round_duration_seconds || 240
-          const remaining = Math.max(0, duration - elapsed)
-          setTimeRemaining(remaining)
-          setRoundStarted(remaining > 0 && !gameState.round_ended)
-          setRoundStartTime(startTime)
-          setRoundDuration(duration)
+          setRoundStarted(true)
         } else {
           setRoundStarted(false)
-          setTimeRemaining(240)
-          setRoundStartTime(null)
         }
       }
     } catch (error) {
@@ -183,7 +176,7 @@ export default function AdminPage() {
     }
   }
 
-  // Start round timer
+  // Start round
   const handleStartRound = async () => {
     // For official Round 1 start, wipe any pre-round sandbox actions.
     if (currentRound === 1 && sessionName) {
@@ -198,17 +191,12 @@ export default function AdminPage() {
     }
 
     const now = new Date().toISOString()
-    const nowTimestamp = Date.now()
     await updateGameState({
       round_start_time: now,
       round_ended: false,
-      round_duration_seconds: 240, // 4 minutes
     })
     setRoundStarted(true)
     setRoundEnded(false)
-    setTimeRemaining(240)
-    setRoundStartTime(nowTimestamp)
-    setRoundDuration(240)
     setAllTeamsReady(false)
     setShowAllReadyNotification(false)
   }
@@ -548,12 +536,20 @@ export default function AdminPage() {
     setConfirmModalConfig({
       title: "End Round Early",
       message: "Are you sure you want to end the round early? This will calculate winners for all orders in this round.",
+      middleActionLabel: "last 1 minute",
+      onMiddleAction: () => {
+        setShowConfirmModal(false)
+        setConfirmModalConfig(null)
+        setAlertModalConfig({
+          title: "Last 1 Minute",
+          message: "Last 1 minute reminder triggered. You can end the round when ready."
+        })
+        setShowAlertModal(true)
+      },
       onConfirm: async () => {
         await updateGameState({ round_ended: true })
         setRoundEnded(true)
         setRoundStarted(false)
-        setTimeRemaining(0)
-        setRoundStartTime(null)
         setShowConfirmModal(false)
         setConfirmModalConfig(null)
       }
@@ -670,8 +666,6 @@ export default function AdminPage() {
         setCurrentRound(nextRound)
         setRoundEnded(false)
         setRoundStarted(false)
-        setTimeRemaining(240)
-        setRoundStartTime(null)
         setWinnersData([])
         setWinnersCalculatedForRound(null)
         setAllTeamsReady(false)
@@ -702,26 +696,6 @@ export default function AdminPage() {
       setShowAlertModal(true)
     }
   }
-
-  // Timer countdown effect - updates every second
-  useEffect(() => {
-    if (!roundStarted || roundEnded || !roundStartTime) return
-
-    const interval = setInterval(() => {
-      const now = Date.now()
-      const elapsed = Math.floor((now - roundStartTime) / 1000)
-      const remaining = Math.max(0, roundDuration - elapsed)
-      setTimeRemaining(remaining)
-
-      if (remaining === 0) {
-        setRoundStarted(false)
-        setRoundEnded(true)
-        updateGameState({ round_ended: true })
-      }
-    }, 1000)
-
-    return () => clearInterval(interval)
-  }, [roundStarted, roundEnded, roundStartTime, roundDuration])
 
   useEffect(() => {
     loadData()
@@ -763,10 +737,6 @@ export default function AdminPage() {
       </div>
     )
   }
-
-  const minutes = Math.floor(timeRemaining / 60)
-  const seconds = timeRemaining % 60
-  const timeString = `${minutes}:${seconds.toString().padStart(2, "0")}`
 
   return (
     <div style={{ minHeight: '100vh', backgroundColor: '#f8fafc' }}>
@@ -929,32 +899,8 @@ export default function AdminPage() {
               letterSpacing: '-0.02em'
             }}>
               Round {currentRound} of {getGameLength(adminGameMode)}
-                              </div>
-            {roundStarted && !roundEnded && (
-              <div style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.5rem',
-                paddingLeft: '1rem',
-                paddingRight: '1rem',
-                paddingTop: '0.5rem',
-                paddingBottom: '0.5rem',
-                backgroundColor: timeRemaining <= 30 ? '#fee2e2' : timeRemaining <= 60 ? '#fef3c7' : '#dbeafe',
-                border: `1px solid ${timeRemaining <= 30 ? '#fecaca' : timeRemaining <= 60 ? '#fde68a' : '#bfdbfe'}`,
-                borderRadius: '0.5rem'
-              }}>
-                <Clock className={`h-4 w-4 ${timeRemaining <= 30 ? 'text-red-600' : timeRemaining <= 60 ? 'text-yellow-600' : 'text-blue-600'}`} />
-                <span style={{
-                  fontSize: '0.875rem',
-                  fontWeight: '700',
-                  color: timeRemaining <= 30 ? '#dc2626' : timeRemaining <= 60 ? '#d97706' : '#2563eb',
-                  letterSpacing: '-0.02em'
-                }}>
-                  {timeString}
-                </span>
-                          </div>
-                          )}
-                        </div>
+            </div>
+          </div>
                   </div>
       </header>
 
@@ -1533,7 +1479,7 @@ export default function AdminPage() {
               }}
             >
               <Play className="h-4 w-4" />
-              {!roundStarted && !roundEnded ? `Start Round ${currentRound}` : 'Next Round'}
+              Next Round
             </Button>
           )}
           {sessionName && (
@@ -1635,6 +1581,14 @@ export default function AdminPage() {
               >
                 Cancel
               </Button>
+              {confirmModalConfig.onMiddleAction && confirmModalConfig.middleActionLabel && (
+                <Button
+                  onClick={confirmModalConfig.onMiddleAction}
+                  style={{ backgroundColor: '#dc2626', color: '#ffffff', border: 'none', borderRadius: '0.5rem', padding: '0.5rem 1rem', fontSize: '0.875rem', fontWeight: '500', cursor: 'pointer' }}
+                >
+                  {confirmModalConfig.middleActionLabel}
+                </Button>
+              )}
               <Button
                 onClick={confirmModalConfig.onConfirm}
                 style={{ backgroundColor: '#059669', color: '#ffffff', border: 'none', borderRadius: '0.5rem', padding: '0.5rem 1rem', fontSize: '0.875rem', fontWeight: '500', cursor: 'pointer' }}
