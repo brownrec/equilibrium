@@ -52,6 +52,7 @@ export default function AdminLobbyPage() {
   const [sessionName, setSessionName] = useState("")
   const [currentSessionName, setCurrentSessionName] = useState<string | null>(null)
   const [sessionStartedAt, setSessionStartedAt] = useState<string | null>(null)
+  const [openSessions, setOpenSessions] = useState<Array<{ name: string; startedAt: string | null }>>([])
   const [loading, setLoading] = useState(false)
   const [showAlertModal, setShowAlertModal] = useState(false)
   const [alertModalConfig, setAlertModalConfig] = useState<{ title: string; message: string } | null>(null)
@@ -65,29 +66,132 @@ export default function AdminLobbyPage() {
     return () => clearTimeout(timer)
   }, [])
 
+  const isSessionOpenByAge = (startedAt: string | null): boolean => {
+    if (!startedAt) return false
+    const openedAt = new Date(startedAt).getTime()
+    if (!Number.isFinite(openedAt)) return false
+    const ageMs = Date.now() - openedAt
+    const twentyFourHoursMs = 24 * 60 * 60 * 1000
+    return ageMs < twentyFourHoursMs
+  }
+
+  const loadOpenSessions = async (activeSessionName?: string | null, activeSessionStartedAt?: string | null) => {
+    try {
+      const { data, error } = await supabase
+        .from("teams")
+        .select("session_name, created_at")
+        .not("session_name", "is", null)
+
+      const sessionMap = new Map<string, string | null>()
+      if (!error && data) {
+        data.forEach((row: { session_name: string | null; created_at?: string }) => {
+          const session = (row.session_name || "").trim()
+          if (!session) return
+          const createdAt = row.created_at || null
+          const existingStartedAt = sessionMap.get(session)
+
+          if (!existingStartedAt) {
+            sessionMap.set(session, createdAt)
+            return
+          }
+
+          if (createdAt && new Date(createdAt).getTime() < new Date(existingStartedAt).getTime()) {
+            sessionMap.set(session, createdAt)
+          }
+        })
+      }
+
+      if (activeSessionName && !sessionMap.has(activeSessionName)) {
+        sessionMap.set(activeSessionName, activeSessionStartedAt || null)
+      }
+
+      const filteredOpenSessions = Array.from(sessionMap.entries())
+        .map(([name, startedAt]) => ({ name, startedAt }))
+        .filter((session) => isSessionOpenByAge(session.startedAt))
+        .sort((a, b) => {
+          const left = a.startedAt ? new Date(a.startedAt).getTime() : 0
+          const right = b.startedAt ? new Date(b.startedAt).getTime() : 0
+          return right - left
+        })
+
+      setOpenSessions(filteredOpenSessions)
+    } catch (error) {
+      console.error("Error loading open sessions:", error)
+      setOpenSessions([])
+    }
+  }
+
   const loadCurrentSession = async () => {
     if (typeof window === "undefined") return
     
     setLoading(true)
     try {
-      const gameState = await getGameState()
+      let gameState = await getGameState()
+
+      if (gameState?.session_name && !gameState.session_end_time && gameState.session_started_at && !isSessionOpenByAge(gameState.session_started_at)) {
+        const now = new Date().toISOString()
+        await updateGameState({
+          session_end_time: now,
+          session_name: null,
+          session_started_at: null,
+          round_start_time: null,
+          round_ended: false,
+        })
+        gameState = await getGameState()
+      }
+
       if (gameState && gameState.session_name && !gameState.session_end_time) {
         setCurrentSessionName(gameState.session_name)
         setSessionName(prev => prev || gameState.session_name || "")
         if (gameState.session_started_at) {
           setSessionStartedAt(gameState.session_started_at)
         }
+        await loadOpenSessions(gameState.session_name, gameState.session_started_at || null)
       } else {
         setCurrentSessionName(null)
         setSessionName(prev => prev || "")
         setSessionStartedAt(null)
+        await loadOpenSessions(null, null)
       }
     } catch (error) {
       console.error("Error loading session:", error)
       setCurrentSessionName(null)
       setSessionStartedAt(null)
+      setOpenSessions([])
     } finally {
       setLoading(false)
+    }
+  }
+
+  const handleContinueSession = async (session: { name: string; startedAt: string | null }) => {
+    try {
+      const now = new Date().toISOString()
+      const startedAt = session.startedAt || now
+      const success = await updateGameState({
+        session_name: session.name,
+        session_started_at: startedAt,
+        session_end_time: null,
+      })
+
+      if (!success) {
+        setAlertModalConfig({
+          title: "Error",
+          message: "Could not open the selected session. Please try again."
+        })
+        setShowAlertModal(true)
+        return
+      }
+
+      setCurrentSessionName(session.name)
+      setSessionStartedAt(startedAt)
+      router.push("/admin")
+    } catch (error) {
+      console.error("Error continuing session:", error)
+      setAlertModalConfig({
+        title: "Error",
+        message: "Could not open the selected session. Please try again."
+      })
+      setShowAlertModal(true)
     }
   }
 
@@ -150,6 +254,7 @@ export default function AdminLobbyPage() {
       if (success) {
         setCurrentSessionName(nextSessionName)
         setSessionStartedAt(now)
+        await loadOpenSessions(nextSessionName, now)
         setAlertModalConfig({
           title: "Session Started",
           message: `Session "${nextSessionName}" has been started!`
@@ -227,42 +332,51 @@ export default function AdminLobbyPage() {
             </CardHeader>
             <CardContent style={{ padding: '0 1.5rem 1.5rem 1.5rem' }}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                {/* Continue Current Session Row */}
-                {currentSessionName && (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                    <span style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', flex: 1 }}>
-                      Continue current session
+                {/* Open Sessions List */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                  <span style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em' }}>
+                    Currently open sessions
+                  </span>
+                  {openSessions.length > 0 ? (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                      {openSessions.map((session) => (
+                        <div key={session.name} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                          <span style={{ fontSize: '0.875rem', color: '#0f172a', letterSpacing: '-0.02em', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {session.name}
+                          </span>
+                          <Button
+                            type="button"
+                            onClick={() => handleContinueSession(session)}
+                            style={{
+                              backgroundColor: '#ffffff',
+                              color: '#0f172a',
+                              border: '1px solid #e2e8f0',
+                              borderRadius: '0.5rem',
+                              padding: '0.5rem 1rem',
+                              fontSize: '0.75rem',
+                              fontWeight: '500',
+                              cursor: 'pointer',
+                              letterSpacing: '-0.02em',
+                              height: '32px',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center'
+                            }}
+                          >
+                            Open
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <span style={{ fontSize: '0.75rem', color: '#64748b', letterSpacing: '-0.02em' }}>
+                      No currently open sessions.
                     </span>
-                    <Button
-                      type="button"
-                      onClick={() => {
-                        // Continue with current session - navigate to admin page
-                        router.push("/admin")
-                      }}
-                      style={{
-                        backgroundColor: '#ffffff',
-                        color: '#0f172a',
-                        border: '1px solid #e2e8f0',
-                        borderRadius: '0.5rem',
-                        padding: '0.5rem 1.5rem',
-                        fontSize: '0.875rem',
-                        fontWeight: '500',
-                        cursor: 'pointer',
-                        letterSpacing: '-0.02em',
-                        width: '140px',
-                        height: '38px',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center'
-                      }}
-                    >
-                      {currentSessionName}
-                    </Button>
-                  </div>
-                )}
-                
+                  )}
+                </div>
+
                 {/* Horizontal Line Separator */}
-                {currentSessionName && (
+                {openSessions.length > 0 && (
                   <div style={{ borderTop: '1px solid #e2e8f0', margin: '0.5rem 0' }} />
                 )}
                 
