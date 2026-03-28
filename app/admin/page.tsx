@@ -92,8 +92,7 @@ export default function AdminPage() {
   const compactLayout = !isLargeCohortGame(adminGameMode)
   const headerPadding = compactLayout ? "0.75rem 1.5rem" : "1rem 2rem"
   const mainPadding = compactLayout ? "1rem 1.25rem" : "2rem"
-  const mainMinHeight = compactLayout ? "calc(100vh - 160px)" : "calc(100vh - 200px)"
-  const orderCardHeight = compactLayout ? "320px" : "380px"
+  const orderCardHeight = compactLayout ? (roundEnded ? "352px" : "320px") : (roundEnded ? "410px" : "380px")
   const orderSectionGap = compactLayout ? "1rem" : "1.5rem"
   const orderCardsGap = compactLayout ? "0.6rem" : "0.75rem"
   const teamStatusMarginTop = compactLayout ? "1rem" : "1.5rem"
@@ -769,7 +768,7 @@ export default function AdminPage() {
   }
 
   return (
-    <div style={{ minHeight: '100vh', backgroundColor: '#f8fafc' }}>
+    <div style={{ minHeight: '100vh', backgroundColor: '#f8fafc', display: 'flex', flexDirection: 'column' }}>
       {/* All Teams Ready Notification */}
       {showAllReadyNotification && allTeamsReady && (
         <div className="fixed inset-0 flex items-center justify-center" style={{ zIndex: 9999, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17, 24, 39, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -1070,7 +1069,7 @@ export default function AdminPage() {
         </div>
       </div>
 
-      <main className="admin-main" style={{ maxWidth: '1200px', margin: '0 auto', padding: mainPadding, backgroundColor: '#f8fafc', minHeight: mainMinHeight }}>
+      <main className="admin-main" style={{ maxWidth: '1200px', margin: '0 auto', padding: mainPadding, backgroundColor: '#f8fafc', flex: 1, width: '100%' }}>
 
         {showLeaderboard ? (
           /* Leaderboard View - Matching Debrief Page Quality */
@@ -1232,7 +1231,7 @@ export default function AdminPage() {
                       minWidth: '200px',
                       maxWidth: '220px',
                       flex: '1 1 200px',
-                      height: orderCardHeight,
+                      minHeight: orderCardHeight,
                       backgroundColor: isPremium ? '#ffffff' : '#ffffff',
                       border: isPremium ? '2px solid #fbbf24' : '1px solid #e2e8f0',
                       borderRadius: '0.5rem',
@@ -1240,7 +1239,7 @@ export default function AdminPage() {
                       background: isPremium ? 'linear-gradient(135deg, #fef3c7 0%, #fde68a 50%, #fcd34d 100%)' : undefined,
                       display: 'flex',
                       flexDirection: 'column',
-                      overflow: 'hidden'
+                      overflow: 'visible'
                     }}
                   >
                     <CardHeader style={{ padding: '1rem', paddingBottom: '0.75rem' }}>
@@ -1255,7 +1254,7 @@ export default function AdminPage() {
                   </CardHeader>
                     <CardContent style={{ padding: '0 1rem 1rem 1rem', display: 'flex', flexDirection: 'column', flex: 1, justifyContent: 'space-between' }}>
                       <div style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
-                        <CardDescription style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em', lineHeight: '1.5' }}>
+                        <CardDescription style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em', lineHeight: '1.5', minHeight: '4.1rem', maxHeight: '4.1rem', overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical' }}>
                           {order.description}
                         </CardDescription>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginTop: 'auto', minHeight: '3.5rem' }}>
@@ -1285,7 +1284,7 @@ export default function AdminPage() {
                         return (
                           <div style={{ marginTop: '0.5rem', paddingTop: '0.5rem', borderTop: '1px solid #e5e7eb' }}>
                             {isUniverseGame && selectedUniverse === "all" ? (
-                              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', alignItems: 'center' }}>
                                 {sortedUniverseWinners.length > 0 ? (
                                   sortedUniverseWinners.map((winnerRow) => {
                                     const hasValidWinner =
@@ -1300,7 +1299,11 @@ export default function AdminPage() {
                                           padding: '0.25rem 0.5rem',
                                           fontSize: '0.75rem',
                                           letterSpacing: '-0.02em',
-                                          width: 'fit-content'
+                                          width: 'fit-content',
+                                          maxWidth: '100%',
+                                          display: 'inline-flex',
+                                          justifyContent: 'center',
+                                          textAlign: 'center'
                                         }}
                                       >
                                         {(winnerRow.universe ? getUniverseDisplay(winnerRow.universe) : "Universe")}: {hasValidWinner ? winnerRow.winnerTeam : 'No Winner'}
@@ -1314,10 +1317,14 @@ export default function AdminPage() {
                                       color: '#ffffff',
                                       padding: '0.25rem 0.5rem',
                                       fontSize: '0.75rem',
-                                      letterSpacing: '-0.02em'
+                                      letterSpacing: '-0.02em',
+                                      width: 'fit-content',
+                                      display: 'inline-flex',
+                                      justifyContent: 'center',
+                                      textAlign: 'center'
                                     }}
                                   >
-                                    Winner: No Winner
+                                    No Winner
                                   </Badge>
                                 )}
                               </div>
@@ -1330,17 +1337,24 @@ export default function AdminPage() {
                                   winner.winnerTeam !== "No eligible winner"
 
                                 return (
-                                  <Badge
-                                    style={{
-                                      backgroundColor: hasValidWinner ? '#00798c' : '#6b7280',
-                                      color: '#ffffff',
-                                      padding: '0.25rem 0.5rem',
-                                      fontSize: '0.75rem',
-                                      letterSpacing: '-0.02em'
-                                    }}
-                                  >
-                                    Winner: {hasValidWinner ? winner.winnerTeam : 'No Winner'}
-                                  </Badge>
+                                  <div style={{ display: 'flex', justifyContent: 'center' }}>
+                                    <Badge
+                                      style={{
+                                        backgroundColor: hasValidWinner ? '#00798c' : '#6b7280',
+                                        color: '#ffffff',
+                                        padding: '0.25rem 0.5rem',
+                                        fontSize: '0.75rem',
+                                        letterSpacing: '-0.02em',
+                                        width: 'fit-content',
+                                        maxWidth: '100%',
+                                        display: 'inline-flex',
+                                        justifyContent: 'center',
+                                        textAlign: 'center'
+                                      }}
+                                    >
+                                      {hasValidWinner ? `Winner: ${winner.winnerTeam}` : 'No Winner'}
+                                    </Badge>
+                                  </div>
                                 )
                               })()
                             )}
@@ -1491,7 +1505,7 @@ export default function AdminPage() {
       </main>
 
       {/* Footer Controls */}
-      <footer style={{ backgroundColor: '#ffffff', padding: footerPadding, borderTop: '1px solid #e2e8f0', position: 'sticky', bottom: 0 }}>
+      <footer style={{ backgroundColor: '#ffffff', padding: footerPadding, borderTop: '1px solid #e2e8f0' }}>
         <div style={{ display: 'flex', justifyContent: 'center', gap: '1rem', maxWidth: '1200px', margin: '0 auto', flexWrap: 'wrap' }}>
           {roundStarted && !roundEnded && (
             <Button
