@@ -149,7 +149,7 @@ export default function AdminLobbyPage() {
       <main style={{ maxWidth: '48rem', marginLeft: 'auto', marginRight: 'auto', padding: '2rem' }}>
         {/* Session Name Input */}
         <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '2rem' }}>
-          <div style={{ width: '50%' }}>
+          <div style={{ width: '220px' }}>
             <Input
               type="text"
               placeholder="Write Session Name"
@@ -164,7 +164,8 @@ export default function AdminLobbyPage() {
                 fontSize: '0.9rem',
                 letterSpacing: '-0.02em',
                 height: '42px',
-                boxSizing: 'border-box'
+                boxSizing: 'border-box',
+                textAlign: 'center'
               }}
               maxLength={100}
               onKeyDown={(e) => {
@@ -257,7 +258,7 @@ export default function AdminLobbyPage() {
               cursor: (!sessionName || !sessionName.trim()) ? 'not-allowed' : 'pointer',
               letterSpacing: '-0.02em',
               opacity: (!sessionName || !sessionName.trim()) ? 0.5 : 1,
-              minWidth: '220px',
+              width: '220px',
               height: '42px',
               display: 'flex',
               alignItems: 'center',
