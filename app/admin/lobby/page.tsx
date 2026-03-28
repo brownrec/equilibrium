@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import Image from "next/image"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card"
+import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Gamepad2, Trophy, BookOpen, Award, FileText, AlertCircle } from "lucide-react"
@@ -50,6 +50,7 @@ const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$
 export default function AdminLobbyPage() {
   const router = useRouter()
   const [sessionName, setSessionName] = useState("")
+  const [selectedGameMode, setSelectedGameMode] = useState<string>(GAME_MODES[0].id)
   const [currentSessionName, setCurrentSessionName] = useState<string | null>(null)
   const [sessionStartedAt, setSessionStartedAt] = useState<string | null>(null)
   const [openSessions, setOpenSessions] = useState<Array<{ name: string; startedAt: string | null }>>([])
@@ -121,19 +122,10 @@ export default function AdminLobbyPage() {
     }
   }
 
-  const handleContinueSession = async (session: { name: string; startedAt: string | null }) => {
-    try {
-      setCurrentSessionName(session.name)
-      setSessionStartedAt(session.startedAt || null)
-      router.push("/admin")
-    } catch (error) {
-      console.error("Error continuing session:", error)
-      setAlertModalConfig({
-        title: "Error",
-        message: "Could not open the selected session. Please try again."
-      })
-      setShowAlertModal(true)
-    }
+  const handleContinueSession = (session: { name: string; startedAt: string | null }) => {
+    setCurrentSessionName(session.name)
+    setSessionStartedAt(session.startedAt || null)
+    router.push(`/admin/${selectedGameMode}?session=${encodeURIComponent(session.name)}`)
   }
 
   const getNextSessionLogName = async (baseSessionName: string): Promise<string> => {
@@ -217,26 +209,6 @@ export default function AdminLobbyPage() {
       })
       setShowAlertModal(true)
     }
-  }
-
-  const handleSelectGameMode = (gameModeId: string) => {
-    if (typeof window === "undefined") return
-    
-    if (!currentSessionName) {
-      setConfirmModalConfig({
-        title: "No Session Name",
-        message: "No session name is set. You can set one later, but it's recommended to set it now. Continue anyway?",
-        onConfirm: () => {
-          setShowConfirmModal(false)
-          setConfirmModalConfig(null)
-          window.location.href = `/admin/${gameModeId}`
-        }
-      })
-      setShowConfirmModal(true)
-      return
-    }
-    
-    window.location.href = `/admin/${gameModeId}${currentSessionName ? `?session=${encodeURIComponent(currentSessionName)}` : ""}`
   }
 
   return (
@@ -387,76 +359,44 @@ export default function AdminLobbyPage() {
                 Select a game mode to manage and configure
               </p>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '1.5rem' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', maxWidth: '420px', margin: '0 auto' }}>
               {GAME_MODES.map((mode) => {
                 const Icon = mode.icon
+                const isSelected = selectedGameMode === mode.id
                 return (
-                  <Card 
+                  <Button
+                    type="button"
                     key={mode.id}
+                    onClick={() => setSelectedGameMode(mode.id)}
                     style={{
-                      backgroundColor: '#ffffff',
+                      width: '100%',
+                      backgroundColor: mode.buttonBg,
+                      color: '#ffffff',
+                      border: isSelected ? '2px solid #0f172a' : '1px solid transparent',
                       borderRadius: '0.5rem',
-                      boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06)',
-                      border: '1px solid #e2e8f0',
+                      boxShadow: isSelected
+                        ? '0 0 0 3px rgba(15, 23, 42, 0.18), 0 6px 14px rgba(15, 23, 42, 0.2)'
+                        : '0 1px 3px 0 rgba(0, 0, 0, 0.1)',
                       display: 'flex',
-                      flexDirection: 'column'
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '0.5rem',
+                      padding: '0.7rem 1rem',
+                      fontSize: '0.95rem',
+                      fontWeight: '600',
+                      letterSpacing: '-0.02em',
+                      cursor: 'pointer'
+                    }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.opacity = '0.92'
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.opacity = '1'
                     }}
                   >
-                    <CardHeader style={{ padding: '1.5rem' }}>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                          <div style={{
-                            width: '3rem',
-                            height: '3rem',
-                            backgroundColor: mode.iconBg,
-                            borderRadius: '9999px',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            flexShrink: 0
-                          }}>
-                            <Icon className="h-6 w-6" style={{ color: '#ffffff' }} />
-                          </div>
-                          <div>
-                            <CardTitle style={{ fontSize: '1.25rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em' }}>
-                              {mode.name}
-                            </CardTitle>
-                            <CardDescription style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em', marginTop: '0.25rem' }}>
-                              {mode.description}
-                            </CardDescription>
-                          </div>
-                        </div>
-                      </div>
-                    </CardHeader>
-                    <CardContent style={{ padding: '0 1.5rem 1.5rem 1.5rem', marginTop: 'auto' }}>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.625rem' }}>
-                      <Button
-                        type="button"
-                        onClick={() => handleSelectGameMode(mode.id)}
-                        style={{
-                          width: '100%',
-                          backgroundColor: mode.buttonBg,
-                          color: '#ffffff',
-                          border: 'none',
-                          borderRadius: '0.5rem',
-                          padding: '0.75rem 1.5rem',
-                          fontSize: '0.875rem',
-                          fontWeight: '500',
-                          cursor: 'pointer',
-                          letterSpacing: '-0.02em'
-                        }}
-                        onMouseEnter={(e) => {
-                          e.currentTarget.style.opacity = '0.9'
-                        }}
-                        onMouseLeave={(e) => {
-                          e.currentTarget.style.opacity = '1'
-                        }}
-                      >
-                        Open {mode.name} Game
-                      </Button>
-                      </div>
-                    </CardContent>
-                  </Card>
+                    <Icon className="h-4 w-4" style={{ color: '#ffffff' }} />
+                    {mode.name}
+                  </Button>
                 )
               })}
             </div>
