@@ -657,7 +657,7 @@ export default function AdminPage() {
       const success = await updateGameState({
         current_round: nextRound,
         round_ended: false,
-        round_start_time: undefined,
+        round_start_time: null,
       })
         
       if (success) {

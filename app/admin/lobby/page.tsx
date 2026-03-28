@@ -144,7 +144,7 @@ export default function AdminLobbyPage() {
         session_end_time: null,
         current_round: 1, // Reset to round 1 for new session
         round_ended: false,
-        round_start_time: undefined,
+        round_start_time: null,
       })
       
       if (success) {

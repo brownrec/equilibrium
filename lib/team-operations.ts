@@ -212,7 +212,7 @@ export async function getGameState(): Promise<{
   current_round: number
   game_phase: string
   round_ended: boolean
-  round_start_time?: string
+  round_start_time?: string | null
   round_duration_seconds?: number
   session_name?: string | null
   session_started_at?: string | null
@@ -287,7 +287,7 @@ export async function updateGameState(updates: {
   current_round?: number
   game_phase?: string
   round_ended?: boolean
-  round_start_time?: string
+  round_start_time?: string | null
   round_duration_seconds?: number
   session_name?: string | null
   session_started_at?: string | null
