@@ -652,18 +652,19 @@ export default function AdminPage() {
   // Actually advance to the next round (called after greenwashing popup is closed)
   const actuallyAdvanceRound = async (nextRound: number) => {
     try {
+      const now = new Date().toISOString()
       // Update game state in database first
       const success = await updateGameState({
         current_round: nextRound,
         round_ended: false,
-        round_start_time: null,
+        round_start_time: now,
       })
         
       if (success) {
         // Update local state immediately
         setCurrentRound(nextRound)
         setRoundEnded(false)
-        setRoundStarted(false)
+        setRoundStarted(true)
         setLastMinuteCountdown(null)
         setWinnersData([])
         setWinnersCalculatedForRound(null)
@@ -1450,29 +1451,6 @@ export default function AdminPage() {
           >
             <ArrowLeft className="h-4 w-4" />
             Back
-          </Button>
-          <Button
-            onClick={loadData}
-            style={{
-              backgroundColor: '#f3f4f6',
-              color: '#374151',
-              border: '1px solid #d1d5db',
-              borderRadius: '0.5rem',
-              padding: '0.5rem 1.5rem',
-              fontSize: '0.875rem',
-              fontWeight: '500',
-              cursor: 'pointer',
-              letterSpacing: '-0.02em',
-              width: '180px',
-              height: 'auto',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '0.5rem'
-            }}
-          >
-            <RefreshCw className="h-4 w-4" />
-            Refresh
           </Button>
           {roundStarted && !roundEnded && (
             <Button

@@ -86,6 +86,8 @@ export default function DashboardPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [infoMessage, setInfoMessage] = useState<string | null>(null)
   const [hoverHintMessage, setHoverHintMessage] = useState<string | null>(null)
+  const [temporaryActionMessage, setTemporaryActionMessage] = useState<string | null>(null)
+  const temporaryActionTimeoutRef = useRef<number | null>(null)
   const [contributionResult, setContributionResult] = useState<{ targetReached: boolean; bonusAwarded: boolean } | null>(null)
   const [showContributionPrompt, setShowContributionPrompt] = useState(false)
   const [showRewardPoolResult, setShowRewardPoolResult] = useState(false)
@@ -131,6 +133,27 @@ export default function DashboardPage() {
   const [countdownJustStarted, setCountdownJustStarted] = useState(false)
   const [activeTab, setActiveTab] = useState("investments")
   const [showInfoMode, setShowInfoMode] = useState(false)
+
+  const showRoundLockedTemporaryMessage = () => {
+    if (temporaryActionTimeoutRef.current) {
+      window.clearTimeout(temporaryActionTimeoutRef.current)
+      temporaryActionTimeoutRef.current = null
+    }
+    setTemporaryActionMessage("You have completed the round and cannot do any other action in this round.")
+    temporaryActionTimeoutRef.current = window.setTimeout(() => {
+      setTemporaryActionMessage(null)
+      temporaryActionTimeoutRef.current = null
+    }, 5000)
+  }
+
+  useEffect(() => {
+    return () => {
+      if (temporaryActionTimeoutRef.current) {
+        window.clearTimeout(temporaryActionTimeoutRef.current)
+        temporaryActionTimeoutRef.current = null
+      }
+    }
+  }, [])
 
   const disconnectForEndedSession = () => {
     if (sessionEndedForPlayer) return
@@ -996,6 +1019,9 @@ export default function DashboardPage() {
 
   const getInvestmentDisabledMessage = (investment: Investment): string | null => {
     if (showInfoMode || isBankrupt || roundEnded) return null
+    if (isReady && !roundEnded) {
+      return "You have completed the round and cannot do any other action in this round."
+    }
     const isPurchased = purchasedInvestments.has(investment.id)
     if (!isPurchased && credits < investment.cost) {
       return "You don't have enough credit to invest on this!"
@@ -1010,6 +1036,9 @@ export default function DashboardPage() {
     hasWon: boolean
   ): string | null => {
     if (showInfoMode || isBankrupt || roundEnded || hasWon || hasBid) return null
+    if (isReady && !roundEnded) {
+      return "You have completed the round and cannot do any other action in this round."
+    }
 
     if (hasAnyBid && !hasBid) {
       return "You've already bid on another customer's order!"
@@ -1043,7 +1072,12 @@ export default function DashboardPage() {
     if (showInfoMode) return
     if (!teamId) return
 
-      if (isBankrupt) {
+    if (isReady && !roundEnded) {
+      showRoundLockedTemporaryMessage()
+      return
+    }
+
+    if (isBankrupt) {
       setErrorMessage("You cannot make investments while bankrupt.")
       return
     }
@@ -1178,6 +1212,11 @@ export default function DashboardPage() {
   const handleSubmitBid = async (orderId: string, minBid: number) => {
     if (showInfoMode) return
     if (!teamId) return
+
+    if (isReady && !roundEnded) {
+      showRoundLockedTemporaryMessage()
+      return
+    }
 
     if (isBankrupt) {
       setErrorMessage("You cannot submit bids while bankrupt.")
@@ -3114,6 +3153,22 @@ export default function DashboardPage() {
       {/* Main Content */}
       <main className="dashboard-main mx-auto max-w-7xl px-6 py-8" style={{ margin: '0 auto', maxWidth: '80rem', paddingLeft: '1.5rem', paddingRight: '1.5rem', paddingTop: '2rem', paddingBottom: '2rem' }}>
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+          {isReady && !roundEnded && (
+            <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '0.75rem' }}>
+              <div style={{
+                backgroundColor: '#ecfdf5',
+                border: '1px solid #a7f3d0',
+                color: '#065f46',
+                borderRadius: '0.5rem',
+                padding: '0.5rem 0.85rem',
+                fontSize: '0.82rem',
+                fontWeight: '600',
+                letterSpacing: '-0.01em'
+              }}>
+                You are ready. Waiting for the other teams to complete this round.
+              </div>
+            </div>
+          )}
           <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '1.5rem' }}>
             <TabsList className="dashboard-tabs-list mb-6 grid w-full max-w-md grid-cols-2 h-auto bg-transparent p-0 rounded-none" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', width: '100%', maxWidth: '28rem', height: 'auto', backgroundColor: 'transparent', padding: 0, borderRadius: 0, gap: '0.5rem' }}>
               <TabsTrigger 
@@ -3328,6 +3383,7 @@ export default function DashboardPage() {
                   const investmentDisabledMessage = getInvestmentDisabledMessage(investment)
                   const investmentActionBlocked =
                     showInfoMode ||
+                    (isReady && !roundEnded) ||
                     isBankrupt ||
                     roundEnded ||
                     (!purchasedInvestments.has(investment.id) && credits < investment.cost) ||
@@ -3388,6 +3444,10 @@ export default function DashboardPage() {
                           onMouseLeave={() => setHoverHintMessage(null)}
                           onClick={() => {
                             if (investmentActionBlocked) {
+                              if (isReady && !roundEnded) {
+                                showRoundLockedTemporaryMessage()
+                                return
+                              }
                               if (investmentDisabledMessage) {
                                 setErrorMessage(investmentDisabledMessage)
                               }
@@ -3425,6 +3485,8 @@ export default function DashboardPage() {
                             ? "Bankrupt" 
                             : roundEnded
                             ? "Round Ended"
+                              : (isReady && !roundEnded)
+                              ? "Ready (Locked)"
                             : purchasedInvestments.has(investment.id) && Object.keys(submittedBids).length > 0
                             ? "Locked (Bid Submitted)"
                             : purchasedInvestments.has(investment.id) 
@@ -3462,7 +3524,7 @@ export default function DashboardPage() {
                 const hasWon = wonOrders.has(order.id)
                 const hasAnyBid = Object.keys(submittedBids).length > 0
                 const bidDisabledMessage = getBidDisabledMessage(order, hasBid, hasAnyBid, hasWon)
-                const isDisabled = showInfoMode || hasAnyBid || hasWon || roundEnded || isBankrupt || !!bidDisabledMessage
+                const isDisabled = showInfoMode || hasAnyBid || hasWon || roundEnded || isBankrupt || (isReady && !roundEnded) || !!bidDisabledMessage
                 const isPremium = order.id.startsWith("P")
                 // Determine background: premium orders get shiny golden gradient, won/bid states override
                 let backgroundStyle: React.CSSProperties = {}
@@ -3580,6 +3642,10 @@ export default function DashboardPage() {
                             e.preventDefault()
                             e.stopPropagation()
                             if (isDisabled) {
+                              if (isReady && !roundEnded) {
+                                showRoundLockedTemporaryMessage()
+                                return
+                              }
                               if (bidDisabledMessage) {
                                 setErrorMessage(bidDisabledMessage)
                               }
@@ -3604,8 +3670,8 @@ export default function DashboardPage() {
         </Tabs>
       </main>
 
-      {/* Immediate hover hint for blocked actions (desktop) */}
-      {hoverHintMessage && !errorMessage && (
+      {/* Immediate hover hint / temporary lock message for blocked actions */}
+      {(temporaryActionMessage || hoverHintMessage) && !errorMessage && (
         <div
           style={{
             position: 'fixed',
@@ -3625,7 +3691,7 @@ export default function DashboardPage() {
             pointerEvents: 'none'
           }}
         >
-          {hoverHintMessage}
+          {temporaryActionMessage || hoverHintMessage}
         </div>
       )}
 
