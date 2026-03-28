@@ -85,6 +85,7 @@ export default function DashboardPage() {
   const [showContributionResult, setShowContributionResult] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [infoMessage, setInfoMessage] = useState<string | null>(null)
+  const [hoverHintMessage, setHoverHintMessage] = useState<string | null>(null)
   const [contributionResult, setContributionResult] = useState<{ targetReached: boolean; bonusAwarded: boolean } | null>(null)
   const [showContributionPrompt, setShowContributionPrompt] = useState(false)
   const [showRewardPoolResult, setShowRewardPoolResult] = useState(false)
@@ -3379,7 +3380,12 @@ export default function DashboardPage() {
                               ? "bg-emerald-600 text-white hover:bg-emerald-700"
                               : "border-emerald-600 text-emerald-600 hover:bg-emerald-50 bg-transparent"
                           }
-                          title={investmentDisabledMessage || undefined}
+                          onMouseEnter={() => {
+                            if (investmentDisabledMessage) {
+                              setHoverHintMessage(investmentDisabledMessage)
+                            }
+                          }}
+                          onMouseLeave={() => setHoverHintMessage(null)}
                           onClick={() => {
                             if (investmentActionBlocked) {
                               if (investmentDisabledMessage) {
@@ -3564,7 +3570,12 @@ export default function DashboardPage() {
                         <Button 
                           size="sm" 
                           className="bg-emerald-600 hover:bg-emerald-700 order-submit-bid-btn"
-                          title={bidDisabledMessage || undefined}
+                          onMouseEnter={() => {
+                            if (bidDisabledMessage) {
+                              setHoverHintMessage(bidDisabledMessage)
+                            }
+                          }}
+                          onMouseLeave={() => setHoverHintMessage(null)}
                           onClick={(e) => {
                             e.preventDefault()
                             e.stopPropagation()
@@ -3592,6 +3603,31 @@ export default function DashboardPage() {
           </TabsContent>
         </Tabs>
       </main>
+
+      {/* Immediate hover hint for blocked actions (desktop) */}
+      {hoverHintMessage && !errorMessage && (
+        <div
+          style={{
+            position: 'fixed',
+            left: '50%',
+            bottom: '1.25rem',
+            transform: 'translateX(-50%)',
+            zIndex: 1200,
+            maxWidth: 'min(92vw, 680px)',
+            backgroundColor: '#0f172a',
+            color: '#ffffff',
+            borderRadius: '0.5rem',
+            padding: '0.6rem 0.85rem',
+            fontSize: '0.82rem',
+            lineHeight: 1.5,
+            letterSpacing: '-0.01em',
+            boxShadow: '0 10px 20px rgba(15, 23, 42, 0.25)',
+            pointerEvents: 'none'
+          }}
+        >
+          {hoverHintMessage}
+        </div>
+      )}
 
       {isDemoMode && (
         <div style={{ position: "fixed", left: "1rem", bottom: "1rem", zIndex: 40 }}>
