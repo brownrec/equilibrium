@@ -9,7 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
-import { Order, Investment, Bid, calculateOrderWinner, getRequirementDisplay } from "@/lib/game-utils"
+import { Order, Investment, Bid, calculateOrderWinner, getRequirementDisplay, isBidEligible } from "@/lib/game-utils"
 import ordersData from "@/data/orders.json"
 import investmentsData from "@/data/investments.json"
 import {
@@ -993,6 +993,50 @@ export default function DashboardPage() {
     return !purchasedInvestments.has(inv.id)
   })
 
+  const getInvestmentDisabledMessage = (investment: Investment): string | null => {
+    if (showInfoMode || isBankrupt || roundEnded) return null
+    const isPurchased = purchasedInvestments.has(investment.id)
+    if (!isPurchased && credits < investment.cost) {
+      return "You don't have enough credit to invest on this!"
+    }
+    return null
+  }
+
+  const getBidDisabledMessage = (
+    order: Order,
+    hasBid: boolean,
+    hasAnyBid: boolean,
+    hasWon: boolean
+  ): string | null => {
+    if (showInfoMode || isBankrupt || roundEnded || hasWon || hasBid) return null
+
+    if (hasAnyBid && !hasBid) {
+      return "You've already bid on another customer's order!"
+    }
+
+    if ((order as any).scenarioRequirement) {
+      const requiredInvestment = (order as any).scenarioRequirement
+      if (!purchasedInvestments.has(requiredInvestment)) {
+        return "You do not meet the minimum requirement to bid on this customer's order!"
+      }
+    }
+
+    const inputValue = bidInputs[order.id] || ""
+    const bidAmount = parseFloat(inputValue)
+    const roundedBidAmount = !inputValue || isNaN(bidAmount) ? Math.ceil(order.min_bid) : Math.ceil(bidAmount)
+    const eligible = isBidEligible(order, roundedBidAmount, {
+      eco: ecoPoints,
+      env: envPoints,
+      soc: socPoints,
+    })
+
+    if (!eligible) {
+      return "You do not meet the minimum requirement to bid on this customer's order!"
+    }
+
+    return null
+  }
+
   // Handle investment purchase confirmation
   const handlePurchaseInvestment = async (investment: Investment) => {
     if (showInfoMode) return
@@ -1180,7 +1224,6 @@ export default function DashboardPage() {
       }
     }
     
-    const { isBidEligible } = await import("@/lib/game-utils")
     const eligible = isBidEligible(order, bidAmount, {
       eco: ecoPoints,
       env: envPoints,
@@ -3270,6 +3313,7 @@ export default function DashboardPage() {
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.5rem', width: '100%', maxWidth: '100%', boxSizing: 'border-box', justifyContent: 'center' }}>
                 {availableInvestments.map((investment) => {
+                  const investmentDisabledMessage = getInvestmentDisabledMessage(investment)
                   return (
                     <Card 
                       key={investment.id} 
@@ -3311,58 +3355,72 @@ export default function DashboardPage() {
                             </div>
                           </div>
                         </div>
-                        <Button
-                          variant={purchasedInvestments.has(investment.id) ? "default" : "outline"}
-                          className={
-                            purchasedInvestments.has(investment.id)
-                              ? "bg-emerald-600 text-white hover:bg-emerald-700"
-                              : "border-emerald-600 text-emerald-600 hover:bg-emerald-50 bg-transparent"
-                          }
-                          onClick={() => handlePurchaseInvestment(investment)}
-                          disabled={
-                            showInfoMode ||
-                            isBankrupt || 
-                            roundEnded || 
-                            (!purchasedInvestments.has(investment.id) && credits < investment.cost) ||
-                            (purchasedInvestments.has(investment.id) && Object.keys(submittedBids).length > 0)
-                          }
-                          style={{
-                            backgroundColor: purchasedInvestments.has(investment.id) 
-                              ? '#059669' 
-                              : (isBankrupt || roundEnded || (!purchasedInvestments.has(investment.id) && credits < investment.cost) || (purchasedInvestments.has(investment.id) && Object.keys(submittedBids).length > 0))
-                              ? '#f3f4f6'
-                              : '#ffffff',
-                            color: purchasedInvestments.has(investment.id) 
-                              ? '#ffffff' 
-                              : (isBankrupt || roundEnded || (!purchasedInvestments.has(investment.id) && credits < investment.cost) || (purchasedInvestments.has(investment.id) && Object.keys(submittedBids).length > 0))
-                              ? '#4b5563'
-                              : '#059669',
-                            border: purchasedInvestments.has(investment.id) 
-                              ? 'none' 
-                              : (isBankrupt || roundEnded || (!purchasedInvestments.has(investment.id) && credits < investment.cost) || (purchasedInvestments.has(investment.id) && Object.keys(submittedBids).length > 0))
-                              ? 'none'
-                              : '1px solid #059669',
-                            padding: '0.5rem 1rem',
-                            borderRadius: '0.375rem',
-                            fontSize: '0.875rem',
-                            fontWeight: '500',
-                            cursor: (showInfoMode || isBankrupt || roundEnded || (!purchasedInvestments.has(investment.id) && credits < investment.cost) || (purchasedInvestments.has(investment.id) && Object.keys(submittedBids).length > 0)) ? 'not-allowed' : 'pointer',
-                            opacity: (isBankrupt || roundEnded || (!purchasedInvestments.has(investment.id) && credits < investment.cost) || (purchasedInvestments.has(investment.id) && Object.keys(submittedBids).length > 0)) ? 1 : 1,
-                            alignSelf: 'center',
-                            marginTop: 'auto',
-                            minWidth: '94px'
+                        <div
+                          title={investmentDisabledMessage || undefined}
+                          onClick={() => {
+                            if (investmentDisabledMessage) {
+                              setErrorMessage(investmentDisabledMessage)
+                            }
+                          }}
+                          onTouchStart={() => {
+                            if (investmentDisabledMessage) {
+                              setErrorMessage(investmentDisabledMessage)
+                            }
                           }}
                         >
-                          {isBankrupt 
-                            ? "Bankrupt" 
-                            : roundEnded
-                            ? "Round Ended"
-                            : purchasedInvestments.has(investment.id) && Object.keys(submittedBids).length > 0
-                            ? "Locked (Bid Submitted)"
-                            : purchasedInvestments.has(investment.id) 
-                            ? "Purchased" 
-                            : "Purchase"}
-                        </Button>
+                          <Button
+                            variant={purchasedInvestments.has(investment.id) ? "default" : "outline"}
+                            className={
+                              purchasedInvestments.has(investment.id)
+                                ? "bg-emerald-600 text-white hover:bg-emerald-700"
+                                : "border-emerald-600 text-emerald-600 hover:bg-emerald-50 bg-transparent"
+                            }
+                            onClick={() => handlePurchaseInvestment(investment)}
+                            disabled={
+                              showInfoMode ||
+                              isBankrupt || 
+                              roundEnded || 
+                              (!purchasedInvestments.has(investment.id) && credits < investment.cost) ||
+                              (purchasedInvestments.has(investment.id) && Object.keys(submittedBids).length > 0)
+                            }
+                            style={{
+                              backgroundColor: purchasedInvestments.has(investment.id) 
+                                ? '#059669' 
+                                : (isBankrupt || roundEnded || (!purchasedInvestments.has(investment.id) && credits < investment.cost) || (purchasedInvestments.has(investment.id) && Object.keys(submittedBids).length > 0))
+                                ? '#f3f4f6'
+                                : '#ffffff',
+                              color: purchasedInvestments.has(investment.id) 
+                                ? '#ffffff' 
+                                : (isBankrupt || roundEnded || (!purchasedInvestments.has(investment.id) && credits < investment.cost) || (purchasedInvestments.has(investment.id) && Object.keys(submittedBids).length > 0))
+                                ? '#4b5563'
+                                : '#059669',
+                              border: purchasedInvestments.has(investment.id) 
+                                ? 'none' 
+                                : (isBankrupt || roundEnded || (!purchasedInvestments.has(investment.id) && credits < investment.cost) || (purchasedInvestments.has(investment.id) && Object.keys(submittedBids).length > 0))
+                                ? 'none'
+                                : '1px solid #059669',
+                              padding: '0.5rem 1rem',
+                              borderRadius: '0.375rem',
+                              fontSize: '0.875rem',
+                              fontWeight: '500',
+                              cursor: (showInfoMode || isBankrupt || roundEnded || (!purchasedInvestments.has(investment.id) && credits < investment.cost) || (purchasedInvestments.has(investment.id) && Object.keys(submittedBids).length > 0)) ? 'not-allowed' : 'pointer',
+                              opacity: (isBankrupt || roundEnded || (!purchasedInvestments.has(investment.id) && credits < investment.cost) || (purchasedInvestments.has(investment.id) && Object.keys(submittedBids).length > 0)) ? 1 : 1,
+                              alignSelf: 'center',
+                              marginTop: 'auto',
+                              minWidth: '94px'
+                            }}
+                          >
+                            {isBankrupt 
+                              ? "Bankrupt" 
+                              : roundEnded
+                              ? "Round Ended"
+                              : purchasedInvestments.has(investment.id) && Object.keys(submittedBids).length > 0
+                              ? "Locked (Bid Submitted)"
+                              : purchasedInvestments.has(investment.id) 
+                              ? "Purchased" 
+                              : "Purchase"}
+                          </Button>
+                        </div>
                       </CardContent>
                     </Card>
                   )
@@ -3393,7 +3451,8 @@ export default function DashboardPage() {
                 const hasBid = submittedBids[order.id] !== undefined
                 const hasWon = wonOrders.has(order.id)
                 const hasAnyBid = Object.keys(submittedBids).length > 0
-                const isDisabled = showInfoMode || hasAnyBid || hasWon || roundEnded || isBankrupt
+                const bidDisabledMessage = getBidDisabledMessage(order, hasBid, hasAnyBid, hasWon)
+                const isDisabled = showInfoMode || hasAnyBid || hasWon || roundEnded || isBankrupt || !!bidDisabledMessage
                 const isPremium = order.id.startsWith("P")
                 // Determine background: premium orders get shiny golden gradient, won/bid states override
                 let backgroundStyle: React.CSSProperties = {}
@@ -3498,21 +3557,35 @@ export default function DashboardPage() {
                           disabled={isDisabled}
                           style={{ height: '2.25rem', width: '6rem', padding: '0.5rem 0.75rem', border: '1px solid #e2e8f0', borderRadius: '0.375rem', fontSize: '0.875rem', backgroundColor: isDisabled ? '#f9fafb' : '#ffffff', color: isDisabled ? '#9ca3af' : '#111827' }}
                         />
-                        <Button 
-                          size="sm" 
-                          className="bg-emerald-600 hover:bg-emerald-700 order-submit-bid-btn"
-                          onClick={(e) => {
-                            e.preventDefault()
-                            e.stopPropagation()
-                            if (!isDisabled) {
-                              handleSubmitBid(order.id, order.min_bid)
+                        <div
+                          title={bidDisabledMessage || undefined}
+                          onClick={() => {
+                            if (bidDisabledMessage) {
+                              setErrorMessage(bidDisabledMessage)
                             }
                           }}
-                          disabled={isDisabled}
-                          style={{ backgroundColor: isDisabled ? '#9ca3af' : '#059669', color: '#ffffff', padding: '0.5rem 1rem', borderRadius: '0.375rem', fontSize: '0.875rem', fontWeight: '500', border: 'none', cursor: isDisabled ? 'not-allowed' : 'pointer', opacity: isDisabled ? 0.6 : 1 }}
+                          onTouchStart={() => {
+                            if (bidDisabledMessage) {
+                              setErrorMessage(bidDisabledMessage)
+                            }
+                          }}
                         >
-                          {hasBid ? "Bid Submitted" : isBankrupt ? "Bankrupt" : "Submit Bid"}
-                        </Button>
+                          <Button 
+                            size="sm" 
+                            className="bg-emerald-600 hover:bg-emerald-700 order-submit-bid-btn"
+                            onClick={(e) => {
+                              e.preventDefault()
+                              e.stopPropagation()
+                              if (!isDisabled) {
+                                handleSubmitBid(order.id, order.min_bid)
+                              }
+                            }}
+                            disabled={isDisabled}
+                            style={{ backgroundColor: isDisabled ? '#9ca3af' : '#059669', color: '#ffffff', padding: '0.5rem 1rem', borderRadius: '0.375rem', fontSize: '0.875rem', fontWeight: '500', border: 'none', cursor: isDisabled ? 'not-allowed' : 'pointer', opacity: isDisabled ? 0.6 : 1 }}
+                          >
+                            {hasBid ? "Bid Submitted" : isBankrupt ? "Bankrupt" : "Submit Bid"}
+                          </Button>
+                        </div>
                       </div>
                     </CardFooter>
                   </Card>
