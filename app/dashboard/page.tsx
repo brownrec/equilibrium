@@ -127,10 +127,6 @@ export default function DashboardPage() {
   const [isBankrupt, setIsBankrupt] = useState(false)
   const [showBankruptcy, setShowBankruptcy] = useState(false)
   const [investmentsPurchasedThisRound, setInvestmentsPurchasedThisRound] = useState(0)
-  const [timeRemaining, setTimeRemaining] = useState(240)
-  const [showCountdown, setShowCountdown] = useState(false)
-  const [lastBeepSecond, setLastBeepSecond] = useState(-1)
-  const [countdownJustStarted, setCountdownJustStarted] = useState(false)
   const [activeTab, setActiveTab] = useState("investments")
   const [showInfoMode, setShowInfoMode] = useState(false)
 
@@ -443,33 +439,8 @@ export default function DashboardPage() {
               setCurrentScenario(null)
             }
             
-            // Calculate time remaining if round is active
-            if (gameState.round_start_time && !gameState.round_ended) {
-              const startTime = new Date(gameState.round_start_time).getTime()
-              const now = Date.now()
-              const elapsed = Math.floor((now - startTime) / 1000)
-              const duration = gameState.round_duration_seconds || 240
-              const remaining = Math.max(0, duration - elapsed)
-              setTimeRemaining(remaining)
-              
-              // Only show countdown in last 30 seconds
-              const shouldShow = remaining <= 30 && remaining > 0
-              if (shouldShow && !showCountdown) {
-                setShowCountdown(true)
-                setCountdownJustStarted(true)
-                // Play initial beep when countdown appears (only if round is actually active)
-                if (gameState.current_round > 0 && !gameState.round_ended) {
-                  setTimeout(() => playBeep(), 100)
-                }
-              } else if (remaining === 0 || remaining > 30) {
-                setShowCountdown(false)
-                setCountdownJustStarted(false)
-              }
-            } else {
-              setTimeRemaining(240)
-              setShowCountdown(false)
-              setCountdownJustStarted(false)
-            }
+            // Countdown is fully manual from admin's "Last 1 minute" flow only.
+            // Player dashboard intentionally does not run any automatic timer/beep logic.
           }
         } catch (error) {
           console.error("Error loading game state:", error)
@@ -778,14 +749,11 @@ export default function DashboardPage() {
             previousRoundStartTimeRef.current = null
           }
           
-          // Update timer and check for scenarios
+          // Check for scenarios
           if (gameState.round_start_time && !gameState.round_ended) {
             const startTime = new Date(gameState.round_start_time).getTime()
             const now = Date.now()
             const elapsed = Math.floor((now - startTime) / 1000)
-            const duration = gameState.round_duration_seconds || 240
-            const remaining = Math.max(0, duration - elapsed)
-            setTimeRemaining(remaining)
             
             // Check for scenarios 30 seconds after round start
             if (elapsed >= 30 && teamId && !scenariosShownRef.current.has(gameState.current_round)) {
@@ -803,24 +771,6 @@ export default function DashboardPage() {
                 }
               }
             }
-            
-            // Only beep in last 15 seconds (no overlay blocking the screen)
-            const shouldBeep = remaining <= 15 && remaining > 0
-            if (shouldBeep && remaining !== lastBeepSecond && gameState.current_round > 0 && !gameState.round_ended) {
-              setLastBeepSecond(remaining)
-              playBeep()
-            }
-            // Never show countdown overlay - it blocks access to the screen
-            setShowCountdown(false)
-            
-            // Only play end sound if round actually ended (not just timer reached 0)
-            if (remaining === 0 && gameState.round_ended) {
-              playEndSound()
-            }
-          } else {
-            setTimeRemaining(240)
-            setShowCountdown(false)
-            setCountdownJustStarted(false)
           }
         }
       }
@@ -871,66 +821,6 @@ export default function DashboardPage() {
     
     return () => clearInterval(interval)
   }, [teamId, currentScenario, currentRound])
-
-  // Sound functions
-  const playBeep = () => {
-    // Only play beep if we're actually in a round
-    if (currentRound === 0 || roundEnded) {
-      return
-    }
-    
-    try {
-      const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)()
-      const oscillator = audioContext.createOscillator()
-      const gainNode = audioContext.createGain()
-      
-      oscillator.connect(gainNode)
-      gainNode.connect(audioContext.destination)
-      
-      oscillator.frequency.value = 800
-      oscillator.type = 'sine'
-      
-      gainNode.gain.setValueAtTime(0.3, audioContext.currentTime)
-      gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.1)
-      
-      oscillator.start(audioContext.currentTime)
-      oscillator.stop(audioContext.currentTime + 0.1)
-    } catch (error) {
-      // Silently fail if audio context can't be created
-      console.error("Error playing beep:", error)
-    }
-  }
-
-  const playEndSound = () => {
-    // Only play end sound if round actually ended
-    if (!roundEnded || currentRound === 0) {
-      return
-    }
-    
-    try {
-      const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)()
-      const oscillator = audioContext.createOscillator()
-      const gainNode = audioContext.createGain()
-      
-      oscillator.connect(gainNode)
-      gainNode.connect(audioContext.destination)
-      
-      oscillator.frequency.value = 400
-      oscillator.type = 'sine'
-      
-      gainNode.gain.setValueAtTime(0.5, audioContext.currentTime)
-      gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.5)
-      
-      oscillator.start(audioContext.currentTime)
-      oscillator.stop(audioContext.currentTime + 0.5)
-    } catch (error) {
-      // Silently fail if audio context can't be created
-      console.error("Error playing end sound:", error)
-    }
-  }
-
-  // Countdown overlay removed - beeping only happens in the main polling useEffect (lines 673-678)
-  // No separate useEffect needed for countdown overlay since we don't show it anymore
 
   // Get current round orders (limit to 5, including premium orders P1, P2, and P3 for long games)
   // Apply scenario effects to orders
@@ -1666,10 +1556,6 @@ export default function DashboardPage() {
     )
   }
   
-
-  const minutes = Math.floor(timeRemaining / 60)
-  const seconds = timeRemaining % 60
-  const timeString = `${minutes}:${seconds.toString().padStart(2, "0")}`
 
   return (
     <div className="min-h-screen bg-slate-50" style={{ backgroundColor: '#f8fafc', minHeight: '100vh' }}>
