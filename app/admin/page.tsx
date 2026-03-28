@@ -43,6 +43,7 @@ export default function AdminPage() {
   }>>([])
   const [allTeamsReady, setAllTeamsReady] = useState(false)
   const [showAllReadyNotification, setShowAllReadyNotification] = useState(false)
+  const [lastMinuteCountdown, setLastMinuteCountdown] = useState<number | null>(null)
   const [allWonOrders, setAllWonOrders] = useState<Set<string>>(new Set()) // Track all won orders across all teams (for premium orders)
   const [showGreenwashingPopup, setShowGreenwashingPopup] = useState(false)
   const [greenwashingTeams, setGreenwashingTeams] = useState<Array<{ team_id: string; team_name: string }>>([])
@@ -536,20 +537,17 @@ export default function AdminPage() {
     setConfirmModalConfig({
       title: "End Round Early",
       message: "Are you sure you want to end the round early? This will calculate winners for all orders in this round.",
-      middleActionLabel: "last 1 minute",
+      middleActionLabel: "Last 1 minute!",
       onMiddleAction: () => {
         setShowConfirmModal(false)
         setConfirmModalConfig(null)
-        setAlertModalConfig({
-          title: "Last 1 Minute",
-          message: "Last 1 minute reminder triggered. You can end the round when ready."
-        })
-        setShowAlertModal(true)
+        setLastMinuteCountdown(60)
       },
       onConfirm: async () => {
         await updateGameState({ round_ended: true })
         setRoundEnded(true)
         setRoundStarted(false)
+        setLastMinuteCountdown(null)
         setShowConfirmModal(false)
         setConfirmModalConfig(null)
       }
@@ -666,6 +664,7 @@ export default function AdminPage() {
         setCurrentRound(nextRound)
         setRoundEnded(false)
         setRoundStarted(false)
+        setLastMinuteCountdown(null)
         setWinnersData([])
         setWinnersCalculatedForRound(null)
         setAllTeamsReady(false)
@@ -726,6 +725,25 @@ export default function AdminPage() {
 
     return () => clearInterval(interval)
   }, [roundStarted, roundEnded, currentRound, allTeamsReady, adminGameMode, sessionName])
+
+  // Optional final-minute countdown shown only when manually triggered from End Round modal.
+  useEffect(() => {
+    if (!roundStarted || roundEnded) {
+      setLastMinuteCountdown(null)
+      return
+    }
+    if (lastMinuteCountdown === null || lastMinuteCountdown <= 0) return
+
+    const timer = setInterval(() => {
+      setLastMinuteCountdown((prev) => {
+        if (prev === null) return null
+        if (prev <= 1) return null
+        return prev - 1
+      })
+    }, 1000)
+
+    return () => clearInterval(timer)
+  }, [lastMinuteCountdown, roundStarted, roundEnded])
 
   if (loading) {
     return (
@@ -900,6 +918,30 @@ export default function AdminPage() {
             }}>
               Round {currentRound} of {getGameLength(adminGameMode)}
             </div>
+            {lastMinuteCountdown !== null && (
+              <div style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.5rem',
+                paddingLeft: '1rem',
+                paddingRight: '1rem',
+                paddingTop: '0.5rem',
+                paddingBottom: '0.5rem',
+                backgroundColor: '#fee2e2',
+                border: '1px solid #fecaca',
+                borderRadius: '0.5rem'
+              }}>
+                <Clock className="h-4 w-4 text-red-600" />
+                <span style={{
+                  fontSize: '0.875rem',
+                  fontWeight: '700',
+                  color: '#dc2626',
+                  letterSpacing: '-0.02em'
+                }}>
+                  {`${Math.floor(lastMinuteCountdown / 60)}:${(lastMinuteCountdown % 60).toString().padStart(2, "0")}`}
+                </span>
+              </div>
+            )}
           </div>
                   </div>
       </header>
