@@ -1088,7 +1088,11 @@ export async function markTeamReady(teamId: string, round: number): Promise<bool
 }
 
 // Get ready status for all teams in a round
-export async function getAllTeamsReadyStatus(round: number, gameMode?: string): Promise<Array<{ team_id: string; is_ready: boolean }>> {
+export async function getAllTeamsReadyStatus(
+  round: number,
+  gameMode?: string,
+  sessionName?: string | null
+): Promise<Array<{ team_id: string; is_ready: boolean }>> {
   try {
     let query = supabase
       .from("team_ready_status")
@@ -1102,17 +1106,13 @@ export async function getAllTeamsReadyStatus(round: number, gameMode?: string): 
       return []
     }
 
-    // If gameMode is provided, filter teams by game mode
-    if (gameMode) {
-      const allTeams = await getAllTeams()
-      const gameModeTeamIds = allTeams
-        .filter(t => t.game_mode === gameMode)
-        .map(t => t.id)
-      
-      return data.filter(item => gameModeTeamIds.includes(item.team_id))
-    }
+    // Filter ready statuses down to teams in the requested game mode/session.
+    const scopedTeams = gameMode
+      ? await getAllTeams(gameMode, "all", sessionName)
+      : await getAllTeams(undefined, undefined, sessionName)
+    const scopedTeamIds = new Set(scopedTeams.map((team) => team.id))
 
-    return data
+    return data.filter(item => scopedTeamIds.has(item.team_id))
   } catch (error) {
     console.error("Error getting teams ready status:", error)
     return []
@@ -1120,15 +1120,19 @@ export async function getAllTeamsReadyStatus(round: number, gameMode?: string): 
 }
 
 // Check if all teams are ready for a round
-export async function areAllTeamsReady(round: number, gameMode?: string): Promise<boolean> {
+export async function areAllTeamsReady(
+  round: number,
+  gameMode?: string,
+  sessionName?: string | null
+): Promise<boolean> {
   try {
-    const allTeams = gameMode 
-      ? (await getAllTeams()).filter(t => t.game_mode === gameMode)
-      : await getAllTeams()
+    const allTeams = gameMode
+      ? await getAllTeams(gameMode, "all", sessionName)
+      : await getAllTeams(undefined, undefined, sessionName)
     
     if (allTeams.length === 0) return false
 
-    const readyTeams = await getAllTeamsReadyStatus(round, gameMode)
+    const readyTeams = await getAllTeamsReadyStatus(round, gameMode, sessionName)
     const readyTeamIds = new Set(readyTeams.map(t => t.team_id))
 
     return allTeams.every(team => readyTeamIds.has(team.id))

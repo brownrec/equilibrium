@@ -497,7 +497,7 @@ export default function AdminPage() {
     }
     
     try {
-      const readyStatus = await getAllTeamsReadyStatus(currentRound, adminGameMode)
+      const readyStatus = await getAllTeamsReadyStatus(currentRound, adminGameMode, sessionName)
       const allTeamsData = await getAllTeams(undefined, undefined, sessionName)
       
       // Map ready status to team names, only include teams from current session
@@ -737,8 +737,7 @@ export default function AdminPage() {
 
     const interval = setInterval(async () => {
       try {
-        const gameMode = "executive" // Default, can be made dynamic
-        const allReady = await areAllTeamsReady(currentRound, gameMode)
+        const allReady = await areAllTeamsReady(currentRound, adminGameMode, sessionName)
         if (allReady && !allTeamsReady) {
           setAllTeamsReady(true)
           setShowAllReadyNotification(true)
@@ -752,7 +751,7 @@ export default function AdminPage() {
     }, 2000) // Check every 2 seconds
 
     return () => clearInterval(interval)
-  }, [roundStarted, roundEnded, currentRound, allTeamsReady])
+  }, [roundStarted, roundEnded, currentRound, allTeamsReady, adminGameMode, sessionName])
 
   if (loading) {
     return (
