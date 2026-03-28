@@ -51,6 +51,7 @@ export default function AdminLobbyPage() {
   const router = useRouter()
   const [sessionName, setSessionName] = useState("")
   const [selectedGameMode, setSelectedGameMode] = useState<string>(GAME_MODES[0].id)
+  const [hoveredGameMode, setHoveredGameMode] = useState<string | null>(null)
   const [showAlertModal, setShowAlertModal] = useState(false)
   const [alertModalConfig, setAlertModalConfig] = useState<{ title: string; message: string } | null>(null)
 
@@ -205,7 +206,10 @@ export default function AdminLobbyPage() {
                     type="button"
                     key={mode.id}
                     onClick={() => setSelectedGameMode(mode.id)}
-                    title={mode.description}
+                    onMouseEnter={() => setHoveredGameMode(mode.id)}
+                    onMouseLeave={() => setHoveredGameMode(null)}
+                    onFocus={() => setHoveredGameMode(mode.id)}
+                    onBlur={() => setHoveredGameMode(null)}
                     style={{
                       width: '100%',
                       backgroundColor: mode.buttonBg,
@@ -237,6 +241,22 @@ export default function AdminLobbyPage() {
                   </Button>
                 )
               })}
+            </div>
+            <div
+              style={{
+                marginTop: '0.85rem',
+                padding: '0.75rem 0.85rem',
+                borderRadius: '0.5rem',
+                backgroundColor: '#f8fafc',
+                border: '1px solid #e2e8f0',
+                fontSize: '0.8rem',
+                lineHeight: 1.5,
+                color: '#334155',
+                letterSpacing: '-0.01em',
+                minHeight: '64px'
+              }}
+            >
+              {GAME_MODES.find((mode) => mode.id === (hoveredGameMode || selectedGameMode))?.description}
             </div>
             </CardContent>
           </Card>
