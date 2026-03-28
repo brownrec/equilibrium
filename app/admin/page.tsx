@@ -187,15 +187,13 @@ export default function AdminPage() {
   const handleStartRound = async () => {
     // For official Round 1 start, wipe any pre-round sandbox actions.
     if (currentRound === 1 && sessionName) {
-      const resetSuccess = await resetSessionTeamsForRoundStart(adminGameMode, sessionName)
-      if (!resetSuccess) {
-        // Do not hard-block gameplay if optional cleanup fails.
-        console.warn("Round 1 reset could not fully complete. Starting round anyway.")
-        setAlertModalConfig({
-          title: "Partial Reset Warning",
-          message: "Some pre-round cleanup steps could not be completed, but Round 1 has started. You can continue playing."
-        })
-        setShowAlertModal(true)
+      try {
+        const resetSuccess = await resetSessionTeamsForRoundStart(adminGameMode, sessionName)
+        if (!resetSuccess) {
+          console.warn("Round 1 reset could not fully complete. Starting round anyway.")
+        }
+      } catch (error) {
+        console.warn("Round 1 reset threw an error. Starting round anyway.", error)
       }
     }
 
