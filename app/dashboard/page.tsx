@@ -3314,6 +3314,12 @@ export default function DashboardPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.5rem', width: '100%', maxWidth: '100%', boxSizing: 'border-box', justifyContent: 'center' }}>
                 {availableInvestments.map((investment) => {
                   const investmentDisabledMessage = getInvestmentDisabledMessage(investment)
+                  const investmentActionBlocked =
+                    showInfoMode ||
+                    isBankrupt ||
+                    roundEnded ||
+                    (!purchasedInvestments.has(investment.id) && credits < investment.cost) ||
+                    (purchasedInvestments.has(investment.id) && Object.keys(submittedBids).length > 0)
                   return (
                     <Card 
                       key={investment.id} 
@@ -3355,72 +3361,59 @@ export default function DashboardPage() {
                             </div>
                           </div>
                         </div>
-                        <div
+                        <Button
+                          variant={purchasedInvestments.has(investment.id) ? "default" : "outline"}
+                          className={
+                            purchasedInvestments.has(investment.id)
+                              ? "bg-emerald-600 text-white hover:bg-emerald-700"
+                              : "border-emerald-600 text-emerald-600 hover:bg-emerald-50 bg-transparent"
+                          }
                           title={investmentDisabledMessage || undefined}
                           onClick={() => {
-                            if (investmentDisabledMessage) {
-                              setErrorMessage(investmentDisabledMessage)
+                            if (investmentActionBlocked) {
+                              if (investmentDisabledMessage) {
+                                setErrorMessage(investmentDisabledMessage)
+                              }
+                              return
                             }
+                            handlePurchaseInvestment(investment)
                           }}
-                          onTouchStart={() => {
-                            if (investmentDisabledMessage) {
-                              setErrorMessage(investmentDisabledMessage)
-                            }
+                          style={{
+                            backgroundColor: purchasedInvestments.has(investment.id) 
+                              ? '#059669' 
+                              : investmentActionBlocked
+                              ? '#f3f4f6'
+                              : '#ffffff',
+                            color: purchasedInvestments.has(investment.id) 
+                              ? '#ffffff' 
+                              : investmentActionBlocked
+                              ? '#4b5563'
+                              : '#059669',
+                            border: purchasedInvestments.has(investment.id) 
+                              ? 'none' 
+                              : investmentActionBlocked
+                              ? 'none'
+                              : '1px solid #059669',
+                            padding: '0.5rem 1rem',
+                            borderRadius: '0.375rem',
+                            fontSize: '0.875rem',
+                            fontWeight: '500',
+                            cursor: investmentActionBlocked ? 'not-allowed' : 'pointer',
+                            alignSelf: 'center',
+                            marginTop: 'auto',
+                            minWidth: '94px'
                           }}
                         >
-                          <Button
-                            variant={purchasedInvestments.has(investment.id) ? "default" : "outline"}
-                            className={
-                              purchasedInvestments.has(investment.id)
-                                ? "bg-emerald-600 text-white hover:bg-emerald-700"
-                                : "border-emerald-600 text-emerald-600 hover:bg-emerald-50 bg-transparent"
-                            }
-                            onClick={() => handlePurchaseInvestment(investment)}
-                            disabled={
-                              showInfoMode ||
-                              isBankrupt || 
-                              roundEnded || 
-                              (!purchasedInvestments.has(investment.id) && credits < investment.cost) ||
-                              (purchasedInvestments.has(investment.id) && Object.keys(submittedBids).length > 0)
-                            }
-                            style={{
-                              backgroundColor: purchasedInvestments.has(investment.id) 
-                                ? '#059669' 
-                                : (isBankrupt || roundEnded || (!purchasedInvestments.has(investment.id) && credits < investment.cost) || (purchasedInvestments.has(investment.id) && Object.keys(submittedBids).length > 0))
-                                ? '#f3f4f6'
-                                : '#ffffff',
-                              color: purchasedInvestments.has(investment.id) 
-                                ? '#ffffff' 
-                                : (isBankrupt || roundEnded || (!purchasedInvestments.has(investment.id) && credits < investment.cost) || (purchasedInvestments.has(investment.id) && Object.keys(submittedBids).length > 0))
-                                ? '#4b5563'
-                                : '#059669',
-                              border: purchasedInvestments.has(investment.id) 
-                                ? 'none' 
-                                : (isBankrupt || roundEnded || (!purchasedInvestments.has(investment.id) && credits < investment.cost) || (purchasedInvestments.has(investment.id) && Object.keys(submittedBids).length > 0))
-                                ? 'none'
-                                : '1px solid #059669',
-                              padding: '0.5rem 1rem',
-                              borderRadius: '0.375rem',
-                              fontSize: '0.875rem',
-                              fontWeight: '500',
-                              cursor: (showInfoMode || isBankrupt || roundEnded || (!purchasedInvestments.has(investment.id) && credits < investment.cost) || (purchasedInvestments.has(investment.id) && Object.keys(submittedBids).length > 0)) ? 'not-allowed' : 'pointer',
-                              opacity: (isBankrupt || roundEnded || (!purchasedInvestments.has(investment.id) && credits < investment.cost) || (purchasedInvestments.has(investment.id) && Object.keys(submittedBids).length > 0)) ? 1 : 1,
-                              alignSelf: 'center',
-                              marginTop: 'auto',
-                              minWidth: '94px'
-                            }}
-                          >
-                            {isBankrupt 
-                              ? "Bankrupt" 
-                              : roundEnded
-                              ? "Round Ended"
-                              : purchasedInvestments.has(investment.id) && Object.keys(submittedBids).length > 0
-                              ? "Locked (Bid Submitted)"
-                              : purchasedInvestments.has(investment.id) 
-                              ? "Purchased" 
-                              : "Purchase"}
-                          </Button>
-                        </div>
+                          {isBankrupt 
+                            ? "Bankrupt" 
+                            : roundEnded
+                            ? "Round Ended"
+                            : purchasedInvestments.has(investment.id) && Object.keys(submittedBids).length > 0
+                            ? "Locked (Bid Submitted)"
+                            : purchasedInvestments.has(investment.id) 
+                            ? "Purchased" 
+                            : "Purchase"}
+                        </Button>
                       </CardContent>
                     </Card>
                   )
@@ -3557,35 +3550,25 @@ export default function DashboardPage() {
                           disabled={isDisabled}
                           style={{ height: '2.25rem', width: '6rem', padding: '0.5rem 0.75rem', border: '1px solid #e2e8f0', borderRadius: '0.375rem', fontSize: '0.875rem', backgroundColor: isDisabled ? '#f9fafb' : '#ffffff', color: isDisabled ? '#9ca3af' : '#111827' }}
                         />
-                        <div
+                        <Button 
+                          size="sm" 
+                          className="bg-emerald-600 hover:bg-emerald-700 order-submit-bid-btn"
                           title={bidDisabledMessage || undefined}
-                          onClick={() => {
-                            if (bidDisabledMessage) {
-                              setErrorMessage(bidDisabledMessage)
-                            }
-                          }}
-                          onTouchStart={() => {
-                            if (bidDisabledMessage) {
-                              setErrorMessage(bidDisabledMessage)
-                            }
-                          }}
-                        >
-                          <Button 
-                            size="sm" 
-                            className="bg-emerald-600 hover:bg-emerald-700 order-submit-bid-btn"
-                            onClick={(e) => {
-                              e.preventDefault()
-                              e.stopPropagation()
-                              if (!isDisabled) {
-                                handleSubmitBid(order.id, order.min_bid)
+                          onClick={(e) => {
+                            e.preventDefault()
+                            e.stopPropagation()
+                            if (isDisabled) {
+                              if (bidDisabledMessage) {
+                                setErrorMessage(bidDisabledMessage)
                               }
-                            }}
-                            disabled={isDisabled}
-                            style={{ backgroundColor: isDisabled ? '#9ca3af' : '#059669', color: '#ffffff', padding: '0.5rem 1rem', borderRadius: '0.375rem', fontSize: '0.875rem', fontWeight: '500', border: 'none', cursor: isDisabled ? 'not-allowed' : 'pointer', opacity: isDisabled ? 0.6 : 1 }}
-                          >
-                            {hasBid ? "Bid Submitted" : isBankrupt ? "Bankrupt" : "Submit Bid"}
-                          </Button>
-                        </div>
+                              return
+                            }
+                            handleSubmitBid(order.id, order.min_bid)
+                          }}
+                          style={{ backgroundColor: isDisabled ? '#9ca3af' : '#059669', color: '#ffffff', padding: '0.5rem 1rem', borderRadius: '0.375rem', fontSize: '0.875rem', fontWeight: '500', border: 'none', cursor: isDisabled ? 'not-allowed' : 'pointer', opacity: isDisabled ? 0.6 : 1 }}
+                        >
+                          {hasBid ? "Bid Submitted" : isBankrupt ? "Bankrupt" : "Submit Bid"}
+                        </Button>
                       </div>
                     </CardFooter>
                   </Card>
