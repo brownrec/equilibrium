@@ -89,6 +89,16 @@ export default function AdminPage() {
       .slice(0, 5)
   }, [currentRound, allWonOrders, adminGameMode])
 
+  const compactLayout = !isLargeCohortGame(adminGameMode)
+  const headerPadding = compactLayout ? "0.75rem 1.5rem" : "1rem 2rem"
+  const mainPadding = compactLayout ? "1rem 1.25rem" : "2rem"
+  const mainMinHeight = compactLayout ? "calc(100vh - 160px)" : "calc(100vh - 200px)"
+  const orderCardHeight = compactLayout ? "320px" : "380px"
+  const orderSectionGap = compactLayout ? "1rem" : "1.5rem"
+  const orderCardsGap = compactLayout ? "0.6rem" : "0.75rem"
+  const teamStatusMarginTop = compactLayout ? "1rem" : "1.5rem"
+  const footerPadding = compactLayout ? "0.65rem 1.5rem" : "1rem 2rem"
+
   // Load data (only on mount and manual refresh)
   const loadData = async () => {
     setLoading(true)
@@ -888,7 +898,7 @@ export default function AdminPage() {
 
 
       {/* Header - Only Logo, Game Name, Round Info */}
-      <header style={{ backgroundColor: '#ffffff', padding: '1rem 2rem', borderBottom: '1px solid #e2e8f0' }}>
+      <header style={{ backgroundColor: '#ffffff', padding: headerPadding, borderBottom: '1px solid #e2e8f0' }}>
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem', maxWidth: '1200px', margin: '0 auto' }}>
           <Image
             src="/equilibrium-logo-small.png"
@@ -1060,7 +1070,7 @@ export default function AdminPage() {
         </div>
       </div>
 
-      <main className="admin-main" style={{ maxWidth: '1200px', margin: '0 auto', padding: '2rem', backgroundColor: '#f8fafc', minHeight: 'calc(100vh - 200px)' }}>
+      <main className="admin-main" style={{ maxWidth: '1200px', margin: '0 auto', padding: mainPadding, backgroundColor: '#f8fafc', minHeight: mainMinHeight }}>
 
         {showLeaderboard ? (
           /* Leaderboard View - Matching Debrief Page Quality */
@@ -1200,13 +1210,13 @@ export default function AdminPage() {
                 </Card>
         ) : (
           /* Current Round Orders View */
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: orderSectionGap }}>
             {/* Order Cards - Wrapped and centered */}
             <div style={{
               display: 'flex',
               flexWrap: 'wrap',
               justifyContent: 'center',
-              gap: '0.75rem',
+              gap: orderCardsGap,
               alignItems: 'stretch',
               width: '100%',
               padding: '0',
@@ -1222,7 +1232,7 @@ export default function AdminPage() {
                       minWidth: '200px',
                       maxWidth: '220px',
                       flex: '1 1 200px',
-                      height: '380px',
+                      height: orderCardHeight,
                       backgroundColor: isPremium ? '#ffffff' : '#ffffff',
                       border: isPremium ? '2px solid #fbbf24' : '1px solid #e2e8f0',
                       borderRadius: '0.5rem',
@@ -1366,7 +1376,7 @@ export default function AdminPage() {
                 })
                 
                 return (
-                  <div style={{ display: 'flex', justifyContent: 'center', marginTop: '1.5rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'center', marginTop: teamStatusMarginTop }}>
                     <Card style={{
                       width: 'calc(40% - 0.3rem)',
                       maxWidth: 'none',
@@ -1418,7 +1428,7 @@ export default function AdminPage() {
               } else {
                 // Non-universe games: show in two columns as before
                 return (
-                  <div style={{ display: 'flex', justifyContent: 'center', marginTop: '1.5rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'center', marginTop: teamStatusMarginTop }}>
                     <Card style={{
                       width: 'calc(40% - 0.3rem)',
                       maxWidth: 'none',
@@ -1481,7 +1491,7 @@ export default function AdminPage() {
       </main>
 
       {/* Footer Controls */}
-      <footer style={{ backgroundColor: '#ffffff', padding: '1rem 2rem', borderTop: '1px solid #e2e8f0', position: 'sticky', bottom: 0 }}>
+      <footer style={{ backgroundColor: '#ffffff', padding: footerPadding, borderTop: '1px solid #e2e8f0', position: 'sticky', bottom: 0 }}>
         <div style={{ display: 'flex', justifyContent: 'center', gap: '1rem', maxWidth: '1200px', margin: '0 auto', flexWrap: 'wrap' }}>
           {roundStarted && !roundEnded && (
             <Button
