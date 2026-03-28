@@ -17,7 +17,10 @@ const GAME_MODES = [
     icon: BookOpen,
     iconBg: "#e3b54a",
     buttonBg: "#e3b54a",
-    description: "Longer game (11 rounds) for a better learning. Ideal for small student groups (up to 30) in module seminar/workshop activities."
+    infoBullets: [
+      "Longer game (11 rounds) for a better learning.",
+      "Ideal for small student groups (up to 30) in module seminar/workshop activities."
+    ]
   },
   {
     id: "champions-league",
@@ -25,7 +28,10 @@ const GAME_MODES = [
     icon: Award,
     iconBg: "#df8b35",
     buttonBg: "#df8b35",
-    description: "Longer game (11 rounds) for a better learning. Ideal for large student groups (30-150) in module seminar/workshop activities."
+    infoBullets: [
+      "Longer game (11 rounds) for a better learning.",
+      "Ideal for large student groups (30-150) in module seminar/workshop activities."
+    ]
   },
   {
     id: "executive",
@@ -33,7 +39,10 @@ const GAME_MODES = [
     icon: Trophy,
     iconBg: "#4aa8c3",
     buttonBg: "#4aa8c3",
-    description: "Short game (8 rounds) for low number of participants (up to 30). Best for shorter sessions with small executive groups."
+    infoBullets: [
+      "Short game (8 rounds) for low number of participants (up to 30).",
+      "Best for shorter sessions with small executive groups."
+    ]
   },
   {
     id: "executive-series",
@@ -41,7 +50,10 @@ const GAME_MODES = [
     icon: Gamepad2,
     iconBg: "#2f4f64",
     buttonBg: "#2f4f64",
-    description: "Short game (8 rounds) for high number of participants (approximately 30-150). Best for shorter sessions with larger professional cohorts (like seminars or conferences)."
+    infoBullets: [
+      "Short game (8 rounds) for high number of participants (approximately 30-150).",
+      "Best for shorter sessions with larger professional cohorts (like seminars or conferences)."
+    ]
   },
 ]
 
@@ -54,6 +66,7 @@ export default function AdminLobbyPage() {
   const [hoveredGameMode, setHoveredGameMode] = useState<string | null>(null)
   const [showAlertModal, setShowAlertModal] = useState(false)
   const [alertModalConfig, setAlertModalConfig] = useState<{ title: string; message: string } | null>(null)
+  const activeModeInfo = GAME_MODES.find((mode) => mode.id === (hoveredGameMode || selectedGameMode))
 
   const getNextSessionLogName = async (baseSessionName: string): Promise<string> => {
     const trimmedBase = baseSessionName.trim()
@@ -256,7 +269,11 @@ export default function AdminLobbyPage() {
                 minHeight: '64px'
               }}
             >
-              {GAME_MODES.find((mode) => mode.id === (hoveredGameMode || selectedGameMode))?.description}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+                {activeModeInfo?.infoBullets.map((line, idx) => (
+                  <div key={`${activeModeInfo.id}-line-${idx}`}>- {line}</div>
+                ))}
+              </div>
             </div>
             </CardContent>
           </Card>
