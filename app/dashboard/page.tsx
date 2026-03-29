@@ -3505,7 +3505,7 @@ export default function DashboardPage() {
                       </div>
                     </CardHeader>
                     <CardContent className="space-y-4" style={{ paddingLeft: '1.5rem', paddingRight: '1.5rem', paddingBottom: '1.5rem', flex: 1, display: 'flex', flexDirection: 'column' }}>
-                      <CardDescription className="text-slate-600" style={{ color: '#475569', fontSize: '0.875rem', lineHeight: '1.5', marginBottom: '1rem' }}>{order.description}</CardDescription>
+                      <CardDescription className="text-slate-600" style={{ color: '#475569', fontSize: '0.8rem', lineHeight: '1.4', marginBottom: '1rem' }}>{order.description}</CardDescription>
                       <div className="space-y-2" style={{ marginBottom: '1rem' }}>
                         <span className="text-sm font-medium text-slate-700" style={{ fontSize: '0.875rem', fontWeight: '500', color: '#334155', display: 'block', marginBottom: '0.5rem' }}>Requirements</span>
                         <div className="flex flex-wrap gap-2" style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>

@@ -1265,7 +1265,7 @@ export default function AdminPage() {
                   </CardHeader>
                     <CardContent style={{ padding: '0 1rem 1rem 1rem', display: 'flex', flexDirection: 'column', flex: 1, justifyContent: 'space-between' }}>
                       <div style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
-                        <CardDescription style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em', lineHeight: '1.5', minHeight: '4.1rem', maxHeight: '4.1rem', overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical' }}>
+                        <CardDescription style={{ fontSize: '0.8rem', color: '#64748b', letterSpacing: '-0.02em', lineHeight: '1.4', minHeight: '3.5rem', maxHeight: '3.5rem', overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical' }}>
                           {order.description}
                         </CardDescription>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginTop: 'auto', minHeight: '3.5rem' }}>
