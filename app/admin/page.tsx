@@ -64,6 +64,7 @@ export default function AdminPage() {
   const [showAlertModal, setShowAlertModal] = useState(false)
   const [alertModalConfig, setAlertModalConfig] = useState<{ title: string; message: string } | null>(null)
   const [sideMenuOpen, setSideMenuOpen] = useState(false)
+  const [adminDifficulty, setAdminDifficulty] = useState<"educative" | "challenging">("educative")
 
   // Get current round orders (including premium orders P1, P2, and P3 for long games, but exclude if already won)
   // Note: Admin page manages all game modes, so we need to get game mode from teams or make it configurable
@@ -98,6 +99,12 @@ export default function AdminPage() {
   const teamStatusMarginTop = compactLayout ? "1rem" : "1.5rem"
   const footerPadding = compactLayout ? "0.65rem 1.5rem" : "1rem 2rem"
   const isRoundOneStartAction = currentRound === 1 && !roundStarted && !roundEnded
+
+  useEffect(() => {
+    if (typeof window === "undefined") return
+    const storedDifficulty = localStorage.getItem("gameDifficulty")
+    setAdminDifficulty(storedDifficulty === "challenging" ? "challenging" : "educative")
+  }, [])
 
   // Load data (only on mount and manual refresh)
   const loadData = async () => {
@@ -193,7 +200,7 @@ export default function AdminPage() {
     // For official Round 1 start, wipe any pre-round sandbox actions.
     if (currentRound === 1 && sessionName) {
       try {
-        const resetSuccess = await resetSessionTeamsForRoundStart(adminGameMode, sessionName)
+        const resetSuccess = await resetSessionTeamsForRoundStart(adminGameMode, sessionName, adminDifficulty)
         if (!resetSuccess) {
           console.warn("Round 1 reset could not fully complete. Starting round anyway.")
         }
@@ -1188,7 +1195,7 @@ export default function AdminPage() {
                           }}>
                             #{index + 1}
                         </div>
-                          <h3 style={{ fontSize: '1rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', margin: 0 }}>
+                          <h3 style={{ fontSize: '1rem', fontWeight: '600', color: team.is_bankrupt ? '#dc2626' : '#0f172a', letterSpacing: '-0.02em', margin: 0 }}>
                             {team.team_name}
                           </h3>
                           </div>

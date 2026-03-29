@@ -27,6 +27,8 @@ function LobbyPageContent() {
   const searchParams = useSearchParams()
   const gameMode = searchParams.get("gameMode") || "executive"
   const sessionName = (searchParams.get("session") || "").trim()
+  const difficultyParam = (searchParams.get("difficulty") || "").trim().toLowerCase()
+  const gameDifficulty = difficultyParam === "challenging" ? "challenging" : "educative"
   const gameModeName = GAME_MODE_NAMES[gameMode] || gameMode
 
   const [teamName, setTeamName] = useState("")
@@ -34,6 +36,10 @@ function LobbyPageContent() {
   const [joining, setJoining] = useState(false)
   const [showDuplicateNameModal, setShowDuplicateNameModal] = useState(false)
   const [duplicateNameError, setDuplicateNameError] = useState<string | null>(null)
+
+  const getStartingCredits = (): number => {
+    return gameDifficulty === "challenging" ? 25 : 35
+  }
 
   const getNextTeamLogId = async (baseTeamName: string): Promise<string> => {
     const trimmedBase = baseTeamName.trim()
@@ -169,7 +175,7 @@ function LobbyPageContent() {
             game_mode: gameMode,
             universe: universe,
             session_name: sessionName,
-            credits: 20,
+            credits: getStartingCredits(),
             eco_points: 0,
             env_points: 0,
             soc_points: 0,
@@ -211,6 +217,7 @@ function LobbyPageContent() {
       localStorage.setItem("teamId", createdTeam.id)
       localStorage.setItem("teamName", createdTeam.team_name)
       localStorage.setItem("gameMode", gameMode)
+      localStorage.setItem("gameDifficulty", gameDifficulty)
       localStorage.setItem("sessionName", sessionName)
       if (createdTeam.universe) {
         localStorage.setItem("universe", createdTeam.universe.toString())

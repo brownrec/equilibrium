@@ -129,9 +129,41 @@ export default function DashboardPage() {
   }>>([])
   const [isBankrupt, setIsBankrupt] = useState(false)
   const [showBankruptcy, setShowBankruptcy] = useState(false)
+  const [gameDifficulty, setGameDifficulty] = useState<"educative" | "challenging">("educative")
   const [investmentsPurchasedThisRound, setInvestmentsPurchasedThisRound] = useState(0)
   const [activeTab, setActiveTab] = useState("investments")
   const [showInfoMode, setShowInfoMode] = useState(false)
+
+  const getStageForRound = (round: number): 1 | 2 | 3 => {
+    if (round >= 9) return 3
+    if (round >= 5) return 2
+    return 1
+  }
+
+  const getRoundIncome = (nextRound: number, mode: string, difficulty: "educative" | "challenging"): number => {
+    const stage = getStageForRound(nextRound)
+    const isLong = getGameLength(mode) > 8
+
+    if (difficulty === "challenging") {
+      if (stage === 1) return 15
+      if (stage === 2) return 10
+      return isLong ? 5 : 10
+    }
+
+    if (stage === 1) return 20
+    if (stage === 2) return 15
+    return isLong ? 10 : 15
+  }
+
+  const getLoanTerms = (difficulty: "educative" | "challenging") => {
+    if (difficulty === "challenging") {
+      return { repayment: 55, penaltyType: "env_points" as const, penaltyPoints: 12 }
+    }
+    return { repayment: 50, penaltyType: "eco_points" as const, penaltyPoints: 4 }
+  }
+
+  const getLoanStorageKey = (keyType: "taken" | "settled", activeTeamId: string, activeSessionName: string) =>
+    `${keyType === "taken" ? "bankruptcyLoanTaken" : "bankruptcyLoanSettled"}:${activeTeamId}:${activeSessionName}`
 
   const showRoundLockedTemporaryMessage = () => {
     if (temporaryActionTimeoutRef.current) {
@@ -164,6 +196,7 @@ export default function DashboardPage() {
     localStorage.removeItem("teamName")
     localStorage.removeItem("universe")
     localStorage.removeItem("gameMode")
+    localStorage.removeItem("gameDifficulty")
     // Keep sessionName for clearer context in join/lobby flows.
   }
 
@@ -379,6 +412,8 @@ export default function DashboardPage() {
       try {
         const storedTeamId = localStorage.getItem("teamId")
         const storedTeamName = localStorage.getItem("teamName")
+        const storedDifficulty = localStorage.getItem("gameDifficulty")
+        const normalizedDifficulty = storedDifficulty === "challenging" ? "challenging" : "educative"
         
         if (!storedTeamId) {
           console.log("No teamId found, redirecting to lobby")
@@ -395,6 +430,7 @@ export default function DashboardPage() {
         if (isMounted) {
           setTeamId(storedTeamId)
           setTeamName(storedTeamName || "Team")
+          setGameDifficulty(normalizedDifficulty)
         }
 
         // Load team data from Supabase with timeout
@@ -1005,6 +1041,62 @@ export default function DashboardPage() {
     return null
   }
 
+  useEffect(() => {
+    if (typeof window === "undefined" || !teamId || isDemoMode || isBankrupt || roundEnded) return
+
+    const session = localStorage.getItem("sessionName") || "default-session"
+    const loanTakenKey = getLoanStorageKey("taken", teamId, session)
+    const loanAlreadyTaken = localStorage.getItem(loanTakenKey) === "1"
+    if (loanAlreadyTaken) return
+
+    const hasAnyBid = Object.keys(submittedBids).length > 0
+    if (hasAnyBid || credits >= 5) return
+
+    const hasEligibleAffordableOrder = currentRoundOrders.some((order) => {
+      if (greenwashingBlocked && order.id.endsWith("D")) return false
+      if ((order as any).scenarioRequirement && !purchasedInvestments.has((order as any).scenarioRequirement)) {
+        return false
+      }
+      const minBid = Math.ceil(order.min_bid)
+      if (credits < minBid) return false
+      return isBidEligible(order, minBid, {
+        eco: ecoPoints,
+        env: envPoints,
+        soc: socPoints,
+      })
+    })
+
+    if (hasEligibleAffordableOrder) return
+
+    const newCredits = credits + 40
+    const loanTerms = getLoanTerms(gameDifficulty)
+
+    setCredits(newCredits)
+    setShowBankruptcy(true)
+    localStorage.setItem(loanTakenKey, "1")
+
+    updateTeamStats(teamId, { credits: newCredits }).catch((error) => {
+      console.error("Failed to persist bankruptcy loan credits:", error)
+    })
+    setInfoMessage(
+      `Emergency loan applied: +40 credits. End-game repayment is ${loanTerms.repayment} credits.`
+    )
+  }, [
+    teamId,
+    isDemoMode,
+    isBankrupt,
+    roundEnded,
+    submittedBids,
+    credits,
+    currentRoundOrders,
+    greenwashingBlocked,
+    purchasedInvestments,
+    ecoPoints,
+    envPoints,
+    socPoints,
+    gameDifficulty,
+  ])
+
   // Handle investment purchase confirmation
   const handlePurchaseInvestment = async (investment: Investment) => {
     if (showInfoMode) return
@@ -1355,36 +1447,13 @@ export default function DashboardPage() {
         setShowScenario(false) // Will be shown by scenario check
         setMyContribution(null) // Reset for next round
         
-        // Load current team data to check bankruptcy status
-        const currentTeamData = await loadTeamData(teamId)
-        const consecutiveRoundsWithoutProgress = currentTeamData?.consecutive_rounds_without_progress || 0
-        
-        // Bankruptcy logic: If 2+ consecutive rounds without progress, lose 5 credits instead of gaining 10
-        let newCredits = credits
-        if (consecutiveRoundsWithoutProgress >= 2) {
-          // Struggling: lose 5 credits
-          newCredits = credits - 5
-        } else {
-          // Normal: gain 10 credits
-          newCredits = credits + 10
-        }
-        
-        // Check for bankruptcy (credits <= 0)
-        if (newCredits <= 0) {
-          newCredits = 0
-          setIsBankrupt(true)
-          setShowBankruptcy(true)
-          await updateTeamStats(teamId, {
-            current_round: nextRound,
-            credits: newCredits,
-            is_bankrupt: true,
-          })
-        } else {
-          await updateTeamStats(teamId, {
-            current_round: nextRound,
-            credits: newCredits,
-          })
-        }
+        const roundIncome = getRoundIncome(nextRound, gameMode, gameDifficulty)
+        const newCredits = credits + roundIncome
+
+        await updateTeamStats(teamId, {
+          current_round: nextRound,
+          credits: newCredits,
+        })
         
         setCredits(newCredits)
         
@@ -1393,7 +1462,51 @@ export default function DashboardPage() {
           round_ended: false,
         })
       } else {
-        alert("Game complete! You've finished all 8 rounds.")
+        if (typeof window !== "undefined") {
+          const activeSession = localStorage.getItem("sessionName") || "default-session"
+          const loanTakenKey = getLoanStorageKey("taken", teamId, activeSession)
+          const loanSettledKey = getLoanStorageKey("settled", teamId, activeSession)
+          const loanTaken = localStorage.getItem(loanTakenKey) === "1"
+          const alreadySettled = localStorage.getItem(loanSettledKey) === "1"
+
+          if (loanTaken && !alreadySettled) {
+            const loanTerms = getLoanTerms(gameDifficulty)
+            const creditsAfterRepayment = credits - loanTerms.repayment
+            const updates: any = {
+              credits: creditsAfterRepayment,
+              is_bankrupt: false,
+            }
+
+            let settlementMessage = `Loan repayment processed: -${loanTerms.repayment} credits.`
+
+            if (creditsAfterRepayment < 0) {
+              updates.is_bankrupt = true
+              setIsBankrupt(true)
+
+              if (loanTerms.penaltyType === "env_points") {
+                const newEnv = Math.max(0, envPoints - loanTerms.penaltyPoints)
+                updates.env_points = newEnv
+                setEnvPoints(newEnv)
+                settlementMessage += ` You could not repay fully, so -${loanTerms.penaltyPoints} ENV points were applied.`
+              } else {
+                const newEco = Math.max(0, ecoPoints - loanTerms.penaltyPoints)
+                updates.eco_points = newEco
+                setEcoPoints(newEco)
+                settlementMessage += ` You could not repay fully, so -${loanTerms.penaltyPoints} ECO points were applied.`
+              }
+            }
+            if (creditsAfterRepayment >= 0) {
+              setIsBankrupt(false)
+            }
+
+            await updateTeamStats(teamId, updates)
+            setCredits(creditsAfterRepayment)
+            localStorage.setItem(loanSettledKey, "1")
+            setInfoMessage(settlementMessage)
+          }
+        }
+
+        alert(`Game complete! You've finished all ${gameLength} rounds.`)
       }
       return
     }
@@ -2742,42 +2855,45 @@ export default function DashboardPage() {
       {/* Bankruptcy Popup */}
       {showBankruptcy && (
         <div className="fixed inset-0 flex items-center justify-center" style={{ zIndex: 9999, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17, 24, 39, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)' }}>
-          <Card className="bg-white shadow-xl" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: '33.333%', minWidth: '400px', maxWidth: '500px', border: '3px solid #dc2626', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative' }}>
-            <CardHeader className="bg-red-50">
-              <CardTitle className="text-2xl text-red-700 flex items-center gap-2">
-                <XCircle className="h-6 w-6" />
-                Bankruptcy Declared
+          <Card className="bg-white shadow-xl" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: '33.333%', minWidth: '420px', maxWidth: '560px', border: '2px solid #f59e0b', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative' }}>
+            <button
+              onClick={() => setShowBankruptcy(false)}
+              aria-label="Close bankruptcy notice"
+              style={{ position: 'absolute', top: '0.75rem', right: '0.75rem', border: 'none', backgroundColor: 'transparent', color: '#6b7280', fontSize: '1.25rem', lineHeight: 1, cursor: 'pointer' }}
+            >
+              x
+            </button>
+            <CardHeader className="bg-amber-50" style={{ paddingRight: '2.25rem' }}>
+              <CardTitle className="text-2xl text-amber-800 flex items-center gap-2">
+                <AlertCircle className="h-6 w-6" />
+                Bankruptcy Warning
               </CardTitle>
-              <CardDescription className="text-red-600">
-                Your team has run out of credits
+              <CardDescription className="text-amber-700">
+                Your team is getting low on credits.
               </CardDescription>
             </CardHeader>
             <CardContent className="py-6">
               <div className="space-y-4">
                 <p className="text-slate-700">
-                  Your team has reached 0 or below 0 credits and has been declared bankrupt.
+                  To help you avoid bankruptcy, the bank has given your team an automatic emergency loan of <strong>40 credits</strong>.
                 </p>
                 <p className="text-slate-600 text-sm">
-                  This happened because you went 2 or more consecutive rounds without:
+                  Loan terms for this session:
                 </p>
                 <ul className="list-disc list-inside text-slate-600 text-sm space-y-1 ml-4">
-                  <li>Winning any orders</li>
-                  <li>Purchasing any investments</li>
+                  <li>
+                    End-game repayment: <strong>{gameDifficulty === "challenging" ? 55 : 50} credits</strong>
+                  </li>
+                  <li>
+                    If repayment drives you below 0 credits, penalty:{" "}
+                    <strong>{gameDifficulty === "challenging" ? "-12 ENV" : "-4 ECO"} points</strong>
+                  </li>
                 </ul>
                 <p className="text-slate-700 font-semibold mt-4">
-                  Your current credits: <span className="text-red-600">{credits.toFixed(1)} Cr</span>
+                  Current credits: <span className="text-amber-700">{credits.toFixed(1)} Cr</span>
                 </p>
               </div>
             </CardContent>
-            <CardFooter>
-              <Button 
-                onClick={() => setShowBankruptcy(false)} 
-                className="w-full bg-red-600 hover:bg-red-700"
-                style={{ borderRadius: '0.375rem', padding: '0.5rem 1rem' }}
-              >
-                Acknowledge
-              </Button>
-            </CardFooter>
           </Card>
         </div>
       )}

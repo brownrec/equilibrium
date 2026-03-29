@@ -1167,7 +1167,8 @@ export async function getTeamReadyStatus(teamId: string, round: number): Promise
 // This allows free pre-round exploration, then guarantees a clean official start.
 export async function resetSessionTeamsForRoundStart(
   gameMode: string,
-  sessionName: string
+  sessionName: string,
+  difficulty: "educative" | "challenging" = "educative"
 ): Promise<boolean> {
   const isMissingTableError = (error: any): boolean => {
     const code = String(error?.code || "").toUpperCase()
@@ -1203,10 +1204,12 @@ export async function resetSessionTeamsForRoundStart(
     const teamIds = teams.map((team) => team.id)
     const now = new Date().toISOString()
 
+    const startingCredits = difficulty === "challenging" ? 25 : 35
+
     const { error: teamResetError } = await supabase
       .from("teams")
       .update({
-        credits: 20,
+        credits: startingCredits,
         eco_points: 0,
         env_points: 0,
         soc_points: 0,

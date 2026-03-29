@@ -154,6 +154,7 @@ export default function AdminLobbyPage() {
       const nextSessionName = await getNextSessionLogName(trimmedName)
       const now = new Date().toISOString()
       const derivedGameMode = getDerivedGameMode()
+      const selectedDifficulty = difficulty
       
       // Reset game state when starting a new session
       const success = await updateGameState({
@@ -166,7 +167,12 @@ export default function AdminLobbyPage() {
       })
       
       if (success) {
-        router.push(`/admin/${derivedGameMode}?session=${encodeURIComponent(nextSessionName)}`)
+        if (typeof window !== "undefined") {
+          localStorage.setItem("gameDifficulty", selectedDifficulty)
+        }
+        router.push(
+          `/admin/${derivedGameMode}?session=${encodeURIComponent(nextSessionName)}&difficulty=${encodeURIComponent(selectedDifficulty)}`
+        )
       } else {
         setAlertModalConfig({
           title: "Error",

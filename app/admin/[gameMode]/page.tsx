@@ -32,6 +32,7 @@ export default function GameModePage() {
   const searchParams = useSearchParams()
   const gameMode = params.gameMode as string
   const sessionFromUrl = searchParams.get("session")
+  const difficultyFromUrl = (searchParams.get("difficulty") || "").trim()
   const gameModeName = GAME_MODE_NAMES[gameMode] || gameMode
   const gameModeColor = GAME_MODE_COLORS[gameMode] || "#0f172a"
 
@@ -46,17 +47,26 @@ export default function GameModePage() {
 
   const [lobbyUrl, setLobbyUrl] = useState("")
   const [resolvedSessionName, setResolvedSessionName] = useState<string | null>(sessionFromUrl)
+  const [resolvedDifficulty, setResolvedDifficulty] = useState<string>("educative")
+
+  useEffect(() => {
+    if (typeof window === "undefined") return
+    const fallbackDifficulty = localStorage.getItem("gameDifficulty") || "educative"
+    const normalizedDifficulty = difficultyFromUrl === "challenging" ? "challenging" : (difficultyFromUrl === "educative" ? "educative" : fallbackDifficulty)
+    setResolvedDifficulty(normalizedDifficulty)
+    localStorage.setItem("gameDifficulty", normalizedDifficulty)
+  }, [difficultyFromUrl])
 
   useEffect(() => {
     if (typeof window !== "undefined" && resolvedSessionName) {
       const baseUrl = window.location.origin
       setLobbyUrl(
-        `${baseUrl}/lobby?gameMode=${encodeURIComponent(gameMode)}&session=${encodeURIComponent(resolvedSessionName)}`
+        `${baseUrl}/lobby?gameMode=${encodeURIComponent(gameMode)}&session=${encodeURIComponent(resolvedSessionName)}&difficulty=${encodeURIComponent(resolvedDifficulty)}`
       )
     } else {
       setLobbyUrl("")
     }
-  }, [gameMode, resolvedSessionName])
+  }, [gameMode, resolvedSessionName, resolvedDifficulty])
 
   useEffect(() => {
     loadTeams()
