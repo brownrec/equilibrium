@@ -99,6 +99,7 @@ export default function AdminPage() {
   const teamStatusMarginTop = compactLayout ? "1rem" : "1.5rem"
   const footerPadding = compactLayout ? "0.65rem 1.5rem" : "1rem 2rem"
   const isRoundOneStartAction = currentRound === 1 && !roundStarted && !roundEnded
+  const isFinalRoundEnded = roundEnded && currentRound === getGameLength(adminGameMode)
 
   useEffect(() => {
     if (typeof window === "undefined") return
@@ -1163,6 +1164,14 @@ export default function AdminPage() {
                   })
 
                   return sorted.map((team, index) => {
+                    const podiumColor =
+                      isFinalRoundEnded && index === 0
+                        ? "#d4af37"
+                        : isFinalRoundEnded && index === 1
+                          ? "#9ca3af"
+                          : isFinalRoundEnded && index === 2
+                            ? "#cd7f32"
+                            : null
                     return (
                       <div
                   key={team.id}
@@ -1195,7 +1204,13 @@ export default function AdminPage() {
                           }}>
                             #{index + 1}
                         </div>
-                          <h3 style={{ fontSize: '1rem', fontWeight: '600', color: team.is_bankrupt ? '#dc2626' : '#0f172a', letterSpacing: '-0.02em', margin: 0 }}>
+                          <h3 style={{
+                            fontSize: '1rem',
+                            fontWeight: podiumColor ? '800' : '600',
+                            color: podiumColor || (team.is_bankrupt ? '#dc2626' : '#0f172a'),
+                            letterSpacing: '-0.02em',
+                            margin: 0
+                          }}>
                             {team.team_name}
                           </h3>
                           </div>
