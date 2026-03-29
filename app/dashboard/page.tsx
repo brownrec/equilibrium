@@ -1826,6 +1826,18 @@ export default function DashboardPage() {
             gap: 0.75rem !important;
             flex-direction: row !important;
             align-items: center !important;
+            flex-wrap: wrap !important;
+            min-width: 0 !important;
+          }
+
+          .dashboard-header-left > div:first-child {
+            min-width: 0 !important;
+          }
+
+          .team-name {
+            max-width: 8.5rem !important;
+            overflow: hidden !important;
+            text-overflow: ellipsis !important;
           }
           
           /* Hide divider on mobile */
@@ -1848,7 +1860,7 @@ export default function DashboardPage() {
             justify-content: center !important;
             width: 100% !important;
             gap: 0.5rem !important;
-            flex-wrap: nowrap !important;
+            flex-wrap: wrap !important;
             padding: 0 !important;
             flex-direction: row !important;
             align-items: center !important;
