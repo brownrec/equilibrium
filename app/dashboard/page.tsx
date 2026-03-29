@@ -2727,7 +2727,7 @@ export default function DashboardPage() {
       {/* Team Portfolio Popup */}
       {showPortfolio && (
         <div className="fixed inset-0 flex items-center justify-center" style={{ zIndex: 9999, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17, 24, 39, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <Card className="max-h-[90vh] overflow-y-auto bg-white shadow-xl relative" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: 'fit-content', maxWidth: '500px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative', padding: '16px' }}>
+          <Card className="max-h-[90vh] overflow-y-auto bg-white shadow-xl relative" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: 'min(92vw, 560px)', maxWidth: '560px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative', padding: '16px' }}>
             {/* Close Button */}
             <button
               onClick={() => setShowPortfolio(false)}
@@ -2753,7 +2753,7 @@ export default function DashboardPage() {
                 {portfolioInvestments.length === 0 ? (
                   <p className="text-slate-500 py-4" style={{ fontSize: '0.875rem', color: '#64748b', paddingTop: '1rem', paddingBottom: '1rem' }}>No investments purchased yet.</p>
                 ) : (
-                  <div className="space-y-2" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', width: 'fit-content' }}>
+                  <div className="space-y-2" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', width: '100%' }}>
                     {portfolioInvestments.map((investment) => {
                       const investmentColor = (investment as any).color || '#e2e8f0'
                       return (
@@ -2767,8 +2767,9 @@ export default function DashboardPage() {
                             boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)',
                             position: 'relative',
                             padding: '0.75rem',
-                            width: 'fit-content',
-                            maxWidth: '100%'
+                            width: '100%',
+                            maxWidth: '100%',
+                            boxSizing: 'border-box'
                           }}
                         >
                           <Star 
@@ -2825,7 +2826,7 @@ export default function DashboardPage() {
                 {portfolioWonOrders.length === 0 ? (
                   <p className="text-slate-500 py-4" style={{ fontSize: '0.875rem', color: '#64748b', paddingTop: '1rem', paddingBottom: '1rem' }}>No orders won yet.</p>
                 ) : (
-                  <div className="space-y-2" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', width: 'fit-content' }}>
+                  <div className="space-y-2" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', width: '100%' }}>
                     {portfolioWonOrders.map(({ order, round, revenue }) => {
                       const isPremium = order.id.startsWith("P")
                       let backgroundStyle: React.CSSProperties = {}
@@ -2847,8 +2848,9 @@ export default function DashboardPage() {
                             boxShadow: isPremium ? '0 2px 4px 0 rgba(245, 158, 11, 0.2), 0 1px 2px 0 rgba(0, 0, 0, 0.1)' : '0 1px 2px 0 rgba(0, 0, 0, 0.05)',
                             position: 'relative',
                             padding: '0.75rem',
-                            width: 'fit-content',
-                            maxWidth: '100%'
+                            width: '100%',
+                            maxWidth: '100%',
+                            boxSizing: 'border-box'
                           }}
                         >
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.5rem' }}>
