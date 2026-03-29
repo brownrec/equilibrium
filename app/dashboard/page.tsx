@@ -1625,6 +1625,7 @@ export default function DashboardPage() {
           orderId: bid.order_id,
           bidAmount: bid.bid_amount,
           teamId: bid.team_id, // Include team ID for winner identification
+          teamCredits: team?.credits || 0,
           teamStats: {
             eco: team?.eco_points || 0,
             env: team?.env_points || 0,

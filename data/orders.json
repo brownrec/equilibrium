@@ -8,7 +8,7 @@
     "requirement_type": "eco_points",
     "requirement_value": 5.0,
     "min_eco_points": 4,
-    "min_bid": 12.0
+    "min_bid": 11
   },
   {
     "id": "1B",
@@ -19,7 +19,7 @@
     "requirement_type": "soc_points",
     "requirement_value": "5",
     "min_soc_points": 4,
-    "min_bid": 12.0
+    "min_bid": 11
   },
   {
     "id": "1C",
@@ -30,7 +30,7 @@
     "requirement_type": "env_points",
     "requirement_value": "4",
     "min_env_points": 4,
-    "min_bid": 12.8
+    "min_bid": 12
   },
   {
     "id": "1D",
@@ -40,7 +40,7 @@
     "revenue": 12,
     "requirement_type": "min_investments",
     "requirement_value": "None",
-    "min_bid": 9.6
+    "min_bid": 9
   },
   {
     "id": "P1",
@@ -51,7 +51,7 @@
     "requirement_type": "soc_points",
     "requirement_value": "30",
     "min_soc_points": 30,
-    "min_bid": 60.0
+    "min_bid": 55
   },
   {
     "id": "2A",
@@ -62,7 +62,7 @@
     "requirement_type": "eco_points",
     "requirement_value": 15.0,
     "min_eco_points": 10,
-    "min_bid": 17.6
+    "min_bid": 16
   },
   {
     "id": "2B",
@@ -73,7 +73,7 @@
     "requirement_type": "soc_points",
     "requirement_value": "8",
     "min_soc_points": 8,
-    "min_bid": 16.0
+    "min_bid": 15
   },
   {
     "id": "2C",
@@ -84,7 +84,7 @@
     "requirement_type": "soc_points",
     "requirement_value": "5",
     "min_env_points": 8,
-    "min_bid": 16.8
+    "min_bid": 16
   },
   {
     "id": "2D",
@@ -96,7 +96,7 @@
     "requirement_value": "10",
     "min_eco_points": 6,
     "min_env_points": 6,
-    "min_bid": 19.2
+    "min_bid": 18
   },
   {
     "id": "3A",
@@ -108,7 +108,7 @@
     "requirement_value": "None",
     "min_eco_points": 12,
     "min_soc_points": 4,
-    "min_bid": 20.0
+    "min_bid": 19
   },
   {
     "id": "3B",
@@ -120,7 +120,7 @@
     "requirement_value": "8",
     "min_env_points": 12,
     "min_soc_points": 4,
-    "min_bid": 20.8
+    "min_bid": 19
   },
   {
     "id": "3C",
@@ -131,7 +131,7 @@
     "requirement_type": "soc_points",
     "requirement_value": "15",
     "min_soc_points": 15,
-    "min_bid": 22.4
+    "min_bid": 21
   },
   {
     "id": "3D",
@@ -142,7 +142,7 @@
     "requirement_type": "eco_points",
     "requirement_value": 20.0,
     "min_eco_points": 18,
-    "min_bid": 21.6
+    "min_bid": 20
   },
   {
     "id": "4A",
@@ -154,7 +154,7 @@
     "requirement_value": "20",
     "min_eco_points": 8,
     "min_env_points": 14,
-    "min_bid": 28.0
+    "min_bid": 26
   },
   {
     "id": "4B",
@@ -165,7 +165,7 @@
     "requirement_type": "env_points",
     "requirement_value": "25",
     "min_env_points": 16,
-    "min_bid": 30.4
+    "min_bid": 28
   },
   {
     "id": "4C",
@@ -177,7 +177,7 @@
     "requirement_value": "25",
     "min_env_points": 5,
     "min_soc_points": 22,
-    "min_bid": 27.2
+    "min_bid": 25
   },
   {
     "id": "4D",
@@ -189,7 +189,7 @@
     "requirement_value": 35.0,
     "min_eco_points": 25,
     "min_env_points": 10,
-    "min_bid": 32.0
+    "min_bid": 30
   },
   {
     "id": "5A",
@@ -212,7 +212,7 @@
     "requirement_value": "35",
     "min_eco_points": 15,
     "min_soc_points": 25,
-    "min_bid": 38.4
+    "min_bid": 38
   },
   {
     "id": "5C",
@@ -224,7 +224,7 @@
     "requirement_value": "30",
     "min_env_points": 30,
     "min_soc_points": 10,
-    "min_bid": 36.8
+    "min_bid": 37
   },
   {
     "id": "5D",
@@ -247,7 +247,7 @@
     "requirement_value": "45",
     "min_eco_points": 15,
     "min_env_points": 45,
-    "min_bid": 88.0
+    "min_bid": 85
   },
   {
     "id": "6A",
@@ -282,7 +282,7 @@
     "requirement_type": "soc_points",
     "requirement_value": "40",
     "min_soc_points": 40,
-    "min_bid": 46.4
+    "min_bid": 46
   },
   {
     "id": "6D",
@@ -293,7 +293,7 @@
     "requirement_type": "eco_points",
     "requirement_value": 45.0,
     "min_eco_points": 45,
-    "min_bid": 41.6
+    "min_bid": 42
   },
   {
     "id": "7A",
@@ -317,7 +317,7 @@
     "requirement_value": "45",
     "min_eco_points": 40,
     "min_env_points": 25,
-    "min_bid": 49.6
+    "min_bid": 50
   },
   {
     "id": "7C",
@@ -329,7 +329,7 @@
     "requirement_value": "40",
     "min_env_points": 15,
     "min_soc_points": 50,
-    "min_bid": 54.4
+    "min_bid": 54
   },
   {
     "id": "7D",
@@ -365,7 +365,7 @@
     "requirement_value": 55.0,
     "min_eco_points": 25,
     "min_soc_points": 50,
-    "min_bid": 62.4
+    "min_bid": 62
   },
   {
     "id": "8C",

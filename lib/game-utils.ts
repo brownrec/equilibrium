@@ -29,6 +29,7 @@ export type Bid = {
   orderId: string;
   bidAmount: number;
   teamId?: string; // Add team ID to track which team made the bid
+  teamCredits?: number; // Credit balance used for liquidity tie-breakers
   teamStats: {
     eco: number;
     env: number;
@@ -110,9 +111,9 @@ export function isBidEligible(order: Order, bidAmount: number, teamStats: TeamSt
 }
 
 // Calculate winner for an order based on bidding rules
-// Priority: 1) Lowest bid, 2) Highest requirement stat, 3) Highest total points, 4) Random
-// If prioritizationType is provided, teams with higher scores in that category get priority after step 1
+// Priority: 1) Lowest bid, 2) Highest requirement-category points, 3) Highest liquidity (credits)
 export function calculateOrderWinner(order: Order, bids: Bid[], prioritizationType?: "eco_points" | "env_points" | "soc_points"): Bid | null {
+  void prioritizationType;
   if (bids.length === 0) return null;
 
   // Filter eligible bids (meet requirements AND bid over minimum)
@@ -126,58 +127,15 @@ export function calculateOrderWinner(order: Order, bids: Bid[], prioritizationTy
   const lowestBidAmount = Math.min(...eligibleBids.map((b) => b.bidAmount));
   let lowestBids = eligibleBids.filter((b) => b.bidAmount === lowestBidAmount);
 
-  // If prioritization is active, prioritize teams with higher scores in that category
-  if (prioritizationType && lowestBids.length > 1) {
-    let prioritizedBids = lowestBids;
-    
-    if (prioritizationType === "eco_points") {
-      const maxEco = Math.max(...prioritizedBids.map(b => b.teamStats.eco));
-      prioritizedBids = prioritizedBids.filter(b => b.teamStats.eco === maxEco);
-    } else if (prioritizationType === "env_points") {
-      const maxEnv = Math.max(...prioritizedBids.map(b => b.teamStats.env));
-      prioritizedBids = prioritizedBids.filter(b => b.teamStats.env === maxEnv);
-    } else if (prioritizationType === "soc_points") {
-      const maxSoc = Math.max(...prioritizedBids.map(b => b.teamStats.soc));
-      prioritizedBids = prioritizedBids.filter(b => b.teamStats.soc === maxSoc);
-    }
-    
-    // If prioritization breaks the tie, return the winner
-    if (prioritizedBids.length === 1) {
-      return prioritizedBids[0];
-    }
-    // If still tied after prioritization, continue with normal tie-breaker logic
-    // Update lowestBids to the prioritized subset
-    lowestBids = prioritizedBids;
-  }
-
   // If only one lowest bid, they win
   if (lowestBids.length === 1) {
     return lowestBids[0];
   }
 
   // Step 2: If tie, highest stat in requirement category wins
-  const reqValueStr = typeof order.requirement_value === "string" 
-    ? order.requirement_value.toUpperCase()
-    : order.requirement_value.toString();
-  
   let tiedBids = lowestBids;
-  
-  if (hasStructuredRequirements(order)) {
-    const maxStructuredScore = Math.max(
-      ...tiedBids.map((b) =>
-        (typeof order.min_eco_points === "number" ? b.teamStats.eco : 0) +
-        (typeof order.min_env_points === "number" ? b.teamStats.env : 0) +
-        (typeof order.min_soc_points === "number" ? b.teamStats.soc : 0)
-      )
-    );
-    tiedBids = tiedBids.filter(
-      (b) =>
-        (typeof order.min_eco_points === "number" ? b.teamStats.eco : 0) +
-          (typeof order.min_env_points === "number" ? b.teamStats.env : 0) +
-          (typeof order.min_soc_points === "number" ? b.teamStats.soc : 0) ===
-        maxStructuredScore
-    );
-  } else if (order.requirement_type === "eco_points") {
+
+  if (order.requirement_type === "eco_points") {
     const maxEco = Math.max(...tiedBids.map((b) => b.teamStats.eco));
     tiedBids = tiedBids.filter((b) => b.teamStats.eco === maxEco);
   } else if (order.requirement_type === "env_points") {
@@ -187,29 +145,22 @@ export function calculateOrderWinner(order: Order, bids: Bid[], prioritizationTy
     const maxSoc = Math.max(...tiedBids.map((b) => b.teamStats.soc));
     tiedBids = tiedBids.filter((b) => b.teamStats.soc === maxSoc);
   }
-  
-  // For "MAX" requirements, we already filtered by highest stat above
-  // If requirement is "MAX", all eligible bidders are considered, winner is highest stat
-
   // If only one after requirement stat check, they win
   if (tiedBids.length === 1) {
     return tiedBids[0];
   }
 
-  // Step 3: If still tie, highest total (eco+env+soc) wins
-  const maxTotal = Math.max(...tiedBids.map(b => b.teamStats.eco + b.teamStats.env + b.teamStats.soc));
-  tiedBids = tiedBids.filter(b => 
-    (b.teamStats.eco + b.teamStats.env + b.teamStats.soc) === maxTotal
-  );
+  // Step 3: If still tie, highest liquidity (credits) wins
+  const maxLiquidity = Math.max(...tiedBids.map((b) => b.teamCredits ?? 0));
+  tiedBids = tiedBids.filter((b) => (b.teamCredits ?? 0) === maxLiquidity);
 
-  // If only one after total points check, they win
+  // If only one after liquidity check, they win
   if (tiedBids.length === 1) {
     return tiedBids[0];
   }
 
-  // Step 4: If still tie, random selection
-  const randomIndex = Math.floor(Math.random() * tiedBids.length);
-  return tiedBids[randomIndex];
+  // Final deterministic fallback if still tied on all criteria.
+  return [...tiedBids].sort((a, b) => (a.teamId || "").localeCompare(b.teamId || ""))[0] || null;
 }
 
 // Get requirement display string

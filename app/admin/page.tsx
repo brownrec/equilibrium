@@ -272,6 +272,7 @@ export default function AdminPage() {
                 orderId: bid.order_id,
                 bidAmount: bid.bid_amount,
                 teamId: bid.team_id,
+                teamCredits: team?.credits || 0,
                 teamStats: {
                   eco: team?.eco_points || 0,
                   env: team?.env_points || 0,
@@ -366,6 +367,7 @@ export default function AdminPage() {
               orderId: bid.order_id,
               bidAmount: bid.bid_amount,
               teamId: bid.team_id,
+              teamCredits: team?.credits || 0,
               teamStats: {
                 eco: team?.eco_points || 0,
                 env: team?.env_points || 0,
