@@ -75,10 +75,18 @@ export default function AdminLobbyPage() {
   const [alertModalConfig, setAlertModalConfig] = useState<{ title: string; message: string } | null>(null)
 
   const getDerivedGameMode = (): string => {
-    if (sessionLength === "short" && cohortSize === "small") return "executive"
-    if (sessionLength === "short" && cohortSize === "large") return "executive-series"
-    if (sessionLength === "long" && cohortSize === "small") return "educative"
-    return "champions-league"
+    // Mapping requested by product logic:
+    // short+small -> executive
+    // short+large -> executive-series
+    // long+small -> educative
+    // long+large -> champions-league
+    const mapping: Record<`${SessionLength}-${CohortSize}`, string> = {
+      "short-small": "executive",
+      "short-large": "executive-series",
+      "long-small": "educative",
+      "long-large": "champions-league",
+    }
+    return mapping[`${sessionLength}-${cohortSize}`]
   }
 
   const getHoverInfoLines = (): string[] => {
