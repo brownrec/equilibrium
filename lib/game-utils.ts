@@ -8,6 +8,9 @@ export type Order = {
   revenue: number;
   requirement_type: string;
   requirement_value: string | number;
+  min_eco_points?: number;
+  min_env_points?: number;
+  min_soc_points?: number;
   min_bid: number;
 };
 
@@ -46,43 +49,64 @@ export function parseInvestmentBenefits(benefit: string): { eco: number; env: nu
 }
 
 // Check if a bid is eligible (meets requirements and minimum bid)
-export function isBidEligible(order: Order, bidAmount: number, teamStats: { eco: number; env: number; soc: number }): boolean {
+type TeamStats = { eco: number; env: number; soc: number };
+
+function hasStructuredRequirements(order: Order): boolean {
+  return (
+    typeof order.min_eco_points === "number" ||
+    typeof order.min_env_points === "number" ||
+    typeof order.min_soc_points === "number"
+  );
+}
+
+function getRequirementDeficits(order: Order, teamStats: TeamStats): string[] {
+  if (hasStructuredRequirements(order)) {
+    const deficits: string[] = [];
+    if (typeof order.min_eco_points === "number" && teamStats.eco < order.min_eco_points) {
+      deficits.push(`Eco ${order.min_eco_points} (you have ${teamStats.eco})`);
+    }
+    if (typeof order.min_env_points === "number" && teamStats.env < order.min_env_points) {
+      deficits.push(`Env ${order.min_env_points} (you have ${teamStats.env})`);
+    }
+    if (typeof order.min_soc_points === "number" && teamStats.soc < order.min_soc_points) {
+      deficits.push(`Soc ${order.min_soc_points} (you have ${teamStats.soc})`);
+    }
+    return deficits;
+  }
+
+  const reqValueStr = typeof order.requirement_value === "string"
+    ? order.requirement_value.toUpperCase()
+    : order.requirement_value.toString();
+
+  if (order.requirement_type === "eco_points") {
+    if (reqValueStr === "MAX") return [];
+    const reqValue = parseFloat(reqValueStr);
+    return !isNaN(reqValue) && teamStats.eco >= reqValue ? [] : [`Eco ${reqValueStr} (you have ${teamStats.eco})`];
+  } else if (order.requirement_type === "env_points") {
+    if (reqValueStr === "MAX") return [];
+    const reqValue = parseFloat(reqValueStr);
+    return !isNaN(reqValue) && teamStats.env >= reqValue ? [] : [`Env ${reqValueStr} (you have ${teamStats.env})`];
+  } else if (order.requirement_type === "soc_points") {
+    if (reqValueStr === "MAX") return [];
+    const reqValue = parseFloat(reqValueStr);
+    return !isNaN(reqValue) && teamStats.soc >= reqValue ? [] : [`Soc ${reqValueStr} (you have ${teamStats.soc})`];
+  }
+
+  return [];
+}
+
+export function getBidEligibilityFailureReason(order: Order, teamStats: TeamStats): string | null {
+  const deficits = getRequirementDeficits(order, teamStats);
+  if (deficits.length === 0) return null;
+  return `Missing requirement(s): ${deficits.join(", ")}.`;
+}
+
+export function isBidEligible(order: Order, bidAmount: number, teamStats: TeamStats): boolean {
   // Must bid at least equal to minimum bid amount (accepts equal or greater)
   if (bidAmount < order.min_bid) {
     return false;
   }
-
-  // Handle special requirement values
-  const reqValueStr = typeof order.requirement_value === "string" 
-    ? order.requirement_value.toUpperCase()
-    : order.requirement_value.toString();
-  
-  // Must meet requirement thresholds
-  if (order.requirement_type === "eco_points") {
-    if (reqValueStr === "MAX") {
-      // For MAX requirements, any team can bid (winner determined by highest stat)
-      return true;
-    }
-    const reqValue = parseFloat(reqValueStr);
-    return !isNaN(reqValue) && teamStats.eco >= reqValue;
-  } else if (order.requirement_type === "env_points") {
-    if (reqValueStr === "MAX") {
-      // For MAX requirements, any team can bid (winner determined by highest stat)
-      return true;
-    }
-    const reqValue = parseFloat(reqValueStr);
-    return !isNaN(reqValue) && teamStats.env >= reqValue;
-  } else if (order.requirement_type === "soc_points") {
-    if (reqValueStr === "MAX") {
-      // For MAX requirements, any team can bid (winner determined by highest stat)
-      return true;
-    }
-    const reqValue = parseFloat(reqValueStr);
-    return !isNaN(reqValue) && teamStats.soc >= reqValue;
-  }
-  
-  // min_investments or other types - only need to meet minimum bid
-  return true;
+  return getRequirementDeficits(order, teamStats).length === 0;
 }
 
 // Calculate winner for an order based on bidding rules
@@ -138,15 +162,30 @@ export function calculateOrderWinner(order: Order, bids: Bid[], prioritizationTy
   
   let tiedBids = lowestBids;
   
-  if (order.requirement_type === "eco_points") {
-    const maxEco = Math.max(...tiedBids.map(b => b.teamStats.eco));
-    tiedBids = tiedBids.filter(b => b.teamStats.eco === maxEco);
+  if (hasStructuredRequirements(order)) {
+    const maxStructuredScore = Math.max(
+      ...tiedBids.map((b) =>
+        (typeof order.min_eco_points === "number" ? b.teamStats.eco : 0) +
+        (typeof order.min_env_points === "number" ? b.teamStats.env : 0) +
+        (typeof order.min_soc_points === "number" ? b.teamStats.soc : 0)
+      )
+    );
+    tiedBids = tiedBids.filter(
+      (b) =>
+        (typeof order.min_eco_points === "number" ? b.teamStats.eco : 0) +
+          (typeof order.min_env_points === "number" ? b.teamStats.env : 0) +
+          (typeof order.min_soc_points === "number" ? b.teamStats.soc : 0) ===
+        maxStructuredScore
+    );
+  } else if (order.requirement_type === "eco_points") {
+    const maxEco = Math.max(...tiedBids.map((b) => b.teamStats.eco));
+    tiedBids = tiedBids.filter((b) => b.teamStats.eco === maxEco);
   } else if (order.requirement_type === "env_points") {
-    const maxEnv = Math.max(...tiedBids.map(b => b.teamStats.env));
-    tiedBids = tiedBids.filter(b => b.teamStats.env === maxEnv);
+    const maxEnv = Math.max(...tiedBids.map((b) => b.teamStats.env));
+    tiedBids = tiedBids.filter((b) => b.teamStats.env === maxEnv);
   } else if (order.requirement_type === "soc_points") {
-    const maxSoc = Math.max(...tiedBids.map(b => b.teamStats.soc));
-    tiedBids = tiedBids.filter(b => b.teamStats.soc === maxSoc);
+    const maxSoc = Math.max(...tiedBids.map((b) => b.teamStats.soc));
+    tiedBids = tiedBids.filter((b) => b.teamStats.soc === maxSoc);
   }
   
   // For "MAX" requirements, we already filtered by highest stat above
@@ -175,6 +214,20 @@ export function calculateOrderWinner(order: Order, bids: Bid[], prioritizationTy
 
 // Get requirement display string
 export function getRequirementDisplay(order: Order): string {
+  if (hasStructuredRequirements(order)) {
+    const parts: string[] = [];
+    if (typeof order.min_eco_points === "number") {
+      parts.push(`Min Eco: ${order.min_eco_points}`);
+    }
+    if (typeof order.min_env_points === "number") {
+      parts.push(`Min Env: ${order.min_env_points}`);
+    }
+    if (typeof order.min_soc_points === "number") {
+      parts.push(`Min Soc: ${order.min_soc_points}`);
+    }
+    return parts.length > 0 ? parts.join(" | ") : "No requirements";
+  }
+
   if (order.requirement_type === "min_investments") {
     return "No requirements";
   }

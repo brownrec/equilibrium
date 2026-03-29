@@ -9,7 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
-import { Order, Investment, Bid, calculateOrderWinner, getRequirementDisplay, isBidEligible } from "@/lib/game-utils"
+import { Order, Investment, Bid, calculateOrderWinner, getBidEligibilityFailureReason, getRequirementDisplay, isBidEligible } from "@/lib/game-utils"
 import ordersData from "@/data/orders.json"
 import investmentsData from "@/data/investments.json"
 import {
@@ -1209,35 +1209,12 @@ export default function DashboardPage() {
     })
     
     if (!eligible) {
-      const reqValueStr = typeof order.requirement_value === "string" 
-        ? order.requirement_value.toUpperCase()
-        : order.requirement_value.toString();
-      
-      let reqMessage = ""
-      if (order.requirement_type === "eco_points") {
-        if (reqValueStr === "MAX") {
-          reqMessage = "This order requires the highest Eco points among all bidders."
-        } else {
-          const reqValue = parseFloat(reqValueStr);
-          reqMessage = `You need at least ${reqValue} Eco points. You have ${ecoPoints}.`
-        }
-      } else if (order.requirement_type === "env_points") {
-        if (reqValueStr === "MAX") {
-          reqMessage = "This order requires the highest Env points among all bidders."
-        } else {
-          const reqValue = parseFloat(reqValueStr);
-          reqMessage = `You need at least ${reqValue} Env points. You have ${envPoints}.`
-        }
-      } else if (order.requirement_type === "soc_points") {
-        if (reqValueStr === "MAX") {
-          reqMessage = "This order requires the highest Soc points among all bidders."
-        } else {
-          const reqValue = parseFloat(reqValueStr);
-          reqMessage = `You need at least ${reqValue} Soc points. You have ${socPoints}.`
-        }
-      }
-      
-      setErrorMessage(`Bid not eligible. ${reqMessage} Please meet the requirements first.`)
+      const requirementReason = getBidEligibilityFailureReason(order, {
+        eco: ecoPoints,
+        env: envPoints,
+        soc: socPoints,
+      })
+      setErrorMessage(`Bid not eligible. ${requirementReason ?? "Please meet the requirements first."}`)
       return
     }
 
