@@ -169,3 +169,63 @@ export function getRewardRound(scenario: any, gameMode: string): number {
   return scenario.effects?.rewardRound || 5
 }
 
+export function getOrderScaleForTeamCount(teamCount: number): {
+  allowedOrderTypes: Array<"A" | "B" | "C" | "D">
+  includePremiumOrders: boolean
+} {
+  if (teamCount <= 4) {
+    return {
+      allowedOrderTypes: ["A", "B"],
+      includePremiumOrders: false,
+    }
+  }
+
+  if (teamCount <= 6) {
+    return {
+      allowedOrderTypes: ["A", "B", "C"],
+      includePremiumOrders: false,
+    }
+  }
+
+  return {
+    allowedOrderTypes: ["A", "B", "C", "D"],
+    includePremiumOrders: true,
+  }
+}
+
+export function getCollectiveActionTargetCredits(teamCount: number): number {
+  const normalizedTeamCount = Math.max(1, Math.floor(teamCount))
+  return normalizedTeamCount * 6
+}
+
+export function getRewardPoolConfigForTeamCount(teamCount: number): {
+  poolCredits: number
+  rewards: Array<{ rank: number; credits: number }>
+} {
+  if (teamCount <= 4) {
+    return {
+      poolCredits: 25,
+      rewards: [{ rank: 1, credits: 25 }],
+    }
+  }
+
+  if (teamCount <= 6) {
+    return {
+      poolCredits: 40,
+      rewards: [
+        { rank: 1, credits: 25 },
+        { rank: 2, credits: 15 },
+      ],
+    }
+  }
+
+  return {
+    poolCredits: 60,
+    rewards: [
+      { rank: 1, credits: 25 },
+      { rank: 2, credits: 20 },
+      { rank: 3, credits: 15 },
+    ],
+  }
+}
+

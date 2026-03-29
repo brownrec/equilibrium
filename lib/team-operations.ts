@@ -739,7 +739,8 @@ export async function processCollectiveAction(
   round: number,
   targetCredits: number,
   bonusPoints: number,
-  bonusType: "eco_points" | "env_points" | "soc_points"
+  bonusType: "eco_points" | "env_points" | "soc_points",
+  teamIds?: string[]
 ): Promise<boolean> {
   try {
     // Get all contributions
@@ -748,7 +749,9 @@ export async function processCollectiveAction(
 
     if (totalContributions >= targetCredits) {
       // Success: Add bonus points to all teams
-      const allTeams = await getAllTeams()
+      const allTeams = teamIds && teamIds.length > 0
+        ? (await Promise.all(teamIds.map((teamId) => loadTeamData(teamId)))).filter((team): team is TeamData => !!team)
+        : await getAllTeams()
       for (const team of allTeams) {
         const updates: any = {}
         if (bonusType === "eco_points") {
@@ -777,11 +780,14 @@ export async function processRewardPool(
   scenarioId: string,
   round: number,
   scoreType: "eco_points" | "env_points" | "soc_points",
-  rewards: Array<{ rank: number; credits: number }>
+  rewards: Array<{ rank: number; credits: number }>,
+  teamIds?: string[]
 ): Promise<Array<{ team_id: string; team_name: string; rank: number; credits: number; score: number }>> {
   try {
     // Get all teams
-    const allTeams = await getAllTeams()
+    const allTeams = teamIds && teamIds.length > 0
+      ? (await Promise.all(teamIds.map((teamId) => loadTeamData(teamId)))).filter((team): team is TeamData => !!team)
+      : await getAllTeams()
     
     // Sort teams by the specified score type (descending)
     const sortedTeams = [...allTeams].sort((a, b) => {

@@ -20,6 +20,9 @@ import {
   getRewardRound,
   isLargeCohortGame,
   getUniverseDisplay,
+  getOrderScaleForTeamCount,
+  getCollectiveActionTargetCredits,
+  getRewardPoolConfigForTeamCount,
 } from "@/lib/game-mode-utils"
 import { getUniversesForGameMode } from "@/lib/team-operations"
 import { recordWonOrder, updateTeamStats, getTeamWonOrders, processCollectiveAction, processRewardPool } from "@/lib/team-operations"
@@ -74,21 +77,36 @@ export default function AdminPage() {
   const [availableUniverses, setAvailableUniverses] = useState<string[]>([])
   
   const currentRoundOrders = useMemo(() => {
+    const scaledTeamCount = (() => {
+      if (isLargeCohortGame(adminGameMode)) {
+        if (selectedUniverse !== "all") {
+          return Math.max(1, teams.filter((team) => team.universe === selectedUniverse).length)
+        }
+        // All-universe admin view is supervisory; keep default 10-team deck.
+        return 10
+      }
+      return Math.max(1, teams.length)
+    })()
+
+    const orderScale = getOrderScaleForTeamCount(scaledTeamCount)
+
     return (ordersData as Order[])
       .filter((order) => {
         // Regular orders: show if they match the current round
         if (!order.id.startsWith("P")) {
-          return order.round === currentRound
+          if (order.round !== currentRound) return false
+          const orderType = order.id.slice(-1) as "A" | "B" | "C" | "D"
+          return orderScale.allowedOrderTypes.includes(orderType)
         }
         // Premium orders: use game mode utility to determine visibility
         // But only show if they haven't been won yet
-        if (shouldShowPremiumOrder(order.id, currentRound, adminGameMode)) {
+        if (orderScale.includePremiumOrders && shouldShowPremiumOrder(order.id, currentRound, adminGameMode)) {
           return !allWonOrders.has(order.id) // Don't show if already won
         }
         return false
       })
       .slice(0, 5)
-  }, [currentRound, allWonOrders, adminGameMode])
+  }, [currentRound, allWonOrders, adminGameMode, teams, selectedUniverse])
 
   const compactLayout = !isLargeCohortGame(adminGameMode)
   const headerPadding = compactLayout ? "0.75rem 1.5rem" : "1rem 2rem"
@@ -435,12 +453,19 @@ export default function AdminPage() {
       })
       
       for (const scenario of activeCollectiveActions) {
+        const scopedTeams = await getAllTeams(
+          adminGameMode,
+          selectedUniverse !== "all" ? selectedUniverse : undefined,
+          sessionName
+        )
+        const teamCountForScenario = Math.max(1, scopedTeams.length)
         await processCollectiveAction(
           scenario.id,
           currentRound,
-          scenario.effects.targetCredits,
+          getCollectiveActionTargetCredits(teamCountForScenario),
           scenario.effects.bonusPoints,
-          scenario.effects.bonusType
+          scenario.effects.bonusType,
+          scopedTeams.map((team) => team.id)
         )
       }
 
@@ -454,11 +479,19 @@ export default function AdminPage() {
       })
       
       for (const scenario of rewardPoolScenarios) {
+        const scopedTeams = await getAllTeams(
+          adminGameMode,
+          selectedUniverse !== "all" ? selectedUniverse : undefined,
+          sessionName
+        )
+        const teamCountForScenario = Math.max(1, scopedTeams.length)
+        const rewardPoolConfig = getRewardPoolConfigForTeamCount(teamCountForScenario)
         const results = await processRewardPool(
           scenario.id,
           currentRound,
           scenario.effects.scoreType,
-          scenario.effects.rewards
+          rewardPoolConfig.rewards,
+          scopedTeams.map((team) => team.id)
         )
         console.log(`Reward Pool ${scenario.id} processed:`, results)
       }

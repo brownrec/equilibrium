@@ -20,6 +20,10 @@ import {
   getScenarioAffectedRounds,
   getScenarioTeamDistribution,
   getRewardRound,
+  isLargeCohortGame,
+  getOrderScaleForTeamCount,
+  getCollectiveActionTargetCredits,
+  getRewardPoolConfigForTeamCount,
 } from "@/lib/game-mode-utils"
 import {
   loadTeamData,
@@ -133,6 +137,8 @@ export default function DashboardPage() {
   const [investmentsPurchasedThisRound, setInvestmentsPurchasedThisRound] = useState(0)
   const [activeTab, setActiveTab] = useState("investments")
   const [showInfoMode, setShowInfoMode] = useState(false)
+  const [teamCountInScope, setTeamCountInScope] = useState(10)
+  const [roundLive, setRoundLive] = useState(false)
 
   const getStageForRound = (round: number): 1 | 2 | 3 => {
     if (round >= 9) return 3
@@ -164,6 +170,17 @@ export default function DashboardPage() {
 
   const getLoanStorageKey = (keyType: "taken" | "settled", activeTeamId: string, activeSessionName: string) =>
     `${keyType === "taken" ? "bankruptcyLoanTaken" : "bankruptcyLoanSettled"}:${activeTeamId}:${activeSessionName}`
+
+  const refreshScopedTeamCount = async (
+    mode: string,
+    activeSessionName: string | null,
+    activeUniverse: string | null
+  ) => {
+    if (!activeSessionName) return
+    const scopedUniverse = isLargeCohortGame(mode) ? (activeUniverse || undefined) : undefined
+    const scopedTeams = await getAllTeams(mode, scopedUniverse, activeSessionName)
+    setTeamCountInScope(Math.max(1, scopedTeams.length))
+  }
 
   const showRoundLockedTemporaryMessage = () => {
     if (temporaryActionTimeoutRef.current) {
@@ -500,6 +517,15 @@ export default function DashboardPage() {
             const previousRound = currentRound
             setCurrentRound(gameState.current_round)
             setRoundEnded(gameState.round_ended || false)
+            setRoundLive(!!gameState.round_start_time && !gameState.round_ended)
+
+            const activeGameMode = typeof window !== "undefined" ? (localStorage.getItem("gameMode") || "executive") : "executive"
+            const activeUniverse = typeof window !== "undefined" ? localStorage.getItem("universe") : null
+            await refreshScopedTeamCount(
+              activeGameMode,
+              activeSessionName || null,
+              activeUniverse
+            )
             
             // Initialize the round_start_time ref on first load to prevent showing modal on initial entry
             if (previousRoundStartTimeRef.current === null && gameState.round_start_time) {
@@ -551,7 +577,7 @@ export default function DashboardPage() {
             for (const scenario of collectiveActionScenarios) {
               const allContribs = await getAllContributions(scenario.id, previousRound)
               const total = allContribs.reduce((sum, c) => sum + c.contribution_amount, 0)
-              const targetReached = total >= scenario.effects.targetCredits
+              const targetReached = total >= getCollectiveActionTargetCredits(teamCountInScope)
               
               // Check if bonus was awarded by checking current soc_points vs expected
               const currentTeamData = await loadTeamData(storedTeamId)
@@ -680,9 +706,11 @@ export default function DashboardPage() {
                 
                 const teamRank = sortedTeams.findIndex(t => t.id === storedTeamId) + 1
                 
-                // Check if team is in top 3 and received a reward
-                if (teamRank <= 3) {
-                  const reward = scenario.effects.rewards.find((r: any) => r.rank === teamRank)
+                const dynamicRewardPool = getRewardPoolConfigForTeamCount(teamCountInScope)
+                const maxPaidRank = dynamicRewardPool.rewards.length
+                // Check if team is in paid ranks and received a reward.
+                if (teamRank <= maxPaidRank) {
+                  const reward = dynamicRewardPool.rewards.find((r: any) => r.rank === teamRank)
                   if (reward) {
                     if (isMounted) {
                       setRewardPoolResult({
@@ -744,6 +772,11 @@ export default function DashboardPage() {
           const previousRound = currentRound
           setCurrentRound(gameState.current_round)
           setRoundEnded(gameState.round_ended || false)
+          setRoundLive(!!gameState.round_start_time && !gameState.round_ended)
+
+          const mode = typeof window !== "undefined" ? (localStorage.getItem("gameMode") || "executive") : "executive"
+          const activeUniverse = typeof window !== "undefined" ? localStorage.getItem("universe") : null
+          await refreshScopedTeamCount(mode, activeSessionName || null, activeUniverse)
           
           // Initialize the round_start_time ref on first poll if not already set
           if (previousRoundStartTimeRef.current === null && gameState.round_start_time) {
@@ -913,15 +946,23 @@ export default function DashboardPage() {
       if (!currentRound) return []
       const gameMode = typeof window !== "undefined" ? (localStorage.getItem("gameMode") || "executive") : "executive"
       
-      // First, get all regular orders for the current round
+      const effectiveTeamCount = currentRound === 1 && !roundLive ? 10 : teamCountInScope
+      const orderScale = getOrderScaleForTeamCount(effectiveTeamCount)
+
+      // First, get regular orders for the current round based on team-count scaling.
       const regularOrders = (ordersData as Order[])
-        .filter((order) => !order.id.startsWith("P") && order.round === currentRound)
+        .filter((order) => {
+          if (order.id.startsWith("P")) return false
+          if (order.round !== currentRound) return false
+          const orderType = order.id.slice(-1) as "A" | "B" | "C" | "D"
+          return orderScale.allowedOrderTypes.includes(orderType)
+        })
       
       // Then, get premium orders that should be shown
       const premiumOrders = (ordersData as Order[])
         .filter((order) => {
           if (order.id.startsWith("P")) {
-            if (shouldShowPremiumOrder(order.id, currentRound, gameMode)) {
+            if (orderScale.includePremiumOrders && shouldShowPremiumOrder(order.id, currentRound, gameMode)) {
               return !allWonOrders.has(order.id) // Don't show if already won
             }
           }
@@ -960,14 +1001,18 @@ export default function DashboardPage() {
       console.error("Error getting current round orders:", error)
       // Return basic orders without scenario effects if there's an error
       const gameMode = typeof window !== "undefined" ? (localStorage.getItem("gameMode") || "executive") : "executive"
+      const effectiveTeamCount = currentRound === 1 && !roundLive ? 10 : teamCountInScope
+      const orderScale = getOrderScaleForTeamCount(effectiveTeamCount)
       return (ordersData as Order[])
         .filter((order) => {
           // Regular orders: show if they match the current round
           if (!order.id.startsWith("P")) {
-            return order.round === currentRound
+            if (order.round !== currentRound) return false
+            const orderType = order.id.slice(-1) as "A" | "B" | "C" | "D"
+            return orderScale.allowedOrderTypes.includes(orderType)
           }
           // Premium orders: use game mode utility
-          if (shouldShowPremiumOrder(order.id, currentRound, gameMode)) {
+          if (orderScale.includePremiumOrders && shouldShowPremiumOrder(order.id, currentRound, gameMode)) {
             return !allWonOrders.has(order.id) // Don't show if already won
           }
           return false
@@ -1430,7 +1475,7 @@ export default function DashboardPage() {
           // Check if target was reached
           const allContribs = await getAllContributions(activeCollectiveAction.id, currentRound)
           const total = allContribs.reduce((sum, c) => sum + c.contribution_amount, 0)
-          const targetReached = total >= activeCollectiveAction.effects.targetCredits
+          const targetReached = total >= getCollectiveActionTargetCredits(teamCountInScope)
           
           // Check if bonus was awarded (by checking if soc_points increased)
           const teamData = await loadTeamData(teamId)
@@ -2204,7 +2249,7 @@ export default function DashboardPage() {
                     {currentScenario.effects.requiredInvestment ? (
                       <>For the next {currentScenario.effects.duration} rounds, all {currentScenario.effects.orderTypes.join(" & ")} orders require the investment: <strong>{currentScenario.effects.requiredInvestment}</strong></>
                     ) : currentScenario.effects.type === "collectiveAction" ? (
-                      <>If all teams contribute a total of {currentScenario.effects.targetCredits} credits, everyone receives +{currentScenario.effects.bonusPoints} {currentScenario.effects.bonusType === "soc_points" ? "Social" : currentScenario.effects.bonusType === "env_points" ? "Environmental" : "Economic"} Points. If the target is not met, all contributions are lost.</>
+                      <>If all teams contribute a total of {getCollectiveActionTargetCredits(teamCountInScope)} credits, everyone receives +{currentScenario.effects.bonusPoints} {currentScenario.effects.bonusType === "soc_points" ? "Social" : currentScenario.effects.bonusType === "env_points" ? "Environmental" : "Economic"} Points. If the target is not met, all contributions are lost.</>
                     ) : (
                       <>For the next {currentScenario.effects.duration} rounds, all {currentScenario.effects.orderTypes.join(" & ")} orders will prioritize teams with higher environmental efficiency scores.</>
                     )}
@@ -2578,7 +2623,7 @@ export default function DashboardPage() {
               {contributionResult.targetReached ? (
                 <div style={{ backgroundColor: '#ecfdf5', padding: '1rem', borderRadius: '0.5rem', border: '1px solid #86efac' }}>
                   <p style={{ color: '#166534', fontWeight: '600', marginBottom: '0.5rem', fontSize: '0.875rem', lineHeight: '1.5' }}>
-                    Congratulations! The collective target of 30 credits was reached.
+                    Congratulations! The collective target of {getCollectiveActionTargetCredits(teamCountInScope)} credits was reached.
                   </p>
                   <p style={{ color: '#15803d', fontSize: '0.875rem', lineHeight: '1.5', margin: 0 }}>
                     All teams have received +10 Social Points as a bonus.
@@ -2587,7 +2632,7 @@ export default function DashboardPage() {
               ) : (
                 <div style={{ backgroundColor: '#fef2f2', padding: '1rem', borderRadius: '0.5rem', border: '1px solid #fca5a5' }}>
                   <p style={{ color: '#991b1b', fontWeight: '600', marginBottom: '0.5rem', fontSize: '0.875rem', lineHeight: '1.5' }}>
-                    The collective target of 30 credits was not reached.
+                    The collective target of {getCollectiveActionTargetCredits(teamCountInScope)} credits was not reached.
                   </p>
                   <p style={{ color: '#b91c1c', fontSize: '0.875rem', lineHeight: '1.5', margin: 0 }}>
                     All contributed credits have been lost. No bonus points were awarded.
