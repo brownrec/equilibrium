@@ -1546,8 +1546,8 @@ export default function DashboardPage() {
           zIndex: 9999,
         }}
       >
-        <Card style={{ width: "100%", maxWidth: "520px", border: "1px solid #e5e7eb", borderRadius: "0.75rem", boxShadow: "0 10px 25px -5px rgba(0,0,0,0.08)" }}>
-          <CardHeader style={{ textAlign: "center", paddingBottom: "0.75rem" }}>
+        <Card style={{ width: "100%", maxWidth: "560px", border: "1px solid #e5e7eb", borderRadius: "0.75rem", boxShadow: "0 10px 25px -5px rgba(0,0,0,0.08)" }}>
+          <CardHeader style={{ textAlign: "center", paddingBottom: "0.75rem", paddingLeft: "2rem", paddingRight: "2rem", paddingTop: "1.75rem" }}>
             <CardTitle style={{ fontSize: "1.75rem", fontWeight: "700", color: "#0f172a", letterSpacing: "-0.02em" }}>
               Session Ended!
             </CardTitle>
@@ -1555,7 +1555,7 @@ export default function DashboardPage() {
               Your instructor has ended this session. You have been disconnected from the game.
             </CardDescription>
           </CardHeader>
-          <CardContent style={{ display: "flex", justifyContent: "center", paddingTop: "0.25rem", paddingBottom: "1.5rem" }}>
+          <CardContent style={{ display: "flex", justifyContent: "center", paddingTop: "0.25rem", paddingBottom: "1.5rem", paddingLeft: "2rem", paddingRight: "2rem" }}>
             <Button
               onClick={() => router.push("/lobby")}
               style={{ backgroundColor: "#0f172a", color: "#ffffff", border: "none", borderRadius: "0.5rem", padding: "0.6rem 1.2rem", fontSize: "0.875rem", fontWeight: "600", cursor: "pointer" }}
