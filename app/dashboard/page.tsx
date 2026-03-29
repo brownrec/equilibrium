@@ -171,6 +171,8 @@ export default function DashboardPage() {
   const getLoanStorageKey = (keyType: "taken" | "settled", activeTeamId: string, activeSessionName: string) =>
     `${keyType === "taken" ? "bankruptcyLoanTaken" : "bankruptcyLoanSettled"}:${activeTeamId}:${activeSessionName}`
 
+  const formatPointDelta = (value: number): string => (value > 0 ? `+${value}` : `${value}`)
+
   const refreshScopedTeamCount = async (
     mode: string,
     activeSessionName: string | null,
@@ -2829,21 +2831,15 @@ export default function DashboardPage() {
                               <Badge className="bg-emerald-600 text-white" style={{ backgroundColor: '#059669', color: '#ffffff', padding: '0.25rem 0.5rem', borderRadius: '9999px', fontSize: '0.75rem', fontWeight: '500' }}>
                                 {investment.cost} Cr
                               </Badge>
-                              {investment.eco_points > 0 && (
-                                <Badge variant="secondary" className="bg-yellow-50 text-yellow-700" style={{ backgroundColor: '#fffbeb', color: '#a16207', padding: '0.25rem 0.5rem', borderRadius: '9999px', fontSize: '0.75rem', fontWeight: '500' }}>
-                                +{investment.eco_points} Eco
+                              <Badge variant="secondary" className="bg-yellow-50 text-yellow-700" style={{ backgroundColor: '#fffbeb', color: '#a16207', padding: '0.25rem 0.5rem', borderRadius: '9999px', fontSize: '0.75rem', fontWeight: '500' }}>
+                                {formatPointDelta(investment.eco_points)} Eco
                               </Badge>
-                              )}
-                              {investment.env_points > 0 && (
-                                <Badge variant="secondary" className="bg-emerald-50 text-emerald-700" style={{ backgroundColor: '#ecfdf5', color: '#047857', padding: '0.25rem 0.5rem', borderRadius: '9999px', fontSize: '0.75rem', fontWeight: '500' }}>
-                                  +{investment.env_points} Env
-                                </Badge>
-                              )}
-                              {investment.soc_points > 0 && (
-                                <Badge variant="secondary" className="bg-orange-50 text-orange-700" style={{ backgroundColor: '#fff7ed', color: '#c2410c', padding: '0.25rem 0.5rem', borderRadius: '9999px', fontSize: '0.75rem', fontWeight: '500' }}>
-                                  +{investment.soc_points} Soc
-                                </Badge>
-                              )}
+                              <Badge variant="secondary" className="bg-emerald-50 text-emerald-700" style={{ backgroundColor: '#ecfdf5', color: '#047857', padding: '0.25rem 0.5rem', borderRadius: '9999px', fontSize: '0.75rem', fontWeight: '500' }}>
+                                {formatPointDelta(investment.env_points)} Env
+                              </Badge>
+                              <Badge variant="secondary" className="bg-orange-50 text-orange-700" style={{ backgroundColor: '#fff7ed', color: '#c2410c', padding: '0.25rem 0.5rem', borderRadius: '9999px', fontSize: '0.75rem', fontWeight: '500' }}>
+                                {formatPointDelta(investment.soc_points)} Soc
+                              </Badge>
                             </div>
                           </CardContent>
                         </Card>
@@ -3525,21 +3521,15 @@ export default function DashboardPage() {
                           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', alignItems: 'center', width: '100%' }}>
                             <span className="text-sm font-medium text-slate-500" style={{ fontSize: '0.875rem', fontWeight: '500', color: '#64748b', textAlign: 'center' }}>{investment.cost} Cr</span>
                             <div className="flex gap-2" style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', maxWidth: '100%', justifyContent: 'center', alignItems: 'center', minHeight: '1.75rem' }}>
-                              {investment.eco_points > 0 && (
-                                <Badge variant="secondary" className="bg-yellow-50 text-yellow-700" style={{ backgroundColor: '#fef9c3', color: '#a16207', padding: '0.25rem 0.5rem', borderRadius: '0.375rem', fontSize: '0.75rem', fontWeight: '500', whiteSpace: 'nowrap' }}>
-                                  +{investment.eco_points} Eco
-                                </Badge>
-                              )}
-                              {investment.env_points > 0 && (
-                                <Badge variant="secondary" className="bg-emerald-50 text-emerald-700" style={{ backgroundColor: '#ecfdf5', color: '#047857', padding: '0.25rem 0.5rem', borderRadius: '0.375rem', fontSize: '0.75rem', fontWeight: '500', whiteSpace: 'nowrap' }}>
-                                  +{investment.env_points} Env
-                                </Badge>
-                              )}
-                              {investment.soc_points > 0 && (
-                                <Badge variant="secondary" className="bg-orange-50 text-orange-700" style={{ backgroundColor: '#fff7ed', color: '#c2410c', padding: '0.25rem 0.5rem', borderRadius: '0.375rem', fontSize: '0.75rem', fontWeight: '500', whiteSpace: 'nowrap' }}>
-                                  +{investment.soc_points} Soc
-                                </Badge>
-                              )}
+                              <Badge variant="secondary" className="bg-yellow-50 text-yellow-700" style={{ backgroundColor: '#fef9c3', color: '#a16207', padding: '0.25rem 0.5rem', borderRadius: '0.375rem', fontSize: '0.75rem', fontWeight: '500', whiteSpace: 'nowrap' }}>
+                                {formatPointDelta(investment.eco_points)} Eco
+                              </Badge>
+                              <Badge variant="secondary" className="bg-emerald-50 text-emerald-700" style={{ backgroundColor: '#ecfdf5', color: '#047857', padding: '0.25rem 0.5rem', borderRadius: '0.375rem', fontSize: '0.75rem', fontWeight: '500', whiteSpace: 'nowrap' }}>
+                                {formatPointDelta(investment.env_points)} Env
+                              </Badge>
+                              <Badge variant="secondary" className="bg-orange-50 text-orange-700" style={{ backgroundColor: '#fff7ed', color: '#c2410c', padding: '0.25rem 0.5rem', borderRadius: '0.375rem', fontSize: '0.75rem', fontWeight: '500', whiteSpace: 'nowrap' }}>
+                                {formatPointDelta(investment.soc_points)} Soc
+                              </Badge>
                             </div>
                           </div>
                         </div>
