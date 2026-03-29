@@ -1028,6 +1028,13 @@ export async function applyGreenwashingPenalty(
 // Check badge path results at end of game (round 8)
 export async function checkBadgePathResults(): Promise<void> {
   try {
+    const scenariosData = await import("@/data/scenarios.json")
+    const badgeScenario = (scenariosData.default as any[]).find((scenario: any) => scenario.id === "3-badge")
+    const badgeEffects = badgeScenario?.effects || {}
+    const targetScore = Number(badgeEffects.targetScore ?? 55)
+    const bonusCredits = Number(badgeEffects.bonusCredits ?? 50)
+    const penaltyCredits = Number(badgeEffects.penaltyCredits ?? -30)
+
     const allTeams = await getAllTeams()
     const badgePathTeams = await getAllBadgePathTeams()
 
@@ -1039,20 +1046,19 @@ export async function checkBadgePathResults(): Promise<void> {
       if (!badgeStatus || !badgeStatus.opted_in) continue
 
       const currentSocPoints = team.soc_points || 0
-      const targetScore = badgeStatus.greenwashing_penalized ? 30 : 40
       const reachedTarget = currentSocPoints >= targetScore
 
       if (badgeStatus.group_type === "threatening") {
-        // Threatening group: lose 5 points if didn't reach target
+        // Threatening group: credit fine if target not reached.
         if (!reachedTarget) {
-          const newSocPoints = Math.max(0, currentSocPoints - 5)
-          await updateTeamStats(teamId, { soc_points: newSocPoints })
+          const newCredits = (team.credits || 0) + penaltyCredits
+          await updateTeamStats(teamId, { credits: newCredits })
         }
       } else if (badgeStatus.group_type === "incentivizing") {
-        // Incentivizing group: gain 5 points if reached target
+        // Incentivizing group: credit reward if target reached.
         if (reachedTarget) {
-          const newSocPoints = currentSocPoints + 5
-          await updateTeamStats(teamId, { soc_points: newSocPoints })
+          const newCredits = (team.credits || 0) + bonusCredits
+          await updateTeamStats(teamId, { credits: newCredits })
         }
       }
     }

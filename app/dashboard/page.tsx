@@ -598,6 +598,10 @@ export default function DashboardPage() {
             // Check if this is the scenario 3 round (6 for short, 7 for long)
             const scenariosData = await import("@/data/scenarios.json").then(m => m.default)
             const scenario3 = (scenariosData as any[]).find((s: any) => s.id === "3")
+            const badgeScenario = (scenariosData as any[]).find((s: any) => s.id === "3-badge")
+            const badgeTargetScore = Number(badgeScenario?.effects?.targetScore ?? 55)
+            const badgeBonusCredits = Number(badgeScenario?.effects?.bonusCredits ?? 50)
+            const badgePenaltyCredits = Number(badgeScenario?.effects?.penaltyCredits ?? -30)
             const scenario3Round = scenario3 ? getScenarioRound(scenario3, gameMode) : 6
             
             if (currentRoundNum === scenario3Round) {
@@ -607,13 +611,9 @@ export default function DashboardPage() {
                   // Will be shown at 30 seconds after round start
                   // Store the message based on group type
                   if (badgeStatus.group_type === "threatening") {
-                    setBadgePathReminderMessage(`Reminder for your "Verified Ethical Badge" path: If you cannot reach your target Social Score of 40 by the end of the game (Round ${gameLength}), you will lose 5 points of your Social Scores, and this will be announced to whole market.`)
+                    setBadgePathReminderMessage(`Reminder for your "Verified Ethical Badge" path: If you cannot reach your target Social Score of ${badgeTargetScore} by the end of the game (Round ${gameLength}), your team will receive a ${badgePenaltyCredits} credit fine.`)
                   } else if (badgeStatus.group_type === "incentivizing") {
-                    if (badgeStatus.greenwashing_penalized) {
-                      setBadgePathReminderMessage("Though you had this greenwashing issue, don't forget you're in the verified ethical badge path. If you reach the target of 30 social score, you will be added 5 more points back.")
-                    } else {
-                      setBadgePathReminderMessage(`Reminder for your "Verified Ethical Badge" path: If you reach your target Social Score of 40 by the end of the game (Round ${gameLength}), you earn an additional 5 Social points and your badge will be announced to whole market.`)
-                    }
+                    setBadgePathReminderMessage(`Reminder for your "Verified Ethical Badge" path: If you reach your target Social Score of ${badgeTargetScore} by the end of the game (Round ${gameLength}), your team will receive +${badgeBonusCredits} credits.`)
                   }
                 }
                 

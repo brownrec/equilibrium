@@ -2,17 +2,17 @@
   {
     "id": "1a",
     "name": "Coercive Pressure",
-    "headline": "AGCA Apparel Mandates Organic Cotton Sourcing (C2)",
+    "headline": "Recycled Polyester Mandate",
     "round": 3,
     "affectedRounds": [3, 4],
     "teamDistribution": {
       "short": [2, 7],
       "long": [2, 7]
     },
-    "briefing": "As part of a major sustainability push, your customer - AGCA Apparel - now requires all suppliers to use certified organic cotton. This is a key requirement for all future business.\n\nFor the next 2 rounds, all C & D Order Cards will have a new, non-negotiable requirement: \"Organic Cotton Certified (C2)\" Teams without this specific investment cannot bid on these orders.",
+    "briefing": "As part of a major sustainability push, your customer - AGCA Apparel - now requires all suppliers to use recycled polyester. This is a key requirement for all future business.\n\nFor the next 2 rounds, all C & D Order Cards will have a new, non-negotiable requirement: \"Recycled Polyester (C.1)\". Teams without this specific investment cannot bid on these orders.",
     "effects": {
       "orderTypes": ["C", "D"],
-      "requiredInvestment": "C2",
+      "requiredInvestment": "C1",
       "duration": 2
     }
   },
@@ -46,11 +46,11 @@
     },
     "roundLong": 9,
     "affectedRoundsLong": [9],
-    "briefing": "A coalition of brands is launching an initiative to fund farmer training programs. While voluntary, we believe collective action is key to long-term progress and will enhance reputational value for all involved.\n\nIn this special, one-round \"Fund Farmer Training\" project, all teams are expected to contribute voluntarily. If all teams' total contribution reaches 30 credits, every team in the market receives +10 Social Score bonus. If the target is not met, all contributed credits are lost.\n\nPlease state how much you want to contribute?",
+    "briefing": "A coalition of brands is launching an initiative to fund farmer training programs. While voluntary, we believe collective action is key to long-term progress and will enhance reputational value for all involved.\n\nIn this special, one-round \"Fund Farmer Training\" project, all teams are expected to contribute voluntarily. If all teams' total contribution reaches 60 credits, every team in the market receives +6 Social Score bonus. If the target is not met, all contributed credits are lost.\n\nPlease state how much you want to contribute?",
     "effects": {
       "type": "collectiveAction",
-      "targetCredits": 30,
-      "bonusPoints": 10,
+      "targetCredits": 60,
+      "bonusPoints": 6,
       "bonusType": "soc_points",
       "duration": 1
     }
@@ -68,11 +68,11 @@
     "roundLong": 9,
     "affectedRoundsLong": [9],
     "rewardRoundLong": 10,
-    "briefing": "A dedicated reward pool has been created to offer financial bonuses and public recognition to suppliers who take meaningful steps towards lowering their carbon footprint.\n\nThis Carbon Bonus Pool has 45 credits, and it will be distributed among the top 3 teams with the highest Environmental Score at the end of Round 5 (short games) or Round 10 (long games). (1st:25Cr / 2nd:20Cr / 3rd:15Cr)\n\nIf you aim to get a share from the Carbon Bonus Pool, you are encouraged to boost your Eco points by your investments.",
+    "briefing": "A dedicated reward pool has been created to offer financial bonuses and public recognition to suppliers who take meaningful steps towards lowering their carbon footprint.\n\nThis Carbon Bonus Pool has 60 credits, and it will be distributed among the top 3 teams with the highest Environmental Score at the end of Round 5 (short games) or Round 10 (long games). (1st:25Cr / 2nd:20Cr / 3rd:15Cr)\n\nIf you aim to get a share from the Carbon Bonus Pool, you are encouraged to boost your Env points by your investments.",
     "effects": {
       "type": "rewardPool",
       "rewardRound": 5,
-      "poolCredits": 45,
+      "poolCredits": 60,
       "rewards": [
         { "rank": 1, "credits": 25 },
         { "rank": 2, "credits": 20 },
@@ -113,12 +113,12 @@
       "short": "all",
       "long": "all"
     },
-    "briefing": "You are selected as one of the candidates for BCorp's social sustainability programme. If you end the game with minimum 40 Social Scores, you will be provided a \"Verified Ethical\" Badge. This will support your firm's reputation and social score!\n\nIf you want to be included in this path, please check the box!",
+    "briefing": "You are selected as one of the candidates for BCorp's social sustainability programme. If you end the game with minimum 55 Social Scores, you will be provided a \"Verified Ethical\" Badge. This will support your firm's reputation and social score!\n\nIf you want to be included in this path, please check the box!",
     "effects": {
       "type": "badgePath",
-      "targetScore": 40,
-      "bonusPoints": 5,
-      "penaltyPoints": -5
+      "targetScore": 55,
+      "bonusCredits": 50,
+      "penaltyCredits": -30
     }
   }
 ]
