@@ -97,6 +97,7 @@ export default function AdminPage() {
   const orderCardsGap = compactLayout ? "0.6rem" : "0.75rem"
   const teamStatusMarginTop = compactLayout ? "1rem" : "1.5rem"
   const footerPadding = compactLayout ? "0.65rem 1.5rem" : "1rem 2rem"
+  const isRoundOneStartAction = currentRound === 1 && !roundStarted && !roundEnded
 
   // Load data (only on mount and manual refresh)
   const loadData = async () => {
@@ -1564,7 +1565,7 @@ export default function AdminPage() {
               }}
             >
               <Play className="h-4 w-4" />
-              Next Round
+              {isRoundOneStartAction ? "Start Round 1" : "Next Round"}
             </Button>
           )}
         </div>

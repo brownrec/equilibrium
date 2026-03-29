@@ -98,6 +98,8 @@ export default function DashboardPage() {
   const [showReadyConfirmModal, setShowReadyConfirmModal] = useState(false)
   const [showBadgePathReminder, setShowBadgePathReminder] = useState(false)
   const [badgePathReminderMessage, setBadgePathReminderMessage] = useState<string>("")
+  const [showSessionStartingPopup, setShowSessionStartingPopup] = useState(false)
+  const sessionStartingPopupTimeoutRef = useRef<number | null>(null)
   const [badgePathOptInShownForRound, setBadgePathOptInShownForRound] = useState<number | null>(null)
   const previousRoundStartTimeRef = useRef<string | null>(null)
   const hasInitializedRoundStartTrackingRef = useRef(false)
@@ -148,6 +150,10 @@ export default function DashboardPage() {
       if (temporaryActionTimeoutRef.current) {
         window.clearTimeout(temporaryActionTimeoutRef.current)
         temporaryActionTimeoutRef.current = null
+      }
+      if (sessionStartingPopupTimeoutRef.current) {
+        window.clearTimeout(sessionStartingPopupTimeoutRef.current)
+        sessionStartingPopupTimeoutRef.current = null
       }
     }
   }, [])
@@ -759,6 +765,15 @@ export default function DashboardPage() {
                 setSubmittedBids({})
                 setBidInputs({})
                 setWonOrders(new Set())
+                if (sessionStartingPopupTimeoutRef.current) {
+                  window.clearTimeout(sessionStartingPopupTimeoutRef.current)
+                  sessionStartingPopupTimeoutRef.current = null
+                }
+                setShowSessionStartingPopup(true)
+                sessionStartingPopupTimeoutRef.current = window.setTimeout(() => {
+                  setShowSessionStartingPopup(false)
+                  sessionStartingPopupTimeoutRef.current = null
+                }, 5000)
 
                 const badgeStatus = await getBadgePathStatus(teamId)
                 if (badgeStatus && !badgeStatus.opted_in) {
@@ -3611,6 +3626,25 @@ export default function DashboardPage() {
           }}
         >
           {temporaryActionMessage || hoverHintMessage}
+        </div>
+      )}
+
+      {showSessionStartingPopup && (
+        <div className="fixed inset-0 flex items-center justify-center" style={{ zIndex: 9999, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17, 24, 39, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
+          <Card style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: '100%', maxWidth: '520px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', padding: '1.25rem' }}>
+            <CardHeader style={{ padding: '0 0 0.75rem 0' }}>
+              <CardTitle style={{ fontWeight: 700, color: '#0f172a', fontSize: '1.15rem', textAlign: 'center', letterSpacing: '-0.01em' }}>
+                Session Starting
+              </CardTitle>
+            </CardHeader>
+            <CardContent style={{ padding: 0 }}>
+              <p style={{ margin: 0, textAlign: 'center', fontSize: '0.92rem', color: '#334155', lineHeight: 1.6 }}>
+                Your screen is resetting to default values.
+                <br />
+                The session is starting now.
+              </p>
+            </CardContent>
+          </Card>
         </div>
       )}
 
