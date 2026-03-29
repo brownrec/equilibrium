@@ -1070,10 +1070,10 @@ export default function DashboardPage() {
       }
     }
 
-    const inputValue = bidInputs[order.id] || ""
-    const bidAmount = parseFloat(inputValue)
-    const roundedBidAmount = !inputValue || isNaN(bidAmount) ? Math.ceil(order.min_bid) : Math.ceil(bidAmount)
-    const eligible = isBidEligible(order, roundedBidAmount, {
+    // Do not lock the input while players are typing a partial number.
+    // Eligibility-based disabling should only check structural requirements,
+    // not whether the in-progress typed amount is already >= min bid.
+    const eligible = isBidEligible(order, Math.ceil(order.min_bid), {
       eco: ecoPoints,
       env: envPoints,
       soc: socPoints,
