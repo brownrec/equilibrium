@@ -820,6 +820,18 @@ export default function DashboardPage() {
 
             if (roundJustStarted && !alreadyShown && teamId) {
               try {
+                const roundOneStartingCredits = gameDifficulty === "challenging" ? 25 : 35
+                setCredits(roundOneStartingCredits)
+                setEcoPoints(0)
+                setEnvPoints(0)
+                setSocPoints(0)
+                setPurchasedInvestments(new Set())
+                setSubmittedBids({})
+                setBidInputs({})
+                setWonOrders(new Set())
+                setIsReady(false)
+                setInvestmentsPurchasedThisRound(0)
+
                 // Refresh local team state so any pre-round sandbox actions are cleared
                 // immediately when admin starts Round 1.
                 const latestTeamData = await loadTeamData(teamId)
@@ -1024,6 +1036,7 @@ export default function DashboardPage() {
   const currentRoundOrders = getCurrentRoundOrders()
   const primaryOpportunityOrders = currentRoundOrders.slice(0, 3)
   const secondaryOpportunityOrders = currentRoundOrders.slice(3, 5)
+  const isRoundZeroSandbox = currentRound === 1 && !roundLive
 
   // Get available investments (filter by tier and round based on game mode, and exclude already purchased ones)
   const gameMode = typeof window !== "undefined" ? (localStorage.getItem("gameMode") || "executive") : "executive"
@@ -1087,7 +1100,7 @@ export default function DashboardPage() {
   }
 
   useEffect(() => {
-    if (typeof window === "undefined" || !teamId || isDemoMode || isBankrupt || roundEnded) return
+    if (typeof window === "undefined" || !teamId || isDemoMode || isBankrupt || roundEnded || isRoundZeroSandbox) return
 
     const session = localStorage.getItem("sessionName") || "default-session"
     const loanTakenKey = getLoanStorageKey("taken", teamId, session)
@@ -1140,6 +1153,7 @@ export default function DashboardPage() {
     envPoints,
     socPoints,
     gameDifficulty,
+    isRoundZeroSandbox,
   ])
 
   // Handle investment purchase confirmation
@@ -1245,7 +1259,7 @@ export default function DashboardPage() {
     }
 
     // Purchase the investment
-    if (!isDemoMode) {
+    if (!isDemoMode && !isRoundZeroSandbox) {
       const success = await purchaseInvestment(teamId, investment.id)
       if (!success) {
           setErrorMessage("Error purchasing investment. Please try again.")
@@ -1269,7 +1283,7 @@ export default function DashboardPage() {
     setInvestmentsPurchasedThisRound(prev => prev + 1) // Track investments this round
 
     // Update team stats in Supabase - reset consecutive rounds without progress since they made progress
-    if (!isDemoMode) {
+    if (!isDemoMode && !isRoundZeroSandbox) {
       await updateTeamStats(teamId, {
         credits: newCredits,
         eco_points: newEco,
@@ -1370,7 +1384,7 @@ export default function DashboardPage() {
     const bidAmount = pendingBidAmount
 
     // Save to Supabase (skip in demo mode)
-    if (!isDemoMode) {
+    if (!isDemoMode && !isRoundZeroSandbox) {
       const success = await submitBid(teamId, orderId, currentRound, bidAmount)
       if (!success) {
           setErrorMessage("Error submitting bid. Please try again.")
@@ -1403,6 +1417,11 @@ export default function DashboardPage() {
   const handleMarkReady = async () => {
     if (showInfoMode) return
     if (!teamId) return
+
+    if (isRoundZeroSandbox) {
+      setErrorMessage("Round 1 has not started yet. This is the practice stage (Round 0).")
+      return
+    }
     
     if (isBankrupt) {
       setErrorMessage("You cannot mark ready while bankrupt.")
