@@ -194,6 +194,25 @@ export default function DashboardPage() {
     }, 5000)
   }
 
+  const maybeShowBadgePathOptInForRoundOne = async (activeTeamId: string) => {
+    const alreadyShown = badgePathOptInShownForRound === 1
+    if (alreadyShown) return
+
+    const badgeStatus = await getBadgePathStatus(activeTeamId)
+    if (badgeStatus && !badgeStatus.opted_in) {
+      const scenariosData = await import("@/data/scenarios.json").then((m) => m.default)
+      const badgeScenario = (scenariosData as any[]).find((s: any) => s.id === "3-badge")
+      if (badgeScenario) {
+        setCurrentScenario(badgeScenario)
+        setShowBadgePathOptIn(true)
+        setBadgePathOptInShownForRound(1)
+      }
+    } else if (badgeStatus?.opted_in) {
+      setBadgePathOptedIn(true)
+      setBadgePathOptInShownForRound(1)
+    }
+  }
+
   useEffect(() => {
     return () => {
       if (temporaryActionTimeoutRef.current) {
@@ -811,6 +830,15 @@ export default function DashboardPage() {
             previousRoundStartTimeRef.current = isRoundOneActive && typeof gameState.round_start_time === "string"
               ? gameState.round_start_time
               : null
+            // Late joiners who open the dashboard after Round 1 has already started
+            // should still get the opt-in popup once.
+            if (isRoundOneActive && teamId) {
+              try {
+                await maybeShowBadgePathOptInForRoundOne(teamId)
+              } catch (badgeError) {
+                // Ignore errors
+              }
+            }
           } else if (isRoundOneActive) {
             const currentRoundStartTime = gameState.round_start_time as string
             const previousRoundStartTime = previousRoundStartTimeRef.current
@@ -856,19 +884,7 @@ export default function DashboardPage() {
                   sessionStartingPopupTimeoutRef.current = null
                 }, 5000)
 
-                const badgeStatus = await getBadgePathStatus(teamId)
-                if (badgeStatus && !badgeStatus.opted_in) {
-                  const scenariosData = await import("@/data/scenarios.json").then(m => m.default)
-                  const badgeScenario = (scenariosData as any[]).find((s: any) => s.id === "3-badge")
-                  if (badgeScenario) {
-                    setCurrentScenario(badgeScenario)
-                    setShowBadgePathOptIn(true)
-                    setBadgePathOptInShownForRound(1)
-                  }
-                } else if (badgeStatus?.opted_in) {
-                  setBadgePathOptedIn(true)
-                  setBadgePathOptInShownForRound(1)
-                }
+                await maybeShowBadgePathOptInForRoundOne(teamId)
               } catch (badgeError) {
                 // Ignore errors
               }
