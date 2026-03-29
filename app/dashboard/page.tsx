@@ -139,6 +139,7 @@ export default function DashboardPage() {
   const [showInfoMode, setShowInfoMode] = useState(false)
   const [teamCountInScope, setTeamCountInScope] = useState(10)
   const [roundLive, setRoundLive] = useState(false)
+  const [isMobileLandscape, setIsMobileLandscape] = useState(false)
 
   const getStageForRound = (round: number): 1 | 2 | 3 => {
     if (round >= 9) return 3
@@ -226,6 +227,21 @@ export default function DashboardPage() {
         sessionStartingPopupTimeoutRef.current = null
       }
     }
+  }, [])
+
+  useEffect(() => {
+    if (typeof window === "undefined") return
+    const mediaQuery = window.matchMedia("(orientation: landscape) and (max-height: 500px) and (pointer: coarse)")
+    const updateLayoutMode = () => setIsMobileLandscape(mediaQuery.matches)
+    updateLayoutMode()
+
+    if (typeof mediaQuery.addEventListener === "function") {
+      mediaQuery.addEventListener("change", updateLayoutMode)
+      return () => mediaQuery.removeEventListener("change", updateLayoutMode)
+    }
+
+    mediaQuery.addListener(updateLayoutMode)
+    return () => mediaQuery.removeListener(updateLayoutMode)
   }, [])
 
   const clearTeamSessionStorage = () => {
@@ -1054,6 +1070,35 @@ export default function DashboardPage() {
   const currentRoundOrders = getCurrentRoundOrders()
   const primaryOpportunityOrders = currentRoundOrders.slice(0, 3)
   const secondaryOpportunityOrders = currentRoundOrders.slice(3, 5)
+  const opportunityRows = (() => {
+    if (!isMobileLandscape) {
+      return [primaryOpportunityOrders, secondaryOpportunityOrders]
+    }
+
+    const premiumOrders = currentRoundOrders.filter((order) => order.id.startsWith("P"))
+    const regularOrders = currentRoundOrders.filter((order) => !order.id.startsWith("P"))
+    const rows: Order[][] = []
+
+    const firstRow = regularOrders.slice(0, 2)
+    if (firstRow.length > 0) rows.push(firstRow)
+
+    const secondRow = regularOrders.slice(2, 4)
+    if (secondRow.length > 0) rows.push(secondRow)
+
+    if (premiumOrders.length > 0) {
+      rows.push([premiumOrders[0]])
+    }
+
+    const remainingRegular = regularOrders.slice(4)
+    if (remainingRegular.length > 0) {
+      rows.push(remainingRegular)
+    }
+
+    const remainingPremium = premiumOrders.slice(1)
+    remainingPremium.forEach((order) => rows.push([order]))
+
+    return rows
+  })()
   const isRoundZeroSandbox = currentRound === 1 && !roundLive
 
   // Get available investments (filter by tier and round based on game mode, and exclude already purchased ones)
@@ -2159,10 +2204,17 @@ export default function DashboardPage() {
             gap: 0.75rem !important;
           }
 
-          .order-grid-container .order-grid-row {
+          .order-grid-container .order-grid-row.order-grid-row-multi {
             grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
             gap: 0.75rem !important;
             max-width: 100% !important;
+          }
+
+          .order-grid-container .order-grid-row.order-grid-row-single {
+            grid-template-columns: 1fr !important;
+            max-width: min(92vw, 420px) !important;
+            margin-left: auto !important;
+            margin-right: auto !important;
           }
 
           .dashboard-info-button {
@@ -3644,19 +3696,23 @@ export default function DashboardPage() {
           {/* Tab 2: Market Opportunities */}
           <TabsContent value="opportunities">
             <div className="order-grid-container" style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', width: '100%', maxWidth: '100%', boxSizing: 'border-box', alignItems: 'center' }}>
-              {[primaryOpportunityOrders, secondaryOpportunityOrders].map((ordersRow, rowIndex) => (
+              {opportunityRows.map((ordersRow, rowIndex) => (
                 ordersRow.length > 0 && (
                   <div
                     key={`opportunities-row-${rowIndex}`}
-                    className={`order-grid-row ${rowIndex === 0 ? "order-grid-row-primary" : "order-grid-row-secondary"}`}
+                    className={`order-grid-row ${rowIndex === 0 ? "order-grid-row-primary" : "order-grid-row-secondary"} ${ordersRow.length === 1 ? "order-grid-row-single" : "order-grid-row-multi"}`}
                     style={{
                       display: 'grid',
-                      gridTemplateColumns: rowIndex === 0
+                      gridTemplateColumns: isMobileLandscape
+                        ? `repeat(${Math.min(2, Math.max(1, ordersRow.length))}, minmax(240px, 1fr))`
+                        : rowIndex === 0
                         ? 'repeat(3, minmax(240px, 1fr))'
                         : `repeat(${ordersRow.length}, minmax(240px, 1fr))`,
                       gap: '1.5rem',
                       width: '100%',
-                      maxWidth: rowIndex === 0 ? '1200px' : '800px',
+                      maxWidth: isMobileLandscape
+                        ? (ordersRow.length === 1 ? '420px' : '900px')
+                        : (rowIndex === 0 ? '1200px' : '800px'),
                       justifyContent: 'center'
                     }}
                   >
