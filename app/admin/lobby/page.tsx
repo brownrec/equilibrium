@@ -20,12 +20,12 @@ const SETTINGS = {
     options: [
       {
         id: "small" as CohortSize,
-        label: "Small (up to 30)",
+        label: "Small",
         hoverInfo: ["Up to 30 participants."],
       },
       {
         id: "large" as CohortSize,
-        label: "Large (30-150)",
+        label: "Large",
         hoverInfo: ["Approximately 30-150 participants."],
       },
     ],
@@ -283,7 +283,7 @@ export default function AdminLobbyPage() {
                               fontSize: '0.84rem',
                               fontWeight: isSelected ? '700' : '500',
                               color: isSelected ? '#ffffff' : '#334155',
-                              backgroundColor: isSelected ? '#0f172a' : 'transparent',
+                              backgroundColor: isSelected ? '#7c9f2f' : 'transparent',
                               cursor: 'pointer',
                               letterSpacing: '-0.01em',
                               transition: 'all 0.15s ease'
