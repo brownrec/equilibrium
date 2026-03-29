@@ -1732,13 +1732,15 @@ export default function DashboardPage() {
               Your instructor has ended this session. You have been disconnected from the game.
             </CardDescription>
           </CardHeader>
-          <CardContent style={{ display: "flex", justifyContent: "center", paddingTop: "0.25rem", paddingBottom: "1.5rem", paddingLeft: "2rem", paddingRight: "2rem" }}>
-            <Button
-              onClick={() => router.push("/lobby")}
-              style={{ backgroundColor: "#0f172a", color: "#ffffff", border: "none", borderRadius: "0.5rem", padding: "0.6rem 1.2rem", fontSize: "0.875rem", fontWeight: "600", cursor: "pointer" }}
-            >
-              Back to Lobby
-            </Button>
+          <CardContent style={{ display: "flex", justifyContent: "center", paddingTop: "0.25rem", paddingBottom: "1.75rem", paddingLeft: "2rem", paddingRight: "2rem" }}>
+            <Image
+              src="/equilibrium-logo-small.png"
+              alt="Equilibrium Game Logo"
+              width={84}
+              height={84}
+              style={{ objectFit: "contain" }}
+              priority
+            />
           </CardContent>
         </Card>
       </div>
