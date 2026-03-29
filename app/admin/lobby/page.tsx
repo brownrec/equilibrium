@@ -6,67 +6,99 @@ import Image from "next/image"
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Gamepad2, Trophy, BookOpen, Award, FileText, AlertCircle } from "lucide-react"
+import { FileText, AlertCircle } from "lucide-react"
 import { updateGameState } from "@/lib/team-operations"
 import { supabase } from "@/lib/supabase"
 
-const GAME_MODES = [
-  {
-    id: "educative",
-    name: "Educative",
-    icon: BookOpen,
-    iconBg: "#e3b54a",
-    buttonBg: "#e3b54a",
-    infoBullets: [
-      "Longer game (11 rounds) for a better learning.",
-      "Ideal for small student groups (up to 30) in module seminar/workshop activities."
-    ]
+type CohortSize = "small" | "large"
+type SessionLength = "short" | "long"
+type Difficulty = "educative" | "challenging"
+
+const SETTINGS = {
+  cohortSize: {
+    label: "Cohort size",
+    options: [
+      {
+        id: "small" as CohortSize,
+        label: "Small (up to 30)",
+        hoverInfo: ["Up to 30 participants."],
+      },
+      {
+        id: "large" as CohortSize,
+        label: "Large (30-150)",
+        hoverInfo: ["Approximately 30-150 participants."],
+      },
+    ],
   },
-  {
-    id: "champions-league",
-    name: "Champions League",
-    icon: Award,
-    iconBg: "#df8b35",
-    buttonBg: "#df8b35",
-    infoBullets: [
-      "Longer game (11 rounds) for a better learning.",
-      "Ideal for large student groups (30-150) in module seminar/workshop activities."
-    ]
+  sessionLength: {
+    label: "Session length",
+    options: [
+      {
+        id: "short" as SessionLength,
+        label: "Short",
+        hoverInfo: ["8 sessions, lasts around 1 hour."],
+      },
+      {
+        id: "long" as SessionLength,
+        label: "Long",
+        hoverInfo: ["11 sessions, lasts around 1.5 hours."],
+      },
+    ],
   },
-  {
-    id: "executive",
-    name: "Executive",
-    icon: Trophy,
-    iconBg: "#4aa8c3",
-    buttonBg: "#4aa8c3",
-    infoBullets: [
-      "Short game (8 rounds) for low number of participants (up to 30).",
-      "Best for shorter sessions with small executive groups."
-    ]
+  difficulty: {
+    label: "Difficulty",
+    options: [
+      {
+        id: "educative" as Difficulty,
+        label: "Educative",
+        hoverInfo: ["Better learning focus with teaching-oriented flow."],
+      },
+      {
+        id: "challenging" as Difficulty,
+        label: "Challenging",
+        hoverInfo: ["Faster strategic pressure for competitive play."],
+      },
+    ],
   },
-  {
-    id: "executive-series",
-    name: "Executive Series",
-    icon: Gamepad2,
-    iconBg: "#2f4f64",
-    buttonBg: "#2f4f64",
-    infoBullets: [
-      "Short game (8 rounds) for high number of participants (approximately 30-150).",
-      "Best for shorter sessions with larger professional cohorts (like seminars or conferences)."
-    ]
-  },
-]
+}
 
 const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 
 export default function AdminLobbyPage() {
   const router = useRouter()
   const [sessionName, setSessionName] = useState("")
-  const [selectedGameMode, setSelectedGameMode] = useState<string>(GAME_MODES[0].id)
-  const [hoveredGameMode, setHoveredGameMode] = useState<string | null>(null)
+  const [cohortSize, setCohortSize] = useState<CohortSize>("small")
+  const [sessionLength, setSessionLength] = useState<SessionLength>("long")
+  const [difficulty, setDifficulty] = useState<Difficulty>("educative")
+  const [hoveredInfoKey, setHoveredInfoKey] = useState<string | null>(null)
   const [showAlertModal, setShowAlertModal] = useState(false)
   const [alertModalConfig, setAlertModalConfig] = useState<{ title: string; message: string } | null>(null)
-  const activeModeInfo = GAME_MODES.find((mode) => mode.id === (hoveredGameMode || selectedGameMode))
+
+  const getDerivedGameMode = (): string => {
+    if (sessionLength === "short" && cohortSize === "small") return "executive"
+    if (sessionLength === "short" && cohortSize === "large") return "executive-series"
+    if (sessionLength === "long" && cohortSize === "small") return "educative"
+    return "champions-league"
+  }
+
+  const getHoverInfoLines = (): string[] => {
+    if (hoveredInfoKey) {
+      const [group, optionId] = hoveredInfoKey.split(":")
+      const settingGroup = SETTINGS[group as keyof typeof SETTINGS]
+      const option = settingGroup?.options.find((item) => item.id === optionId)
+      if (option) return option.hoverInfo
+    }
+
+    const selectedCohort = SETTINGS.cohortSize.options.find((item) => item.id === cohortSize)
+    const selectedLength = SETTINGS.sessionLength.options.find((item) => item.id === sessionLength)
+    const selectedDifficulty = SETTINGS.difficulty.options.find((item) => item.id === difficulty)
+
+    return [
+      ...(selectedCohort ? selectedCohort.hoverInfo : []),
+      ...(selectedLength ? selectedLength.hoverInfo : []),
+      ...(selectedDifficulty ? selectedDifficulty.hoverInfo : []),
+    ]
+  }
 
   const getNextSessionLogName = async (baseSessionName: string): Promise<string> => {
     const trimmedBase = baseSessionName.trim()
@@ -113,6 +145,7 @@ export default function AdminLobbyPage() {
       const trimmedName = sessionName.trim()
       const nextSessionName = await getNextSessionLogName(trimmedName)
       const now = new Date().toISOString()
+      const derivedGameMode = getDerivedGameMode()
       
       // Reset game state when starting a new session
       const success = await updateGameState({
@@ -125,7 +158,7 @@ export default function AdminLobbyPage() {
       })
       
       if (success) {
-        router.push(`/admin/${selectedGameMode}?session=${encodeURIComponent(nextSessionName)}`)
+        router.push(`/admin/${derivedGameMode}?session=${encodeURIComponent(nextSessionName)}`)
       } else {
         setAlertModalConfig({
           title: "Error",
@@ -192,7 +225,7 @@ export default function AdminLobbyPage() {
           </div>
         </div>
 
-        {/* Game Modes Section */}
+        {/* Settings Section */}
         <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '2rem' }}>
           <Card style={{
             width: '50%',
@@ -204,54 +237,64 @@ export default function AdminLobbyPage() {
             <CardContent style={{ padding: '1.5rem' }}>
             <div style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
               <h2 style={{ fontSize: '1.5rem', fontWeight: '700', color: '#0f172a', marginBottom: '0.5rem', letterSpacing: '-0.02em' }}>
-                Game Modes
+                Settings
               </h2>
               <p style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em' }}>
-                Select a game mode to manage and configure
+                Configure session setup before starting
               </p>
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', width: '100%', margin: '0 auto' }}>
-              {GAME_MODES.map((mode) => {
-                const Icon = mode.icon
-                const isSelected = selectedGameMode === mode.id
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.95rem', width: '100%', margin: '0 auto' }}>
+              {(
+                [
+                  { key: "cohortSize", value: cohortSize, setValue: setCohortSize },
+                  { key: "sessionLength", value: sessionLength, setValue: setSessionLength },
+                  { key: "difficulty", value: difficulty, setValue: setDifficulty },
+                ] as const
+              ).map(({ key, value, setValue }) => {
+                const setting = SETTINGS[key]
                 return (
-                  <Button
-                    type="button"
-                    key={mode.id}
-                    onClick={() => setSelectedGameMode(mode.id)}
-                    onMouseEnter={(e) => {
-                      setHoveredGameMode(mode.id)
-                      e.currentTarget.style.opacity = '0.92'
-                    }}
-                    onMouseLeave={(e) => {
-                      setHoveredGameMode(null)
-                      e.currentTarget.style.opacity = '1'
-                    }}
-                    onFocus={() => setHoveredGameMode(mode.id)}
-                    onBlur={() => setHoveredGameMode(null)}
-                    style={{
-                      width: '100%',
-                      backgroundColor: mode.buttonBg,
-                      color: '#ffffff',
-                      border: isSelected ? '2px solid #0f172a' : '1px solid transparent',
+                  <div key={key} style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                    <div style={{ fontSize: '0.83rem', fontWeight: '600', color: '#334155', letterSpacing: '-0.01em' }}>
+                      {setting.label}
+                    </div>
+                    <div style={{
+                      display: 'grid',
+                      gridTemplateColumns: '1fr 1fr',
+                      border: '1px solid #e2e8f0',
                       borderRadius: '0.5rem',
-                      boxShadow: isSelected
-                        ? '0 0 0 3px rgba(15, 23, 42, 0.12), 0 6px 14px rgba(15, 23, 42, 0.12)'
-                        : '0 1px 3px 0 rgba(0, 0, 0, 0.1)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '0.5rem',
-                      padding: '0.7rem 1rem',
-                      fontSize: '0.95rem',
-                      fontWeight: '600',
-                      letterSpacing: '-0.02em',
-                      cursor: 'pointer'
-                    }}
-                  >
-                    <Icon className="h-4 w-4" style={{ color: '#ffffff' }} />
-                    {mode.name}
-                  </Button>
+                      overflow: 'hidden',
+                      backgroundColor: '#f8fafc'
+                    }}>
+                      {setting.options.map((option) => {
+                        const isSelected = value === option.id
+                        return (
+                          <button
+                            key={option.id}
+                            type="button"
+                            onClick={() => setValue(option.id as never)}
+                            onMouseEnter={() => setHoveredInfoKey(`${key}:${option.id}`)}
+                            onMouseLeave={() => setHoveredInfoKey(null)}
+                            onFocus={() => setHoveredInfoKey(`${key}:${option.id}`)}
+                            onBlur={() => setHoveredInfoKey(null)}
+                            style={{
+                              border: 'none',
+                              borderRight: option.id === setting.options[0].id ? '1px solid #e2e8f0' : 'none',
+                              padding: '0.62rem 0.55rem',
+                              fontSize: '0.84rem',
+                              fontWeight: isSelected ? '700' : '500',
+                              color: isSelected ? '#ffffff' : '#334155',
+                              backgroundColor: isSelected ? '#0f172a' : 'transparent',
+                              cursor: 'pointer',
+                              letterSpacing: '-0.01em',
+                              transition: 'all 0.15s ease'
+                            }}
+                          >
+                            {option.label}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
                 )
               })}
             </div>
@@ -270,8 +313,8 @@ export default function AdminLobbyPage() {
               }}
             >
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-                {activeModeInfo?.infoBullets.map((line, idx) => (
-                  <div key={`${activeModeInfo.id}-line-${idx}`}>- {line}</div>
+                {getHoverInfoLines().map((line, idx) => (
+                  <div key={`settings-info-${idx}`}>- {line}</div>
                 ))}
               </div>
             </div>
