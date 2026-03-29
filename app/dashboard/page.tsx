@@ -3181,7 +3181,9 @@ export default function DashboardPage() {
             {/* Round Info */}
             <div className="px-4 py-2 bg-gray-100 rounded-md whitespace-nowrap flex-shrink-0" style={{ paddingLeft: '1rem', paddingRight: '1rem', paddingTop: '0.5rem', paddingBottom: '0.5rem', backgroundColor: '#f3f4f6', borderRadius: '0.375rem', whiteSpace: 'nowrap', flexShrink: 0 }}>
               <span className="text-sm font-medium text-gray-700" style={{ fontSize: '0.875rem', fontWeight: '500', color: '#374151' }}>
-                Round {currentRound} of {typeof window !== "undefined" ? getGameLength(localStorage.getItem("gameMode") || "executive") : 8}
+                {isRoundZeroSandbox
+                  ? "Round 0 (Practice)"
+                  : `Round ${currentRound} of ${typeof window !== "undefined" ? getGameLength(localStorage.getItem("gameMode") || "executive") : 8}`}
               </span>
             </div>
 
