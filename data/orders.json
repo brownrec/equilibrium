@@ -262,82 +262,212 @@
   {
     "id": "7A",
     "round": 7,
-    "name": "Sustainable Fashion Week",
-    "description": "Limited edition collection showcase.",
+    "name": "Premium Denim Brand",
+    "description": "Large jeans contract awarded by water-efficiency ranking.",
     "revenue": 35,
     "requirement_type": "env_points",
-    "requirement_value": "50",
+    "requirement_value": "45",
     "min_bid": 28.0
   },
   {
     "id": "7B",
     "round": 7,
-    "name": "Corporate Wellness Program",
-    "description": "Employee uniforms, health focus.",
-    "revenue": 32,
+    "name": "Luxury Outerwear Brand",
+    "description": "High-margin jacket contract requiring top-tier quality systems.",
+    "revenue": 33,
     "requirement_type": "soc_points",
     "requirement_value": "45",
-    "min_bid": 25.6
+    "min_bid": 26.4
   },
   {
     "id": "7C",
     "round": 7,
-    "name": "Circular Economy Initiative",
-    "description": "Take-back program, recyclable materials.",
-    "revenue": 38,
+    "name": "Social Enterprise",
+    "description": "Tote-bag order requiring active community education support.",
+    "revenue": 30,
     "requirement_type": "env_points",
-    "requirement_value": "55",
-    "min_bid": 30.4
+    "requirement_value": "40",
+    "min_bid": 24.0
   },
   {
     "id": "7D",
     "round": 7,
-    "name": "Social Impact Fund",
-    "description": "Community development partnership.",
-    "revenue": 34,
+    "name": "International Retail Group",
+    "description": "Regional market-launch apparel contract favouring scalable partners.",
+    "revenue": 38,
     "requirement_type": "soc_points",
     "requirement_value": "50",
-    "min_bid": 27.2
+    "min_bid": 30.4
   },
   {
     "id": "8A",
     "round": 8,
-    "name": "Global Sustainability Alliance",
-    "description": "Multi-year strategic partnership.",
+    "name": "Certified B-Corp",
+    "description": "Full clothing-line partnership from a supplier paying fair wages.",
+    "revenue": 40,
+    "requirement_type": "env_points",
+    "requirement_value": "60",
+    "min_bid": 32.0
+  },
+  {
+    "id": "8B",
+    "round": 8,
+    "name": "Premium Jeans Co.",
+    "description": "Exclusive denim order requiring advanced water-recycling systems.",
+    "revenue": 38,
+    "requirement_type": "eco_points",
+    "requirement_value": 55.0,
+    "min_bid": 30.4
+  },
+  {
+    "id": "8C",
+    "round": 8,
+    "name": "Automated Retailer",
+    "description": "Logistics-heavy contract needing a fully optimized warehouse.",
+    "revenue": 35,
+    "requirement_type": "soc_points",
+    "requirement_value": "55",
+    "min_bid": 28.0
+  },
+  {
+    "id": "8D",
+    "round": 8,
+    "name": "Global Franchise",
+    "description": "Massive order to supply a brand's global expansion.",
+    "revenue": 45,
+    "requirement_type": "env_points",
+    "requirement_value": "65",
+    "min_bid": 36.0
+  },
+  {
+    "id": "9A",
+    "round": 9,
+    "name": "Eco-Luxe Resort",
+    "description": "Exclusive staff and guest apparel marketed as 100% solar-powered.",
     "revenue": 42,
     "requirement_type": "env_points",
     "requirement_value": "60",
     "min_bid": 33.6
   },
   {
-    "id": "8B",
-    "round": 8,
-    "name": "Innovation Lab Partnership",
-    "description": "R&D collaboration, cutting-edge materials.",
+    "id": "9B",
+    "round": 9,
+    "name": "Smart-Clothing Tech Firm",
+    "description": "Smart-enabled uniforms with no-downtime predictive maintenance.",
     "revenue": 40,
     "requirement_type": "eco_points",
-    "requirement_value": 55.0,
+    "requirement_value": 75.0,
     "min_bid": 32.0
   },
   {
-    "id": "8C",
-    "round": 8,
-    "name": "Ethical Supply Chain Leader",
-    "description": "Full transparency, traceability required.",
-    "revenue": 44,
+    "id": "9C",
+    "round": 9,
+    "name": "International Aid Agency",
+    "description": "Emergency relief clothing tender favouring suppliers with emergency funds.",
+    "revenue": 38,
     "requirement_type": "soc_points",
-    "requirement_value": "55",
-    "min_bid": 35.2
+    "requirement_value": "50",
+    "min_bid": 30.4
   },
   {
-    "id": "8D",
-    "round": 8,
-    "name": "Carbon Neutral Initiative",
-    "description": "Net-zero emissions commitment.",
-    "revenue": 46,
+    "id": "9D",
+    "round": 9,
+    "name": "Supplier of the Year Committee",
+    "description": "Prestigious award contract for balanced excellence across dimensions.",
+    "revenue": 45,
+    "requirement_type": "eco_points",
+    "requirement_value": 80.0,
+    "min_bid": 36.0
+  },
+  {
+    "id": "P3",
+    "round": 9,
+    "name": "Global Leader Alliance",
+    "description": "Premier supplier selection for next-generation sustainable and resilient supply chains.",
+    "revenue": 70,
+    "requirement_type": "eco_points",
+    "requirement_value": 65.0,
+    "min_bid": 56.0
+  },
+  {
+    "id": "10A",
+    "round": 10,
+    "name": "Parisian Couture House",
+    "description": "Limited co-branded collection with locally sourced artisan textiles.",
+    "revenue": 45,
+    "requirement_type": "soc_points",
+    "requirement_value": "70",
+    "min_bid": 36.0
+  },
+  {
+    "id": "10B",
+    "round": 10,
+    "name": "Bio-Tech Materials Firm",
+    "description": "First-manufacturer contract for biodegradable plant-based fabrics.",
+    "revenue": 48,
     "requirement_type": "env_points",
-    "requirement_value": "65",
-    "min_bid": 36.8
+    "requirement_value": "70",
+    "min_bid": 38.4
+  },
+  {
+    "id": "10C",
+    "round": 10,
+    "name": "Global Express Shipping Co.",
+    "description": "Guaranteed next-day line requiring exceptionally efficient transport.",
+    "revenue": 42,
+    "requirement_type": "eco_points",
+    "requirement_value": 85.0,
+    "min_bid": 33.6
+  },
+  {
+    "id": "10D",
+    "round": 10,
+    "name": "Pan-European Retailer",
+    "description": "Last major high-volume low-margin contract for basic apparel.",
+    "revenue": 40,
+    "requirement_type": "eco_points",
+    "requirement_value": 110.0,
+    "min_bid": 32.0
+  },
+  {
+    "id": "11A",
+    "round": 11,
+    "name": "Prestigious Fashion Museum",
+    "description": "Historical garment reproduction requiring highest quality and material expertise.",
+    "revenue": 50,
+    "requirement_type": "eco_points",
+    "requirement_value": 80.0,
+    "min_bid": 40.0
+  },
+  {
+    "id": "11B",
+    "round": 11,
+    "name": "Circular Fashion Brand",
+    "description": "Closed-loop collection with take-back and upcycling responsibilities.",
+    "revenue": 52,
+    "requirement_type": "env_points",
+    "requirement_value": "90",
+    "min_bid": 41.6
+  },
+  {
+    "id": "11C",
+    "round": 11,
+    "name": "Luxury Handbag Brand",
+    "description": "New handbag line requiring full production traceability on blockchain.",
+    "revenue": 55,
+    "requirement_type": "soc_points",
+    "requirement_value": "90",
+    "min_bid": 44.0
+  },
+  {
+    "id": "11D",
+    "round": 11,
+    "name": "The World Sustainability Forum",
+    "description": "Global-event merchandise contract awarded to the most holistically sustainable supplier.",
+    "revenue": 60,
+    "requirement_type": "env_points",
+    "requirement_value": "MAX",
+    "min_bid": 48.0
   }
 ]
 
