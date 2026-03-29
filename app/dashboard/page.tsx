@@ -2146,6 +2146,28 @@ export default function DashboardPage() {
           .header-divider {
             display: none !important;
           }
+
+          .dashboard-info-button {
+            display: none !important;
+          }
+        }
+
+        /* Mobile landscape: show two cards per row for easier scanning */
+        @media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+          .investment-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+            gap: 0.75rem !important;
+          }
+
+          .order-grid-container .order-grid-row {
+            grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+            gap: 0.75rem !important;
+            max-width: 100% !important;
+          }
+
+          .dashboard-info-button {
+            display: none !important;
+          }
         }
         
         @media (max-width: 480px) {
@@ -3239,6 +3261,7 @@ export default function DashboardPage() {
             )}
             <Button
               onClick={handleToggleInfoMode}
+              className="dashboard-info-button"
               variant="outline"
               title={showInfoMode ? "Close game info" : "Open game info"}
               style={{
@@ -3501,7 +3524,7 @@ export default function DashboardPage() {
                 </p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.5rem', width: '100%', maxWidth: '100%', boxSizing: 'border-box', justifyContent: 'center' }}>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 investment-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.5rem', width: '100%', maxWidth: '100%', boxSizing: 'border-box', justifyContent: 'center' }}>
                 {availableInvestments.map((investment) => {
                   const investmentDisabledMessage = getInvestmentDisabledMessage(investment)
                   const investmentActionBlocked =
