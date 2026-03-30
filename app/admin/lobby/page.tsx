@@ -317,7 +317,7 @@ export default function AdminLobbyPage() {
                 marginTop: '0.85rem',
                 padding: '0.75rem 0.85rem',
                 borderRadius: '0.5rem',
-                backgroundColor: '#f8fafc',
+                backgroundColor: '#cbd9ac',
                 border: '1px solid #e2e8f0',
                 fontSize: '0.8rem',
                 lineHeight: 1.5,
