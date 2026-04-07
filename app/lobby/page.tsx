@@ -258,9 +258,16 @@ function LobbyPageContent() {
       <style jsx global>{`
         .lobby-how-to-play-grid {
           display: flex;
-          flex-wrap: wrap;
-          justify-content: flex-start;
+          flex-direction: column;
+          align-items: flex-start;
           gap: 0.75rem;
+          width: 100%;
+        }
+
+        .lobby-how-to-play-step {
+          width: clamp(16rem, 33.333vw, 100%);
+          max-width: 100%;
+          box-sizing: border-box;
         }
 
         @media (max-width: 768px) {
@@ -318,7 +325,11 @@ function LobbyPageContent() {
           }
 
           .lobby-how-to-play-grid {
-            justify-content: stretch !important;
+            align-items: stretch !important;
+          }
+
+          .lobby-how-to-play-step {
+            width: 100% !important;
           }
         }
         
@@ -488,6 +499,7 @@ function LobbyPageContent() {
               ].map((step, index) => (
                 <div
                   key={step}
+                  className="lobby-how-to-play-step"
                   style={{
                     backgroundColor: '#f8fafc',
                     border: '1px solid #e2e8f0',
@@ -496,8 +508,6 @@ function LobbyPageContent() {
                     display: 'flex',
                     gap: '0.5rem',
                     alignItems: 'flex-start',
-                    width: 'fit-content',
-                    maxWidth: '430px'
                   }}
                 >
                   <div

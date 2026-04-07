@@ -1952,10 +1952,17 @@ export default function DashboardPage() {
     <div className="min-h-screen bg-slate-50" style={{ backgroundColor: '#f8fafc', minHeight: '100vh' }}>
       <style jsx global>{`
         .how-to-play-modal-steps {
-          display: grid;
-          grid-template-columns: 1fr;
+          display: flex;
+          flex-direction: column;
+          align-items: flex-start;
           gap: 0.65rem;
-          justify-items: center;
+          width: 100%;
+        }
+
+        .how-to-play-modal-step {
+          width: clamp(16rem, 33.333vw, 100%);
+          max-width: 100%;
+          box-sizing: border-box;
         }
 
         .pre-round-info-box {
@@ -1985,6 +1992,14 @@ export default function DashboardPage() {
 
           .pre-round-info-text {
             white-space: normal !important;
+          }
+
+          .how-to-play-modal-steps {
+            align-items: stretch !important;
+          }
+
+          .how-to-play-modal-step {
+            width: 100% !important;
           }
 
           /* Mobile header adjustments */
@@ -3618,6 +3633,7 @@ export default function DashboardPage() {
                     ].map((step, index) => (
                       <div
                         key={step}
+                        className="how-to-play-modal-step"
                         style={{
                           border: '1px solid #e2e8f0',
                           borderRadius: '0.5rem',
@@ -3626,8 +3642,6 @@ export default function DashboardPage() {
                           display: 'flex',
                           alignItems: 'flex-start',
                           gap: '0.5rem',
-                          width: 'fit-content',
-                          maxWidth: '520px'
                         }}
                       >
                         <div
