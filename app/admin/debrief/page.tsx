@@ -128,9 +128,9 @@ export default function DebriefPage() {
   const loadGameMode = async () => {
     try {
       const gameState = await getGameState()
-      const currentSessionName = (gameState?.session_name && !gameState?.session_end_time) 
-        ? gameState.session_name 
-        : null
+      // Keep session context even after ending, so scenario charts
+      // can resolve team names for the most recent session.
+      const currentSessionName = gameState?.session_name || null
       
       console.log("Debrief loadGameMode - gameState:", gameState, "currentSessionName:", currentSessionName)
       

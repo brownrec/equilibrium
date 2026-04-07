@@ -187,7 +187,7 @@ export default function LineChartComponent({
 
     const numberNameMatch = withoutGroup.match(/^(\d+)\.(.+)$/)
     if (numberNameMatch && numberNameMatch[1] && numberNameMatch[2]) {
-      return `Team ${numberNameMatch[1]} (${numberNameMatch[2].trim()})`
+      return numberNameMatch[2].trim()
     }
     return withoutGroup || key
   }

@@ -1954,13 +1954,13 @@ export default function DashboardPage() {
         .how-to-play-modal-steps {
           display: flex;
           flex-direction: column;
-          align-items: flex-start;
+          align-items: center;
           gap: 0.65rem;
           width: 100%;
         }
 
         .how-to-play-modal-step {
-          width: clamp(16rem, 33.333vw, 100%);
+          width: min(100%, 560px);
           max-width: 100%;
           box-sizing: border-box;
         }
@@ -3614,11 +3614,11 @@ export default function DashboardPage() {
                 >
                   <XCircle className="h-5 w-5 text-gray-500 hover:text-gray-700" style={{ width: '1.25rem', height: '1.25rem', color: '#6b7280' }} />
                 </button>
-                <CardHeader style={{ padding: '0.25rem 0 0.75rem 0', paddingRight: '2.5rem' }}>
+                <CardHeader style={{ padding: '0.25rem 0 0.75rem 0', paddingRight: '2.5rem', textAlign: 'center' }}>
                   <CardTitle style={{ fontWeight: '700', color: '#111827', fontSize: '1.5rem', letterSpacing: '-0.02em' }}>
                     <span style={{ backgroundColor: '#fde047', padding: '0.1rem 0.35rem', borderRadius: '0.2rem' }}>How to Play!</span>
                   </CardTitle>
-                  <CardDescription style={{ color: '#475569', marginTop: '0.25rem', fontSize: '0.9rem' }}>
+                  <CardDescription style={{ color: '#475569', marginTop: '0.25rem', fontSize: '0.9rem', textAlign: 'center' }}>
                     Follow these steps each round to build a stronger and more sustainable portfolio.
                   </CardDescription>
                 </CardHeader>

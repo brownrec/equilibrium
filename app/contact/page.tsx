@@ -44,7 +44,15 @@ export default function ContactPage() {
           <Button
             variant="outline"
             onClick={() => router.push(backPath)}
-            style={{ display: "flex", alignItems: "center", gap: "0.5rem", borderColor: "#cbd5e1", color: "#334155" }}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "0.5rem",
+              borderColor: "#cbd5e1",
+              color: "#334155",
+              backgroundColor: "#e5e7eb",
+              borderRadius: "0.55rem",
+            }}
           >
             <ArrowLeft className="h-4 w-4" />
             Back
@@ -66,7 +74,14 @@ export default function ContactPage() {
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder="Enter your name and surname"
-                style={{ width: "100%", borderRadius: "0.55rem", borderColor: "#cbd5e1", height: "2.5rem", fontSize: "0.92rem" }}
+                style={{
+                  width: "100%",
+                  borderRadius: "0.55rem",
+                  borderColor: "#cbd5e1",
+                  height: "2.5rem",
+                  fontSize: "0.92rem",
+                  fontFamily: "inherit",
+                }}
               />
             </div>
             <div>
@@ -78,7 +93,14 @@ export default function ContactPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="Enter your email"
-                style={{ width: "100%", borderRadius: "0.55rem", borderColor: "#cbd5e1", height: "2.5rem", fontSize: "0.92rem" }}
+                style={{
+                  width: "100%",
+                  borderRadius: "0.55rem",
+                  borderColor: "#cbd5e1",
+                  height: "2.5rem",
+                  fontSize: "0.92rem",
+                  fontFamily: "inherit",
+                }}
               />
             </div>
             <div>
@@ -96,6 +118,7 @@ export default function ContactPage() {
                   borderRadius: "0.55rem",
                   padding: "0.7rem 0.8rem",
                   fontSize: "0.92rem",
+                  fontFamily: "inherit",
                   color: "#1f2937",
                   resize: "vertical",
                   boxSizing: "border-box",
