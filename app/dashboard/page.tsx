@@ -137,6 +137,7 @@ export default function DashboardPage() {
   const [showBankruptcy, setShowBankruptcy] = useState(false)
   const [gameDifficulty, setGameDifficulty] = useState<"educative" | "challenging">("educative")
   const [investmentsPurchasedThisRound, setInvestmentsPurchasedThisRound] = useState(0)
+  const [cancellableInvestmentIds, setCancellableInvestmentIds] = useState<Set<string>>(new Set())
   const [activeTab, setActiveTab] = useState("investments")
   const [showInfoMode, setShowInfoMode] = useState(false)
   const [teamCountInScope, setTeamCountInScope] = useState(10)
@@ -173,8 +174,36 @@ export default function DashboardPage() {
 
   const getLoanStorageKey = (keyType: "taken" | "settled", activeTeamId: string, activeSessionName: string) =>
     `${keyType === "taken" ? "bankruptcyLoanTaken" : "bankruptcyLoanSettled"}:${activeTeamId}:${activeSessionName}`
+  const getRoundPurchaseStorageKey = (activeTeamId: string, round: number) => `roundPurchaseIds:${activeTeamId}:${round}`
 
   const formatPointDelta = (value: number): string => (value > 0 ? `+${value}` : `${value}`)
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !teamId) return
+    try {
+      const key = getRoundPurchaseStorageKey(teamId, currentRound)
+      const raw = localStorage.getItem(key)
+      if (!raw) {
+        setCancellableInvestmentIds(new Set())
+        return
+      }
+      const parsed = JSON.parse(raw)
+      const ids = Array.isArray(parsed) ? parsed.filter((id) => typeof id === "string") : []
+      setCancellableInvestmentIds(new Set(ids))
+    } catch {
+      setCancellableInvestmentIds(new Set())
+    }
+  }, [teamId, currentRound])
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !teamId) return
+    try {
+      const key = getRoundPurchaseStorageKey(teamId, currentRound)
+      localStorage.setItem(key, JSON.stringify(Array.from(cancellableInvestmentIds)))
+    } catch {
+      // Ignore storage errors in private mode.
+    }
+  }, [teamId, currentRound, cancellableInvestmentIds])
 
   const refreshScopedTeamCount = async (
     mode: string,
@@ -467,6 +496,7 @@ export default function DashboardPage() {
         setSocPoints(0)
         setRoundEnded(false)
         setPurchasedInvestments(new Set())
+        setCancellableInvestmentIds(new Set())
         setSubmittedBids({})
         setBidInputs({})
         setWonOrders(new Set())
@@ -551,6 +581,7 @@ export default function DashboardPage() {
           console.error("Error loading investments:", error)
           if (isMounted) {
             setPurchasedInvestments(new Set())
+            setCancellableInvestmentIds(new Set())
           }
         }
 
@@ -886,6 +917,7 @@ export default function DashboardPage() {
                 setEnvPoints(0)
                 setSocPoints(0)
                 setPurchasedInvestments(new Set())
+                setCancellableInvestmentIds(new Set())
                 setSubmittedBids({})
                 setBidInputs({})
                 setWonOrders(new Set())
@@ -1285,6 +1317,12 @@ export default function DashboardPage() {
         setPendingInvestment(null)
         return
       }
+      if (!cancellableInvestmentIds.has(investment.id)) {
+        setErrorMessage("You can only cancel investments purchased in this round (before bidding).")
+        setShowInvestmentConfirm(false)
+        setPendingInvestment(null)
+        return
+      }
       if (!isDemoMode) {
         const success = await removeInvestment(teamId, investment.id)
         if (!success) {
@@ -1309,6 +1347,11 @@ export default function DashboardPage() {
         const newSet = new Set(prev)
         newSet.delete(investment.id)
         return newSet
+      })
+      setCancellableInvestmentIds((prev) => {
+        const next = new Set(prev)
+        next.delete(investment.id)
+        return next
       })
       setInvestmentsPurchasedThisRound(prev => Math.max(0, prev - 1)) // Decrease counter
 
@@ -1357,6 +1400,7 @@ export default function DashboardPage() {
     setEnvPoints(newEnv)
     setSocPoints(newSoc)
     setPurchasedInvestments((prev) => new Set(prev).add(investment.id))
+    setCancellableInvestmentIds((prev) => new Set(prev).add(investment.id))
     setInvestmentsPurchasedThisRound(prev => prev + 1) // Track investments this round
 
     // Update team stats in Supabase - reset consecutive rounds without progress since they made progress
@@ -1876,13 +1920,28 @@ export default function DashboardPage() {
       <style jsx global>{`
         .how-to-play-modal-steps {
           display: grid;
-          grid-template-columns: repeat(2, minmax(0, 1fr));
+          grid-template-columns: 1fr;
           gap: 0.65rem;
+          justify-items: center;
+        }
+
+        .pre-round-info-box {
+          width: fit-content;
+          max-width: calc(100vw - 1.5rem);
+        }
+
+        .pre-round-info-text {
+          white-space: nowrap;
         }
 
         @media (max-width: 768px) {
-          .how-to-play-modal-steps {
-            grid-template-columns: 1fr !important;
+          .pre-round-info-box {
+            width: calc(100vw - 1rem) !important;
+            max-width: calc(100vw - 1rem) !important;
+          }
+
+          .pre-round-info-text {
+            white-space: normal !important;
           }
 
           /* Mobile header adjustments */
@@ -2920,10 +2979,24 @@ export default function DashboardPage() {
                   <div className="space-y-2" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', width: '100%' }}>
                     {portfolioInvestments.map((investment) => {
                       const investmentColor = (investment as any).color || '#e2e8f0'
+                      const hasSubmittedBid = Object.keys(submittedBids).length > 0
+                      const canCancelFromPortfolio = !roundEnded && !hasSubmittedBid && cancellableInvestmentIds.has(investment.id)
                       return (
                         <Card 
                           key={investment.id} 
                           className="border border-slate-200 bg-white shadow-sm relative"
+                          onClick={() => {
+                            if (canCancelFromPortfolio) {
+                              setPendingInvestment(investment)
+                              setShowInvestmentConfirm(true)
+                              return
+                            }
+                            if (hasSubmittedBid) {
+                              setInfoMessage("You cannot cancel investments after submitting a bid.")
+                              return
+                            }
+                            setInfoMessage("Only investments purchased in this round can be cancelled before bidding.")
+                          }}
                           style={{ 
                             border: `4px solid ${investmentColor}`, 
                             backgroundColor: '#ffffff', 
@@ -2933,7 +3006,8 @@ export default function DashboardPage() {
                             padding: '0.75rem',
                             width: '100%',
                             maxWidth: '100%',
-                            boxSizing: 'border-box'
+                            boxSizing: 'border-box',
+                            cursor: canCancelFromPortfolio ? 'pointer' : 'default'
                           }}
                         >
                           <Star 
@@ -3508,7 +3582,9 @@ export default function DashboardPage() {
                           backgroundColor: '#f8fafc',
                           display: 'flex',
                           alignItems: 'flex-start',
-                          gap: '0.5rem'
+                          gap: '0.5rem',
+                          width: 'fit-content',
+                          maxWidth: '520px'
                         }}
                       >
                         <div
@@ -3893,6 +3969,7 @@ export default function DashboardPage() {
       {/* Immediate hover hint / temporary lock message for blocked actions */}
       {(temporaryActionMessage || hoverHintMessage) && !errorMessage && (
         <div
+          className="pre-round-info-box"
           style={{
             position: 'fixed',
             left: '50%',
@@ -4070,11 +4147,12 @@ export default function DashboardPage() {
             alignItems: 'center',
             gap: '0.45rem',
             boxShadow: '0 8px 18px rgba(15, 23, 42, 0.28)',
-            maxWidth: 'min(92vw, 760px)'
+            width: 'fit-content',
+            maxWidth: 'calc(100vw - 1.5rem)'
           }}
         >
           <XCircle className="h-4 w-4" style={{ width: '1rem', height: '1rem', color: '#ffffff', flexShrink: 0 }} />
-          <span style={{ fontSize: '0.82rem', fontWeight: 500, letterSpacing: '-0.01em', lineHeight: 1.4 }}>
+          <span className="pre-round-info-text" style={{ fontSize: '0.82rem', fontWeight: 500, letterSpacing: '-0.01em', lineHeight: 1.4 }}>
             Till Round 1 starts, players can discover the investments and customer orders, and practice with the buttons!
           </span>
         </div>

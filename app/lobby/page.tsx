@@ -257,8 +257,9 @@ function LobbyPageContent() {
     <>
       <style jsx global>{`
         .lobby-how-to-play-grid {
-          display: grid;
-          grid-template-columns: repeat(2, minmax(0, 1fr));
+          display: flex;
+          flex-wrap: wrap;
+          justify-content: flex-start;
           gap: 0.75rem;
         }
 
@@ -317,7 +318,7 @@ function LobbyPageContent() {
           }
 
           .lobby-how-to-play-grid {
-            grid-template-columns: 1fr !important;
+            justify-content: stretch !important;
           }
         }
         
@@ -494,7 +495,9 @@ function LobbyPageContent() {
                     padding: '0.75rem',
                     display: 'flex',
                     gap: '0.5rem',
-                    alignItems: 'flex-start'
+                    alignItems: 'flex-start',
+                    width: 'fit-content',
+                    maxWidth: '430px'
                   }}
                 >
                   <div

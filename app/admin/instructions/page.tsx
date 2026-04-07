@@ -10,6 +10,7 @@ function AdminInstructionsContent() {
   const searchParams = useSearchParams()
   const router = useRouter()
   const from = searchParams.get("from") || "lobby"
+  const INTRO_VIDEO_LINK = "https://youtu.be/xPAR3tQoLEg"
 
   const handleBack = () => {
     if (from === "admin") {
@@ -69,6 +70,18 @@ function AdminInstructionsContent() {
               <CardDescription style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em', marginTop: '0.5rem' }}>
               Use this page as a quick reference while you facilitate the session.
             </CardDescription>
+              <div style={{ marginTop: '0.75rem', fontSize: '0.875rem', color: '#374151', lineHeight: 1.6, letterSpacing: '-0.01em' }}>
+                To learn about the background and mechanism of the game, please what this{" "}
+                <a
+                  href={INTRO_VIDEO_LINK}
+                  target="_blank"
+                  rel="noreferrer"
+                  style={{ color: '#1d4ed8', textDecoration: 'underline', fontWeight: 600 }}
+                >
+                  "What's Equilibrium?" video
+                </a>
+                , together with your audience!
+              </div>
           </CardHeader>
           </Card>
 

@@ -125,6 +125,27 @@ export default function AdminPage() {
     setAdminDifficulty(storedDifficulty === "challenging" ? "challenging" : "educative")
   }, [])
 
+  useEffect(() => {
+    if (typeof window === "undefined") return
+    const warningMessage = "Please use the back button in the side menu if you need to go to the lobby, otherwise it may disconnect your session!"
+    window.history.pushState({ adminGuard: true }, "", window.location.href)
+
+    const handlePopState = () => {
+      const shouldLeave = window.confirm(warningMessage)
+      if (shouldLeave) {
+        window.removeEventListener("popstate", handlePopState)
+        window.history.back()
+        return
+      }
+      window.history.pushState({ adminGuard: true }, "", window.location.href)
+    }
+
+    window.addEventListener("popstate", handlePopState)
+    return () => {
+      window.removeEventListener("popstate", handlePopState)
+    }
+  }, [])
+
   // Load data (only on mount and manual refresh)
   const loadData = async () => {
     setLoading(true)
@@ -1577,6 +1598,7 @@ export default function AdminPage() {
         {isRoundOneStartAction && (
           <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '0.75rem' }}>
             <div
+              className="pre-round-info-box"
               style={{
                 backgroundColor: '#0f172a',
                 color: '#ffffff',
@@ -1587,11 +1609,12 @@ export default function AdminPage() {
                 alignItems: 'center',
                 gap: '0.45rem',
                 boxShadow: '0 8px 18px rgba(15, 23, 42, 0.24)',
-                maxWidth: 'min(92vw, 760px)'
+                width: 'fit-content',
+                maxWidth: 'calc(100vw - 1.5rem)'
               }}
             >
               <XCircle className="h-4 w-4" style={{ width: '1rem', height: '1rem', color: '#ffffff', flexShrink: 0 }} />
-              <span style={{ fontSize: '0.82rem', fontWeight: 500, letterSpacing: '-0.01em', lineHeight: 1.4 }}>
+              <span className="pre-round-info-text" style={{ fontSize: '0.82rem', fontWeight: 500, letterSpacing: '-0.01em', lineHeight: 1.4 }}>
                 Till Round 1 starts, players can discover the investments and customer orders, and practice with the buttons!
               </span>
             </div>
@@ -1729,7 +1752,25 @@ export default function AdminPage() {
         </div>
       )}
       <style jsx global>{`
+        .pre-round-info-box {
+          width: fit-content;
+          max-width: calc(100vw - 1.5rem);
+        }
+
+        .pre-round-info-text {
+          white-space: nowrap;
+        }
+
         @media (max-width: 768px) {
+          .pre-round-info-box {
+            width: calc(100vw - 1rem) !important;
+            max-width: calc(100vw - 1rem) !important;
+          }
+
+          .pre-round-info-text {
+            white-space: normal !important;
+          }
+
           .admin-main {
             padding: 1rem 0.75rem !important;
           }
