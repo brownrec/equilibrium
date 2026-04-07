@@ -38,36 +38,51 @@ export default function ContactPage() {
   }
 
   return (
-    <div style={{ minHeight: "100vh", backgroundColor: "#f8fafc", padding: "2rem 1rem" }}>
-      <div style={{ maxWidth: "36rem", margin: "0 auto" }}>
-        <div style={{ marginBottom: "1rem", display: "flex", justifyContent: "flex-start" }}>
-          <Button variant="outline" onClick={() => router.push(backPath)} style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+    <div style={{ minHeight: "100vh", backgroundColor: "#f8fafc", padding: "2.25rem 1rem" }}>
+      <div style={{ maxWidth: "42rem", margin: "0 auto" }}>
+        <div style={{ marginBottom: "0.9rem", display: "flex", justifyContent: "flex-start" }}>
+          <Button
+            variant="outline"
+            onClick={() => router.push(backPath)}
+            style={{ display: "flex", alignItems: "center", gap: "0.5rem", borderColor: "#cbd5e1", color: "#334155" }}
+          >
             <ArrowLeft className="h-4 w-4" />
             Back
           </Button>
         </div>
-        <Card style={{ border: "1px solid #e2e8f0", borderRadius: "0.75rem" }}>
-          <CardHeader>
-            <CardTitle style={{ fontSize: "1.5rem", fontWeight: 700, color: "#0f172a" }}>Contact Us</CardTitle>
-            <CardDescription style={{ color: "#475569", lineHeight: 1.6 }}>
+        <Card style={{ border: "1px solid #e2e8f0", borderRadius: "0.9rem", boxShadow: "0 10px 25px -5px rgba(0,0,0,0.08)", backgroundColor: "#ffffff" }}>
+          <CardHeader style={{ padding: "1.5rem 1.5rem 1rem 1.5rem" }}>
+            <CardTitle style={{ fontSize: "2rem", fontWeight: 700, color: "#0f172a", letterSpacing: "-0.02em" }}>Contact Us</CardTitle>
+            <CardDescription style={{ color: "#475569", lineHeight: 1.65, fontSize: "1rem", marginTop: "0.15rem" }}>
               We would be glad to hear your feedback, recommendation or requests!
             </CardDescription>
           </CardHeader>
-          <CardContent style={{ display: "flex", flexDirection: "column", gap: "0.85rem" }}>
+          <CardContent style={{ display: "flex", flexDirection: "column", gap: "1rem", padding: "0.25rem 1.5rem 1.25rem 1.5rem" }}>
             <div>
-              <label style={{ display: "block", marginBottom: "0.3rem", fontSize: "0.82rem", fontWeight: 600, color: "#334155" }}>
+              <label style={{ display: "block", marginBottom: "0.35rem", fontSize: "0.84rem", fontWeight: 600, color: "#334155" }}>
                 Name Surname
               </label>
-              <Input value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Enter your name and surname" />
+              <Input
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                placeholder="Enter your name and surname"
+                style={{ width: "100%", borderRadius: "0.55rem", borderColor: "#cbd5e1", height: "2.5rem", fontSize: "0.92rem" }}
+              />
             </div>
             <div>
-              <label style={{ display: "block", marginBottom: "0.3rem", fontSize: "0.82rem", fontWeight: 600, color: "#334155" }}>
+              <label style={{ display: "block", marginBottom: "0.35rem", fontSize: "0.84rem", fontWeight: 600, color: "#334155" }}>
                 Email
               </label>
-              <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Enter your email" />
+              <Input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="Enter your email"
+                style={{ width: "100%", borderRadius: "0.55rem", borderColor: "#cbd5e1", height: "2.5rem", fontSize: "0.92rem" }}
+              />
             </div>
             <div>
-              <label style={{ display: "block", marginBottom: "0.3rem", fontSize: "0.82rem", fontWeight: 600, color: "#334155" }}>
+              <label style={{ display: "block", marginBottom: "0.35rem", fontSize: "0.84rem", fontWeight: 600, color: "#334155" }}>
                 Message
               </label>
               <textarea
@@ -77,10 +92,10 @@ export default function ContactPage() {
                 rows={5}
                 style={{
                   width: "100%",
-                  border: "1px solid #d1d5db",
-                  borderRadius: "0.5rem",
-                  padding: "0.6rem 0.75rem",
-                  fontSize: "0.9rem",
+                  border: "1px solid #cbd5e1",
+                  borderRadius: "0.55rem",
+                  padding: "0.7rem 0.8rem",
+                  fontSize: "0.92rem",
                   color: "#1f2937",
                   resize: "vertical",
                   boxSizing: "border-box",
@@ -88,11 +103,22 @@ export default function ContactPage() {
               />
             </div>
           </CardContent>
-          <CardFooter style={{ display: "flex", justifyContent: "flex-end" }}>
+          <CardFooter style={{ display: "flex", justifyContent: "flex-end", padding: "0 1.5rem 1.5rem 1.5rem" }}>
             <Button
               onClick={handleSendEmail}
               disabled={!canSubmit}
-              style={{ backgroundColor: "#0f172a", color: "#ffffff", border: "none", display: "flex", alignItems: "center", gap: "0.5rem" }}
+              style={{
+                backgroundColor: "#0f172a",
+                color: "#ffffff",
+                border: "none",
+                display: "flex",
+                alignItems: "center",
+                gap: "0.5rem",
+                borderRadius: "0.55rem",
+                padding: "0.6rem 1rem",
+                fontSize: "0.9rem",
+                fontWeight: 600,
+              }}
             >
               <Mail className="h-4 w-4" />
               Send Email

@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useRef } from "react"
 import { useRouter } from "next/navigation"
 import Image from "next/image"
-import { Leaf, Droplet, Users, RefreshCw, Coins, CheckCircle2, XCircle, Briefcase, Trophy, DollarSign, Star, AlertCircle, ClipboardList } from "lucide-react"
+import { Leaf, Droplet, Users, RefreshCw, Coins, CheckCircle2, XCircle, Briefcase, Trophy, DollarSign, Star, AlertCircle, ClipboardList, Mail } from "lucide-react"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Button } from "@/components/ui/button"
@@ -1861,8 +1861,8 @@ export default function DashboardPage() {
           zIndex: 9999,
         }}
       >
-        <Card style={{ width: "100%", maxWidth: "560px", border: "1px solid #e5e7eb", borderRadius: "0.75rem", boxShadow: "0 10px 25px -5px rgba(0,0,0,0.08)" }}>
-          <CardHeader style={{ textAlign: "center", paddingBottom: "0.75rem", paddingLeft: "2rem", paddingRight: "2rem", paddingTop: "1.75rem" }}>
+        <Card style={{ width: "100%", maxWidth: "560px", border: "1px solid #e5e7eb", borderRadius: "0.9rem", boxShadow: "0 10px 25px -5px rgba(0,0,0,0.08)", backgroundColor: "#ffffff" }}>
+          <CardHeader style={{ textAlign: "center", paddingBottom: "0.8rem", paddingLeft: "2rem", paddingRight: "2rem", paddingTop: "1.9rem" }}>
             <CardTitle style={{ fontSize: "1.75rem", fontWeight: "700", color: "#0f172a", letterSpacing: "-0.02em" }}>
               Session Ended!
             </CardTitle>
@@ -1870,8 +1870,8 @@ export default function DashboardPage() {
               Your instructor has ended this session. You have been disconnected from the game.
             </CardDescription>
           </CardHeader>
-          <CardContent style={{ display: "flex", justifyContent: "center", paddingTop: "0.25rem", paddingBottom: "1.75rem", paddingLeft: "2rem", paddingRight: "2rem" }}>
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.8rem' }}>
+          <CardContent style={{ display: "flex", justifyContent: "center", paddingTop: "0.3rem", paddingBottom: "1.85rem", paddingLeft: "2rem", paddingRight: "2rem" }}>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.9rem' }}>
               <Image
                 src="/equilibrium-logo-small.png"
                 alt="Equilibrium Game Logo"
@@ -1882,7 +1882,7 @@ export default function DashboardPage() {
               />
               {surveyOptedIn && (
                 <>
-                  <p style={{ margin: 0, color: '#334155', fontSize: '0.9rem', fontWeight: 600, textAlign: 'center' }}>
+                  <p style={{ margin: 0, color: '#334155', fontSize: '0.94rem', fontWeight: 600, textAlign: 'center' }}>
                     Please complete the survey with your post-game reflections!
                   </p>
                   <Button
@@ -1892,13 +1892,15 @@ export default function DashboardPage() {
                       backgroundColor: '#0f172a',
                       color: '#ffffff',
                       border: 'none',
-                      borderRadius: '0.5rem',
-                      padding: '0.6rem 1rem',
-                      fontSize: '0.875rem',
+                      borderRadius: '0.55rem',
+                      padding: '0.62rem 1.05rem',
+                      fontSize: '0.89rem',
                       fontWeight: '600',
                       display: 'flex',
                       alignItems: 'center',
-                      gap: '0.5rem'
+                      gap: '0.5rem',
+                      minWidth: '170px',
+                      justifyContent: 'center'
                     }}
                   >
                     <ClipboardList className="h-4 w-4" />
@@ -1910,8 +1912,19 @@ export default function DashboardPage() {
                 type="button"
                 variant="outline"
                 onClick={() => router.push("/contact?from=player-ended")}
-                style={{ border: '1px solid #d1d5db', color: '#334155' }}
+                style={{
+                  border: '1px solid #cbd5e1',
+                  color: '#334155',
+                  borderRadius: '0.55rem',
+                  minWidth: '150px',
+                  fontWeight: 600,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.45rem',
+                  justifyContent: 'center'
+                }}
               >
+                <Mail className="h-4 w-4" />
                 Contact Us
               </Button>
             </div>

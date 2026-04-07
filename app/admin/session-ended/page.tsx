@@ -24,9 +24,9 @@ function SessionEndedContent() {
           <Image src="/equilibrium-logo.png" alt="Equilibrium Logo" width={300} height={90} style={{ objectFit: "contain" }} priority />
         </div>
       </header>
-      <main style={{ maxWidth: "54rem", margin: "0 auto", padding: "2rem 1rem" }}>
-        <Card style={{ backgroundColor: "#ffffff", borderRadius: "0.75rem", border: "1px solid #e2e8f0", boxShadow: "0 10px 25px -5px rgba(0,0,0,0.08)" }}>
-          <CardHeader style={{ textAlign: "center", padding: "1.5rem 1.5rem 0.75rem 1.5rem" }}>
+      <main style={{ maxWidth: "56rem", margin: "0 auto", padding: "2.25rem 1rem" }}>
+        <Card style={{ backgroundColor: "#ffffff", borderRadius: "0.9rem", border: "1px solid #e2e8f0", boxShadow: "0 10px 25px -5px rgba(0,0,0,0.08)" }}>
+          <CardHeader style={{ textAlign: "center", padding: "2rem 1.5rem 0.85rem 1.5rem" }}>
             <CardTitle style={{ fontSize: "1.75rem", fontWeight: 700, color: "#0f172a", letterSpacing: "-0.02em" }}>
               Thanks for Playing Equilibrium!
             </CardTitle>
@@ -34,27 +34,34 @@ function SessionEndedContent() {
               The session has ended successfully.
             </CardDescription>
           </CardHeader>
-          <CardContent style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "0.85rem", padding: "0.75rem 1.5rem 1.5rem 1.5rem" }}>
+          <CardContent style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "0.95rem", padding: "0.8rem 1.5rem 1.8rem 1.5rem" }}>
             {surveyEnabled && (
               <>
-                <p style={{ margin: 0, color: "#334155", fontSize: "0.92rem", textAlign: "center", fontWeight: 600 }}>
+                <p style={{ margin: 0, color: "#334155", fontSize: "0.96rem", textAlign: "center", fontWeight: 600 }}>
                   Please complete the survey with your post-game reflections!
                 </p>
-                <div style={{ backgroundColor: "#ffffff", border: "1px solid #e2e8f0", borderRadius: "0.5rem", padding: "0.7rem" }}>
+                <div style={{ backgroundColor: "#ffffff", border: "1px solid #e2e8f0", borderRadius: "0.65rem", padding: "0.7rem" }}>
                   <QRCodeSVG value={POST_SURVEY_LINK} size={190} level="H" includeMargin={true} />
                 </div>
                 {surveyEmail && (
-                  <p style={{ margin: 0, color: "#475569", fontSize: "0.82rem", textAlign: "center", lineHeight: 1.5 }}>
+                  <p style={{ margin: 0, color: "#475569", fontSize: "0.84rem", textAlign: "center", lineHeight: 1.5 }}>
                     Survey data will be sent to: <strong>{surveyEmail}</strong>
                   </p>
                 )}
               </>
             )}
-            <div style={{ display: "flex", gap: "0.6rem", flexWrap: "wrap", justifyContent: "center", marginTop: "0.5rem" }}>
-              <Button onClick={() => router.push("/admin/lobby")} style={{ backgroundColor: "#0f172a", color: "#ffffff", border: "none" }}>
+            <div style={{ display: "flex", gap: "0.65rem", flexWrap: "wrap", justifyContent: "center", marginTop: "0.55rem" }}>
+              <Button
+                onClick={() => router.push("/admin/lobby")}
+                style={{ backgroundColor: "#0f172a", color: "#ffffff", border: "none", minWidth: "170px", borderRadius: "0.55rem", fontWeight: 600 }}
+              >
                 Back to Admin Lobby
               </Button>
-              <Button onClick={() => router.push("/contact?from=ended")} variant="outline" style={{ border: "1px solid #d1d5db" }}>
+              <Button
+                onClick={() => router.push("/contact?from=ended")}
+                variant="outline"
+                style={{ border: "1px solid #cbd5e1", color: "#334155", minWidth: "150px", borderRadius: "0.55rem", fontWeight: 600 }}
+              >
                 <Mail className="h-4 w-4 mr-2" />
                 Contact Us
               </Button>
