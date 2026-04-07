@@ -1,13 +1,14 @@
 "use client"
 
-import { Suspense, useState } from "react"
-import { useRouter, useSearchParams } from "next/navigation"
+import { Suspense, useEffect, useState } from "react"
+import { useRouter } from "next/navigation"
 import Image from "next/image"
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { FileText, AlertCircle, ClipboardList } from "lucide-react"
-import { updateGameState } from "@/lib/team-operations"
+import { FileText, AlertCircle } from "lucide-react"
+import { QRCodeSVG } from "qrcode.react"
+import { getSurveyPreferences, setSurveyPreferences, updateGameState } from "@/lib/team-operations"
 import { supabase } from "@/lib/supabase"
 
 type CohortSize = "small" | "large"
@@ -63,21 +64,31 @@ const SETTINGS = {
 }
 
 const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-const SURVEY_LINK = "#" // TODO: Replace with the Microsoft Teams survey URL.
+const PRE_SURVEY_LINK = "#" // TODO: Replace with the pre-game survey URL.
 const INTRO_VIDEO_LINK = "https://youtu.be/xPAR3tQoLEg"
 
 function AdminLobbyPageContent() {
   const router = useRouter()
-  const searchParams = useSearchParams()
-  const sessionEnded = searchParams.get("ended") === "1"
   const [sessionName, setSessionName] = useState("")
   const [cohortSize, setCohortSize] = useState<CohortSize>("small")
   const [sessionLength, setSessionLength] = useState<SessionLength>("long")
   const [difficulty, setDifficulty] = useState<Difficulty>("educative")
   const [hoveredInfoKey, setHoveredInfoKey] = useState<string | null>(null)
-  const [showSurveyInfo, setShowSurveyInfo] = useState(false)
+  const [surveyOptIn, setSurveyOptIn] = useState(false)
+  const [surveyEmail, setSurveyEmail] = useState("")
+  const [showSurveySetupModal, setShowSurveySetupModal] = useState(false)
+  const [savingSurvey, setSavingSurvey] = useState(false)
   const [showAlertModal, setShowAlertModal] = useState(false)
   const [alertModalConfig, setAlertModalConfig] = useState<{ title: string; message: string } | null>(null)
+
+  useEffect(() => {
+    const loadSurveyPreferences = async () => {
+      const preferences = await getSurveyPreferences()
+      setSurveyOptIn(preferences.optedIn)
+      setSurveyEmail(preferences.email || "")
+    }
+    loadSurveyPreferences()
+  }, [])
 
   const getDerivedGameMode = (): string => {
     // Mapping requested by product logic:
@@ -195,6 +206,42 @@ function AdminLobbyPageContent() {
     }
   }
 
+  const handleSurveyCheckboxChange = async (checked: boolean) => {
+    setSurveyOptIn(checked)
+    if (checked) {
+      const success = await setSurveyPreferences({ optedIn: true, email: surveyEmail })
+      if (!success) {
+        setAlertModalConfig({
+          title: "Survey Settings Error",
+          message: "Could not enable survey settings. Please try again.",
+        })
+        setShowAlertModal(true)
+      }
+      setShowSurveySetupModal(true)
+      return
+    }
+    await setSurveyPreferences({ optedIn: false, email: "" })
+    setSurveyEmail("")
+  }
+
+  const handleSaveSurveyPreferences = async () => {
+    setSavingSurvey(true)
+    const success = await setSurveyPreferences({
+      optedIn: surveyOptIn,
+      email: surveyEmail,
+    })
+    setSavingSurvey(false)
+    if (!success) {
+      setAlertModalConfig({
+        title: "Survey Settings Error",
+        message: "Could not save survey settings. Please try again.",
+      })
+      setShowAlertModal(true)
+      return
+    }
+    setShowSurveySetupModal(false)
+  }
+
   return (
     <div style={{ minHeight: '100vh', backgroundColor: '#f8fafc' }}>
       {/* Header */}
@@ -213,55 +260,6 @@ function AdminLobbyPageContent() {
 
       {/* Main Content */}
       <main style={{ maxWidth: '48rem', marginLeft: 'auto', marginRight: 'auto', padding: '2rem' }}>
-        {sessionEnded && (
-          <Card
-            style={{
-              backgroundColor: '#ffffff',
-              borderRadius: '0.75rem',
-              border: '1px solid #e2e8f0',
-              boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.08)',
-              marginBottom: '1.5rem'
-            }}
-          >
-            <CardHeader style={{ textAlign: 'center', padding: '1.5rem 1.5rem 0.75rem 1.5rem' }}>
-              <CardTitle style={{ fontSize: '1.5rem', fontWeight: 700, color: '#0f172a', letterSpacing: '-0.02em' }}>
-                Session Ended
-              </CardTitle>
-            </CardHeader>
-            <CardContent style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.75rem', padding: '0.5rem 1.5rem 1.25rem 1.5rem' }}>
-              <p style={{ margin: 0, color: '#475569', fontSize: '0.9rem', textAlign: 'center', lineHeight: 1.6 }}>
-                Please complete the survey with your post-game reflections!
-              </p>
-              <Button
-                type="button"
-                onClick={() => window.open(SURVEY_LINK, "_blank", "noopener,noreferrer")}
-                style={{
-                  backgroundColor: '#0f172a',
-                  color: '#ffffff',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.5rem',
-                  padding: '0.65rem 1.25rem',
-                  borderRadius: '0.5rem',
-                  fontSize: '0.875rem',
-                  fontWeight: '600',
-                  border: 'none'
-                }}
-              >
-                <ClipboardList className="h-4 w-4" style={{ width: '1rem', height: '1rem' }} />
-                Post-Game Survey
-              </Button>
-              <a
-                href={INTRO_VIDEO_LINK}
-                target="_blank"
-                rel="noreferrer"
-                style={{ color: '#1d4ed8', fontSize: '0.875rem', fontStyle: 'italic', textDecoration: 'underline', marginTop: '0.1rem', fontFamily: "'Times New Roman', Times, serif" }}
-              >
-                What is Equilibrium?
-              </a>
-            </CardContent>
-          </Card>
-        )}
         {/* Session Name Input */}
         <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '2rem' }}>
           <div style={{ width: '220px' }}>
@@ -450,64 +448,30 @@ function AdminLobbyPageContent() {
             <FileText className="h-4 w-4" style={{ width: '1rem', height: '1rem' }} />
             Instructor Guidance
           </Button>
-          <div
-            style={{ position: 'relative', display: 'inline-flex' }}
-            onMouseEnter={() => setShowSurveyInfo(true)}
-            onMouseLeave={() => setShowSurveyInfo(false)}
+          <label
+            style={{
+              display: 'flex',
+              alignItems: 'flex-start',
+              gap: '0.55rem',
+              width: '440px',
+              maxWidth: '100%',
+              color: '#1f2937',
+              fontSize: '0.84rem',
+              lineHeight: 1.45,
+              letterSpacing: '-0.01em',
+              cursor: 'pointer'
+            }}
           >
-            <Button
-              type="button"
-              onClick={() => window.open(SURVEY_LINK, "_blank", "noopener,noreferrer")}
-              style={{
-                backgroundColor: '#0f172a',
-                color: '#ffffff',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.5rem',
-                padding: '0.75rem 1.5rem',
-                borderRadius: '0.5rem',
-                fontSize: '0.875rem',
-                fontWeight: '500',
-                cursor: 'pointer',
-                border: 'none',
-                whiteSpace: 'nowrap',
-                letterSpacing: '-0.02em',
-                width: '210px',
-                justifyContent: 'center'
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.backgroundColor = '#1e293b'
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.backgroundColor = '#0f172a'
-              }}
-            >
-              <ClipboardList className="h-4 w-4" style={{ width: '1rem', height: '1rem' }} />
-              Survey
-            </Button>
-            {showSurveyInfo && (
-              <div
-                style={{
-                  position: 'absolute',
-                  bottom: 'calc(100% + 0.6rem)',
-                  right: 0,
-                  width: '300px',
-                  backgroundColor: '#0f172a',
-                  color: '#ffffff',
-                  borderRadius: '0.5rem',
-                  border: '1px solid #334155',
-                  padding: '0.6rem 0.75rem',
-                  fontSize: '0.75rem',
-                  lineHeight: 1.45,
-                  letterSpacing: '-0.01em',
-                  boxShadow: '0 8px 18px rgba(15, 23, 42, 0.22)',
-                  zIndex: 10
-                }}
-              >
-                If you would like, you can use this pre and post-surveys to observe the impact of the game. Data will be posted to provided email address.
-              </div>
-            )}
-          </div>
+            <input
+              type="checkbox"
+              checked={surveyOptIn}
+              onChange={(e) => handleSurveyCheckboxChange(e.target.checked)}
+              style={{ width: '1rem', height: '1rem', marginTop: '0.1rem', accentColor: '#0f172a' }}
+            />
+            <span>
+              If you would like to observe the impact of the session, you can opt-in for participating pre and post-game surveys.
+            </span>
+          </label>
           </div>
           <a
             href={INTRO_VIDEO_LINK}
@@ -547,6 +511,53 @@ function AdminLobbyPageContent() {
                 style={{ backgroundColor: '#0f172a', color: '#ffffff', border: 'none', borderRadius: '0.5rem', padding: '0.5rem 1rem', fontSize: '0.875rem', fontWeight: '500', cursor: 'pointer' }}
               >
                 OK
+              </Button>
+            </CardFooter>
+          </Card>
+        </div>
+      )}
+
+      {showSurveySetupModal && (
+        <div className="fixed inset-0 flex items-center justify-center" style={{ zIndex: 9999, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17, 24, 39, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
+          <Card className="bg-white shadow-xl relative" style={{ backgroundColor: '#ffffff', borderRadius: '0.75rem', width: '100%', maxWidth: '560px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative', padding: '1rem' }}>
+            <CardHeader style={{ padding: '0.5rem 0.5rem 0.75rem 0.5rem' }}>
+              <CardTitle style={{ fontWeight: '700', color: '#111827', fontSize: '1.2rem', letterSpacing: '-0.02em' }}>
+                Survey Setup
+              </CardTitle>
+            </CardHeader>
+            <CardContent style={{ padding: '0.5rem' }}>
+              <p style={{ margin: '0 0 0.8rem 0', color: '#475569', fontSize: '0.87rem', lineHeight: 1.5 }}>
+                Ask teams to scan this pre-game survey QR code. You can optionally add an email address to receive data.
+              </p>
+              <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '0.85rem' }}>
+                <div style={{ backgroundColor: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '0.5rem', padding: '0.7rem' }}>
+                  <QRCodeSVG value={PRE_SURVEY_LINK} size={180} level="H" includeMargin={true} />
+                </div>
+              </div>
+              <label style={{ display: 'block', marginBottom: '0.35rem', color: '#334155', fontSize: '0.82rem', fontWeight: 600 }}>
+                Email for receiving survey data (optional)
+              </label>
+              <Input
+                type="email"
+                placeholder="name@example.com"
+                value={surveyEmail}
+                onChange={(e) => setSurveyEmail(e.target.value)}
+              />
+            </CardContent>
+            <CardFooter style={{ padding: '0.9rem 0.5rem 0.25rem 0.5rem', display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
+              <Button
+                variant="outline"
+                onClick={() => setShowSurveySetupModal(false)}
+                disabled={savingSurvey}
+              >
+                Close
+              </Button>
+              <Button
+                onClick={handleSaveSurveyPreferences}
+                disabled={savingSurvey}
+                style={{ backgroundColor: '#0f172a', color: '#ffffff', border: 'none' }}
+              >
+                {savingSurvey ? "Saving..." : "Save"}
               </Button>
             </CardFooter>
           </Card>

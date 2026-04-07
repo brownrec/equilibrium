@@ -35,6 +35,7 @@ import {
   getTeamBid,
   recordWonOrder,
   getGameState,
+  getSurveyPreferences,
   updateGameState,
   getAllBidsForRound,
   getAllTeams,
@@ -54,8 +55,8 @@ import {
 export default function DashboardPage() {
   const router = useRouter()
   const isDemoMode = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("demo") === "1"
-  const SURVEY_LINK = "#" // TODO: Replace with the Microsoft Teams survey URL.
-  const INTRO_VIDEO_LINK = "https://youtu.be/xPAR3tQoLEg"
+  const PRE_SURVEY_LINK = "#" // TODO: Replace with the pre-game survey URL.
+  const POST_SURVEY_LINK = "#" // TODO: Replace with the post-game survey URL.
   
   // Team identification
   const [teamId, setTeamId] = useState<string | null>(null)
@@ -143,6 +144,7 @@ export default function DashboardPage() {
   const [teamCountInScope, setTeamCountInScope] = useState(10)
   const [roundLive, setRoundLive] = useState(false)
   const [isMobileLandscape, setIsMobileLandscape] = useState(false)
+  const [surveyOptedIn, setSurveyOptedIn] = useState(false)
 
   const getStageForRound = (round: number): 1 | 2 | 3 => {
     if (round >= 9) return 3
@@ -618,6 +620,8 @@ export default function DashboardPage() {
             setCurrentRound(gameState.current_round)
             setRoundEnded(gameState.round_ended || false)
             setRoundLive(!!gameState.round_start_time && !gameState.round_ended)
+            const surveyPreferences = await getSurveyPreferences()
+            setSurveyOptedIn(surveyPreferences.optedIn)
 
             const activeGameMode = typeof window !== "undefined" ? (localStorage.getItem("gameMode") || "executive") : "executive"
             const activeUniverse = typeof window !== "undefined" ? localStorage.getItem("universe") : null
@@ -856,6 +860,8 @@ export default function DashboardPage() {
       if (teamId) {
         const gameState = await getGameState()
         if (gameState) {
+          const surveyPreferences = await getSurveyPreferences()
+          setSurveyOptedIn(surveyPreferences.optedIn)
           const playerSessionName = (typeof window !== "undefined" ? (localStorage.getItem("sessionName") || "") : "").trim()
           const activeSessionName = String(gameState.session_name || "").trim()
           const sessionEndedOrSwitched = !!playerSessionName && (!!gameState.session_end_time || !activeSessionName || activeSessionName !== playerSessionName)
@@ -1872,36 +1878,40 @@ export default function DashboardPage() {
                 style={{ objectFit: "contain" }}
                 priority
               />
-              <p style={{ margin: 0, color: '#334155', fontSize: '0.9rem', fontWeight: 600, textAlign: 'center' }}>
-                Please complete the survey with your post-game reflections!
-              </p>
+              {surveyOptedIn && (
+                <>
+                  <p style={{ margin: 0, color: '#334155', fontSize: '0.9rem', fontWeight: 600, textAlign: 'center' }}>
+                    Please complete the survey with your post-game reflections!
+                  </p>
+                  <Button
+                    type="button"
+                    onClick={() => window.open(POST_SURVEY_LINK, "_blank", "noopener,noreferrer")}
+                    style={{
+                      backgroundColor: '#0f172a',
+                      color: '#ffffff',
+                      border: 'none',
+                      borderRadius: '0.5rem',
+                      padding: '0.6rem 1rem',
+                      fontSize: '0.875rem',
+                      fontWeight: '600',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '0.5rem'
+                    }}
+                  >
+                    <ClipboardList className="h-4 w-4" />
+                    Post-Game Survey
+                  </Button>
+                </>
+              )}
               <Button
                 type="button"
-                onClick={() => window.open(SURVEY_LINK, "_blank", "noopener,noreferrer")}
-                style={{
-                  backgroundColor: '#0f172a',
-                  color: '#ffffff',
-                  border: 'none',
-                  borderRadius: '0.5rem',
-                  padding: '0.6rem 1rem',
-                  fontSize: '0.875rem',
-                  fontWeight: '600',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.5rem'
-                }}
+                variant="outline"
+                onClick={() => router.push("/contact?from=player-ended")}
+                style={{ border: '1px solid #d1d5db', color: '#334155' }}
               >
-                <ClipboardList className="h-4 w-4" />
-                Post-Game Survey
+                Contact Us
               </Button>
-              <a
-                href={INTRO_VIDEO_LINK}
-                target="_blank"
-                rel="noreferrer"
-                style={{ color: '#334155', fontSize: '0.875rem', fontStyle: 'italic', textDecoration: 'underline' }}
-              >
-                What is Equilibrium?
-              </a>
             </div>
           </CardContent>
         </Card>
@@ -4173,6 +4183,25 @@ export default function DashboardPage() {
           <span className="pre-round-info-text" style={{ fontSize: '0.82rem', fontWeight: 500, letterSpacing: '-0.01em', lineHeight: 1.4 }}>
             Till Round 1 starts, players can discover the investments and customer orders, and practice with the buttons!
           </span>
+          {surveyOptedIn && (
+            <Button
+              type="button"
+              onClick={() => window.open(PRE_SURVEY_LINK, "_blank", "noopener,noreferrer")}
+              style={{
+                backgroundColor: '#ffffff',
+                color: '#0f172a',
+                border: 'none',
+                borderRadius: '0.45rem',
+                padding: '0.35rem 0.55rem',
+                fontSize: '0.76rem',
+                fontWeight: 700,
+                lineHeight: 1.2,
+                marginLeft: '0.35rem'
+              }}
+            >
+              Pre-Game Survey
+            </Button>
+          )}
         </div>
       )}
 

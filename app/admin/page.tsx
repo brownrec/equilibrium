@@ -3,11 +3,11 @@
 import { useState, useEffect, useMemo } from "react"
 import { useRouter } from "next/navigation"
 import Image from "next/image"
-import { Trophy, RefreshCw, Eye, EyeOff, Play, Clock, CheckCircle, Settings, BarChart3, X, TrendingUp, XCircle, AlertCircle, Gamepad2, ArrowLeft, Menu } from "lucide-react"
+import { Trophy, RefreshCw, Eye, EyeOff, Play, Clock, CheckCircle, Settings, BarChart3, X, TrendingUp, XCircle, AlertCircle, Gamepad2, ArrowLeft, Menu, Mail } from "lucide-react"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { getAllTeams, getGameState, updateGameState, getAllBidsForRound, areAllTeamsReady, getAllWonOrders, detectGreenwashingTeams, applyGreenwashingPenalty, checkBadgePathResults, getAllTeamsReadyStatus, resetSessionTeamsForRoundStart } from "@/lib/team-operations"
+import { getAllTeams, getGameState, updateGameState, getAllBidsForRound, areAllTeamsReady, getAllWonOrders, detectGreenwashingTeams, applyGreenwashingPenalty, checkBadgePathResults, getAllTeamsReadyStatus, resetSessionTeamsForRoundStart, getSurveyPreferences } from "@/lib/team-operations"
 import { TeamData } from "@/lib/team-operations"
 import { Order, getRequirementDisplay, calculateOrderWinner, Bid } from "@/lib/game-utils"
 import ordersData from "@/data/orders.json"
@@ -68,6 +68,8 @@ export default function AdminPage() {
   const [alertModalConfig, setAlertModalConfig] = useState<{ title: string; message: string } | null>(null)
   const [sideMenuOpen, setSideMenuOpen] = useState(false)
   const [adminDifficulty, setAdminDifficulty] = useState<"educative" | "challenging">("educative")
+  const [surveyOptIn, setSurveyOptIn] = useState(false)
+  const [surveyEmail, setSurveyEmail] = useState("")
 
   // Get current round orders (including premium orders P1, P2, and P3 for long games, but exclude if already won)
   // Note: Admin page manages all game modes, so we need to get game mode from teams or make it configurable
@@ -158,6 +160,10 @@ export default function AdminPage() {
   const loadData = async () => {
     setLoading(true)
     try {
+      const surveyPreferences = await getSurveyPreferences()
+      setSurveyOptIn(surveyPreferences.optedIn)
+      setSurveyEmail(surveyPreferences.email)
+
       // Get current ACTIVE session name from game state (has name and hasn't ended)
       const gameState = await getGameState()
       const currentSessionName = (gameState?.session_name && !gameState?.session_end_time) 
@@ -668,8 +674,17 @@ export default function AdminPage() {
             session_end_time: null,
           })
 
-          // Redirect to admin lobby with session-ended state
-          router.push("/admin/lobby?ended=1")
+          const queryParams = new URLSearchParams()
+          if (surveyOptIn) {
+            queryParams.set("survey", "1")
+            if (surveyEmail.trim()) {
+              queryParams.set("email", surveyEmail.trim())
+            }
+          }
+          const nextUrl = queryParams.toString()
+            ? `/admin/session-ended?${queryParams.toString()}`
+            : "/admin/session-ended"
+          router.push(nextUrl)
         } catch (error) {
           console.error("Error ending session:", error)
           setShowConfirmModal(false)
@@ -1129,6 +1144,13 @@ export default function AdminPage() {
             >
               <Settings className="h-4 w-4" />
               Instructor Guidance
+            </Button>
+            <Button
+              onClick={() => router.push("/contact?from=admin")}
+              style={{ backgroundColor: '#0f172a', color: '#ffffff', border: '1px solid #334155', borderRadius: '0.5rem', padding: '0.6rem 0.75rem', fontSize: '0.875rem', fontWeight: '600', width: '100%', justifyContent: 'flex-start', display: 'flex', alignItems: 'center', gap: '0.5rem' }}
+            >
+              <Mail className="h-4 w-4" />
+              Contact Us
             </Button>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>

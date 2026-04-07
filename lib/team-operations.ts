@@ -19,6 +19,54 @@ export type TeamData = {
   created_at?: string
 }
 
+export type SurveyPreferences = {
+  optedIn: boolean
+  email: string
+}
+
+const parsePhaseWithSurveyMeta = (rawPhase: string | null | undefined): {
+  phase: string
+  survey: SurveyPreferences
+} => {
+  const defaultValue = {
+    phase: rawPhase || "lobby",
+    survey: {
+      optedIn: false,
+      email: "",
+    },
+  }
+
+  if (!rawPhase) return defaultValue
+  if (!rawPhase.trim().startsWith("{")) return defaultValue
+
+  try {
+    const parsed = JSON.parse(rawPhase)
+    const phase = typeof parsed?.phase === "string" && parsed.phase.trim().length > 0 ? parsed.phase : "lobby"
+    const optedIn = parsed?.surveyOptIn === true
+    const email = typeof parsed?.surveyEmail === "string" ? parsed.surveyEmail.trim() : ""
+    return {
+      phase,
+      survey: {
+        optedIn,
+        email,
+      },
+    }
+  } catch {
+    return defaultValue
+  }
+}
+
+const encodePhaseWithSurveyMeta = (phase: string, survey: SurveyPreferences): string => {
+  if (!survey.optedIn && !survey.email) {
+    return phase || "lobby"
+  }
+  return JSON.stringify({
+    phase: phase || "lobby",
+    surveyOptIn: survey.optedIn,
+    surveyEmail: survey.email || "",
+  })
+}
+
 // Load team data
 export async function loadTeamData(teamId: string): Promise<TeamData | null> {
   const { data, error } = await supabase
@@ -371,6 +419,22 @@ export async function updateGameState(updates: {
     console.error("Unexpected error in updateGameState:", err)
     return false
   }
+}
+
+export async function getSurveyPreferences(): Promise<SurveyPreferences> {
+  const gameState = await getGameState()
+  const parsed = parsePhaseWithSurveyMeta(gameState?.game_phase)
+  return parsed.survey
+}
+
+export async function setSurveyPreferences(preferences: SurveyPreferences): Promise<boolean> {
+  const gameState = await getGameState()
+  const parsed = parsePhaseWithSurveyMeta(gameState?.game_phase)
+  const nextPhase = encodePhaseWithSurveyMeta(parsed.phase, {
+    optedIn: preferences.optedIn,
+    email: preferences.email.trim(),
+  })
+  return updateGameState({ game_phase: nextPhase })
 }
 
 // Get all teams (optionally filtered by game mode, universe, and session)
