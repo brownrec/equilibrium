@@ -71,6 +71,36 @@ const PRE_SURVEY_LINK =
   "https://forms.cloud.microsoft/Pages/ResponsePage.aspx?id=DJWFoCVM1USUWrhS-kSiId024nW1dVNNtn2lJthRDE1URTYwUk1XWVNZUVpRWjhCMUJRR0dDVlQwVS4u"
 const INTRO_VIDEO_LINK = "https://youtu.be/xPAR3tQoLEg"
 
+const IMPACT_ICON_RED = "#dc2626"
+
+function ImpactSurveyHeaderIcon({ size = 44 }: { size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 64 64"
+      aria-hidden="true"
+      style={{ display: "block" }}
+    >
+      <circle cx="32" cy="32" r="28.5" fill="none" stroke={IMPACT_ICON_RED} strokeWidth="2" />
+      <circle cx="32" cy="32" r="21" fill="none" stroke={IMPACT_ICON_RED} strokeWidth="1.5" />
+      <path fill={IMPACT_ICON_RED} d="M32 4 L37 15 H27 Z" />
+      <path fill={IMPACT_ICON_RED} d="M32 60 L37 49 H27 Z" />
+      <path fill={IMPACT_ICON_RED} d="M4 32 L15 27 V37 Z" />
+      <path fill={IMPACT_ICON_RED} d="M60 32 L49 27 V37 Z" />
+      <circle cx="32" cy="32" r="10" fill={IMPACT_ICON_RED} />
+      <path
+        d="M26 32 L30 36 L40 26"
+        stroke="#ffffff"
+        strokeWidth="2.8"
+        fill="none"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
 function AdminLobbyPageContent() {
   const router = useRouter()
   const [sessionName, setSessionName] = useState("")
@@ -530,10 +560,13 @@ function AdminLobbyPageContent() {
             className={`bg-white shadow-xl relative ${inter.className}`}
             style={{ backgroundColor: '#ffffff', borderRadius: '0.75rem', width: '100%', maxWidth: '560px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative', padding: '1rem' }}
           >
-            <CardHeader style={{ padding: '0.5rem 0.5rem 0.75rem 0.5rem' }}>
-              <CardTitle style={{ fontWeight: '700', color: '#111827', fontSize: '1.2rem', letterSpacing: '-0.02em' }}>
-                Impact Survey
-              </CardTitle>
+            <CardHeader style={{ padding: '0.5rem 0.5rem 0.75rem 0.5rem', textAlign: 'center' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.55rem' }}>
+                <ImpactSurveyHeaderIcon size={48} />
+                <CardTitle style={{ fontWeight: '700', color: '#111827', fontSize: '1.2rem', letterSpacing: '-0.02em', margin: 0, width: '100%' }}>
+                  Impact Survey
+                </CardTitle>
+              </div>
             </CardHeader>
             <CardContent style={{ padding: '0.5rem' }}>
               <p style={{ margin: '0 0 0.8rem 0', color: '#475569', fontSize: '0.87rem', lineHeight: 1.5, letterSpacing: '-0.02em' }}>
