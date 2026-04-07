@@ -1862,7 +1862,17 @@ export default function DashboardPage() {
         }}
       >
         <Card style={{ width: "100%", maxWidth: "560px", border: "1px solid #e5e7eb", borderRadius: "0.9rem", boxShadow: "0 10px 25px -5px rgba(0,0,0,0.08)", backgroundColor: "#ffffff" }}>
-          <CardHeader style={{ textAlign: "center", paddingBottom: "0.8rem", paddingLeft: "2rem", paddingRight: "2rem", paddingTop: "1.9rem" }}>
+          <CardHeader style={{ textAlign: "center", paddingBottom: "0.8rem", paddingLeft: "2rem", paddingRight: "2rem", paddingTop: "1.7rem" }}>
+            <div style={{ display: "flex", justifyContent: "center", marginBottom: "0.65rem" }}>
+              <Image
+                src="/equilibrium-logo-small.png"
+                alt="Equilibrium Game Logo"
+                width={84}
+                height={84}
+                style={{ objectFit: "contain" }}
+                priority
+              />
+            </div>
             <CardTitle style={{ fontSize: "1.75rem", fontWeight: "700", color: "#0f172a", letterSpacing: "-0.02em" }}>
               Session Ended!
             </CardTitle>
@@ -1872,14 +1882,6 @@ export default function DashboardPage() {
           </CardHeader>
           <CardContent style={{ display: "flex", justifyContent: "center", paddingTop: "0.3rem", paddingBottom: "1.85rem", paddingLeft: "2rem", paddingRight: "2rem" }}>
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.9rem' }}>
-              <Image
-                src="/equilibrium-logo-small.png"
-                alt="Equilibrium Game Logo"
-                width={84}
-                height={84}
-                style={{ objectFit: "contain" }}
-                priority
-              />
               {surveyOptedIn && (
                 <>
                   <p style={{ margin: 0, color: '#334155', fontSize: '0.94rem', fontWeight: 600, textAlign: 'center' }}>
@@ -1910,17 +1912,19 @@ export default function DashboardPage() {
               )}
               <Button
                 type="button"
-                variant="outline"
                 onClick={() => router.push("/contact?from=player-ended")}
                 style={{
-                  border: '1px solid #cbd5e1',
-                  color: '#334155',
+                  backgroundColor: '#0f172a',
+                  color: '#ffffff',
+                  border: 'none',
                   borderRadius: '0.55rem',
-                  minWidth: '150px',
+                  minWidth: '170px',
+                  padding: '0.62rem 1.05rem',
+                  fontSize: '0.89rem',
                   fontWeight: 600,
                   display: 'flex',
                   alignItems: 'center',
-                  gap: '0.45rem',
+                  gap: '0.5rem',
                   justifyContent: 'center'
                 }}
               >
