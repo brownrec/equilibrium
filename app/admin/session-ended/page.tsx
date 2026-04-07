@@ -53,16 +53,37 @@ function SessionEndedContent() {
             <div style={{ display: "flex", gap: "0.65rem", flexWrap: "wrap", justifyContent: "center", marginTop: "0.55rem" }}>
               <Button
                 onClick={() => router.push("/admin/lobby")}
-                style={{ backgroundColor: "#0f172a", color: "#ffffff", border: "none", minWidth: "170px", borderRadius: "0.55rem", fontWeight: 600 }}
+                style={{
+                  backgroundColor: "#0f172a",
+                  color: "#ffffff",
+                  border: "none",
+                  minWidth: "190px",
+                  borderRadius: "0.55rem",
+                  fontWeight: 600,
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: "0.45rem",
+                }}
               >
                 Back to Admin Lobby
               </Button>
               <Button
                 onClick={() => router.push("/contact?from=ended")}
                 variant="outline"
-                style={{ border: "1px solid #cbd5e1", color: "#334155", minWidth: "150px", borderRadius: "0.55rem", fontWeight: 600 }}
+                style={{
+                  border: "1px solid #cbd5e1",
+                  color: "#334155",
+                  minWidth: "190px",
+                  borderRadius: "0.55rem",
+                  fontWeight: 600,
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: "0.45rem",
+                }}
               >
-                <Mail className="h-4 w-4 mr-2" />
+                <Mail className="h-4 w-4" />
                 Contact Us
               </Button>
             </div>

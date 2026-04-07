@@ -10,9 +10,6 @@ import { FileText, AlertCircle } from "lucide-react"
 import { QRCodeSVG } from "qrcode.react"
 import { getSurveyPreferences, setSurveyPreferences, updateGameState } from "@/lib/team-operations"
 import { supabase } from "@/lib/supabase"
-import { Inter } from "next/font/google"
-
-const inter = Inter({ subsets: ["latin"] })
 
 type CohortSize = "small" | "large"
 type SessionLength = "short" | "long"
@@ -556,23 +553,21 @@ function AdminLobbyPageContent() {
 
       {showSurveySetupModal && (
         <div className="fixed inset-0 flex items-center justify-center" style={{ zIndex: 9999, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17, 24, 39, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
-          <Card
-            className={`bg-white shadow-xl relative ${inter.className}`}
-            style={{ backgroundColor: '#ffffff', borderRadius: '0.75rem', width: '100%', maxWidth: '560px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative', padding: '1rem' }}
-          >
-            <CardHeader style={{ padding: '0.5rem 0.5rem 0.75rem 0.5rem', textAlign: 'center' }}>
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.55rem' }}>
-                <ImpactSurveyHeaderIcon size={48} />
-                <CardTitle style={{ fontWeight: '700', color: '#111827', fontSize: '1.2rem', letterSpacing: '-0.02em', margin: 0, width: '100%' }}>
+          <Card className="bg-white shadow-xl relative" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: 'fit-content', minWidth: '420px', maxWidth: '560px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative', padding: '16px' }}>
+            <CardHeader style={{ padding: '0 0 12px 0', textAlign: 'center' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.45rem' }}>
+                <ImpactSurveyHeaderIcon size={42} />
+                <CardTitle style={{ fontWeight: '600', color: '#111827', fontSize: '1.25rem', marginBottom: '4px', letterSpacing: '-0.02em' }}>
                   Impact Survey
                 </CardTitle>
               </div>
             </CardHeader>
-            <CardContent style={{ padding: '0.5rem' }}>
-              <p style={{ margin: '0 0 0.8rem 0', color: '#475569', fontSize: '0.87rem', lineHeight: 1.5, letterSpacing: '-0.02em' }}>
+            <div style={{ borderTop: '1px solid #e5e7eb', margin: '12px 0' }}></div>
+            <CardContent style={{ padding: '0' }}>
+              <p style={{ margin: '0 0 0.9rem 0', color: '#374151', fontSize: '0.875rem', lineHeight: '1.65', letterSpacing: '-0.02em' }}>
                 Ask teams to scan this pre-game survey QR code. You can optionally add an email address to receive data.
               </p>
-              <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '1rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '0.9rem' }}>
                 <QRCodeSVG value={PRE_SURVEY_LINK} size={180} level="H" includeMargin={true} />
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '100%', gap: '0.45rem' }}>
@@ -582,7 +577,7 @@ function AdminLobbyPageContent() {
                     display: 'block',
                     marginBottom: 0,
                     color: '#334155',
-                    fontSize: '0.82rem',
+                    fontSize: '0.875rem',
                     fontWeight: 600,
                     letterSpacing: '-0.02em',
                     textAlign: 'center',
@@ -598,22 +593,49 @@ function AdminLobbyPageContent() {
                   value={surveyEmail}
                   onChange={(e) => setSurveyEmail(e.target.value)}
                   className="max-w-md rounded-lg"
-                  style={{ borderRadius: '0.5rem', maxWidth: '20rem', width: '100%' }}
+                  style={{ borderRadius: '0.5rem', maxWidth: '20rem', width: '100%', border: '1px solid #e2e8f0', height: '2.25rem' }}
                 />
               </div>
             </CardContent>
-            <CardFooter style={{ padding: '0.9rem 0.5rem 0.25rem 0.5rem', display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
+            <CardFooter style={{ padding: '16px 0 0 0', display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
               <Button
                 variant="outline"
                 onClick={() => setShowSurveySetupModal(false)}
                 disabled={savingSurvey}
+                style={{
+                  backgroundColor: '#ffffff',
+                  color: '#374151',
+                  border: '1px solid #e2e8f0',
+                  borderRadius: '0.5rem',
+                  width: '96px',
+                  minHeight: '36px',
+                  fontSize: '0.875rem',
+                  fontWeight: '500',
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}
               >
                 Close
               </Button>
               <Button
                 onClick={handleSaveSurveyPreferences}
                 disabled={savingSurvey}
-                style={{ backgroundColor: '#0f172a', color: '#ffffff', border: 'none' }}
+                style={{
+                  backgroundColor: '#0f172a',
+                  color: '#ffffff',
+                  border: 'none',
+                  borderRadius: '0.5rem',
+                  width: '96px',
+                  minHeight: '36px',
+                  fontSize: '0.875rem',
+                  fontWeight: '500',
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}
               >
                 {savingSurvey ? "Saving..." : "Save"}
               </Button>

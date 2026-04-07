@@ -259,13 +259,13 @@ function LobbyPageContent() {
         .lobby-how-to-play-grid {
           display: flex;
           flex-direction: column;
-          align-items: flex-start;
+          align-items: center;
           gap: 0.75rem;
           width: 100%;
         }
 
         .lobby-how-to-play-step {
-          width: clamp(16rem, 33.333vw, 100%);
+          width: clamp(14rem, 28vw, 22rem);
           max-width: 100%;
           box-sizing: border-box;
         }
