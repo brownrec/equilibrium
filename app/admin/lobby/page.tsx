@@ -64,7 +64,7 @@ const SETTINGS = {
 
 const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 const SURVEY_LINK = "#" // TODO: Replace with the Microsoft Teams survey URL.
-const INTRO_VIDEO_LINK = "https://drive.google.com/file/d/1jnljQd6mqsWYGQZm3ohdZt0cn2M0zFOe/view?usp=sharing"
+const INTRO_VIDEO_LINK = "https://youtu.be/xPAR3tQoLEg"
 
 function AdminLobbyPageContent() {
   const router = useRouter()
@@ -255,7 +255,7 @@ function AdminLobbyPageContent() {
                 href={INTRO_VIDEO_LINK}
                 target="_blank"
                 rel="noreferrer"
-                style={{ color: '#334155', fontSize: '0.875rem', fontStyle: 'italic', textDecoration: 'underline', marginTop: '0.1rem' }}
+                style={{ color: '#1d4ed8', fontSize: '0.875rem', fontStyle: 'italic', textDecoration: 'underline', marginTop: '0.1rem', fontFamily: "'Times New Roman', Times, serif" }}
               >
                 What is Equilibrium?
               </a>
@@ -436,7 +436,9 @@ function AdminLobbyPageContent() {
               cursor: 'pointer',
               border: 'none',
               whiteSpace: 'nowrap',
-              letterSpacing: '-0.02em'
+              letterSpacing: '-0.02em',
+              width: '210px',
+              justifyContent: 'center'
             }}
             onMouseEnter={(e) => {
               e.currentTarget.style.backgroundColor = '#1e293b'
@@ -457,7 +459,7 @@ function AdminLobbyPageContent() {
               type="button"
               onClick={() => window.open(SURVEY_LINK, "_blank", "noopener,noreferrer")}
               style={{
-                backgroundColor: '#1d4ed8',
+                backgroundColor: '#0f172a',
                 color: '#ffffff',
                 display: 'flex',
                 alignItems: 'center',
@@ -469,7 +471,15 @@ function AdminLobbyPageContent() {
                 cursor: 'pointer',
                 border: 'none',
                 whiteSpace: 'nowrap',
-                letterSpacing: '-0.02em'
+                letterSpacing: '-0.02em',
+                width: '210px',
+                justifyContent: 'center'
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.backgroundColor = '#1e293b'
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.backgroundColor = '#0f172a'
               }}
             >
               <ClipboardList className="h-4 w-4" style={{ width: '1rem', height: '1rem' }} />
@@ -503,7 +513,7 @@ function AdminLobbyPageContent() {
             href={INTRO_VIDEO_LINK}
             target="_blank"
             rel="noreferrer"
-            style={{ color: '#334155', fontSize: '0.875rem', fontStyle: 'italic', textDecoration: 'underline' }}
+            style={{ color: '#1d4ed8', fontSize: '0.875rem', fontStyle: 'italic', textDecoration: 'underline', fontFamily: "'Times New Roman', Times, serif" }}
           >
             What is Equilibrium?
           </a>

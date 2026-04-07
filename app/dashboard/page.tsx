@@ -55,7 +55,7 @@ export default function DashboardPage() {
   const router = useRouter()
   const isDemoMode = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("demo") === "1"
   const SURVEY_LINK = "#" // TODO: Replace with the Microsoft Teams survey URL.
-  const INTRO_VIDEO_LINK = "https://drive.google.com/file/d/1jnljQd6mqsWYGQZm3ohdZt0cn2M0zFOe/view?usp=sharing"
+  const INTRO_VIDEO_LINK = "https://youtu.be/xPAR3tQoLEg"
   
   // Team identification
   const [teamId, setTeamId] = useState<string | null>(null)
