@@ -10,6 +10,9 @@ import { FileText, AlertCircle } from "lucide-react"
 import { QRCodeSVG } from "qrcode.react"
 import { getSurveyPreferences, setSurveyPreferences, updateGameState } from "@/lib/team-operations"
 import { supabase } from "@/lib/supabase"
+import { Inter } from "next/font/google"
+
+const inter = Inter({ subsets: ["latin"] })
 
 type CohortSize = "small" | "large"
 type SessionLength = "short" | "long"
@@ -523,30 +526,48 @@ function AdminLobbyPageContent() {
 
       {showSurveySetupModal && (
         <div className="fixed inset-0 flex items-center justify-center" style={{ zIndex: 9999, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17, 24, 39, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
-          <Card className="bg-white shadow-xl relative" style={{ backgroundColor: '#ffffff', borderRadius: '0.75rem', width: '100%', maxWidth: '560px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative', padding: '1rem' }}>
+          <Card
+            className={`bg-white shadow-xl relative ${inter.className}`}
+            style={{ backgroundColor: '#ffffff', borderRadius: '0.75rem', width: '100%', maxWidth: '560px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative', padding: '1rem' }}
+          >
             <CardHeader style={{ padding: '0.5rem 0.5rem 0.75rem 0.5rem' }}>
               <CardTitle style={{ fontWeight: '700', color: '#111827', fontSize: '1.2rem', letterSpacing: '-0.02em' }}>
-                Survey Setup
+                Impact Survey
               </CardTitle>
             </CardHeader>
             <CardContent style={{ padding: '0.5rem' }}>
-              <p style={{ margin: '0 0 0.8rem 0', color: '#475569', fontSize: '0.87rem', lineHeight: 1.5 }}>
+              <p style={{ margin: '0 0 0.8rem 0', color: '#475569', fontSize: '0.87rem', lineHeight: 1.5, letterSpacing: '-0.02em' }}>
                 Ask teams to scan this pre-game survey QR code. You can optionally add an email address to receive data.
               </p>
-              <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '0.85rem' }}>
-                <div style={{ backgroundColor: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '0.5rem', padding: '0.7rem' }}>
-                  <QRCodeSVG value={PRE_SURVEY_LINK} size={180} level="H" includeMargin={true} />
-                </div>
+              <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '1rem' }}>
+                <QRCodeSVG value={PRE_SURVEY_LINK} size={180} level="H" includeMargin={true} />
               </div>
-              <label style={{ display: 'block', marginBottom: '0.35rem', color: '#334155', fontSize: '0.82rem', fontWeight: 600 }}>
-                Email for receiving survey data (optional)
-              </label>
-              <Input
-                type="email"
-                placeholder="name@example.com"
-                value={surveyEmail}
-                onChange={(e) => setSurveyEmail(e.target.value)}
-              />
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '100%', gap: '0.45rem' }}>
+                <label
+                  htmlFor="survey-setup-email"
+                  style={{
+                    display: 'block',
+                    marginBottom: 0,
+                    color: '#334155',
+                    fontSize: '0.82rem',
+                    fontWeight: 600,
+                    letterSpacing: '-0.02em',
+                    textAlign: 'center',
+                    maxWidth: '20rem',
+                  }}
+                >
+                  Email for receiving survey data (optional)
+                </label>
+                <Input
+                  id="survey-setup-email"
+                  type="email"
+                  placeholder="name@example.com"
+                  value={surveyEmail}
+                  onChange={(e) => setSurveyEmail(e.target.value)}
+                  className="max-w-md rounded-lg"
+                  style={{ borderRadius: '0.5rem', maxWidth: '20rem', width: '100%' }}
+                />
+              </div>
             </CardContent>
             <CardFooter style={{ padding: '0.9rem 0.5rem 0.25rem 0.5rem', display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
               <Button
