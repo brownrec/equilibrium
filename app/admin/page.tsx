@@ -140,9 +140,17 @@ export default function AdminPage() {
       window.history.pushState({ adminGuard: true }, "", window.location.href)
     }
 
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      event.returnValue = warningMessage
+      return warningMessage
+    }
+
     window.addEventListener("popstate", handlePopState)
+    window.addEventListener("beforeunload", handleBeforeUnload)
     return () => {
       window.removeEventListener("popstate", handlePopState)
+      window.removeEventListener("beforeunload", handleBeforeUnload)
     }
   }, [])
 

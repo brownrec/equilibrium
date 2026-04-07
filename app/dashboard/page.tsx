@@ -296,7 +296,7 @@ export default function DashboardPage() {
   useEffect(() => {
     if (typeof window === "undefined" || !teamId || isDemoMode || sessionEndedForPlayer) return
 
-    const warningMessage = "You are leaving this session and will be disconnected from the game. Do you want to continue?"
+    const warningMessage = "If you go back or refresh this page, your session will be disconnected."
     window.history.pushState({ dashboardGuard: true }, "", window.location.href)
 
     const handlePopState = () => {
@@ -317,9 +317,17 @@ export default function DashboardPage() {
       window.history.pushState({ dashboardGuard: true }, "", window.location.href)
     }
 
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      event.returnValue = warningMessage
+      return warningMessage
+    }
+
     window.addEventListener("popstate", handlePopState)
+    window.addEventListener("beforeunload", handleBeforeUnload)
     return () => {
       window.removeEventListener("popstate", handlePopState)
+      window.removeEventListener("beforeunload", handleBeforeUnload)
     }
   }, [teamId, isDemoMode, sessionEndedForPlayer])
 
@@ -1930,6 +1938,11 @@ export default function DashboardPage() {
           max-width: calc(100vw - 1.5rem);
         }
 
+        .round-zero-info-box {
+          width: min(96vw, 820px);
+          max-width: min(96vw, 820px);
+        }
+
         .pre-round-info-text {
           white-space: nowrap;
         }
@@ -1938,6 +1951,11 @@ export default function DashboardPage() {
           .pre-round-info-box {
             width: calc(100vw - 1rem) !important;
             max-width: calc(100vw - 1rem) !important;
+          }
+
+          .round-zero-info-box {
+            width: calc(100vw - 0.5rem) !important;
+            max-width: calc(100vw - 0.5rem) !important;
           }
 
           .pre-round-info-text {
@@ -3969,7 +3987,7 @@ export default function DashboardPage() {
       {/* Immediate hover hint / temporary lock message for blocked actions */}
       {(temporaryActionMessage || hoverHintMessage) && !errorMessage && (
         <div
-          className="pre-round-info-box"
+          className="pre-round-info-box round-zero-info-box"
           style={{
             position: 'fixed',
             left: '50%',
