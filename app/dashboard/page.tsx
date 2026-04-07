@@ -304,6 +304,28 @@ export default function DashboardPage() {
     }
   }
 
+  const openPortfolio = async () => {
+    if (showInfoMode || !teamId) return
+    setShowPortfolio(true)
+    const investments = (investmentsData as Investment[]).filter((inv) => purchasedInvestments.has(inv.id))
+    setPortfolioInvestments(investments)
+
+    const wonOrdersData = await getTeamWonOrders(teamId)
+    const wonOrdersWithDetails = wonOrdersData
+      .map((won) => {
+        const order = (ordersData as Order[]).find((o) => o.id === won.order_id)
+        return order
+          ? {
+              order,
+              round: won.round,
+              revenue: won.revenue,
+            }
+          : null
+      })
+      .filter((item): item is { order: Order; round: number; revenue: number } => item !== null)
+    setPortfolioWonOrders(wonOrdersWithDetails)
+  }
+
   // Load contribution data for collective action scenarios
   const loadContributionData = async () => {
     if (!teamId || !currentScenario || currentScenario.effects?.type !== "collectiveAction") return
@@ -3193,26 +3215,7 @@ export default function DashboardPage() {
             {/* Brand */}
             <div className="flex items-center gap-3" style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
               <button
-                onClick={async () => {
-                  if (showInfoMode || !teamId) return
-                  setShowPortfolio(true)
-                  const investmentIds = await getPurchasedInvestments(teamId)
-                  const investments = (investmentsData as Investment[]).filter(inv => 
-                    investmentIds.includes(inv.id)
-                  )
-                  setPortfolioInvestments(investments)
-                  
-                  const wonOrdersData = await getTeamWonOrders(teamId)
-                  const wonOrdersWithDetails = wonOrdersData.map(won => {
-                    const order = (ordersData as Order[]).find(o => o.id === won.order_id)
-                    return order ? {
-                      order,
-                      round: won.round,
-                      revenue: won.revenue
-                    } : null
-                  }).filter((item): item is { order: Order; round: number; revenue: number } => item !== null)
-                  setPortfolioWonOrders(wonOrdersWithDetails)
-                }}
+                onClick={openPortfolio}
                 style={{ 
                   height: '2.5rem', 
                   width: '2.5rem', 
@@ -3588,26 +3591,7 @@ export default function DashboardPage() {
                   <Button
                     variant="link"
                     className="p-0 h-auto text-emerald-600 underline"
-                    onClick={async () => {
-                      if (showInfoMode || !teamId) return
-                      setShowPortfolio(true)
-                      const investmentIds = await getPurchasedInvestments(teamId)
-                      const investments = (investmentsData as Investment[]).filter(inv => 
-                        investmentIds.includes(inv.id)
-                      )
-                      setPortfolioInvestments(investments)
-                      
-                      const wonOrdersData = await getTeamWonOrders(teamId)
-                      const wonOrdersWithDetails = wonOrdersData.map(won => {
-                        const order = (ordersData as Order[]).find(o => o.id === won.order_id)
-                        return order ? {
-                          order,
-                          round: won.round,
-                          revenue: won.revenue
-                        } : null
-                      }).filter((item): item is { order: Order; round: number; revenue: number } => item !== null)
-                      setPortfolioWonOrders(wonOrdersWithDetails)
-                    }}
+                    onClick={openPortfolio}
                     disabled={showInfoMode}
                   >
                     Team Portfolio
@@ -4066,6 +4050,33 @@ export default function DashboardPage() {
               </Button>
             </CardFooter>
           </Card>
+        </div>
+      )}
+
+      {isRoundZeroSandbox && (
+        <div
+          style={{
+            position: 'fixed',
+            left: '50%',
+            bottom: '0.85rem',
+            transform: 'translateX(-50%)',
+            zIndex: 60,
+            backgroundColor: '#0f172a',
+            color: '#ffffff',
+            border: '1px solid #334155',
+            borderRadius: '0.65rem',
+            padding: '0.5rem 0.75rem',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.45rem',
+            boxShadow: '0 8px 18px rgba(15, 23, 42, 0.28)',
+            maxWidth: 'min(92vw, 760px)'
+          }}
+        >
+          <XCircle className="h-4 w-4" style={{ width: '1rem', height: '1rem', color: '#ffffff', flexShrink: 0 }} />
+          <span style={{ fontSize: '0.82rem', fontWeight: 500, letterSpacing: '-0.01em', lineHeight: 1.4 }}>
+            Till Round 1 starts, players can discover the investments and customer orders, and practice with the buttons!
+          </span>
         </div>
       )}
 

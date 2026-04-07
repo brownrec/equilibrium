@@ -1574,6 +1574,29 @@ export default function AdminPage() {
 
       {/* Footer Controls */}
       <footer style={{ backgroundColor: '#ffffff', padding: footerPadding, borderTop: '1px solid #e2e8f0' }}>
+        {isRoundOneStartAction && (
+          <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '0.75rem' }}>
+            <div
+              style={{
+                backgroundColor: '#0f172a',
+                color: '#ffffff',
+                border: '1px solid #334155',
+                borderRadius: '0.65rem',
+                padding: '0.5rem 0.75rem',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.45rem',
+                boxShadow: '0 8px 18px rgba(15, 23, 42, 0.24)',
+                maxWidth: 'min(92vw, 760px)'
+              }}
+            >
+              <XCircle className="h-4 w-4" style={{ width: '1rem', height: '1rem', color: '#ffffff', flexShrink: 0 }} />
+              <span style={{ fontSize: '0.82rem', fontWeight: 500, letterSpacing: '-0.01em', lineHeight: 1.4 }}>
+                Till Round 1 starts, players can discover the investments and customer orders, and practice with the buttons!
+              </span>
+            </div>
+          </div>
+        )}
         <div style={{ display: 'flex', justifyContent: 'center', gap: '1rem', maxWidth: '1200px', margin: '0 auto', flexWrap: 'wrap' }}>
           {roundStarted && !roundEnded && (
             <Button
