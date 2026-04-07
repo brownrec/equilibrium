@@ -293,7 +293,7 @@ function AdminLobbyPageContent() {
         </div>
 
         {/* Settings Section */}
-        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '2rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '1rem' }}>
           <Card style={{
             width: '50%',
             backgroundColor: '#ffffff',
@@ -389,6 +389,33 @@ function AdminLobbyPageContent() {
           </Card>
         </div>
 
+        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '1.2rem' }}>
+          <label
+            style={{
+              display: 'flex',
+              alignItems: 'flex-start',
+              gap: '0.5rem',
+              width: '50%',
+              maxWidth: '100%',
+              color: '#1f2937',
+              fontSize: '0.78rem',
+              lineHeight: 1.4,
+              letterSpacing: '-0.01em',
+              cursor: 'pointer',
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={surveyOptIn}
+              onChange={(e) => handleSurveyCheckboxChange(e.target.checked)}
+              style={{ width: '0.9rem', height: '0.9rem', marginTop: '0.08rem', accentColor: '#0f172a' }}
+            />
+            <span>
+              If you would like to observe the impact of the session, you can opt-in for participating pre and post-game surveys.
+            </span>
+          </label>
+        </div>
+
         <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '2rem' }}>
           <Button
             type="button"
@@ -449,30 +476,6 @@ function AdminLobbyPageContent() {
             <FileText className="h-4 w-4" style={{ width: '1rem', height: '1rem' }} />
             Instructor Guidance
           </Button>
-          <label
-            style={{
-              display: 'flex',
-              alignItems: 'flex-start',
-              gap: '0.55rem',
-              width: '440px',
-              maxWidth: '100%',
-              color: '#1f2937',
-              fontSize: '0.84rem',
-              lineHeight: 1.45,
-              letterSpacing: '-0.01em',
-              cursor: 'pointer'
-            }}
-          >
-            <input
-              type="checkbox"
-              checked={surveyOptIn}
-              onChange={(e) => handleSurveyCheckboxChange(e.target.checked)}
-              style={{ width: '1rem', height: '1rem', marginTop: '0.1rem', accentColor: '#0f172a' }}
-            />
-            <span>
-              If you would like to observe the impact of the session, you can opt-in for participating pre and post-game surveys.
-            </span>
-          </label>
           </div>
           <a
             href={INTRO_VIDEO_LINK}
