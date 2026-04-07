@@ -8,7 +8,8 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button"
 import { Mail } from "lucide-react"
 
-const POST_SURVEY_LINK = "#" // TODO: Replace with the post-game survey URL.
+const POST_SURVEY_LINK =
+  "https://forms.cloud.microsoft/Pages/ResponsePage.aspx?id=DJWFoCVM1USUWrhS-kSiId024nW1dVNNtn2lJthRDE1UQ1dDS0dBUUxIWjkzT0o5UUhVME1TR0EwMS4u"
 
 function SessionEndedContent() {
   const router = useRouter()

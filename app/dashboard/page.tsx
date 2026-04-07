@@ -55,8 +55,10 @@ import {
 export default function DashboardPage() {
   const router = useRouter()
   const isDemoMode = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("demo") === "1"
-  const PRE_SURVEY_LINK = "#" // TODO: Replace with the pre-game survey URL.
-  const POST_SURVEY_LINK = "#" // TODO: Replace with the post-game survey URL.
+  const PRE_SURVEY_LINK =
+    "https://forms.cloud.microsoft/Pages/ResponsePage.aspx?id=DJWFoCVM1USUWrhS-kSiId024nW1dVNNtn2lJthRDE1URTYwUk1XWVNZUVpRWjhCMUJRR0dDVlQwVS4u"
+  const POST_SURVEY_LINK =
+    "https://forms.cloud.microsoft/Pages/ResponsePage.aspx?id=DJWFoCVM1USUWrhS-kSiId024nW1dVNNtn2lJthRDE1UQ1dDS0dBUUxIWjkzT0o5UUhVME1TR0EwMS4u"
   
   // Team identification
   const [teamId, setTeamId] = useState<string | null>(null)

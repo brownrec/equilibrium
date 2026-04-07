@@ -64,7 +64,8 @@ const SETTINGS = {
 }
 
 const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-const PRE_SURVEY_LINK = "#" // TODO: Replace with the pre-game survey URL.
+const PRE_SURVEY_LINK =
+  "https://forms.cloud.microsoft/Pages/ResponsePage.aspx?id=DJWFoCVM1USUWrhS-kSiId024nW1dVNNtn2lJthRDE1URTYwUk1XWVNZUVpRWjhCMUJRR0dDVlQwVS4u"
 const INTRO_VIDEO_LINK = "https://youtu.be/xPAR3tQoLEg"
 
 function AdminLobbyPageContent() {
