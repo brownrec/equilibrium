@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useRef } from "react"
 import { useRouter } from "next/navigation"
 import Image from "next/image"
-import { Leaf, Droplet, Users, RefreshCw, Coins, CheckCircle2, XCircle, Briefcase, Trophy, DollarSign, Star, AlertCircle } from "lucide-react"
+import { Leaf, Droplet, Users, RefreshCw, Coins, CheckCircle2, XCircle, Briefcase, Trophy, DollarSign, Star, AlertCircle, ClipboardList } from "lucide-react"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Button } from "@/components/ui/button"
@@ -54,6 +54,8 @@ import {
 export default function DashboardPage() {
   const router = useRouter()
   const isDemoMode = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("demo") === "1"
+  const SURVEY_LINK = "#" // TODO: Replace with the Microsoft Teams survey URL.
+  const INTRO_VIDEO_LINK = "https://drive.google.com/file/d/1jnljQd6mqsWYGQZm3ohdZt0cn2M0zFOe/view?usp=sharing"
   
   // Team identification
   const [teamId, setTeamId] = useState<string | null>(null)
@@ -1787,14 +1789,46 @@ export default function DashboardPage() {
             </CardDescription>
           </CardHeader>
           <CardContent style={{ display: "flex", justifyContent: "center", paddingTop: "0.25rem", paddingBottom: "1.75rem", paddingLeft: "2rem", paddingRight: "2rem" }}>
-            <Image
-              src="/equilibrium-logo-small.png"
-              alt="Equilibrium Game Logo"
-              width={84}
-              height={84}
-              style={{ objectFit: "contain" }}
-              priority
-            />
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.8rem' }}>
+              <Image
+                src="/equilibrium-logo-small.png"
+                alt="Equilibrium Game Logo"
+                width={84}
+                height={84}
+                style={{ objectFit: "contain" }}
+                priority
+              />
+              <p style={{ margin: 0, color: '#334155', fontSize: '0.9rem', fontWeight: 600, textAlign: 'center' }}>
+                Please complete the survey with your post-game reflections!
+              </p>
+              <Button
+                type="button"
+                onClick={() => window.open(SURVEY_LINK, "_blank", "noopener,noreferrer")}
+                style={{
+                  backgroundColor: '#0f172a',
+                  color: '#ffffff',
+                  border: 'none',
+                  borderRadius: '0.5rem',
+                  padding: '0.6rem 1rem',
+                  fontSize: '0.875rem',
+                  fontWeight: '600',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.5rem'
+                }}
+              >
+                <ClipboardList className="h-4 w-4" />
+                Post-Game Survey
+              </Button>
+              <a
+                href={INTRO_VIDEO_LINK}
+                target="_blank"
+                rel="noreferrer"
+                style={{ color: '#334155', fontSize: '0.875rem', fontStyle: 'italic', textDecoration: 'underline' }}
+              >
+                What is Equilibrium?
+              </a>
+            </div>
           </CardContent>
         </Card>
       </div>
@@ -1818,24 +1852,15 @@ export default function DashboardPage() {
   return (
     <div className="min-h-screen bg-slate-50" style={{ backgroundColor: '#f8fafc', minHeight: '100vh' }}>
       <style jsx global>{`
-        .info-guide-box {
-          position: fixed;
-          background-color: #0b5f84;
-          color: #ffffff;
-          border: 2px solid #083d59;
-          border-radius: 1rem;
-          padding: 0.85rem 1rem;
-          font-size: 0.9rem;
-          font-weight: 600;
-          line-height: 1.35;
-          letter-spacing: -0.01em;
-          box-shadow: 0 8px 18px rgba(15, 23, 42, 0.2);
-          text-align: center;
+        .how-to-play-modal-steps {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 0.65rem;
         }
 
         @media (max-width: 768px) {
-          .info-guide-overlay {
-            display: none !important;
+          .how-to-play-modal-steps {
+            grid-template-columns: 1fr !important;
           }
 
           /* Mobile header adjustments */
@@ -3409,82 +3434,106 @@ export default function DashboardPage() {
           </div>
 
           {showInfoMode && (
-            <div className="info-guide-overlay" style={{ position: 'fixed', inset: 0, zIndex: 45, pointerEvents: 'none' }}>
-              {activeTab === "opportunities" ? (
-                <>
-                  <svg width="100%" height="100%" viewBox="0 0 1400 900" preserveAspectRatio="none" style={{ position: 'fixed', inset: 0 }}>
-                    <defs>
-                      <marker id="infoArrowHeadOpps" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
-                        <path d="M 0 0 L 10 5 L 0 10 z" fill="#0b5f84" />
-                      </marker>
-                    </defs>
-                    {/* Top-left box -> game icon */}
-                    <path d="M 235 170 C 210 120, 165 90, 92 72" stroke="#0b5f84" strokeWidth="4" fill="none" strokeLinecap="round" markerEnd="url(#infoArrowHeadOpps)" />
-                    {/* Top-right box -> I'm Ready */}
-                    <path d="M 1080 170 C 1120 108, 1185 88, 1270 75" stroke="#0b5f84" strokeWidth="4" fill="none" strokeLinecap="round" markerEnd="url(#infoArrowHeadOpps)" />
-                    {/* Mid box -> Credits */}
-                    <path d="M 560 330 C 510 248, 435 168, 252 88" stroke="#0b5f84" strokeWidth="4" fill="none" strokeLinecap="round" markerEnd="url(#infoArrowHeadOpps)" />
-                    {/* Mid box -> Env */}
-                    <path d="M 690 325 C 704 238, 716 170, 718 96" stroke="#0b5f84" strokeWidth="4" fill="none" strokeLinecap="round" markerEnd="url(#infoArrowHeadOpps)" />
-                    {/* Mid box -> Min Env 4 on 1C */}
-                    <path d="M 806 368 C 902 355, 960 346, 1022 335" stroke="#0b5f84" strokeWidth="4" fill="none" strokeLinecap="round" markerEnd="url(#infoArrowHeadOpps)" />
-                    {/* Left-bottom box -> 1A */}
-                    <path d="M 158 594 C 158 560, 162 515, 170 470" stroke="#0b5f84" strokeWidth="4" fill="none" strokeLinecap="round" markerEnd="url(#infoArrowHeadOpps)" />
-                    {/* Right-bottom box -> P1 */}
-                    <path d="M 1140 610 C 1085 585, 1018 562, 942 542" stroke="#0b5f84" strokeWidth="4" fill="none" strokeLinecap="round" markerEnd="url(#infoArrowHeadOpps)" />
-                  </svg>
-
-                  <div className="info-guide-box" style={{ top: '106px', left: '18px', maxWidth: '300px' }}>
-                    You can click here and see your portfolio: your investments and won orders!
+            <div
+              className="fixed inset-0 flex items-center justify-center modal-overlay"
+              style={{
+                zIndex: 9999,
+                position: 'fixed',
+                top: 0,
+                left: 0,
+                right: 0,
+                bottom: 0,
+                backgroundColor: 'rgba(17, 24, 39, 0.5)',
+                backdropFilter: 'blur(4px)',
+                WebkitBackdropFilter: 'blur(4px)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                padding: '1rem'
+              }}
+              onClick={() => setShowInfoMode(false)}
+            >
+              <Card
+                className="bg-white shadow-xl relative modal-content"
+                style={{
+                  backgroundColor: '#ffffff',
+                  borderRadius: '0.75rem',
+                  width: '100%',
+                  maxWidth: '760px',
+                  border: '1px solid #e5e7eb',
+                  boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)',
+                  zIndex: 10000,
+                  position: 'relative',
+                  padding: '1rem',
+                  maxHeight: '90vh',
+                  overflowY: 'auto',
+                  boxSizing: 'border-box'
+                }}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <button
+                  onClick={() => setShowInfoMode(false)}
+                  className="absolute top-3 right-3 p-1 hover:bg-gray-100 rounded-full transition-colors"
+                  style={{ position: 'absolute', top: '0.75rem', right: '0.75rem', padding: '0.25rem', borderRadius: '9999px', border: 'none', background: 'transparent', cursor: 'pointer' }}
+                  title="Close how to play"
+                >
+                  <XCircle className="h-5 w-5 text-gray-500 hover:text-gray-700" style={{ width: '1.25rem', height: '1.25rem', color: '#6b7280' }} />
+                </button>
+                <CardHeader style={{ padding: '0.25rem 0 0.75rem 0', paddingRight: '2.5rem' }}>
+                  <CardTitle style={{ fontWeight: '700', color: '#111827', fontSize: '1.5rem', letterSpacing: '-0.02em' }}>
+                    <span style={{ backgroundColor: '#fde047', padding: '0.1rem 0.35rem', borderRadius: '0.2rem' }}>How to Play!</span>
+                  </CardTitle>
+                  <CardDescription style={{ color: '#475569', marginTop: '0.25rem', fontSize: '0.9rem' }}>
+                    Follow these steps each round to build a stronger and more sustainable portfolio.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent style={{ padding: 0 }}>
+                  <div className="how-to-play-modal-steps">
+                    {[
+                      "Check all orders and investments and set a strategy for them.",
+                      "Choose your investment and purchase it.",
+                      "Bid on your target customer order.",
+                      "Click 'I'm Ready!' and wait for the round to end.",
+                      "Click on the Equilibrium icon to see your team's portfolio.",
+                    ].map((step, index) => (
+                      <div
+                        key={step}
+                        style={{
+                          border: '1px solid #e2e8f0',
+                          borderRadius: '0.5rem',
+                          padding: '0.75rem',
+                          backgroundColor: '#f8fafc',
+                          display: 'flex',
+                          alignItems: 'flex-start',
+                          gap: '0.5rem'
+                        }}
+                      >
+                        <div
+                          style={{
+                            minWidth: '1.5rem',
+                            width: '1.5rem',
+                            height: '1.5rem',
+                            borderRadius: '9999px',
+                            backgroundColor: '#10b981',
+                            color: '#052e16',
+                            fontWeight: 700,
+                            fontSize: '0.75rem',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            marginTop: '0.05rem'
+                          }}
+                        >
+                          {index + 1}
+                        </div>
+                        <p style={{ margin: 0, color: '#0f172a', fontSize: '0.875rem', lineHeight: 1.45, letterSpacing: '-0.01em' }}>
+                          {step}
+                        </p>
+                      </div>
+                    ))}
                   </div>
-                  <div className="info-guide-box" style={{ top: '106px', right: '14px', maxWidth: '315px' }}>
-                    Each round lasts for 4 mins! But if you finish your investment and bidding decisions earlier, you can click here!
-                  </div>
-                  <div className="info-guide-box" style={{ top: '250px', left: '34%', width: '430px' }}>
-                    <div style={{ textAlign: 'left' }}>
-                      <div>• You use credits to purchase investments.</div>
-                      <div>• Investments build of ENV, ECO and SOC points.</div>
-                      <div>• These points will be needed throughout the game for bidding on orders in the "Market Opportunities".</div>
-                      <div>• There are minimum point requirements for each order.</div>
-                    </div>
-                  </div>
-                  <div className="info-guide-box" style={{ top: '535px', left: '22px', width: '218px' }}>
-                    Order 1A, for example, requires min 5 ECO points to bid. The buyer is willing to pay you 12Cr, however, you can make discount for your offering and bid for a lower price (min 10Cr).
-                  </div>
-                  <div className="info-guide-box" style={{ top: '565px', right: '26px', width: '220px' }}>
-                    Order P1, on the other hand, requires much higher social points, and pays much higher. This golden order stays for 4 rounds, so you can make long-term strategies in your investments to be able to win this order!
-                  </div>
-                </>
-              ) : (
-                <>
-                  <svg width="100%" height="100%" viewBox="0 0 1400 900" preserveAspectRatio="none" style={{ position: 'fixed', inset: 0 }}>
-                    <defs>
-                      <marker id="infoArrowHeadInv" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
-                        <path d="M 0 0 L 10 5 L 0 10 z" fill="#0b5f84" />
-                      </marker>
-                    </defs>
-                    {/* Top-left box -> game icon */}
-                    <path d="M 235 170 C 210 120, 165 90, 92 72" stroke="#0b5f84" strokeWidth="4" fill="none" strokeLinecap="round" markerEnd="url(#infoArrowHeadInv)" />
-                    {/* Top-right box -> I'm Ready */}
-                    <path d="M 1080 170 C 1120 108, 1185 88, 1270 75" stroke="#0b5f84" strokeWidth="4" fill="none" strokeLinecap="round" markerEnd="url(#infoArrowHeadInv)" />
-                    {/* Bottom-right box -> K1 investment */}
-                    <path d="M 895 642 C 900 600, 900 565, 892 530" stroke="#0b5f84" strokeWidth="4" fill="none" strokeLinecap="round" markerEnd="url(#infoArrowHeadInv)" />
-                  </svg>
-
-                  <div className="info-guide-box" style={{ top: '106px', left: '18px', maxWidth: '300px' }}>
-                    You can click here and see your portfolio: your investments and won orders!
-                  </div>
-                  <div className="info-guide-box" style={{ top: '106px', right: '14px', maxWidth: '315px' }}>
-                    Each round lasts for 4 mins! But if you finish your investment and bidding decisions earlier, you can click here!
-                  </div>
-                  <div className="info-guide-box" style={{ top: '650px', left: '62%', transform: 'translateX(-50%)', width: '440px' }}>
-                    <div style={{ textAlign: 'left' }}>
-                      <div>• Each skill investment has a price to purchase (K1, 14 Cr for example).</div>
-                      <div>• They give you mentioned ECO, ENV and SOC points to improve your business portfolio, and become more competitive against other teams!</div>
-                    </div>
-                  </div>
-                </>
-              )}
+                </CardContent>
+              </Card>
             </div>
           )}
 

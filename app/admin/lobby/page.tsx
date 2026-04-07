@@ -1,12 +1,12 @@
 "use client"
 
 import { useState } from "react"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import Image from "next/image"
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { FileText, AlertCircle } from "lucide-react"
+import { FileText, AlertCircle, ClipboardList } from "lucide-react"
 import { updateGameState } from "@/lib/team-operations"
 import { supabase } from "@/lib/supabase"
 
@@ -63,14 +63,19 @@ const SETTINGS = {
 }
 
 const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+const SURVEY_LINK = "#" // TODO: Replace with the Microsoft Teams survey URL.
+const INTRO_VIDEO_LINK = "https://drive.google.com/file/d/1jnljQd6mqsWYGQZm3ohdZt0cn2M0zFOe/view?usp=sharing"
 
 export default function AdminLobbyPage() {
   const router = useRouter()
+  const searchParams = useSearchParams()
+  const sessionEnded = searchParams.get("ended") === "1"
   const [sessionName, setSessionName] = useState("")
   const [cohortSize, setCohortSize] = useState<CohortSize>("small")
   const [sessionLength, setSessionLength] = useState<SessionLength>("long")
   const [difficulty, setDifficulty] = useState<Difficulty>("educative")
   const [hoveredInfoKey, setHoveredInfoKey] = useState<string | null>(null)
+  const [showSurveyInfo, setShowSurveyInfo] = useState(false)
   const [showAlertModal, setShowAlertModal] = useState(false)
   const [alertModalConfig, setAlertModalConfig] = useState<{ title: string; message: string } | null>(null)
 
@@ -208,6 +213,55 @@ export default function AdminLobbyPage() {
 
       {/* Main Content */}
       <main style={{ maxWidth: '48rem', marginLeft: 'auto', marginRight: 'auto', padding: '2rem' }}>
+        {sessionEnded && (
+          <Card
+            style={{
+              backgroundColor: '#ffffff',
+              borderRadius: '0.75rem',
+              border: '1px solid #e2e8f0',
+              boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.08)',
+              marginBottom: '1.5rem'
+            }}
+          >
+            <CardHeader style={{ textAlign: 'center', padding: '1.5rem 1.5rem 0.75rem 1.5rem' }}>
+              <CardTitle style={{ fontSize: '1.5rem', fontWeight: 700, color: '#0f172a', letterSpacing: '-0.02em' }}>
+                Session Ended
+              </CardTitle>
+            </CardHeader>
+            <CardContent style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.75rem', padding: '0.5rem 1.5rem 1.25rem 1.5rem' }}>
+              <p style={{ margin: 0, color: '#475569', fontSize: '0.9rem', textAlign: 'center', lineHeight: 1.6 }}>
+                Please complete the survey with your post-game reflections!
+              </p>
+              <Button
+                type="button"
+                onClick={() => window.open(SURVEY_LINK, "_blank", "noopener,noreferrer")}
+                style={{
+                  backgroundColor: '#0f172a',
+                  color: '#ffffff',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.5rem',
+                  padding: '0.65rem 1.25rem',
+                  borderRadius: '0.5rem',
+                  fontSize: '0.875rem',
+                  fontWeight: '600',
+                  border: 'none'
+                }}
+              >
+                <ClipboardList className="h-4 w-4" style={{ width: '1rem', height: '1rem' }} />
+                Post-Game Survey
+              </Button>
+              <a
+                href={INTRO_VIDEO_LINK}
+                target="_blank"
+                rel="noreferrer"
+                style={{ color: '#334155', fontSize: '0.875rem', fontStyle: 'italic', textDecoration: 'underline', marginTop: '0.1rem' }}
+              >
+                What is Equilibrium?
+              </a>
+            </CardContent>
+          </Card>
+        )}
         {/* Session Name Input */}
         <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '2rem' }}>
           <div style={{ width: '220px' }}>
@@ -364,7 +418,8 @@ export default function AdminLobbyPage() {
         </div>
 
         {/* Instructor Guidance Button - Bottom */}
-        <div style={{ display: 'flex', justifyContent: 'center', marginTop: '3rem', marginBottom: '2rem' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: '3rem', marginBottom: '2rem', gap: '0.7rem' }}>
+          <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap' }}>
           <Button
             type="button"
             onClick={() => router.push("/admin/instructions?from=lobby")}
@@ -393,6 +448,65 @@ export default function AdminLobbyPage() {
             <FileText className="h-4 w-4" style={{ width: '1rem', height: '1rem' }} />
             Instructor Guidance
           </Button>
+          <div
+            style={{ position: 'relative', display: 'inline-flex' }}
+            onMouseEnter={() => setShowSurveyInfo(true)}
+            onMouseLeave={() => setShowSurveyInfo(false)}
+          >
+            <Button
+              type="button"
+              onClick={() => window.open(SURVEY_LINK, "_blank", "noopener,noreferrer")}
+              style={{
+                backgroundColor: '#1d4ed8',
+                color: '#ffffff',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.5rem',
+                padding: '0.75rem 1.5rem',
+                borderRadius: '0.5rem',
+                fontSize: '0.875rem',
+                fontWeight: '500',
+                cursor: 'pointer',
+                border: 'none',
+                whiteSpace: 'nowrap',
+                letterSpacing: '-0.02em'
+              }}
+            >
+              <ClipboardList className="h-4 w-4" style={{ width: '1rem', height: '1rem' }} />
+              Survey
+            </Button>
+            {showSurveyInfo && (
+              <div
+                style={{
+                  position: 'absolute',
+                  bottom: 'calc(100% + 0.6rem)',
+                  right: 0,
+                  width: '300px',
+                  backgroundColor: '#0f172a',
+                  color: '#ffffff',
+                  borderRadius: '0.5rem',
+                  border: '1px solid #334155',
+                  padding: '0.6rem 0.75rem',
+                  fontSize: '0.75rem',
+                  lineHeight: 1.45,
+                  letterSpacing: '-0.01em',
+                  boxShadow: '0 8px 18px rgba(15, 23, 42, 0.22)',
+                  zIndex: 10
+                }}
+              >
+                If you would like, you can use this pre and post-surveys to observe the impact of the game. Data will be posted to provided email address.
+              </div>
+            )}
+          </div>
+          </div>
+          <a
+            href={INTRO_VIDEO_LINK}
+            target="_blank"
+            rel="noreferrer"
+            style={{ color: '#334155', fontSize: '0.875rem', fontStyle: 'italic', textDecoration: 'underline' }}
+          >
+            What is Equilibrium?
+          </a>
         </div>
       </main>
 

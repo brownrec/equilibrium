@@ -256,6 +256,12 @@ function LobbyPageContent() {
   return (
     <>
       <style jsx global>{`
+        .lobby-how-to-play-grid {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 0.75rem;
+        }
+
         @media (max-width: 768px) {
           /* Mobile lobby adjustments */
           .lobby-container {
@@ -308,6 +314,10 @@ function LobbyPageContent() {
           .team-item {
             padding: 0.75rem !important;
             font-size: 0.875rem !important;
+          }
+
+          .lobby-how-to-play-grid {
+            grid-template-columns: 1fr !important;
           }
         }
         
@@ -459,25 +469,61 @@ function LobbyPageContent() {
         )}
 
         {/* How to Play Section */}
-        <Card className="bg-slate-900 text-white" style={{ backgroundColor: '#1e293b', borderRadius: '0.5rem', boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)', border: '1px solid #334155', padding: '0.5rem', width: '100%' }}>
+        <Card className="bg-white" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)', border: '1px solid #e2e8f0', padding: '0.5rem', width: '100%' }}>
           <CardHeader style={{ padding: '0.5rem' }}>
             <div className="flex items-center gap-2" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               <CheckCircle2 className="h-5 w-5 text-emerald-500" style={{ width: '1.25rem', height: '1.25rem', color: '#10b981' }} />
-              <CardTitle className="text-lg text-white" style={{ fontSize: '1.125rem', fontWeight: '600', color: '#ffffff', letterSpacing: '-0.02em' }}>How to Play</CardTitle>
+              <CardTitle className="text-lg" style={{ fontSize: '1.625rem', fontWeight: '700', color: '#111827', letterSpacing: '-0.02em', backgroundColor: '#fde047', padding: '0.1rem 0.4rem', borderRadius: '0.2rem' }}>How to Play!</CardTitle>
             </div>
           </CardHeader>
           <CardContent style={{ padding: '0.5rem' }}>
-            <ol className="space-y-2 list-decimal list-inside" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', paddingLeft: '1.5rem' }}>
-              <li className="text-slate-200" style={{ color: '#e2e8f0', fontSize: '0.875rem', letterSpacing: '-0.02em' }}>
-                Enter a unique team name and join the game lobby
-              </li>
-              <li className="text-slate-200" style={{ color: '#e2e8f0', fontSize: '0.875rem', letterSpacing: '-0.02em' }}>
-                Make investments, bid on orders!
-              </li>
-              <li className="text-slate-200" style={{ color: '#e2e8f0', fontSize: '0.875rem', letterSpacing: '-0.02em' }}>
-                Compete over {getGameLength(gameMode)} rounds to build the most sustainable supply chain
-              </li>
-            </ol>
+            <div className="lobby-how-to-play-grid">
+              {[
+                "Check all orders and investments and set a strategy for them.",
+                "Choose your investment and purchase it.",
+                "Bid on your target customer order.",
+                "Click 'I'm Ready!' and wait for the round to end.",
+                "Click on the Equilibrium icon to see your team's portfolio.",
+              ].map((step, index) => (
+                <div
+                  key={step}
+                  style={{
+                    backgroundColor: '#f8fafc',
+                    border: '1px solid #e2e8f0',
+                    borderRadius: '0.5rem',
+                    padding: '0.75rem',
+                    display: 'flex',
+                    gap: '0.5rem',
+                    alignItems: 'flex-start'
+                  }}
+                >
+                  <div
+                    style={{
+                      minWidth: '1.5rem',
+                      width: '1.5rem',
+                      height: '1.5rem',
+                      borderRadius: '9999px',
+                      backgroundColor: '#10b981',
+                      color: '#052e16',
+                      fontWeight: 700,
+                      fontSize: '0.75rem',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      marginTop: '0.1rem'
+                    }}
+                  >
+                    {index + 1}
+                  </div>
+                  <p style={{ margin: 0, color: '#1f2937', fontSize: '0.875rem', letterSpacing: '-0.02em', lineHeight: 1.45, fontWeight: 500 }}>
+                    {step}
+                  </p>
+                </div>
+              ))}
+            </div>
+            <p style={{ marginTop: '0.75rem', marginBottom: 0, color: '#a16207', fontSize: '0.875rem', fontWeight: 700, letterSpacing: '-0.02em' }}>
+              Compete over {getGameLength(gameMode)} rounds to finish with the most credits.
+            </p>
           </CardContent>
         </Card>
 

@@ -639,8 +639,8 @@ export default function AdminPage() {
             session_end_time: null,
           })
 
-          // Redirect to admin lobby
-          router.push("/admin/lobby")
+          // Redirect to admin lobby with session-ended state
+          router.push("/admin/lobby?ended=1")
         } catch (error) {
           console.error("Error ending session:", error)
           setShowConfirmModal(false)
