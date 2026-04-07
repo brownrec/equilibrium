@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { Suspense, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import Image from "next/image"
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card"
@@ -66,7 +66,7 @@ const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$
 const SURVEY_LINK = "#" // TODO: Replace with the Microsoft Teams survey URL.
 const INTRO_VIDEO_LINK = "https://drive.google.com/file/d/1jnljQd6mqsWYGQZm3ohdZt0cn2M0zFOe/view?usp=sharing"
 
-export default function AdminLobbyPage() {
+function AdminLobbyPageContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const sessionEnded = searchParams.get("ended") === "1"
@@ -543,5 +543,19 @@ export default function AdminLobbyPage() {
         </div>
       )}
     </div>
+  )
+}
+
+export default function AdminLobbyPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+          <div style={{ color: "#475569", fontSize: "0.9rem", letterSpacing: "-0.01em" }}>Loading admin lobby...</div>
+        </div>
+      }
+    >
+      <AdminLobbyPageContent />
+    </Suspense>
   )
 }
