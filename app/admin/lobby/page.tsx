@@ -66,7 +66,7 @@ const SETTINGS = {
 const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 const PRE_SURVEY_LINK =
   "https://forms.cloud.microsoft/Pages/ResponsePage.aspx?id=DJWFoCVM1USUWrhS-kSiId024nW1dVNNtn2lJthRDE1URTYwUk1XWVNZUVpRWjhCMUJRR0dDVlQwVS4u"
-const INTRO_VIDEO_LINK = "https://youtu.be/xPAR3tQoLEg"
+const INTRO_VIDEO_EMBED_LINK = "https://www.youtube.com/embed/xPAR3tQoLEg"
 
 const IMPACT_ICON_RED = "#dc2626"
 
@@ -507,14 +507,18 @@ function AdminLobbyPageContent() {
             Instructor Guidance
           </Button>
           </div>
-          <a
-            href={INTRO_VIDEO_LINK}
-            target="_blank"
-            rel="noreferrer"
-            style={{ color: '#1d4ed8', fontSize: '0.875rem', fontStyle: 'italic', textDecoration: 'underline', fontFamily: "'Times New Roman', Times, serif" }}
-          >
-            What is Equilibrium?
-          </a>
+          <div style={{ width: '100%', maxWidth: '420px', marginTop: '0.1rem' }}>
+            <div style={{ position: 'relative', width: '100%', paddingTop: '56.25%', borderRadius: '0.55rem', overflow: 'hidden', border: '1px solid #e2e8f0', boxShadow: '0 4px 10px rgba(15, 23, 42, 0.08)' }}>
+              <iframe
+                src={INTRO_VIDEO_EMBED_LINK}
+                title="What is Equilibrium? Intro video"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                referrerPolicy="strict-origin-when-cross-origin"
+                allowFullScreen
+                style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 'none' }}
+              />
+            </div>
+          </div>
         </div>
       </main>
 
