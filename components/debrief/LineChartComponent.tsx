@@ -14,7 +14,14 @@ interface LineChartComponentProps {
   title: string
   colors?: string[]
   maxRounds?: number
-  teamGroups?: { control?: string[]; affected?: string[]; other?: string[] }
+  teamGroups?: {
+    control?: string[]
+    affected?: string[]
+    other?: string[]
+    controlNames?: string[]
+    affectedNames?: string[]
+    affectedLabel?: string
+  }
 }
 
 export default function LineChartComponent({ 
@@ -272,13 +279,6 @@ export default function LineChartComponent({
     )
   }
 
-  // Debug info (can be removed later)
-  const debugInfo = process.env.NODE_ENV === 'development' ? (
-    <div style={{ fontSize: '0.75rem', color: '#64748b', padding: '0.5rem', backgroundColor: '#f8f9fa', borderRadius: '4px', marginBottom: '1rem' }}>
-      <strong>Debug:</strong> Data points: {filteredData.length}, Team keys: {teamKeys.length} ({teamKeys.join(', ')})
-    </div>
-  ) : null
-
   useEffect(() => {
     const updateWidth = () => {
       const measuredWidth = chartContainerRef.current?.clientWidth || 0
@@ -308,7 +308,6 @@ export default function LineChartComponent({
           </p>
         )}
       </div>
-      {debugInfo}
       <div ref={chartContainerRef} style={{ width: "100%", overflowX: "auto", overflowY: "hidden" }}>
         <LineChart 
           width={chartWidth}
@@ -332,6 +331,11 @@ export default function LineChartComponent({
           <Tooltip 
             contentStyle={{ backgroundColor: "white", border: "1px solid #e2e8f0", borderRadius: "6px", fontSize: '0.875rem' }}
             cursor={{ stroke: "#94a3b8", strokeWidth: 1 }}
+            formatter={(value: number | string | undefined) => {
+              if (value === undefined) return ""
+              const numeric = typeof value === "number" ? value : parseFloat(value)
+              return Number.isFinite(numeric) ? numeric.toFixed(1) : value
+            }}
           />
           {renderedTeamKeys.map((key, index) => {
             const color = getTeamColor(key, index)
@@ -428,6 +432,27 @@ export default function LineChartComponent({
           )
         })()}
       </div>
+      {isUniverseGame && teamGroups?.controlNames && teamGroups?.affectedNames && (
+        <div
+          style={{
+            marginTop: "0.5rem",
+            fontSize: "0.8rem",
+            color: "#475569",
+            padding: "0.65rem 0.75rem",
+            backgroundColor: "#f8fafc",
+            borderRadius: "0.375rem",
+            border: "1px solid #e2e8f0",
+            lineHeight: 1.6,
+          }}
+        >
+          <div>
+            <strong>Control Teams:</strong> {teamGroups.controlNames.join(", ")}
+          </div>
+          <div>
+            <strong>{teamGroups.affectedLabel || "Scenario Teams"}:</strong> {teamGroups.affectedNames.join(", ")}
+          </div>
+        </div>
+      )}
     </div>
   )
 }

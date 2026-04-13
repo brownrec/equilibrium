@@ -316,6 +316,11 @@ export default function AdminPage() {
           const universeTeams = await getAllTeams(adminGameMode, universeLetter, sessionName)
           const teamIds = universeTeams.map(t => t.id)
           const universeBids = await getAllBidsForRound(currentRound, teamIds)
+          const provisionalUniverseWinners: Array<{
+            order: typeof currentRoundOrders[number]
+            teamId: string
+            bidAmount: number
+          }> = []
           
           for (const order of currentRoundOrders) {
             const orderBids = universeBids.filter(b => b.order_id === order.id)
@@ -364,26 +369,58 @@ export default function AdminPage() {
             const winner = calculateOrderWinner(order, bidsWithStats, prioritizationType)
 
             if (winner && winner.teamId) {
-              const winningTeam = universeTeams.find(t => t.id === winner.teamId)
-              
-              winners.push({
-                orderId: order.id,
-                orderName: `${order.id}. ${order.name}`,
-                winnerTeam: winningTeam?.team_name || "Unknown",
+              provisionalUniverseWinners.push({
+                order,
+                teamId: winner.teamId,
                 bidAmount: winner.bidAmount,
-                universe: universeLetter,
               })
-
-              await recordWonOrder(winner.teamId, order.id, currentRound, order.revenue)
-
-              if (winningTeam) {
-                const newCredits = winningTeam.credits + winner.bidAmount
-                await updateTeamStats(winner.teamId, { credits: newCredits })
-              }
             } else {
               winners.push({
                 orderId: order.id,
                 orderName: `${order.id}. ${order.name}`,
+                winnerTeam: "No eligible winner",
+                bidAmount: 0,
+                universe: universeLetter,
+              })
+            }
+          }
+
+          // Teams can submit up to two bids, but can only win one order (their highest bid win).
+          const selectedUniverseWinnerByTeam = new Map<string, { order: typeof currentRoundOrders[number]; bidAmount: number }>()
+          for (const candidate of [...provisionalUniverseWinners].sort((a, b) => b.bidAmount - a.bidAmount)) {
+            if (!selectedUniverseWinnerByTeam.has(candidate.teamId)) {
+              selectedUniverseWinnerByTeam.set(candidate.teamId, {
+                order: candidate.order,
+                bidAmount: candidate.bidAmount,
+              })
+            }
+          }
+
+          for (const [teamId, selection] of selectedUniverseWinnerByTeam.entries()) {
+            const winningTeam = universeTeams.find((team) => team.id === teamId)
+            winners.push({
+              orderId: selection.order.id,
+              orderName: `${selection.order.id}. ${selection.order.name}`,
+              winnerTeam: winningTeam?.team_name || "Unknown",
+              bidAmount: selection.bidAmount,
+              universe: universeLetter,
+            })
+            await recordWonOrder(teamId, selection.order.id, currentRound, selection.order.revenue)
+            if (winningTeam) {
+              const newCredits = winningTeam.credits + selection.bidAmount
+              winningTeam.credits = newCredits
+              await updateTeamStats(teamId, { credits: newCredits })
+            }
+          }
+
+          const selectedUniverseOrderIds = new Set(
+            Array.from(selectedUniverseWinnerByTeam.values()).map((selection) => selection.order.id)
+          )
+          for (const candidate of provisionalUniverseWinners) {
+            if (!selectedUniverseOrderIds.has(candidate.order.id)) {
+              winners.push({
+                orderId: candidate.order.id,
+                orderName: `${candidate.order.id}. ${candidate.order.name}`,
                 winnerTeam: "No eligible winner",
                 bidAmount: 0,
                 universe: universeLetter,
@@ -411,6 +448,11 @@ export default function AdminPage() {
         const allTeams = await getAllTeams(adminGameMode, universeFilter, sessionName)
         const teamIds = allTeams.map(t => t.id)
         const filteredBids = teamIds.length > 0 ? allBids.filter(b => teamIds.includes(b.team_id)) : allBids
+        const provisionalWinners: Array<{
+          order: typeof currentRoundOrders[number]
+          teamId: string
+          bidAmount: number
+        }> = []
 
         for (const order of currentRoundOrders) {
           const orderBids = filteredBids.filter(b => b.order_id === order.id)
@@ -463,28 +505,56 @@ export default function AdminPage() {
           const winner = calculateOrderWinner(order, bidsWithStats, prioritizationType)
 
           if (winner && winner.teamId) {
-            const winningTeam = allTeams.find(t => t.id === winner.teamId)
-            
-            // Store winner info
-            winners.push({
-              orderId: order.id,
-              orderName: `${order.id}. ${order.name}`,
-              winnerTeam: winningTeam?.team_name || "Unknown",
+            provisionalWinners.push({
+              order,
+              teamId: winner.teamId,
               bidAmount: winner.bidAmount,
             })
-
-            // Record win
-            await recordWonOrder(winner.teamId, order.id, currentRound, order.revenue)
-
-            // Update winning team's credits
-            if (winningTeam) {
-              const newCredits = winningTeam.credits + winner.bidAmount
-              await updateTeamStats(winner.teamId, { credits: newCredits })
-            }
           } else {
             winners.push({
               orderId: order.id,
               orderName: `${order.id}. ${order.name}`,
+              winnerTeam: "No eligible winner",
+              bidAmount: 0,
+            })
+          }
+        }
+
+        // Teams can submit up to two bids, but can only win one order (their highest bid win).
+        const selectedWinnerByTeam = new Map<string, { order: typeof currentRoundOrders[number]; bidAmount: number }>()
+        for (const candidate of [...provisionalWinners].sort((a, b) => b.bidAmount - a.bidAmount)) {
+          if (!selectedWinnerByTeam.has(candidate.teamId)) {
+            selectedWinnerByTeam.set(candidate.teamId, {
+              order: candidate.order,
+              bidAmount: candidate.bidAmount,
+            })
+          }
+        }
+
+        for (const [teamId, selection] of selectedWinnerByTeam.entries()) {
+          const winningTeam = allTeams.find((team) => team.id === teamId)
+          winners.push({
+            orderId: selection.order.id,
+            orderName: `${selection.order.id}. ${selection.order.name}`,
+            winnerTeam: winningTeam?.team_name || "Unknown",
+            bidAmount: selection.bidAmount,
+          })
+          await recordWonOrder(teamId, selection.order.id, currentRound, selection.order.revenue)
+          if (winningTeam) {
+            const newCredits = winningTeam.credits + selection.bidAmount
+            winningTeam.credits = newCredits
+            await updateTeamStats(teamId, { credits: newCredits })
+          }
+        }
+
+        const selectedOrderIds = new Set(
+          Array.from(selectedWinnerByTeam.values()).map((selection) => selection.order.id)
+        )
+        for (const candidate of provisionalWinners) {
+          if (!selectedOrderIds.has(candidate.order.id)) {
+            winners.push({
+              orderId: candidate.order.id,
+              orderName: `${candidate.order.id}. ${candidate.order.name}`,
               winnerTeam: "No eligible winner",
               bidAmount: 0,
             })
@@ -1499,34 +1569,45 @@ export default function AdminPage() {
                       {roundEnded && (() => {
                         const isUniverseGame = isLargeCohortGame(adminGameMode)
                         const winnersForOrder = winnersData.filter((w) => w.orderId === order.id)
-
-                        const sortedUniverseWinners = [...winnersForOrder].sort((a, b) => {
-                          const left = a.universe || ""
-                          const right = b.universe || ""
-                          return left.localeCompare(right)
-                        })
+                        const universeRows = availableUniverses.length > 0
+                          ? [...availableUniverses].sort((a, b) => a.localeCompare(b))
+                          : [...new Set(
+                              winnersForOrder
+                                .map((winner) => winner.universe)
+                                .filter((universe): universe is string => !!universe)
+                            )].sort((a, b) => a.localeCompare(b))
+                        const winnerByUniverse = new Map(
+                          winnersForOrder
+                            .filter((winner) => !!winner.universe)
+                            .map((winner) => [winner.universe as string, winner])
+                        )
 
                         return (
                           <div style={{ marginTop: '0.5rem', paddingTop: '0.5rem', borderTop: '1px solid #e5e7eb' }}>
                             {isUniverseGame && selectedUniverse === "all" ? (
                               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-                                {sortedUniverseWinners.length > 0 ? (
-                                  sortedUniverseWinners.map((winnerRow) => {
+                                {universeRows.length > 0 ? (
+                                  universeRows.map((universeLetter) => {
+                                    const winnerRow = winnerByUniverse.get(universeLetter)
                                     const hasValidWinner =
+                                      !!winnerRow &&
                                       winnerRow.winnerTeam !== "No bids" &&
                                       winnerRow.winnerTeam !== "No eligible winner"
+                                    const shortUniverseLabel = universeLetter.trim().charAt(0).toUpperCase()
                                     return (
                                       <div
-                                        key={`${order.id}-${winnerRow.universe || "all"}`}
+                                        key={`${order.id}-${universeLetter}`}
                                         style={{
-                                          display: 'grid',
-                                          gridTemplateColumns: '6.5rem 1fr',
-                                          gap: '0.5rem',
-                                          alignItems: 'center'
+                                          display: 'flex',
+                                          alignItems: 'center',
+                                          justifyContent: 'center',
+                                          position: 'relative',
+                                          paddingLeft: '0.25rem',
+                                          minHeight: '1.6rem'
                                         }}
                                       >
-                                        <span style={{ fontSize: '0.75rem', fontWeight: '600', color: '#475569', letterSpacing: '-0.02em' }}>
-                                          {winnerRow.universe ? getUniverseDisplay(winnerRow.universe) : "Universe"}
+                                        <span style={{ fontSize: '0.75rem', fontWeight: '700', color: '#334155', letterSpacing: '-0.02em', position: 'absolute', left: '-1rem' }}>
+                                          {shortUniverseLabel}
                                         </span>
                                         <Badge
                                           style={{
@@ -1540,7 +1621,7 @@ export default function AdminPage() {
                                             display: 'inline-flex'
                                           }}
                                         >
-                                          {hasValidWinner ? winnerRow.winnerTeam : 'No Winner'}
+                                          {hasValidWinner ? winnerRow!.winnerTeam : 'No Winner'}
                                         </Badge>
                                       </div>
                                     )
@@ -1637,8 +1718,8 @@ export default function AdminPage() {
                 return (
                   <div style={{ display: 'flex', justifyContent: 'center', marginTop: teamStatusMarginTop }}>
                     <Card style={{
-                      width: 'calc(40% - 0.3rem)',
-                      maxWidth: 'none',
+                      width: 'min(100%, 62rem)',
+                      maxWidth: '62rem',
                       backgroundColor: '#ffffff',
                       border: '1px solid #e2e8f0',
                       borderRadius: '0.5rem',
@@ -1650,7 +1731,7 @@ export default function AdminPage() {
                         </CardTitle>
                       </CardHeader>
                       <CardContent style={{ padding: '0 1rem 1rem 1rem' }}>
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem', justifyContent: 'center' }}>
+                        <div style={{ display: 'flex', flexWrap: 'nowrap', gap: '1rem', justifyContent: 'center', alignItems: 'stretch', overflowX: 'auto' }}>
                           {sortedUniverses.map((universe) => (
                             <div
                               key={universe}
@@ -1658,8 +1739,8 @@ export default function AdminPage() {
                                 backgroundColor: '#f1f5f9',
                                 borderRadius: '0.5rem',
                                 padding: '1rem',
-                                minWidth: '150px',
-                                flex: '1 1 auto'
+                                minWidth: '180px',
+                                flex: '1 1 0'
                               }}
                             >
                               <div style={{ fontSize: '0.875rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', marginBottom: '0.75rem', textAlign: 'center' }}>

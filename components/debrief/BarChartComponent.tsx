@@ -61,6 +61,11 @@ export default function BarChartComponent({ data, metric, title, colors = ["#3b8
           />
           <Tooltip 
             contentStyle={{ backgroundColor: "white", border: "1px solid #e2e8f0", borderRadius: "6px", fontSize: '0.875rem' }}
+            formatter={(value: number | string | undefined) => {
+              if (value === undefined) return ""
+              const numeric = typeof value === "number" ? value : parseFloat(value)
+              return Number.isFinite(numeric) ? numeric.toFixed(1) : value
+            }}
           />
           <Legend 
             wrapperStyle={{ paddingTop: "20px", fontSize: '0.875rem' }}

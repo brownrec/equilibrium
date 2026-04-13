@@ -191,15 +191,24 @@ export async function getTeamBid(
   teamId: string,
   round: number
 ): Promise<{ order_id: string; bid_amount: number } | null> {
+  const bids = await getTeamBids(teamId, round)
+  return bids.length > 0 ? bids[0] : null
+}
+
+// Get all team bids for current round
+export async function getTeamBids(
+  teamId: string,
+  round: number
+): Promise<Array<{ order_id: string; bid_amount: number }>> {
   const { data, error } = await supabase
     .from("team_bids")
     .select("order_id, bid_amount")
     .eq("team_id", teamId)
     .eq("round", round)
-    .single()
+    .order("order_id", { ascending: true })
 
   if (error || !data) {
-    return null
+    return []
   }
 
   return data

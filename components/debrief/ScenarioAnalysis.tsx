@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge"
 import scenariosData from "@/data/scenarios.json"
 import { 
   getTeamsByNumbers, 
+  getTeamsByNumbersAcrossUniverses,
   getAveragedTeamsByNumbers,
   getAveragedTeamGroup,
   getBadgePathTeams, 
@@ -47,7 +48,10 @@ export default function ScenarioAnalysis({
     teamGroups?: { 
       control?: string[]; 
       affected?: string[]; 
-      other?: string[] 
+      other?: string[];
+      controlNames?: string[];
+      affectedNames?: string[];
+      affectedLabel?: string;
     } 
   }>>([])
   const [teamNames, setTeamNames] = useState<string[]>([])
@@ -86,7 +90,9 @@ export default function ScenarioAnalysis({
         const teamDist = getScenarioTeamDistribution(scenario, gameMode)
         if (Array.isArray(teamDist) && teamDist.length > 0) {
           try {
-            const teamsData = await getTeamsByNumbers(gameMode, teamDist, sessionName || undefined)
+            const teamsData = isLargeCohortGame(gameMode)
+              ? await getTeamsByNumbersAcrossUniverses(gameMode, teamDist, sessionName || undefined)
+              : await getTeamsByNumbers(gameMode, teamDist, undefined, sessionName || undefined)
             const names = teamsData.map(t => t.team_name)
             setTeamNames(names)
           } catch (error) {
@@ -127,6 +133,12 @@ export default function ScenarioAnalysis({
     return values.length > 0 ? values.reduce((a, b) => a + b, 0) / values.length : 0
   }
 
+  const getAveragedMetricForGroup = (teamsData: TeamRoundData[], round: number): number => {
+    if (!teamsData.length) return 0
+    const values = teamsData.map((team) => getMetricValue(team.stats, round))
+    return values.reduce((sum, value) => sum + value, 0) / values.length
+  }
+
   const loadChartData = async (scenarioData: any) => {
     console.log("ScenarioAnalysis - loadChartData called for scenario:", scenarioData.id, "gameMode:", gameMode, "sessionName:", sessionName)
     // Load teams directly to get fresh data (don't rely on state)
@@ -160,7 +172,10 @@ export default function ScenarioAnalysis({
       teamGroups?: { 
         control?: string[]; 
         affected?: string[]; 
-        other?: string[] 
+        other?: string[];
+        controlNames?: string[];
+        affectedNames?: string[];
+        affectedLabel?: string;
       } 
     }> = []
 
@@ -171,6 +186,70 @@ export default function ScenarioAnalysis({
                           normalizedGameMode === "executive-series" ||
                           normalizedGameMode.includes("champions") ||
                           normalizedGameMode.includes("executive-series")
+    // Product decision: scenario charts in large games should show all relevant teams
+    // (across universes) rather than universe-separated averaged groups.
+    const showUniverseSeparatedGroups = false
+
+    const getUniverseTeamNames = async (teamNumbers: number[]): Promise<string[]> => {
+      if (!isUniverseGame) return []
+      const rawTeams = await getTeamsByNumbersAcrossUniverses(gameMode, teamNumbers, sessionName || undefined)
+      return rawTeams
+        .map((team) => team.team_name?.trim())
+        .filter((name): name is string => !!name && name.length > 0)
+    }
+
+    const averageGroupAcrossUniverses = (
+      rawTeams: TeamRoundData[],
+      groupLabel: string
+    ): TeamRoundData[] => {
+      if (rawTeams.length === 0) return []
+      const rounds = new Set<number>()
+      rawTeams.forEach((team) => {
+        team.stats.forEach((stat) => rounds.add(stat.round))
+      })
+      const averagedStats = Array.from(rounds)
+        .sort((a, b) => a - b)
+        .map((round) => {
+          const statsAtRound = rawTeams
+            .map((team) => team.stats.find((stat) => stat.round === round))
+            .filter((stat): stat is NonNullable<typeof stat> => !!stat)
+          if (statsAtRound.length === 0) {
+            return {
+              round,
+              credits: 0,
+              eco_points: 0,
+              env_points: 0,
+              soc_points: 0,
+              orders_won: 0,
+            }
+          }
+          return {
+            round,
+            credits: statsAtRound.reduce((sum, stat) => sum + stat.credits, 0) / statsAtRound.length,
+            eco_points: statsAtRound.reduce((sum, stat) => sum + stat.eco_points, 0) / statsAtRound.length,
+            env_points: statsAtRound.reduce((sum, stat) => sum + stat.env_points, 0) / statsAtRound.length,
+            soc_points: statsAtRound.reduce((sum, stat) => sum + stat.soc_points, 0) / statsAtRound.length,
+            orders_won: statsAtRound.reduce((sum, stat) => sum + stat.orders_won, 0) / statsAtRound.length,
+          }
+        })
+
+      return [
+        {
+          team_id: `avg-${groupLabel.toLowerCase().replace(/\s+/g, "-")}`,
+          team_name: groupLabel,
+          universe: null,
+          stats: averagedStats,
+        },
+      ]
+    }
+
+    const getScenarioTeams = async (teamNumbers: number[], groupLabel: string): Promise<TeamRoundData[]> => {
+      if (isUniverseGame) {
+        const rawTeams = await getTeamsByNumbersAcrossUniverses(gameMode, teamNumbers, sessionName || undefined)
+        return averageGroupAcrossUniverses(rawTeams, groupLabel)
+      }
+      return await getTeamsByNumbers(gameMode, teamNumbers, undefined, sessionName || undefined)
+    }
     
     // Debug: Log game mode and universe game status
     console.log("ScenarioAnalysis - gameMode:", gameMode, "normalized:", normalizedGameMode, "isUniverseGame:", isUniverseGame)
@@ -189,7 +268,7 @@ export default function ScenarioAnalysis({
         let affectedTeamsData: TeamRoundData[]
         let controlTeamsData: TeamRoundData[]
         
-        if (isUniverseGame) {
+        if (isUniverseGame && showUniverseSeparatedGroups) {
           // For universe games, average teams by group
           console.log("Universe game detected - using averaging for scenario 1a")
           const controlGroup = await getAveragedTeamGroup(gameMode, controlTeams, "Control Teams", sessionName || undefined)
@@ -218,8 +297,8 @@ export default function ScenarioAnalysis({
           }
         } else {
           console.log("Non-universe game - using individual teams")
-          affectedTeamsData = await getTeamsByNumbers(gameMode, affectedTeams, undefined, sessionName || undefined)
-          controlTeamsData = await getTeamsByNumbers(gameMode, controlTeams, undefined, sessionName || undefined)
+          affectedTeamsData = await getScenarioTeams(affectedTeams, "Coercive Teams")
+          controlTeamsData = await getScenarioTeams(controlTeams, "Control Teams")
         }
 
         // Between teams: Control vs Coercive - Only one graph, no Within Team chart
@@ -256,23 +335,10 @@ export default function ScenarioAnalysis({
           
           if (isUniverseGame) {
             // For universe games, use averaged group data
-            const controlData = controlTeamsData[0]
-            const coerciveData = affectedTeamsData[0]
-            const controlValue = controlData ? getMetricValue(controlData.stats, r) : 0
-            const coerciveValue = coerciveData ? getMetricValue(coerciveData.stats, r) : 0
+            const controlValue = getAveragedMetricForGroup(controlTeamsData, r)
+            const coerciveValue = getAveragedMetricForGroup(affectedTeamsData, r)
             roundData["Control Teams"] = controlValue
             roundData["Coercive Teams"] = coerciveValue
-            if (r === 1) {
-              console.log(`Round ${r} - Control data:`, controlData ? `Found, stats count: ${controlData.stats.length}` : "Not found")
-              console.log(`Round ${r} - Coercive data:`, coerciveData ? `Found, stats count: ${coerciveData.stats.length}` : "Not found")
-              if (controlData && controlData.stats.length > 0) {
-                console.log(`Round ${r} - Control stats:`, controlData.stats)
-              }
-              if (coerciveData && coerciveData.stats.length > 0) {
-                console.log(`Round ${r} - Coercive stats:`, coerciveData.stats)
-              }
-            }
-            console.log(`Round ${r} - Control Teams: ${controlValue}, Coercive Teams: ${coerciveValue}`)
           } else {
             // Original logic for non-universe games
             controlTeamLabels.forEach((teamLabel, idx) => {
@@ -320,13 +386,18 @@ export default function ScenarioAnalysis({
             })
           }
           
+          const controlNames = isUniverseGame ? await getUniverseTeamNames(controlTeams) : undefined
+          const coerciveNames = isUniverseGame ? await getUniverseTeamNames(affectedTeams) : undefined
           newCharts.push({ 
             type: "line", 
             title: "Coercive Pressured vs Control", 
             data: lineData,
             teamGroups: {
               control: controlKeys,
-              affected: coerciveKeys
+              affected: coerciveKeys,
+              controlNames,
+              affectedNames: coerciveNames,
+              affectedLabel: "Coercive Teams",
             }
           })
         }
@@ -342,7 +413,7 @@ export default function ScenarioAnalysis({
         let controlTeamsData: TeamRoundData[]
         let coerciveTeamsData: TeamRoundData[]
         
-        if (isUniverseGame) {
+        if (isUniverseGame && showUniverseSeparatedGroups) {
           const controlGroup = await getAveragedTeamGroup(gameMode, controlTeams, "Control Teams", sessionName || undefined)
           const mimeticGroup = await getAveragedTeamGroup(gameMode, mimeticTeams, "Mimetic Teams", sessionName || undefined)
           const coerciveGroup = await getAveragedTeamGroup(gameMode, coerciveTeams, "Coercive Teams", sessionName || undefined)
@@ -350,9 +421,9 @@ export default function ScenarioAnalysis({
           mimeticTeamsData = mimeticGroup ? [mimeticGroup] : []
           coerciveTeamsData = coerciveGroup ? [coerciveGroup] : []
         } else {
-          mimeticTeamsData = await getTeamsByNumbers(gameMode, mimeticTeams, sessionName || undefined)
-          controlTeamsData = await getTeamsByNumbers(gameMode, controlTeams, sessionName || undefined)
-          coerciveTeamsData = await getTeamsByNumbers(gameMode, coerciveTeams, sessionName || undefined)
+          mimeticTeamsData = await getScenarioTeams(mimeticTeams, "Mimetic Teams")
+          controlTeamsData = await getScenarioTeams(controlTeams, "Control Teams")
+          coerciveTeamsData = await getScenarioTeams(coerciveTeams, "Coercive Teams")
         }
 
         // Graph 1: Control vs Mimetic
@@ -381,8 +452,8 @@ export default function ScenarioAnalysis({
         for (let r = 1; r <= maxRound; r++) {
           const roundData: any = { round: r }
           if (isUniverseGame) {
-            const controlValue = controlTeamsData[0] ? getMetricValue(controlTeamsData[0].stats, r) : 0
-            const mimeticValue = mimeticTeamsData[0] ? getMetricValue(mimeticTeamsData[0].stats, r) : 0
+            const controlValue = getAveragedMetricForGroup(controlTeamsData, r)
+            const mimeticValue = getAveragedMetricForGroup(mimeticTeamsData, r)
             roundData["Control Teams"] = controlValue
             roundData["Mimetic Teams"] = mimeticValue
           } else {
@@ -421,13 +492,18 @@ export default function ScenarioAnalysis({
             })
           }
           
+          const controlNames = isUniverseGame ? await getUniverseTeamNames(controlTeams) : undefined
+          const mimeticNames = isUniverseGame ? await getUniverseTeamNames(mimeticTeams) : undefined
           newCharts.push({ 
             type: "line", 
             title: "Mimetic Pressured vs Control", 
             data: lineData1,
             teamGroups: {
               control: controlKeys1,
-              affected: mimeticKeys1
+              affected: mimeticKeys1,
+              controlNames,
+              affectedNames: mimeticNames,
+              affectedLabel: "Mimetic Teams",
             }
           })
         }
@@ -466,9 +542,9 @@ export default function ScenarioAnalysis({
         for (let r = 1; r <= maxRound; r++) {
           const roundData: any = { round: r }
           if (isUniverseGame) {
-            const controlValue = controlTeamsData[0] ? getMetricValue(controlTeamsData[0].stats, r) : 0
-            const coerciveValue = coerciveTeamsData[0] ? getMetricValue(coerciveTeamsData[0].stats, r) : 0
-            const mimeticValue = mimeticTeamsData[0] ? getMetricValue(mimeticTeamsData[0].stats, r) : 0
+            const controlValue = getAveragedMetricForGroup(controlTeamsData, r)
+            const coerciveValue = getAveragedMetricForGroup(coerciveTeamsData, r)
+            const mimeticValue = getAveragedMetricForGroup(mimeticTeamsData, r)
             roundData["Control Teams"] = controlValue
             roundData["Coercive Teams"] = coerciveValue
             roundData["Mimetic Teams"] = mimeticValue
@@ -539,14 +615,14 @@ export default function ScenarioAnalysis({
         let publicGoodsTeamsData: TeamRoundData[]
         let controlTeamsData: TeamRoundData[]
         
-        if (isUniverseGame) {
+        if (isUniverseGame && showUniverseSeparatedGroups) {
           const controlGroup = await getAveragedTeamGroup(gameMode, controlTeams, "Control Teams", sessionName || undefined)
           const publicGoodsGroup = await getAveragedTeamGroup(gameMode, publicGoodsTeams, "Public Goods Teams", sessionName || undefined)
           controlTeamsData = controlGroup ? [controlGroup] : []
           publicGoodsTeamsData = publicGoodsGroup ? [publicGoodsGroup] : []
         } else {
-          publicGoodsTeamsData = await getTeamsByNumbers(gameMode, publicGoodsTeams, sessionName || undefined)
-          controlTeamsData = await getTeamsByNumbers(gameMode, controlTeams, sessionName || undefined)
+          publicGoodsTeamsData = await getScenarioTeams(publicGoodsTeams, "Public Goods Teams")
+          controlTeamsData = await getScenarioTeams(controlTeams, "Control Teams")
         }
 
         // Between teams: Public Goods vs Control - Full game
@@ -574,8 +650,8 @@ export default function ScenarioAnalysis({
         for (let r = 1; r <= gameLength; r++) {
           const roundData: any = { round: r }
           if (isUniverseGame) {
-            const controlValue = controlTeamsData[0] ? getMetricValue(controlTeamsData[0].stats, r) : 0
-            const publicGoodsValue = publicGoodsTeamsData[0] ? getMetricValue(publicGoodsTeamsData[0].stats, r) : 0
+            const controlValue = getAveragedMetricForGroup(controlTeamsData, r)
+            const publicGoodsValue = getAveragedMetricForGroup(publicGoodsTeamsData, r)
             roundData["Control Teams"] = controlValue
             roundData["Public Goods Teams"] = publicGoodsValue
           } else {
@@ -614,13 +690,18 @@ export default function ScenarioAnalysis({
             })
           }
           
+          const controlNames = isUniverseGame ? await getUniverseTeamNames(controlTeams) : undefined
+          const publicGoodsNames = isUniverseGame ? await getUniverseTeamNames(publicGoodsTeams) : undefined
           newCharts.push({ 
             type: "line", 
             title: "Public Goods vs Control", 
             data: lineData,
             teamGroups: {
               control: controlKeys3,
-              affected: publicGoodsKeys3
+              affected: publicGoodsKeys3,
+              controlNames,
+              affectedNames: publicGoodsNames,
+              affectedLabel: "Public Goods Teams",
             }
           })
         }
@@ -640,7 +721,7 @@ export default function ScenarioAnalysis({
         let coerciveTeamsData: TeamRoundData[]
         let mimeticTeamsData: TeamRoundData[]
         
-        if (isUniverseGame) {
+        if (isUniverseGame && showUniverseSeparatedGroups) {
           const controlGroup = await getAveragedTeamGroup(gameMode, controlTeams, "Control Teams", sessionName || undefined)
           const rewardPoolingGroup = await getAveragedTeamGroup(gameMode, rewardPoolingTeams, "Reward Pooling Teams", sessionName || undefined)
           const publicGoodsGroup = await getAveragedTeamGroup(gameMode, publicGoodsTeams, "Public Goods Teams", sessionName || undefined)
@@ -652,11 +733,11 @@ export default function ScenarioAnalysis({
           coerciveTeamsData = coerciveGroup ? [coerciveGroup] : []
           mimeticTeamsData = mimeticGroup ? [mimeticGroup] : []
         } else {
-          rewardPoolingTeamsData = await getTeamsByNumbers(gameMode, rewardPoolingTeams, sessionName || undefined)
-          controlTeamsData = await getTeamsByNumbers(gameMode, controlTeams, sessionName || undefined)
-          publicGoodsTeamsData = await getTeamsByNumbers(gameMode, publicGoodsTeams, sessionName || undefined)
-          coerciveTeamsData = await getTeamsByNumbers(gameMode, coerciveTeams, sessionName || undefined)
-          mimeticTeamsData = await getTeamsByNumbers(gameMode, mimeticTeams, sessionName || undefined)
+          rewardPoolingTeamsData = await getScenarioTeams(rewardPoolingTeams, "Reward Pooling Teams")
+          controlTeamsData = await getScenarioTeams(controlTeams, "Control Teams")
+          publicGoodsTeamsData = await getScenarioTeams(publicGoodsTeams, "Public Goods Teams")
+          coerciveTeamsData = await getScenarioTeams(coerciveTeams, "Coercive Teams")
+          mimeticTeamsData = await getScenarioTeams(mimeticTeams, "Mimetic Teams")
         }
 
         // Graph 1: Control vs Reward Pooling
@@ -684,8 +765,8 @@ export default function ScenarioAnalysis({
         for (let r = 1; r <= gameLength; r++) {
           const roundData: any = { round: r }
           if (isUniverseGame) {
-            const controlValue = controlTeamsData[0] ? getMetricValue(controlTeamsData[0].stats, r) : 0
-            const rewardPoolingValue = rewardPoolingTeamsData[0] ? getMetricValue(rewardPoolingTeamsData[0].stats, r) : 0
+            const controlValue = getAveragedMetricForGroup(controlTeamsData, r)
+            const rewardPoolingValue = getAveragedMetricForGroup(rewardPoolingTeamsData, r)
             roundData["Control Teams"] = controlValue
             roundData["Reward Pooling Teams"] = rewardPoolingValue
           } else {
@@ -724,13 +805,18 @@ export default function ScenarioAnalysis({
             })
           }
           
+          const controlNames = isUniverseGame ? await getUniverseTeamNames(controlTeams) : undefined
+          const rewardPoolingNames = isUniverseGame ? await getUniverseTeamNames(rewardPoolingTeams) : undefined
           newCharts.push({ 
             type: "line", 
             title: "Reward Pooling vs Control", 
             data: lineData1,
             teamGroups: {
               control: controlKeys4,
-              affected: rewardPoolingKeys1
+              affected: rewardPoolingKeys1,
+              controlNames,
+              affectedNames: rewardPoolingNames,
+              affectedLabel: "Reward Pooling Teams",
             }
           })
         }
@@ -769,9 +855,9 @@ export default function ScenarioAnalysis({
         for (let r = 1; r <= gameLength; r++) {
           const roundData: any = { round: r }
           if (isUniverseGame) {
-            const controlValue = controlTeamsData[0] ? getMetricValue(controlTeamsData[0].stats, r) : 0
-            const publicGoodsValue = publicGoodsTeamsData[0] ? getMetricValue(publicGoodsTeamsData[0].stats, r) : 0
-            const rewardPoolingValue = rewardPoolingTeamsData[0] ? getMetricValue(rewardPoolingTeamsData[0].stats, r) : 0
+            const controlValue = getAveragedMetricForGroup(controlTeamsData, r)
+            const publicGoodsValue = getAveragedMetricForGroup(publicGoodsTeamsData, r)
+            const rewardPoolingValue = getAveragedMetricForGroup(rewardPoolingTeamsData, r)
             roundData["Control Teams"] = controlValue
             roundData["Public Goods Teams"] = publicGoodsValue
             roundData["Reward Pooling Teams"] = rewardPoolingValue
@@ -885,11 +971,11 @@ export default function ScenarioAnalysis({
         for (let r = 1; r <= gameLength; r++) {
           const roundData: any = { round: r }
           if (isUniverseGame) {
-            const controlValue = controlTeamsData[0] ? getMetricValue(controlTeamsData[0].stats, r) : 0
-            const coerciveValue = coerciveTeamsData[0] ? getMetricValue(coerciveTeamsData[0].stats, r) : 0
-            const mimeticValue = mimeticTeamsData[0] ? getMetricValue(mimeticTeamsData[0].stats, r) : 0
-            const publicGoodsValue = publicGoodsTeamsData[0] ? getMetricValue(publicGoodsTeamsData[0].stats, r) : 0
-            const rewardPoolingValue = rewardPoolingTeamsData[0] ? getMetricValue(rewardPoolingTeamsData[0].stats, r) : 0
+            const controlValue = getAveragedMetricForGroup(controlTeamsData, r)
+            const coerciveValue = getAveragedMetricForGroup(coerciveTeamsData, r)
+            const mimeticValue = getAveragedMetricForGroup(mimeticTeamsData, r)
+            const publicGoodsValue = getAveragedMetricForGroup(publicGoodsTeamsData, r)
+            const rewardPoolingValue = getAveragedMetricForGroup(rewardPoolingTeamsData, r)
             roundData["Control Teams"] = controlValue
             roundData["Coercive Teams"] = coerciveValue
             roundData["Mimetic Teams"] = mimeticValue

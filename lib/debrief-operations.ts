@@ -157,6 +157,42 @@ export async function getTeamsByNumbers(
   })
 }
 
+// Get all teams at selected positions across every universe (large cohort games).
+// Example: [2,7] returns position-2 and position-7 teams from universe A, B, C...
+export async function getTeamsByNumbersAcrossUniverses(
+  gameMode: string,
+  teamNumbers: number[],
+  sessionName?: string | null
+): Promise<TeamRoundData[]> {
+  const allTeams = await getAllTeams(gameMode, "all", sessionName)
+  if (allTeams.length === 0) return []
+
+  const teamsByUniverse: Record<string, TeamData[]> = {}
+  allTeams.forEach((team) => {
+    const universeKey = team.universe || "Unassigned"
+    if (!teamsByUniverse[universeKey]) {
+      teamsByUniverse[universeKey] = []
+    }
+    teamsByUniverse[universeKey].push(team)
+  })
+
+  const selectedTeams: TeamData[] = []
+  Object.values(teamsByUniverse).forEach((universeTeams) => {
+    const sortedUniverseTeams = universeTeams.sort(
+      (a, b) => new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime()
+    )
+    teamNumbers.forEach((num) => {
+      const team = sortedUniverseTeams[num - 1]
+      if (team) selectedTeams.push(team)
+    })
+  })
+
+  if (selectedTeams.length === 0) return []
+
+  const teamIds = selectedTeams.map((t) => t.id)
+  return await getTeamsRoundStats(teamIds)
+}
+
 // Get averaged teams across all universes for universe-based games
 // Groups teams by their position (team number) and averages their stats
 export async function getAveragedTeamsByNumbers(

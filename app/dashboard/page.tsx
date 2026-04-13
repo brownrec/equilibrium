@@ -32,7 +32,7 @@ import {
   removeInvestment,
   getPurchasedInvestments,
   submitBid,
-  getTeamBid,
+  getTeamBids,
   recordWonOrder,
   getGameState,
   getSurveyPreferences,
@@ -53,6 +53,7 @@ import {
 } from "@/lib/team-operations"
 
 export default function DashboardPage() {
+  const MAX_BIDS_PER_ROUND = 2
   const router = useRouter()
   const isDemoMode = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("demo") === "1"
   const PRE_SURVEY_LINK =
@@ -565,6 +566,14 @@ export default function DashboardPage() {
           teamData = await Promise.race([teamDataPromise, timeoutPromise]) as any
           console.log("Team data loaded:", teamData)
           if (teamData && isMounted) {
+            if (typeof window !== "undefined") {
+              if (teamData.game_mode) {
+                localStorage.setItem("gameMode", teamData.game_mode)
+              }
+              if (teamData.universe) {
+                localStorage.setItem("universe", String(teamData.universe))
+              }
+            }
             setCredits(teamData.credits)
             setEcoPoints(teamData.eco_points)
             setEnvPoints(teamData.env_points)
@@ -654,14 +663,18 @@ export default function DashboardPage() {
           console.log("Loading bid...")
           // Use the round from gameState if available, otherwise from teamData
           const roundToCheck = gameState?.current_round || teamData?.current_round || 1
-          const bidPromise = getTeamBid(storedTeamId, roundToCheck)
+          const bidPromise = getTeamBids(storedTeamId, roundToCheck)
           const timeoutPromise = new Promise((_, reject) => 
             setTimeout(() => reject(new Error("Timeout loading bid")), 10000)
           )
-          const bid = await Promise.race([bidPromise, timeoutPromise]) as any
-          console.log("Bid loaded:", bid)
-          if (bid && isMounted) {
-            setSubmittedBids({ [bid.order_id]: bid.bid_amount })
+          const bids = await Promise.race([bidPromise, timeoutPromise]) as any[]
+          console.log("Bids loaded:", bids)
+          if (bids && bids.length > 0 && isMounted) {
+            const bidMap: Record<string, number> = {}
+            bids.forEach((bid) => {
+              bidMap[bid.order_id] = bid.bid_amount
+            })
+            setSubmittedBids(bidMap)
           }
         } catch (error) {
           console.error("Error loading bid:", error)
@@ -1204,8 +1217,8 @@ export default function DashboardPage() {
       return "You have completed the round and cannot do any other action in this round."
     }
 
-    if (hasAnyBid && !hasBid) {
-      return "You've already bid on another customer's order!"
+    if (hasAnyBid && !hasBid && Object.keys(submittedBids).length >= MAX_BIDS_PER_ROUND) {
+      return `You've already submitted ${MAX_BIDS_PER_ROUND} bids this round.`
     }
 
     if ((order as any).scenarioRequirement) {
@@ -1457,9 +1470,14 @@ export default function DashboardPage() {
     }
 
     // Check if player has already submitted a bid this round
-    const hasExistingBid = Object.keys(submittedBids).length > 0
-    if (hasExistingBid) {
-      setErrorMessage("You can only submit one bid per round. Please end the round to continue.")
+    const submittedCount = Object.keys(submittedBids).length
+    if (submittedCount >= MAX_BIDS_PER_ROUND) {
+      setErrorMessage(`You can submit up to ${MAX_BIDS_PER_ROUND} bids per round. Please end the round to continue.`)
+      return
+    }
+
+    if (submittedBids[orderId] !== undefined) {
+      setErrorMessage("You already submitted a bid for this order.")
       return
     }
 
@@ -1541,7 +1559,7 @@ export default function DashboardPage() {
     }
 
     // Update local state
-    setSubmittedBids({ [orderId]: bidAmount })
+    setSubmittedBids((prev) => ({ ...prev, [orderId]: bidAmount }))
     setBidInputs({})
     
     setShowBidConfirm(false)
@@ -1549,7 +1567,10 @@ export default function DashboardPage() {
     setPendingBidAmount(null)
     setPendingMinBid(0)
     
-    setInfoMessage(`Bid of ${bidAmount} credits submitted for this order. You can now end the round.`)
+    const updatedBidCount = Object.keys(submittedBids).length + 1
+    setInfoMessage(
+      `Bid of ${bidAmount} credits submitted for this order (${updatedBidCount}/${MAX_BIDS_PER_ROUND}).`
+    )
   }
 
   // Handle bid amount change (just store the input string, don't submit)
@@ -1744,6 +1765,13 @@ export default function DashboardPage() {
     const teamIds = allTeams.map(t => t.id)
     const allBids = await getAllBidsForRound(currentRound, teamIds.length > 0 ? teamIds : undefined)
 
+    const provisionalWinners: Array<{
+      orderId: string
+      teamId: string
+      bidAmount: number
+      revenue: number
+    }> = []
+
     for (const order of currentRoundOrders) {
       // Get all bids for this order
       const orderBids = allBids.filter(b => b.order_id === order.id)
@@ -1782,29 +1810,50 @@ export default function DashboardPage() {
       const winner = calculateOrderWinner(order, bidsWithStats)
       
       if (winner && winner.teamId) {
-        const winningTeamId = winner.teamId
-        
-        // Record win in Supabase for the winning team
-        await recordWonOrder(winningTeamId, order.id, currentRound, order.revenue)
-        
-        // Update winning team's credits
-        // Only winners receive payment - they get the bid amount they bid
-        const winningTeam = allTeams.find(t => t.id === winningTeamId)
-        if (winningTeam) {
-          const winningBidAmount = winner.bidAmount
-          const newCredits = winningTeam.credits + winningBidAmount
-          await updateTeamStats(winningTeamId, { credits: newCredits })
-        }
-        
-        // If this is our team, update results
-        if (winningTeamId === teamId && submittedBids[order.id]) {
-          newWonOrders.add(order.id)
-          
-          // Update result to show win
-          const resultIndex = results.findIndex(r => r.orderId === order.id)
-          if (resultIndex !== -1) {
-            results[resultIndex].won = true
-          }
+        provisionalWinners.push({
+          orderId: order.id,
+          teamId: winner.teamId,
+          bidAmount: winner.bidAmount,
+          revenue: order.revenue,
+        })
+      }
+    }
+
+    // A team may bid on up to 2 orders, but can win only 1.
+    // Keep only the highest-income win candidate per team.
+    const selectedWinnerByTeam = new Map<string, { orderId: string; bidAmount: number; revenue: number }>()
+    for (const candidate of [...provisionalWinners].sort((a, b) => b.bidAmount - a.bidAmount)) {
+      if (!selectedWinnerByTeam.has(candidate.teamId)) {
+        selectedWinnerByTeam.set(candidate.teamId, {
+          orderId: candidate.orderId,
+          bidAmount: candidate.bidAmount,
+          revenue: candidate.revenue,
+        })
+      }
+    }
+    const selectedWinnerByOrder = new Map<string, { teamId: string; bidAmount: number; revenue: number }>()
+    selectedWinnerByTeam.forEach((selection, teamId) => {
+      selectedWinnerByOrder.set(selection.orderId, {
+        teamId,
+        bidAmount: selection.bidAmount,
+        revenue: selection.revenue,
+      })
+    })
+
+    for (const [orderId, winnerInfo] of selectedWinnerByOrder.entries()) {
+      await recordWonOrder(winnerInfo.teamId, orderId, currentRound, winnerInfo.revenue)
+      const winningTeam = allTeams.find((team) => team.id === winnerInfo.teamId)
+      if (winningTeam) {
+        const newCredits = winningTeam.credits + winnerInfo.bidAmount
+        winningTeam.credits = newCredits
+        await updateTeamStats(winnerInfo.teamId, { credits: newCredits })
+      }
+
+      if (winnerInfo.teamId === teamId && submittedBids[orderId]) {
+        newWonOrders.add(orderId)
+        const resultIndex = results.findIndex((result) => result.orderId === orderId)
+        if (resultIndex !== -1) {
+          results[resultIndex].won = true
         }
       }
     }
@@ -3446,7 +3495,7 @@ export default function DashboardPage() {
               <span className="text-sm font-medium text-gray-700" style={{ fontSize: '0.875rem', fontWeight: '500', color: '#374151' }}>
                 {isRoundZeroSandbox
                   ? "Round 0 (Practice)"
-                  : `Round ${currentRound} of ${typeof window !== "undefined" ? getGameLength(localStorage.getItem("gameMode") || "executive") : 8}`}
+                  : `Round ${currentRound} of ${getGameLength(gameMode)}`}
               </span>
             </div>
 
@@ -3932,9 +3981,11 @@ export default function DashboardPage() {
                 {ordersRow.map((order) => {
                 const hasBid = submittedBids[order.id] !== undefined
                 const hasWon = wonOrders.has(order.id)
-                const hasAnyBid = Object.keys(submittedBids).length > 0
+                const submittedBidCount = Object.keys(submittedBids).length
+                const hasAnyBid = submittedBidCount > 0
+                const reachedBidCap = submittedBidCount >= MAX_BIDS_PER_ROUND
                 const bidDisabledMessage = getBidDisabledMessage(order, hasBid, hasAnyBid, hasWon)
-                const isDisabled = showInfoMode || hasAnyBid || hasWon || roundEnded || isBankrupt || (isReady && !roundEnded) || !!bidDisabledMessage
+                const isDisabled = showInfoMode || reachedBidCap || hasWon || roundEnded || isBankrupt || (isReady && !roundEnded) || !!bidDisabledMessage
                 const isPremium = order.id.startsWith("P")
                 // Determine background: premium orders get shiny golden gradient, won/bid states override
                 let backgroundStyle: React.CSSProperties = {}
@@ -3956,14 +4007,14 @@ export default function DashboardPage() {
                     className={`border border-slate-200 bg-white shadow-sm order-card ${
                       hasWon ? 'border-emerald-500 bg-emerald-50' : 
                       hasBid ? 'border-blue-500 bg-blue-50' : 
-                      hasAnyBid && !hasBid ? 'opacity-60' : ''
+                      reachedBidCap && !hasBid ? 'opacity-60' : ''
                     }`}
                     style={{ 
                       border: hasWon ? '1px solid #10b981' : hasBid ? '1px solid #3b82f6' : isPremium ? '1px solid #f59e0b' : '1px solid #e2e8f0', 
                       ...backgroundStyle,
                       borderRadius: '0.5rem', 
                       boxShadow: isPremium ? '0 2px 4px 0 rgba(245, 158, 11, 0.2), 0 1px 2px 0 rgba(0, 0, 0, 0.1)' : '0 1px 2px 0 rgba(0, 0, 0, 0.05)',
-                      opacity: hasAnyBid && !hasBid ? 0.6 : 1,
+                      opacity: reachedBidCap && !hasBid ? 0.6 : 1,
                       display: 'flex',
                       flexDirection: 'column',
                       height: '100%',
@@ -4021,9 +4072,9 @@ export default function DashboardPage() {
                           {hasWon ? "Order Result: You won this order" : "Order Result: You did not win this order"}
                         </Badge>
                       )}
-                      {hasAnyBid && !hasBid && (
+                      {reachedBidCap && !hasBid && (
                         <Badge variant="outline" className="border-slate-300 text-slate-500" style={{ border: '1px solid #cbd5e1', color: '#64748b', padding: '0.375rem 0.75rem', borderRadius: '0.375rem', fontSize: '0.875rem', fontWeight: '500', display: 'inline-block', marginBottom: '0.5rem', backgroundColor: 'transparent' }}>
-                          Bid already submitted for another order
+                          You already submitted two bids this round
                         </Badge>
                       )}
                     </CardContent>
