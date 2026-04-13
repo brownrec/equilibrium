@@ -491,7 +491,7 @@ function LobbyPageContent() {
           <CardContent style={{ padding: '0.5rem' }}>
             <div className="lobby-how-to-play-grid">
               {[
-                "Check all orders and investments and set a strategy for them.",
+                "Check all orders and investments and set a strategy for your team.",
                 "Choose your investment and purchase it.",
                 "Bid on your target customer order.",
                 "Click 'I'm Ready!' and wait for the round to end.",

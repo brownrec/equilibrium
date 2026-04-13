@@ -27,12 +27,14 @@ export default function ScenarioAnalysis({
   scenarioId,
   gameMode,
   metric,
+  onMetricChange,
   gameLength,
   sessionName,
 }: {
   scenarioId: string
   gameMode: string
   metric: Metric
+  onMetricChange: (metric: Metric) => void
   gameLength: number
   sessionName?: string | null
 }) {
@@ -1272,94 +1274,98 @@ export default function ScenarioAnalysis({
   const affectedRounds = getScenarioAffectedRounds(scenario, gameMode)
 
   return (
-    <div className="space-y-6 scenario-analysis-root" style={{ maxWidth: '50%', margin: '0 auto' }}>
-      {/* Scenario Brief */}
+    <div className="space-y-6 scenario-analysis-root" style={{ maxWidth: '62rem', margin: '0 auto' }}>
       <Card style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1)', border: '1px solid #e2e8f0' }}>
         <CardHeader style={{ padding: '1.5rem', paddingBottom: '1rem' }}>
           <CardTitle style={{ fontSize: '1.5rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', marginBottom: '0.75rem' }}>
             {scenario.name}
           </CardTitle>
-          <div style={{ backgroundColor: '#f1f5f9', borderRadius: '0.375rem', padding: '0.75rem', marginBottom: '0.75rem' }}>
-            <CardDescription style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em', margin: 0 }}>
-              {scenario.headline}
-            </CardDescription>
-          </div>
+          <CardDescription style={{ fontSize: '1rem', color: '#64748b', letterSpacing: '-0.02em', margin: 0, fontStyle: 'italic' }}>
+            {scenario.headline}
+          </CardDescription>
         </CardHeader>
         <CardContent style={{ padding: '0 1.5rem 1.5rem 1.5rem' }}>
-          {/* Team Allocation Info */}
-          <div style={{ marginBottom: '1rem' }}>
-            <h4 style={{ fontSize: '0.875rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', marginBottom: '0.75rem' }}>Scenario Details</h4>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em' }}>
-              <div>
-                <span style={{ fontWeight: '500', color: '#0f172a' }}>Round:</span>
-                <span style={{ marginLeft: '0.5rem' }}>{round}</span>
-              </div>
-              <div>
-                <span style={{ fontWeight: '500', color: '#0f172a' }}>Allocated Teams:</span>
-                <div style={{ marginTop: '0.5rem', display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
-                  {Array.isArray(teamDist) && teamDist.length > 0 ? (
-                    teamDist.map((num: number, idx: number) => {
-                      const teamName = allTeamsMap.get(num) || `Team ${num}`
-                      return (
-                        <span key={num} style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em' }}>
-                          {teamName}{idx < teamDist.length - 1 ? ',' : ''}
-                        </span>
-                      )
-                    })
-                  ) : (
-                    <span style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em' }}>All Teams</span>
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
-          
-          {/* Briefing */}
-          <div style={{ backgroundColor: '#f1f5f9', borderRadius: '0.375rem', padding: '0.75rem', marginTop: '1rem' }}>
-            <h4 style={{ fontSize: '0.875rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', marginBottom: '0.5rem' }}>Briefing</h4>
-            <p style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.75', whiteSpace: 'pre-line', margin: 0 }}>
-              {scenario.briefing}
-            </p>
+          <div style={{ marginBottom: '1.25rem', fontSize: '0.875rem', color: '#475569', letterSpacing: '-0.02em' }}>
+            <span style={{ fontWeight: 600, color: '#0f172a' }}>Round {round}</span>
+            <span> • </span>
+            <span style={{ fontWeight: 500 }}>Allocated Teams:</span>
+            <span style={{ marginLeft: '0.35rem' }}>
+              {Array.isArray(teamDist) && teamDist.length > 0
+                ? teamDist.map((num: number) => allTeamsMap.get(num) || `Team ${num}`).join(", ")
+                : "All Teams"}
+            </span>
           </div>
 
-          {/* Potential Insights */}
-          {getResearchQuestions(scenario.id, teamDist, allTeamsMap) && (
-            <div style={{ backgroundColor: '#dde5b6', borderRadius: '0.375rem', padding: '0.75rem', marginTop: '1rem' }}>
-              <h4 style={{ fontSize: '0.875rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', marginBottom: '0.5rem' }}>Potential Insights</h4>
-              <div style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.75' }}>
-                {getResearchQuestions(scenario.id, teamDist, allTeamsMap)}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1rem' }}>
+            <div style={{ backgroundColor: '#f1f5f9', borderRadius: '0.375rem', padding: '0.85rem' }}>
+              <h4 style={{ fontSize: '0.875rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', marginBottom: '0.5rem' }}>Briefing</h4>
+              <p style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.65', whiteSpace: 'pre-line', margin: 0 }}>
+                {scenario.briefing}
+              </p>
+            </div>
+
+            {getResearchQuestions(scenario.id, teamDist, allTeamsMap) && (
+              <div style={{ backgroundColor: '#dde5b6', borderRadius: '0.375rem', padding: '0.85rem' }}>
+                <h4 style={{ fontSize: '0.875rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', marginBottom: '0.5rem' }}>Potential Insights</h4>
+                <div style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.65' }}>
+                  {getResearchQuestions(scenario.id, teamDist, allTeamsMap)}
+                </div>
               </div>
+            )}
+          </div>
+
+          <div style={{ display: 'flex', gap: '0.5rem', marginTop: '1.1rem', flexWrap: 'wrap' }}>
+            {(['eco', 'env', 'soc'] as const).map((metricOption) => (
+              <button
+                key={metricOption}
+                type="button"
+                onClick={() => onMetricChange(metricOption)}
+                style={{
+                  backgroundColor: metric === metricOption ? (metricOption === 'eco' ? '#edae49' : metricOption === 'env' ? '#00798c' : '#d1495b') : '#ffffff',
+                  color: metric === metricOption ? '#ffffff' : '#374151',
+                  border: '1px solid #e2e8f0',
+                  borderRadius: '0.5rem',
+                  padding: '0.5rem 1rem',
+                  fontSize: '0.875rem',
+                  letterSpacing: '-0.02em',
+                  fontWeight: 500,
+                  cursor: 'pointer'
+                }}
+              >
+                {metricOption.toUpperCase()}
+              </button>
+            ))}
+          </div>
+
+          {charts.length === 0 ? (
+            <Card style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1)', border: '1px solid #e2e8f0', marginTop: '1rem' }}>
+              <CardContent style={{ padding: '2rem', textAlign: 'center', color: '#64748b', fontSize: '0.875rem', letterSpacing: '-0.02em' }}>
+                No chart data available. Make sure round stats have been recorded.
+              </CardContent>
+            </Card>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginTop: '1rem' }}>
+              {charts.map((chart, index) => (
+                <Card key={index} style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1)', border: '1px solid #e2e8f0' }}>
+                  <CardContent style={{ padding: '1.5rem' }}>
+                    {chart.type === "bar" ? (
+                      <BarChartComponent data={chart.data} metric={metric} title={chart.title} />
+                    ) : (
+                      <LineChartComponent
+                        data={chart.data}
+                        metric={metric}
+                        title={chart.title}
+                        maxRounds={chart.title.includes("1-5") ? 5 : undefined}
+                        teamGroups={chart.teamGroups}
+                      />
+                    )}
+                  </CardContent>
+                </Card>
+              ))}
             </div>
           )}
         </CardContent>
       </Card>
-
-      {/* Analysis Charts */}
-      {charts.length === 0 ? (
-        <Card style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1)', border: '1px solid #e2e8f0' }}>
-          <CardContent style={{ padding: '2rem', textAlign: 'center', color: '#64748b', fontSize: '0.875rem', letterSpacing: '-0.02em' }}>
-            No chart data available. Make sure round stats have been recorded.
-          </CardContent>
-        </Card>
-      ) : (
-        charts.map((chart, index) => (
-          <Card key={index} style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1)', border: '1px solid #e2e8f0' }}>
-            <CardContent style={{ padding: '1.5rem' }}>
-              {chart.type === "bar" ? (
-                <BarChartComponent data={chart.data} metric={metric} title={chart.title} />
-              ) : (
-                <LineChartComponent 
-                  data={chart.data} 
-                  metric={metric} 
-                  title={chart.title}
-                  maxRounds={chart.title.includes("1-5") ? 5 : undefined}
-                  teamGroups={chart.teamGroups}
-                />
-              )}
-            </CardContent>
-          </Card>
-        ))
-      )}
     </div>
   )
 }

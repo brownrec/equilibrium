@@ -347,7 +347,7 @@ export default function DebriefPage() {
                             {scenario.name}
                           </CardTitle>
                           <div style={{ backgroundColor: '#f1f5f9', borderRadius: '0.375rem', padding: '0.75rem', marginBottom: '0.75rem' }}>
-                            <CardDescription style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em', margin: 0 }}>
+                            <CardDescription style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em', margin: 0, fontStyle: 'italic' }}>
                               {scenario.headline}
                             </CardDescription>
                           </div>
@@ -398,7 +398,7 @@ export default function DebriefPage() {
                               {scenario.name}
                             </CardTitle>
                             <div style={{ backgroundColor: '#f1f5f9', borderRadius: '0.375rem', padding: '0.75rem', marginBottom: '0.75rem' }}>
-                              <CardDescription style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em', margin: 0 }}>
+                              <CardDescription style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em', margin: 0, fontStyle: 'italic' }}>
                                 {scenario.headline}
                               </CardDescription>
                             </div>
@@ -415,22 +415,7 @@ export default function DebriefPage() {
             ) : (
               /* Scenario Analysis View */
               <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-                {/* Sticky Header with Navigation and Metric Selector */}
-                <div 
-                  className="scenario-sticky-header"
-                  style={{ 
-                    position: 'sticky',
-                    top: 0,
-                    zIndex: 100,
-                    backgroundColor: '#f8fafc',
-                    padding: '1rem 0',
-                    marginBottom: '1rem',
-                    borderBottom: '1px solid #e2e8f0',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between'
-                  }}
-                >
+                <div>
                   <Button
                     className="scenario-back-button"
                     variant="outline"
@@ -453,37 +438,13 @@ export default function DebriefPage() {
                     <ArrowLeft className="h-4 w-4" />
                     Back to Scenarios
                   </Button>
-                  
-                  {/* Metric Selector */}
-                  <div className="scenario-metric-selector" style={{ display: 'flex', gap: '0.5rem' }}>
-                    {(['eco', 'env', 'soc'] as const).map((metric) => (
-                      <Button
-                        className="scenario-metric-button"
-                        key={metric}
-                        variant={selectedMetric === metric ? "default" : "outline"}
-                        onClick={() => setSelectedMetric(metric)}
-                        size="sm"
-                        style={{
-                          backgroundColor: selectedMetric === metric ? (metric === 'eco' ? '#edae49' : metric === 'env' ? '#00798c' : '#d1495b') : '#ffffff',
-                          color: selectedMetric === metric ? '#ffffff' : '#374151',
-                          border: '1px solid #e2e8f0',
-                          borderRadius: '0.5rem',
-                          padding: '0.5rem 1rem',
-                          fontSize: '0.875rem',
-                          letterSpacing: '-0.02em',
-                          textTransform: 'capitalize'
-                        }}
-                      >
-                        {metric}
-                      </Button>
-                    ))}
-                  </div>
                 </div>
                 
                 <ScenarioAnalysis
                   scenarioId={selectedScenario}
                   gameMode={gameMode}
                   metric={selectedMetric}
+                  onMetricChange={setSelectedMetric}
                   gameLength={gameLength}
                   sessionName={sessionName}
                 />

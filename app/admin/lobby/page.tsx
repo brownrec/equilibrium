@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { FileText, AlertCircle } from "lucide-react"
 import { QRCodeSVG } from "qrcode.react"
-import { getSurveyPreferences, setSurveyPreferences, upsertSurveySessionRegistration, updateGameState } from "@/lib/team-operations"
+import { setSurveyPreferences, upsertSurveySessionRegistration, updateGameState } from "@/lib/team-operations"
 import { supabase } from "@/lib/supabase"
 
 type CohortSize = "small" | "large"
@@ -113,12 +113,12 @@ function AdminLobbyPageContent() {
   const [alertModalConfig, setAlertModalConfig] = useState<{ title: string; message: string } | null>(null)
 
   useEffect(() => {
-    const loadSurveyPreferences = async () => {
-      const preferences = await getSurveyPreferences()
-      setSurveyOptIn(preferences.optedIn)
-      setSurveyEmail(preferences.email || "")
+    const resetSurveyDefaults = async () => {
+      setSurveyOptIn(false)
+      setSurveyEmail("")
+      await setSurveyPreferences({ optedIn: false, email: "" })
     }
-    loadSurveyPreferences()
+    resetSurveyDefaults()
   }, [])
 
   const getDerivedGameMode = (): string => {

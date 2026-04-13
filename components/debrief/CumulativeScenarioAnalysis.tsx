@@ -403,7 +403,7 @@ export default function CumulativeScenarioAnalysis({
               </CardHeader>
               <CardContent style={{ padding: '0 1rem 1rem 1rem' }}>
                 <div style={{ backgroundColor: '#f1f5f9', borderRadius: '0.375rem', padding: '0.75rem', marginBottom: '0.75rem' }}>
-                  <CardDescription style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em', margin: 0 }}>
+                  <CardDescription style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em', margin: 0, fontStyle: 'italic' }}>
                     {scenario.headline}
                   </CardDescription>
                 </div>
@@ -433,7 +433,7 @@ export default function CumulativeScenarioAnalysis({
               </CardHeader>
               <CardContent style={{ padding: '0 1rem 1rem 1rem' }}>
                 <div style={{ backgroundColor: '#f1f5f9', borderRadius: '0.375rem', padding: '0.75rem', marginBottom: '0.75rem' }}>
-                  <CardDescription style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em', margin: 0 }}>
+                  <CardDescription style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em', margin: 0, fontStyle: 'italic' }}>
                     {scenario.headline}
                   </CardDescription>
                 </div>
@@ -449,7 +449,7 @@ export default function CumulativeScenarioAnalysis({
 
   return (
     <div className="cumulative-analysis-root" style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-      <div className="cumulative-analysis-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+      <div className="cumulative-analysis-header" style={{ display: 'flex', alignItems: 'center', marginBottom: '1rem' }}>
         <Button
           variant="outline"
           onClick={() => setSelectedScenario(null)}
@@ -465,27 +465,6 @@ export default function CumulativeScenarioAnalysis({
         >
           ← Back to Scenarios
         </Button>
-        <div className="cumulative-analysis-metric-selector" style={{ display: 'flex', gap: '0.5rem' }}>
-          {(["eco", "env", "soc"] as Metric[]).map(metric => (
-            <Button
-              key={metric}
-              variant={selectedMetric === metric ? "default" : "outline"}
-              onClick={() => setSelectedMetric(metric)}
-              style={{
-                backgroundColor: selectedMetric === metric ? '#0f172a' : '#ffffff',
-                color: selectedMetric === metric ? '#ffffff' : '#374151',
-                border: '1px solid #e2e8f0',
-                borderRadius: '0.5rem',
-                padding: '0.5rem 1rem',
-                fontSize: '0.875rem',
-                letterSpacing: '-0.02em',
-                textTransform: 'capitalize'
-              }}
-            >
-              {metric.toUpperCase()}
-            </Button>
-          ))}
-        </div>
       </div>
 
       {scenario && (
@@ -494,16 +473,9 @@ export default function CumulativeScenarioAnalysis({
             <CardTitle style={{ fontSize: '1.5rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', marginBottom: '0.75rem' }}>
               {scenario.name}
             </CardTitle>
-            <div style={{ backgroundColor: '#f1f5f9', borderRadius: '0.375rem', padding: '0.75rem', marginBottom: '0.75rem' }}>
-              <CardDescription style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em', margin: 0 }}>
-                {scenario.headline}
-              </CardDescription>
-            </div>
-            <div style={{ backgroundColor: '#dde5b6', borderRadius: '0.375rem', padding: '0.75rem', marginTop: '1rem' }}>
-              <p style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', margin: 0 }}>
-                <strong>Cumulative Analysis:</strong> Data aggregated from {selectedSessions.length} selected session{selectedSessions.length !== 1 ? 's' : ''}
-              </p>
-            </div>
+            <CardDescription style={{ fontSize: '1rem', color: '#64748b', letterSpacing: '-0.02em', margin: 0, fontStyle: 'italic' }}>
+              {scenario.headline}
+            </CardDescription>
           </CardHeader>
           <CardContent style={{ padding: '0 1.5rem 1.5rem 1.5rem' }}>
             {loading ? (
@@ -512,26 +484,82 @@ export default function CumulativeScenarioAnalysis({
               </div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
-                {charts.map((chart, idx) => (
-                  <Card key={idx} style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1)', border: '1px solid #e2e8f0' }}>
-                    <CardContent style={{ padding: '1rem' }}>
-                      {chart.type === "line" ? (
-                        <LineChartComponent
-                          data={chart.data}
-                          metric={selectedMetric}
-                          title={chart.title}
-                          teamGroups={chart.teamGroups}
-                        />
-                      ) : (
-                        <BarChartComponent
-                          data={chart.data}
-                          metric={selectedMetric}
-                          title={chart.title}
-                        />
-                      )}
-                    </CardContent>
-                  </Card>
-                ))}
+                <div style={{ fontSize: '0.875rem', color: '#475569', letterSpacing: '-0.02em' }}>
+                  <span style={{ fontWeight: 600, color: '#0f172a' }}>
+                    Round {isLongGame(selectedGameModes.length > 0 ? selectedGameModes[0] : "executive") ? (scenario.roundLong || scenario.round) : scenario.round}
+                  </span>
+                  <span> • </span>
+                  <span style={{ fontWeight: 500 }}>Allocated Teams:</span>
+                  <span style={{ marginLeft: '0.35rem' }}>
+                    {(() => {
+                      const teamDist = isLongGame(selectedGameModes.length > 0 ? selectedGameModes[0] : "executive")
+                        ? scenario.teamDistribution?.long
+                        : scenario.teamDistribution?.short
+                      if (!Array.isArray(teamDist) || teamDist.length === 0) return "All Teams"
+                      return teamDist.map((n: number) => `Team ${n}`).join(", ")
+                    })()}
+                  </span>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1rem' }}>
+                  <div style={{ backgroundColor: '#f1f5f9', borderRadius: '0.375rem', padding: '0.85rem' }}>
+                    <h4 style={{ fontSize: '0.875rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', marginBottom: '0.5rem' }}>Briefing</h4>
+                    <p style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.65', whiteSpace: 'pre-line', margin: 0 }}>
+                      {scenario.briefing}
+                    </p>
+                  </div>
+                  <div style={{ backgroundColor: '#dde5b6', borderRadius: '0.375rem', padding: '0.85rem' }}>
+                    <h4 style={{ fontSize: '0.875rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', marginBottom: '0.5rem' }}>Potential Insights</h4>
+                    <p style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.65', margin: 0 }}>
+                      Compare performance patterns across {selectedSessions.length} selected session{selectedSessions.length !== 1 ? 's' : ''} to identify how this pressure shapes team outcomes over time.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="cumulative-analysis-metric-selector" style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                  {(["eco", "env", "soc"] as Metric[]).map(metric => (
+                    <Button
+                      key={metric}
+                      variant={selectedMetric === metric ? "default" : "outline"}
+                      onClick={() => setSelectedMetric(metric)}
+                      style={{
+                        backgroundColor: selectedMetric === metric ? '#0f172a' : '#ffffff',
+                        color: selectedMetric === metric ? '#ffffff' : '#374151',
+                        border: '1px solid #e2e8f0',
+                        borderRadius: '0.5rem',
+                        padding: '0.5rem 1rem',
+                        fontSize: '0.875rem',
+                        letterSpacing: '-0.02em',
+                        textTransform: 'capitalize'
+                      }}
+                    >
+                      {metric.toUpperCase()}
+                    </Button>
+                  ))}
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                  {charts.map((chart, idx) => (
+                    <Card key={idx} style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1)', border: '1px solid #e2e8f0' }}>
+                      <CardContent style={{ padding: '1rem' }}>
+                        {chart.type === "line" ? (
+                          <LineChartComponent
+                            data={chart.data}
+                            metric={selectedMetric}
+                            title={chart.title}
+                            teamGroups={chart.teamGroups}
+                          />
+                        ) : (
+                          <BarChartComponent
+                            data={chart.data}
+                            metric={selectedMetric}
+                            title={chart.title}
+                          />
+                        )}
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
               </div>
             )}
           </CardContent>

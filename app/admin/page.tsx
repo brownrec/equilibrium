@@ -53,7 +53,7 @@ export default function AdminPage() {
   const [pendingNextRound, setPendingNextRound] = useState<number | null>(null) // Store next round number when showing popup
   const [sessionName, setSessionName] = useState<string | null>(null)
   const [teamsReadyStatus, setTeamsReadyStatus] = useState<Array<{ team_id: string; team_name: string; is_ready: boolean; universe?: string | null }>>([])
-  const [leaderboardSortField, setLeaderboardSortField] = useState<"eco" | "env" | "soc" | "credits">("eco")
+  const [leaderboardSortField, setLeaderboardSortField] = useState<"eco" | "env" | "soc" | "credits">("credits")
   const [leaderboardSortDirection, setLeaderboardSortDirection] = useState<"asc" | "desc">("desc")
   const [winnersCalculatedForRound, setWinnersCalculatedForRound] = useState<number | null>(null)
   const [showConfirmModal, setShowConfirmModal] = useState(false)
@@ -1197,7 +1197,7 @@ export default function AdminPage() {
                   Leaderboard
                 </CardTitle>
                 <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', justifyContent: 'center' }}>
-                  {(['eco', 'env', 'soc', 'credits'] as const).map((field) => (
+                  {(['credits', 'eco', 'env', 'soc'] as const).map((field) => (
                 <Button
                       key={field}
                   onClick={() => {
@@ -1209,9 +1209,17 @@ export default function AdminPage() {
                         }
                       }}
                       style={{
-                        backgroundColor: leaderboardSortField === field ? '#0f172a' : '#ffffff',
-                        color: leaderboardSortField === field ? '#ffffff' : '#374151',
-                        border: '1px solid #d1d5db',
+                        backgroundColor: leaderboardSortField === field
+                          ? '#0f172a'
+                          : field === 'credits'
+                            ? '#fef3c7'
+                            : '#ffffff',
+                        color: leaderboardSortField === field
+                          ? '#ffffff'
+                          : field === 'credits'
+                            ? '#92400e'
+                            : '#374151',
+                        border: field === 'credits' ? '1px solid #fcd34d' : '1px solid #d1d5db',
                         borderRadius: '0.5rem',
                         padding: '0.5rem 1rem',
                         fontSize: '0.875rem',

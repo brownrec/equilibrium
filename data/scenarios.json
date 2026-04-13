@@ -2,7 +2,7 @@
   {
     "id": "1a",
     "name": "Coercive Pressure",
-    "headline": "Recycled Polyester Mandate",
+    "headline": "What does your customer ask for?",
     "round": 3,
     "affectedRounds": [3, 4],
     "teamDistribution": {
@@ -19,7 +19,7 @@
   {
     "id": "1b",
     "name": "Mimetic Pressure",
-    "headline": "AGCA Apparel to Rank Suppliers on Environmental Efficiency",
+    "headline": "What if your competitors' developments force you for better?",
     "round": 3,
     "affectedRounds": [3, 4],
     "teamDistribution": {
@@ -37,7 +37,7 @@
   {
     "id": "2a",
     "name": "Public Goods",
-    "headline": "Industry Coalition Calls for Collective Action to Support Sustainable Farming",
+    "headline": "What would you do when there is not much direct benefits to you?",
     "round": 3,
     "affectedRounds": [3],
     "teamDistribution": {
@@ -58,7 +58,7 @@
   {
     "id": "2b",
     "name": "Reward Pooling",
-    "headline": "New Reward Pool Created to Incentivise Carbon Reduction",
+    "headline": "What happens are given a target for improvement?",
     "round": 3,
     "affectedRounds": [3],
     "teamDistribution": {
@@ -83,8 +83,8 @@
   },
   {
     "id": "3",
-    "name": "Promise Checks",
-    "headline": "Flash News! Investigative Report Audits Supplier Sustainability Claims!",
+    "name": "Normative Pressures",
+    "headline": "What happens if your firm is publicised for greenwashing, or threatened, or incentivised?",
     "round": 6,
     "affectedRounds": [6],
     "roundLong": 7,
