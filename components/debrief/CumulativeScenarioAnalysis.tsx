@@ -450,53 +450,55 @@ export default function CumulativeScenarioAnalysis({
     if (scenarioId === "1a") {
       return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-          <div>1a. Coercive: How does a coercive pressure (coming from regulations or the contract) impact of the ECO/ENV/SOC performance of a team?</div>
-          <div>How does the performance of a team changes after facing a coercive pressure?</div>
-          <div>What is the performance difference between a team facing a coercive pressure and another one not facing?</div>
+          <div>1. How does a coercive pressure (coming from regulations or the contract) impact of the ECO/ENV/SOC performance of a team?</div>
+          <div>2. How does the performance of a team changes after facing a coercive pressure?</div>
+          <div>3. What is the performance difference between a team facing a coercive pressure and another one not facing?</div>
         </div>
       )
     }
     if (scenarioId === "1b") {
       return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-          <div>1b. Mimetic: How does a mimetic pressure (coming from competitors&apos; activities or industry benchmarks) impact of the ECO/ENV/SOC performance of a team?</div>
-          <div>How does the performance of a team changes after facing a mimetic pressure?</div>
-          <div>What is the performance difference between a team facing a mimetic pressure and another one not facing?</div>
-          <div>Is there a pressure difference of facing coercive or mimetic pressure?</div>
+          <div>1. How does a mimetic pressure (coming from competitors&apos; activities or industry benchmarks) impact of the ECO/ENV/SOC performance of a team?</div>
+          <div>2. How does the performance of a team changes after facing a mimetic pressure?</div>
+          <div>3. What is the performance difference between a team facing a mimetic pressure and another one not facing?</div>
+          <div>4. Is there a pressure difference of facing coercive or mimetic pressure?</div>
         </div>
       )
     }
     if (scenarioId === "2a") {
       return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-          <div>2a. Public Goods: How does a normative pressure (public goods, where every firm untransparently invests for a common purpose) impact of the ECO/ENV/SOC performance of a team?</div>
-          <div>How does the performance of a team changes after facing such a public goods-like pressure?</div>
-          <div>What is the performance difference between a team facing a public goods-like pressure and another one not facing?</div>
+          <div>1. How does a normative pressure (public goods, where every firm untransparently invests for a common purpose) impact of the ECO/ENV/SOC performance of a team?</div>
+          <div>2. How does the performance of a team changes after facing such a public goods-like pressure?</div>
+          <div>3. What is the performance difference between a team facing a public goods-like pressure and another one not facing?</div>
         </div>
       )
     }
     if (scenarioId === "2b") {
       return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-          <div>2b. Reward Pool: How does a normative pressure (reward pool, where every firm invests for a common purpose and returns proportionately) impact of the ECO/ENV/SOC performance of a team?</div>
-          <div>How does the performance of a team changes after facing such a reward pool-like pressure?</div>
-          <div>What is the performance difference between a team facing a reward pool-like pressure and another one not facing?</div>
-          <div>Is there a pressure difference of facing any of the pressures?</div>
+          <div>1. How does a normative pressure (reward pool, where every firm invests for a common purpose and returns proportionately) impact of the ECO/ENV/SOC performance of a team?</div>
+          <div>2. How does the performance of a team changes after facing such a reward pool-like pressure?</div>
+          <div>3. What is the performance difference between a team facing a reward pool-like pressure and another one not facing?</div>
+          <div>4. Is there a pressure difference of facing any of the pressures?</div>
         </div>
       )
     }
     if (scenarioId === "3") {
       return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-          <div>3a. Threat/Incentive: If a team opts in to be more ethical at the beginning and sets a target, if they are publicly threatened or incentivised via media/social media, how does such a combination of coercive and mimetic pressures (by bringing the pressure of customers, competitors, customers and the sector via media news) impact of the ECO/ENV/SOC performance of a team?</div>
-          <div>How does the performance of well-intended team changes after facing threat via media pressure?</div>
-          <div>How does the performance of well-intended team changes after seeing an incentive via media?</div>
-          <div>What is the performance difference between a team opted-out, opted-in but penalised, opted-in but threatened, opted-in and incentivised?</div>
-          <div>3b. Penalise via media: When a greenwashing penalty was publicised via media/social media, how does a combination of coercive and mimetic pressures (by bringing the pressure of customers, competitors, customers and the sector via media news) impact of the ECO/ENV/SOC performance of a team?</div>
-          <div>How does the performance of a greenwashing team changes after facing a media pressure?</div>
-          <div>when observed with no other impact?</div>
-          <div>when also threatened a few rounds later?</div>
-          <div>when instead incentivised a few rounds later?</div>
+          <div style={{ fontWeight: 600 }}>Threat/Incentive</div>
+          <div>1. If a team opts in to be more ethical at the beginning and sets a target, if they are publicly threatened or incentivised via media/social media, how does such a combination of coercive and mimetic pressures (by bringing the pressure of customers, competitors, customers and the sector via media news) impact of the ECO/ENV/SOC performance of a team?</div>
+          <div>2. How does the performance of well-intended team changes after facing threat via media pressure?</div>
+          <div>3. How does the performance of well-intended team changes after seeing an incentive via media?</div>
+          <div>4. What is the performance difference between a team opted-out, opted-in but penalised, opted-in but threatened, opted-in and incentivised?</div>
+          <div style={{ fontWeight: 600, marginTop: '0.25rem' }}>Penality</div>
+          <div>1. When a greenwashing penalty was publicised via media/social media, how does a combination of coercive and mimetic pressures (by bringing the pressure of customers, competitors, customers and the sector via media news) impact of the ECO/ENV/SOC performance of a team?</div>
+          <div>2. How does the performance of a greenwashing team changes after facing a media pressure?</div>
+          <div>- when observed with no other impact?</div>
+          <div>- when also threatened a few rounds later?</div>
+          <div>- when instead incentivised a few rounds later?</div>
         </div>
       )
     }
@@ -572,7 +574,7 @@ export default function CumulativeScenarioAnalysis({
                   </div>
                 </div>
 
-                <div className="cumulative-analysis-metric-selector" style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                <div className="cumulative-analysis-metric-selector" style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', justifyContent: 'center' }}>
                   {(["eco", "env", "soc"] as Metric[]).map(metric => (
                     <Button
                       key={metric}

@@ -493,7 +493,7 @@ function LobbyPageContent() {
               {[
                 "Check all orders and investments and set a strategy for your team.",
                 "Choose your investment and purchase it.",
-                "Bid on your target customer order.",
+                "Choose up to two customers orders and bid on them! If you outbid other teams, you can win one customer order at each round.",
                 "Click 'I'm Ready!' and wait for the round to end.",
                 "Click on the Equilibrium icon to see your team's portfolio.",
               ].map((step, index) => (
