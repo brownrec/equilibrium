@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { FileText, AlertCircle } from "lucide-react"
 import { QRCodeSVG } from "qrcode.react"
-import { getSurveyPreferences, setSurveyPreferences, updateGameState } from "@/lib/team-operations"
+import { getSurveyPreferences, setSurveyPreferences, upsertSurveySessionRegistration, updateGameState } from "@/lib/team-operations"
 import { supabase } from "@/lib/supabase"
 
 type CohortSize = "small" | "large"
@@ -214,6 +214,11 @@ function AdminLobbyPageContent() {
       })
       
       if (success) {
+        await upsertSurveySessionRegistration(nextSessionName, {
+          optedIn: surveyOptIn,
+          email: surveyEmail.trim(),
+        })
+
         if (typeof window !== "undefined") {
           localStorage.setItem("gameDifficulty", selectedDifficulty)
         }

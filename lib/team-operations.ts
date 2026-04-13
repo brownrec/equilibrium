@@ -437,6 +437,75 @@ export async function setSurveyPreferences(preferences: SurveyPreferences): Prom
   return updateGameState({ game_phase: nextPhase })
 }
 
+export async function upsertSurveySessionRegistration(
+  sessionName: string,
+  preferences: SurveyPreferences
+): Promise<boolean> {
+  if (!sessionName || sessionName.trim().length === 0) return false
+  const { error } = await supabase
+    .from("survey_session_regs")
+    .upsert(
+      {
+        session_name: sessionName.trim(),
+        survey_opt_in: preferences.optedIn,
+        survey_email: preferences.email.trim() || null,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "session_name" }
+    )
+  if (error) {
+    console.error("Error upserting survey session registration:", error)
+    return false
+  }
+  return true
+}
+
+export async function markSurveySessionEnded(
+  sessionName: string,
+  preferences: SurveyPreferences
+): Promise<boolean> {
+  if (!sessionName || sessionName.trim().length === 0) return false
+  const { error } = await supabase
+    .from("survey_session_regs")
+    .upsert(
+      {
+        session_name: sessionName.trim(),
+        survey_opt_in: preferences.optedIn,
+        survey_email: preferences.email.trim() || null,
+        ended_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "session_name" }
+    )
+  if (error) {
+    console.error("Error marking survey session ended:", error)
+    return false
+  }
+  return true
+}
+
+export async function createContactRegistration(input: {
+  fullName: string
+  email: string
+  message: string
+  source?: string
+}): Promise<boolean> {
+  const { fullName, email, message, source } = input
+  if (!fullName.trim() || !email.trim() || !message.trim()) return false
+  const { error } = await supabase.from("contact_regs").insert({
+    full_name: fullName.trim(),
+    email: email.trim(),
+    message: message.trim(),
+    source: (source || "unknown").trim(),
+    created_at: new Date().toISOString(),
+  })
+  if (error) {
+    console.error("Error creating contact registration:", error)
+    return false
+  }
+  return true
+}
+
 // Get all teams (optionally filtered by game mode, universe, and session)
 export async function getAllTeams(
   gameMode?: string, 

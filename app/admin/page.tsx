@@ -7,7 +7,7 @@ import { Trophy, RefreshCw, Eye, EyeOff, Play, Clock, CheckCircle, Settings, Bar
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { getAllTeams, getGameState, updateGameState, getAllBidsForRound, areAllTeamsReady, getAllWonOrders, detectGreenwashingTeams, applyGreenwashingPenalty, checkBadgePathResults, getAllTeamsReadyStatus, resetSessionTeamsForRoundStart, getSurveyPreferences } from "@/lib/team-operations"
+import { getAllTeams, getGameState, updateGameState, getAllBidsForRound, areAllTeamsReady, getAllWonOrders, detectGreenwashingTeams, applyGreenwashingPenalty, checkBadgePathResults, getAllTeamsReadyStatus, resetSessionTeamsForRoundStart, getSurveyPreferences, markSurveySessionEnded } from "@/lib/team-operations"
 import { TeamData } from "@/lib/team-operations"
 import { Order, getRequirementDisplay, calculateOrderWinner, Bid } from "@/lib/game-utils"
 import ordersData from "@/data/orders.json"
@@ -661,6 +661,18 @@ export default function AdminPage() {
       message: `Are you sure you want to end the session "${currentSessionName}"?\n\nThis will mark the session as ended. Teams from this session will no longer appear in the leaderboard. You can start a new session from the admin lobby.`,
       onConfirm: async () => {
         try {
+          await markSurveySessionEnded(currentSessionName, {
+            optedIn: surveyOptIn,
+            email: surveyEmail.trim(),
+          })
+          if (typeof window !== "undefined") {
+            const subject = encodeURIComponent(`Equilibrium session finished: ${currentSessionName}`)
+            const body = encodeURIComponent(
+              `Session: ${currentSessionName}\nSurvey opted-in: ${surveyOptIn ? "Yes" : "No"}\nSurvey email: ${surveyEmail.trim() || "Not provided"}\n`
+            )
+            window.open(`mailto:aoagca89@gmail.com?subject=${subject}&body=${body}`, "_blank")
+          }
+
           // Mark session as ended by setting session_end_time
           const now = new Date().toISOString()
           await updateGameState({
@@ -1643,7 +1655,6 @@ export default function AdminPage() {
                 maxWidth: 'calc(100vw - 1.5rem)'
               }}
             >
-              <XCircle className="h-4 w-4" style={{ width: '1rem', height: '1rem', color: '#ffffff', flexShrink: 0 }} />
               <span className="pre-round-info-text" style={{ fontSize: '0.82rem', fontWeight: 500, letterSpacing: '-0.01em', lineHeight: 1.4 }}>
                 Till Round 1 starts, players can discover the investments and customer orders, and practice with the buttons!
               </span>

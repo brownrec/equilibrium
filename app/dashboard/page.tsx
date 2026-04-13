@@ -147,6 +147,7 @@ export default function DashboardPage() {
   const [roundLive, setRoundLive] = useState(false)
   const [isMobileLandscape, setIsMobileLandscape] = useState(false)
   const [surveyOptedIn, setSurveyOptedIn] = useState(false)
+  const [showRoundZeroSurveyBox, setShowRoundZeroSurveyBox] = useState(true)
 
   const getStageForRound = (round: number): 1 | 2 | 3 => {
     if (round >= 9) return 3
@@ -1162,6 +1163,12 @@ export default function DashboardPage() {
     return rows
   })()
   const isRoundZeroSandbox = currentRound === 1 && !roundLive
+
+  useEffect(() => {
+    if (!isRoundZeroSandbox) {
+      setShowRoundZeroSurveyBox(true)
+    }
+  }, [isRoundZeroSandbox])
 
   // Get available investments (filter by tier and round based on game mode, and exclude already purchased ones)
   const gameMode = typeof window !== "undefined" ? (localStorage.getItem("gameMode") || "executive") : "executive"
@@ -3521,6 +3528,52 @@ export default function DashboardPage() {
               </div>
             </div>
           )}
+          {isRoundZeroSandbox && surveyOptedIn && showRoundZeroSurveyBox && (
+            <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '0.8rem' }}>
+              <div
+                style={{
+                  width: '100%',
+                  maxWidth: '820px',
+                  backgroundColor: '#0f172a',
+                  color: '#ffffff',
+                  border: '1px solid #334155',
+                  borderRadius: '0.65rem',
+                  padding: '0.6rem 0.75rem',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  gap: '0.55rem',
+                  boxShadow: '0 8px 18px rgba(15, 23, 42, 0.24)',
+                  boxSizing: 'border-box'
+                }}
+              >
+                <span style={{ fontSize: '0.84rem', fontWeight: 500, letterSpacing: '-0.01em', lineHeight: 1.4, textAlign: 'center' }}>
+                  Till Round 1 starts, players can discover the investments and customer orders, and practice with the buttons!
+                </span>
+                <Button
+                  type="button"
+                  onClick={() => {
+                    setShowRoundZeroSurveyBox(false)
+                    window.open(PRE_SURVEY_LINK, "_blank", "noopener,noreferrer")
+                  }}
+                  style={{
+                    backgroundColor: '#ffffff',
+                    color: '#0f172a',
+                    border: 'none',
+                    borderRadius: '0.5rem',
+                    width: '100%',
+                    maxWidth: '240px',
+                    minHeight: '40px',
+                    fontSize: '0.84rem',
+                    fontWeight: 700,
+                    lineHeight: 1.2
+                  }}
+                >
+                  Pre-Game Survey
+                </Button>
+              </div>
+            </div>
+          )}
           <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '1.5rem' }}>
             <TabsList className="dashboard-tabs-list mb-6 grid w-full max-w-md grid-cols-2 h-auto bg-transparent p-0 rounded-none" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', width: '100%', maxWidth: '28rem', height: 'auto', backgroundColor: 'transparent', padding: 0, borderRadius: 0, gap: '0.5rem' }}>
               <TabsTrigger 
@@ -4188,53 +4241,6 @@ export default function DashboardPage() {
               </Button>
             </CardFooter>
           </Card>
-        </div>
-      )}
-
-      {isRoundZeroSandbox && (
-        <div
-          style={{
-            position: 'fixed',
-            left: '50%',
-            bottom: '0.85rem',
-            transform: 'translateX(-50%)',
-            zIndex: 60,
-            backgroundColor: '#0f172a',
-            color: '#ffffff',
-            border: '1px solid #334155',
-            borderRadius: '0.65rem',
-            padding: '0.5rem 0.75rem',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.45rem',
-            boxShadow: '0 8px 18px rgba(15, 23, 42, 0.28)',
-            width: 'fit-content',
-            maxWidth: 'calc(100vw - 1.5rem)'
-          }}
-        >
-          <XCircle className="h-4 w-4" style={{ width: '1rem', height: '1rem', color: '#ffffff', flexShrink: 0 }} />
-          <span className="pre-round-info-text" style={{ fontSize: '0.82rem', fontWeight: 500, letterSpacing: '-0.01em', lineHeight: 1.4 }}>
-            Till Round 1 starts, players can discover the investments and customer orders, and practice with the buttons!
-          </span>
-          {surveyOptedIn && (
-            <Button
-              type="button"
-              onClick={() => window.open(PRE_SURVEY_LINK, "_blank", "noopener,noreferrer")}
-              style={{
-                backgroundColor: '#ffffff',
-                color: '#0f172a',
-                border: 'none',
-                borderRadius: '0.45rem',
-                padding: '0.35rem 0.55rem',
-                fontSize: '0.76rem',
-                fontWeight: 700,
-                lineHeight: 1.2,
-                marginLeft: '0.35rem'
-              }}
-            >
-              Pre-Game Survey
-            </Button>
-          )}
         </div>
       )}
 

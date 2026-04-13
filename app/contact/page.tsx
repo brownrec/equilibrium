@@ -6,8 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter }
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { ArrowLeft, Mail } from "lucide-react"
-
-const CONTACT_EMAIL = "support@equigame.uk" // TODO: Replace with your preferred contact email.
+import { createContactRegistration } from "@/lib/team-operations"
 
 export default function ContactPage() {
   const router = useRouter()
@@ -18,6 +17,8 @@ export default function ContactPage() {
   const [fullName, setFullName] = useState("")
   const [email, setEmail] = useState("")
   const [message, setMessage] = useState("")
+  const [sending, setSending] = useState(false)
+  const [submitMessage, setSubmitMessage] = useState<string | null>(null)
 
   const backPath = useMemo(() => {
     if (from === "player-ended") return "/dashboard"
@@ -28,13 +29,38 @@ export default function ContactPage() {
 
   const canSubmit = fullName.trim().length > 0 && email.trim().length > 0 && message.trim().length > 0
 
-  const handleSendEmail = () => {
+  const handleSendEmail = async () => {
     if (!canSubmit) return
-    const subject = encodeURIComponent("Equilibrium feedback")
-    const body = encodeURIComponent(
-      `Name Surname: ${fullName.trim()}\nEmail: ${email.trim()}\n\nMessage:\n${message.trim()}`
-    )
-    window.location.href = `mailto:${CONTACT_EMAIL}?subject=${subject}&body=${body}`
+    setSending(true)
+    setSubmitMessage(null)
+    try {
+      const success = await createContactRegistration({
+        fullName: fullName.trim(),
+        email: email.trim(),
+        message: message.trim(),
+        source: from,
+      })
+      if (!success) {
+        throw new Error("Could not save your contact request.")
+      }
+
+      const subject = encodeURIComponent("Equilibrium contact request")
+      const body = encodeURIComponent(
+        `Source: ${from}\nName: ${fullName.trim()}\nEmail: ${email.trim()}\n\nMessage:\n${message.trim()}`
+      )
+      if (typeof window !== "undefined") {
+        window.open(`mailto:aoagca89@gmail.com?subject=${subject}&body=${body}`, "_blank")
+      }
+
+      setSubmitMessage("Thanks! Your message has been received.")
+      setFullName("")
+      setEmail("")
+      setMessage("")
+    } catch (error) {
+      setSubmitMessage(error instanceof Error ? error.message : "Could not send your request.")
+    } finally {
+      setSending(false)
+    }
   }
 
   return (
@@ -125,11 +151,16 @@ export default function ContactPage() {
                 }}
               />
             </div>
+            {submitMessage && (
+              <p style={{ margin: 0, fontSize: "0.86rem", color: submitMessage.startsWith("Thanks") ? "#166534" : "#b91c1c" }}>
+                {submitMessage}
+              </p>
+            )}
           </CardContent>
           <CardFooter style={{ display: "flex", justifyContent: "flex-end", padding: "0 1.5rem 1.5rem 1.5rem" }}>
             <Button
               onClick={handleSendEmail}
-              disabled={!canSubmit}
+              disabled={!canSubmit || sending}
               style={{
                 backgroundColor: "#0f172a",
                 color: "#ffffff",
@@ -144,7 +175,7 @@ export default function ContactPage() {
               }}
             >
               <Mail className="h-4 w-4" />
-              Send Email
+              {sending ? "Sending..." : "Send Email"}
             </Button>
           </CardFooter>
         </Card>
