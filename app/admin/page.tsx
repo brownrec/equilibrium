@@ -23,6 +23,7 @@ import {
   getOrderScaleForTeamCount,
   getCollectiveActionTargetCredits,
   getRewardPoolConfigForTeamCount,
+  isLongGame,
 } from "@/lib/game-mode-utils"
 import { getUniversesForGameMode } from "@/lib/team-operations"
 import { recordWonOrder, updateTeamStats, getTeamWonOrders, processCollectiveAction, processRewardPool } from "@/lib/team-operations"
@@ -51,6 +52,9 @@ export default function AdminPage() {
   const [showGreenwashingPopup, setShowGreenwashingPopup] = useState(false)
   const [greenwashingTeams, setGreenwashingTeams] = useState<Array<{ team_id: string; team_name: string }>>([])
   const [pendingNextRound, setPendingNextRound] = useState<number | null>(null) // Store next round number when showing popup
+  const [showRoundNewsFlash, setShowRoundNewsFlash] = useState(false)
+  const [pendingRoundNewsFlash, setPendingRoundNewsFlash] = useState<number | null>(null)
+  const [roundNewsFlashConfig, setRoundNewsFlashConfig] = useState<{ title: string; message: string; iconType: "warning" | "flash" } | null>(null)
   const [sessionName, setSessionName] = useState<string | null>(null)
   const [teamsReadyStatus, setTeamsReadyStatus] = useState<Array<{ team_id: string; team_name: string; is_ready: boolean; universe?: string | null }>>([])
   const [leaderboardSortField, setLeaderboardSortField] = useState<"eco" | "env" | "soc" | "credits">("credits")
@@ -120,6 +124,31 @@ export default function AdminPage() {
   const footerPadding = compactLayout ? "0.65rem 1.5rem" : "1rem 2rem"
   const isRoundOneStartAction = currentRound === 1 && !roundStarted && !roundEnded
   const isFinalRoundEnded = roundEnded && currentRound === getGameLength(adminGameMode)
+
+  const getRoundNewsFlashConfig = (nextRound: number) => {
+    if (nextRound === 3) {
+      return {
+        title: "News Flash",
+        message: isLongGame(adminGameMode) ? "An update from the customer!" : "Market and Customer updates!",
+        iconType: "warning" as const
+      }
+    }
+    if (nextRound === 6) {
+      return {
+        title: "News Flash",
+        message: "Media prepares to expose info on greenwashing teams in the upcoming rounds!",
+        iconType: "flash" as const
+      }
+    }
+    if (isLongGame(adminGameMode) && nextRound === 9) {
+      return {
+        title: "News Flash",
+        message: "An update from the customer!",
+        iconType: "warning" as const
+      }
+    }
+    return null
+  }
 
   useEffect(() => {
     if (typeof window === "undefined") return
@@ -719,6 +748,35 @@ export default function AdminPage() {
     router.push(targetPath)
   }
 
+  const advanceWithPreChecks = async (nextRound: number, options?: { skipNewsFlash?: boolean }) => {
+    if (!options?.skipNewsFlash) {
+      const roundNewsConfig = getRoundNewsFlashConfig(nextRound)
+      if (roundNewsConfig) {
+        setRoundNewsFlashConfig(roundNewsConfig)
+        setPendingRoundNewsFlash(nextRound)
+        setShowRoundNewsFlash(true)
+        return
+      }
+    }
+
+    // Check if we're moving to scenario 3 round (6 for short, 7 for long) - show greenwashing popup first
+    const scenario3 = (scenariosData as any[]).find((s: any) => s.id === "3")
+    const scenario3Round = scenario3 ? getScenarioRound(scenario3, adminGameMode) : 6
+    if (nextRound === scenario3Round) {
+      try {
+        const penalizedTeams = await detectGreenwashingTeams("A4", "N1") // "Provide Fair Wages" and "Aggressive Cost-Cutting"
+        setGreenwashingTeams(penalizedTeams)
+        setPendingNextRound(nextRound)
+        setShowGreenwashingPopup(true)
+        return // Don't advance yet, wait for admin to close popup
+      } catch (error) {
+        console.error("Error detecting greenwashing teams:", error)
+      }
+    }
+
+    await actuallyAdvanceRound(nextRound)
+  }
+
   // Advance to next round or start current round
   const handleNextRound = async () => {
     // If round hasn't started yet, start it
@@ -731,23 +789,7 @@ export default function AdminPage() {
     const gameLength = getGameLength(adminGameMode)
     if (currentRound < gameLength) {
       const nextRound = currentRound + 1
-      
-      // Check if we're moving to scenario 3 round (6 for short, 7 for long) - show greenwashing popup first
-      const scenario3 = (scenariosData as any[]).find((s: any) => s.id === "3")
-      const scenario3Round = scenario3 ? getScenarioRound(scenario3, adminGameMode) : 6
-      if (nextRound === scenario3Round) {
-        try {
-          const penalizedTeams = await detectGreenwashingTeams("A4", "N1") // "Provide Fair Wages" and "Aggressive Cost-Cutting"
-          setGreenwashingTeams(penalizedTeams)
-          setPendingNextRound(nextRound)
-          setShowGreenwashingPopup(true)
-          return // Don't advance yet, wait for admin to close popup
-        } catch (error) {
-          console.error("Error detecting greenwashing teams:", error)
-        }
-      }
-      
-      await actuallyAdvanceRound(nextRound)
+      await advanceWithPreChecks(nextRound)
     } else {
       // Round 8 - check badge path results before ending
       await checkBadgePathResults()
@@ -905,6 +947,50 @@ export default function AdminPage() {
                 End Round Now
               </Button>
             </CardFooter>
+          </Card>
+        </div>
+      )}
+
+      {/* Scenario Round News Flash Popup */}
+      {showRoundNewsFlash && roundNewsFlashConfig && (
+        <div className="fixed inset-0 flex items-center justify-center" style={{ zIndex: 9999, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17, 24, 39, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <Card className="bg-white shadow-xl relative" style={{ backgroundColor: '#dcfce7', borderRadius: '0.5rem', width: 'fit-content', minWidth: '420px', maxWidth: '560px', border: '2px solid #166534', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.12), 0 10px 10px -5px rgba(0, 0, 0, 0.06)', zIndex: 10000, position: 'relative', padding: '16px' }}>
+            <button
+              onClick={async () => {
+                const roundToAdvance = pendingRoundNewsFlash
+                setShowRoundNewsFlash(false)
+                setRoundNewsFlashConfig(null)
+                setPendingRoundNewsFlash(null)
+                if (roundToAdvance !== null) {
+                  await advanceWithPreChecks(roundToAdvance, { skipNewsFlash: true })
+                }
+              }}
+              className="absolute top-3 right-3 p-1 hover:bg-green-100 rounded-full transition-colors"
+              style={{ position: 'absolute', top: '0.75rem', right: '0.75rem', padding: '0.25rem', borderRadius: '9999px', border: 'none', background: 'transparent', cursor: 'pointer' }}
+              aria-label="Close news flash"
+            >
+              <X className="h-5 w-5" style={{ width: '1.25rem', height: '1.25rem', color: '#14532d' }} />
+            </button>
+            <CardHeader style={{ padding: '0 0 12px 0', textAlign: 'center', alignItems: 'center' }}>
+              {roundNewsFlashConfig.iconType === "flash" ? (
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.35rem', marginBottom: '0.6rem' }}>
+                  <BarChart3 className="h-8 w-8" style={{ width: '2rem', height: '2rem', color: '#14532d' }} />
+                  <span style={{ fontSize: '0.75rem', fontWeight: '700', color: '#166534', letterSpacing: '0.12em' }}>FLASH NEWS</span>
+                </div>
+              ) : (
+                <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '0.6rem' }}>
+                  <AlertCircle className="h-8 w-8" style={{ width: '2rem', height: '2rem', color: '#b45309' }} />
+                </div>
+              )}
+              <CardTitle style={{ fontWeight: '700', color: '#14532d', fontSize: '1.25rem', marginBottom: '0.25rem', letterSpacing: '-0.02em' }}>
+                {roundNewsFlashConfig.title}
+              </CardTitle>
+            </CardHeader>
+            <CardContent style={{ padding: '0', textAlign: 'center' }}>
+              <p style={{ fontSize: '0.975rem', color: '#14532d', letterSpacing: '-0.01em', lineHeight: '1.6', margin: 0 }}>
+                {roundNewsFlashConfig.message}
+              </p>
+            </CardContent>
           </Card>
         </div>
       )}
