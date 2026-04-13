@@ -1171,69 +1171,67 @@ export default function ScenarioAnalysis({
     }
   }
 
-  // Get research questions for a scenario
-  const getResearchQuestions = (scenarioId: string, teamDist: number[] | string, teamMap: Map<number, string>) => {
-    const getTeamNames = (teamNumbers: number[]) => {
-      return teamNumbers.map(num => teamMap.get(num) || `Team ${num}`).join(', ')
-    }
-
+  // Get potential insights for a scenario
+  const getResearchQuestions = (scenarioId: string) => {
     if (scenarioId === "1a") {
-      const affectedTeams = Array.isArray(teamDist) ? teamDist : []
-      const controlTeams = [1, 6]
-      const affectedNames = getTeamNames(affectedTeams)
-      const controlNames = getTeamNames(controlTeams)
       return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
           <div>
-            <strong>1. Within-Team:</strong> How does the introduction of mandatory compliance (Rounds 3-5) shift supplier behaviour compared to the initial voluntary period (Rounds 1-2)?
+            1a. Coercive: How does a coercive pressure (coming from regulations or the contract) impact of the ECO/ENV/SOC performance of a team?
           </div>
           <div>
-            <strong>2. Between-Teams:</strong> Does top-down coercive pressure produce higher compliance levels than the organic behaviour observed in the control group?
+            How does the performance of a team changes after facing a coercive pressure?
+          </div>
+          <div>
+            What is the performance difference between a team facing a coercive pressure and another one not facing?
           </div>
         </div>
       )
     } else if (scenarioId === "1b") {
-      const affectedTeams = Array.isArray(teamDist) ? teamDist : []
-      const controlTeams = [1, 6]
-      const affectedNames = getTeamNames(affectedTeams)
-      const controlNames = getTeamNames(controlTeams)
       return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
           <div>
-            <strong>1. Within-Team:</strong> To what extent does the visibility of "best practice" or peer performance in later rounds trigger a convergence in strategy compared to early-game isolation?
+            1b. Mimetic: How does a mimetic pressure (coming from competitors&apos; activities or industry benchmarks) impact of the ECO/ENV/SOC performance of a team?
           </div>
           <div>
-            <strong>2. Between-Teams:</strong> Is peer-imitation (mimetic) a more effective driver of performance than the control, and how does it compare to the enforcement-heavy coercive model?
+            How does the performance of a team changes after facing a mimetic pressure?
+          </div>
+          <div>
+            What is the performance difference between a team facing a mimetic pressure and another one not facing?
+          </div>
+          <div>
+            Is there a pressure difference of facing coercive or mimetic pressure?
           </div>
         </div>
       )
     } else if (scenarioId === "2a") {
-      const affectedTeams = Array.isArray(teamDist) ? teamDist : []
-      const controlTeams = [1, 6]
-      const affectedNames = getTeamNames(affectedTeams)
-      const controlNames = getTeamNames(controlTeams)
       return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
           <div>
-            <strong>1. Within-Team:</strong> Does the realization of shared benefits in later rounds mitigate the "free-rider" problem observed in the initial stages?
+            2a. Public Goods: How does a normative pressure (public goods, where every firm untransparently invests for a common purpose) impact of the ECO/ENV/SOC performance of a team?
           </div>
           <div>
-            <strong>2. Between-Teams:</strong> Does a pooled-benefit structure yield higher collective investment than the individualistic approach of the control group?
+            How does the performance of a team changes after facing such a public goods-like pressure?
+          </div>
+          <div>
+            What is the performance difference between a team facing a public goods-like pressure and another one not facing?
           </div>
         </div>
       )
     } else if (scenarioId === "2b") {
-      const affectedTeams = Array.isArray(teamDist) ? teamDist : []
-      const controlTeams = [1, 6]
-      const affectedNames = getTeamNames(affectedTeams)
-      const controlNames = getTeamNames(controlTeams)
       return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
           <div>
-            <strong>1. Within-Team:</strong> How does the prospect of a performance-based reward pool alter risk-taking and investment from the baseline to the final rounds?
+            2b. Reward Pool: How does a normative pressure (reward pool, where every firm invests for a common purpose and returns proportionately) impact of the ECO/ENV/SOC performance of a team?
           </div>
           <div>
-            <strong>2. Between-Teams:</strong> Does a competitive reward structure outperform a cooperative public goods structure and the control in driving total output?
+            How does the performance of a team changes after facing such a reward pool-like pressure?
+          </div>
+          <div>
+            What is the performance difference between a team facing a reward pool-like pressure and another one not facing?
+          </div>
+          <div>
+            Is there a pressure difference of facing any of the pressures?
           </div>
         </div>
       )
@@ -1241,22 +1239,31 @@ export default function ScenarioAnalysis({
       return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
           <div>
-            <strong>1. Between (Opt-in):</strong> Does the act of "opting in" to media transparency serve as a reliable signal of superior performance compared to those who remain opaque?
+            3a. Threat/Incentive: If a team opts in to be more ethical at the beginning and sets a target, if they are publicly threatened or incentivised via media/social media, how does such a combination of coercive and mimetic pressures (by bringing the pressure of customers, competitors, customers and the sector via media news) impact of the ECO/ENV/SOC performance of a team?
           </div>
           <div>
-            <strong>2. Within (Penalised):</strong> What is the immediate behavioral correction—or "reputation repair" effort—following a public media penalty in the latter half of the game?
+            How does the performance of well-intended team changes after facing threat via media pressure?
           </div>
           <div>
-            <strong>3. Between (Incentivised):</strong> Do penalties act as a more effective deterrent for transparent teams compared to those who face no public consequences?
+            How does the performance of well-intended team changes after seeing an incentive via media?
           </div>
           <div>
-            <strong>4. Within (Threatened):</strong> Does the fear of media exposure (Rounds 6-8) create a significant shift in compliance compared to the pre-threat baseline?
+            What is the performance difference between a team opted-out, opted-in but penalised, opted-in but threatened, opted-in and incentivised?
           </div>
           <div>
-            <strong>5. Within (Incentivised):</strong> Does the promise of positive media coverage drive higher engagement than the pre-incentive rounds?
+            3b. Penalise via media: When a greenwashing penalty was publicised via media/social media, how does a combination of coercive and mimetic pressures (by bringing the pressure of customers, competitors, customers and the sector via media news) impact of the ECO/ENV/SOC performance of a team?
           </div>
           <div>
-            <strong>6. Between (Opt-in Comparison):</strong> Is the "stick" (threat of exposure) or the "carrot" (incentive for coverage) more effective at governing the behaviour of teams who have chosen transparency?
+            How does the performance of a greenwashing team changes after facing a media pressure?
+          </div>
+          <div>
+            when observed with no other impact?
+          </div>
+          <div>
+            when also threatened a few rounds later?
+          </div>
+          <div>
+            when instead incentivised a few rounds later?
           </div>
         </div>
       )
@@ -1304,11 +1311,11 @@ export default function ScenarioAnalysis({
               </p>
             </div>
 
-            {getResearchQuestions(scenario.id, teamDist, allTeamsMap) && (
+            {getResearchQuestions(scenario.id) && (
               <div style={{ backgroundColor: '#dde5b6', borderRadius: '0.375rem', padding: '0.85rem' }}>
                 <h4 style={{ fontSize: '0.875rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', marginBottom: '0.5rem' }}>Potential Insights</h4>
                 <div style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.65' }}>
-                  {getResearchQuestions(scenario.id, teamDist, allTeamsMap)}
+                  {getResearchQuestions(scenario.id)}
                 </div>
               </div>
             )}
