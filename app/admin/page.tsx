@@ -1283,7 +1283,7 @@ export default function AdminPage() {
                   Leaderboard
                 </CardTitle>
                 <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', justifyContent: 'center' }}>
-                  {(['credits', 'eco', 'env', 'soc'] as const).map((field) => (
+                  {(['eco', 'env', 'soc', 'credits'] as const).map((field) => (
                 <Button
                       key={field}
                   onClick={() => {
@@ -1509,48 +1509,68 @@ export default function AdminPage() {
                         return (
                           <div style={{ marginTop: '0.5rem', paddingTop: '0.5rem', borderTop: '1px solid #e5e7eb' }}>
                             {isUniverseGame && selectedUniverse === "all" ? (
-                              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', alignItems: 'center' }}>
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
                                 {sortedUniverseWinners.length > 0 ? (
                                   sortedUniverseWinners.map((winnerRow) => {
                                     const hasValidWinner =
                                       winnerRow.winnerTeam !== "No bids" &&
                                       winnerRow.winnerTeam !== "No eligible winner"
                                     return (
-                                      <Badge
+                                      <div
                                         key={`${order.id}-${winnerRow.universe || "all"}`}
                                         style={{
-                                          backgroundColor: hasValidWinner ? '#00798c' : '#6b7280',
-                                          color: '#ffffff',
-                                          padding: '0.25rem 0.5rem',
-                                          fontSize: '0.75rem',
-                                          letterSpacing: '-0.02em',
-                                          width: 'fit-content',
-                                          maxWidth: '100%',
-                                          display: 'inline-flex',
-                                          justifyContent: 'center',
-                                          textAlign: 'center'
+                                          display: 'grid',
+                                          gridTemplateColumns: '6.5rem 1fr',
+                                          gap: '0.5rem',
+                                          alignItems: 'center'
                                         }}
                                       >
-                                        {(winnerRow.universe ? getUniverseDisplay(winnerRow.universe) : "Universe")}: {hasValidWinner ? winnerRow.winnerTeam : 'No Winner'}
-                                      </Badge>
+                                        <span style={{ fontSize: '0.75rem', fontWeight: '600', color: '#475569', letterSpacing: '-0.02em' }}>
+                                          {winnerRow.universe ? getUniverseDisplay(winnerRow.universe) : "Universe"}
+                                        </span>
+                                        <Badge
+                                          style={{
+                                            backgroundColor: hasValidWinner ? '#00798c' : '#6b7280',
+                                            color: '#ffffff',
+                                            padding: '0.25rem 0.5rem',
+                                            fontSize: '0.75rem',
+                                            letterSpacing: '-0.02em',
+                                            width: 'fit-content',
+                                            maxWidth: '100%',
+                                            display: 'inline-flex'
+                                          }}
+                                        >
+                                          {hasValidWinner ? winnerRow.winnerTeam : 'No Winner'}
+                                        </Badge>
+                                      </div>
                                     )
                                   })
                                 ) : (
-                                  <Badge
+                                  <div
                                     style={{
-                                      backgroundColor: '#6b7280',
-                                      color: '#ffffff',
-                                      padding: '0.25rem 0.5rem',
-                                      fontSize: '0.75rem',
-                                      letterSpacing: '-0.02em',
-                                      width: 'fit-content',
-                                      display: 'inline-flex',
-                                      justifyContent: 'center',
-                                      textAlign: 'center'
+                                      display: 'grid',
+                                      gridTemplateColumns: '6.5rem 1fr',
+                                      gap: '0.5rem',
+                                      alignItems: 'center'
                                     }}
                                   >
-                                    No Winner
-                                  </Badge>
+                                    <span style={{ fontSize: '0.75rem', fontWeight: '600', color: '#475569', letterSpacing: '-0.02em' }}>
+                                      Universe
+                                    </span>
+                                    <Badge
+                                      style={{
+                                        backgroundColor: '#6b7280',
+                                        color: '#ffffff',
+                                        padding: '0.25rem 0.5rem',
+                                        fontSize: '0.75rem',
+                                        letterSpacing: '-0.02em',
+                                        width: 'fit-content',
+                                        display: 'inline-flex'
+                                      }}
+                                    >
+                                      No Winner
+                                    </Badge>
+                                  </div>
                                 )}
                               </div>
                             ) : (

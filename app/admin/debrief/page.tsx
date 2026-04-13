@@ -313,12 +313,6 @@ export default function DebriefPage() {
                 {/* First row: 3 cards */}
                 <div className="scenario-selection-grid-row1" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1rem' }}>
                   {availableScenarios.slice(0, 3).map((scenario: any) => {
-                    const teamDist = isLong ? scenario.teamDistribution?.long : scenario.teamDistribution?.short
-                    const round = isLong ? (scenario.roundLong || scenario.round) : scenario.round
-                    const affectedRounds = isLong ? (scenario.affectedRoundsLong || scenario.affectedRounds) : scenario.affectedRounds
-                    const teamNames = scenarioTeamNames[scenario.id] || []
-                    const teamsDisplay = teamNames.length > 0 ? teamNames.join(", ") : (Array.isArray(teamDist) ? teamDist.map((n: number) => `Team ${n}`).join(", ") : (teamDist || "All"))
-                    
                     return (
                       <Card
                         className="scenario-selection-card"
@@ -343,16 +337,13 @@ export default function DebriefPage() {
                         }}
                       >
                         <CardHeader style={{ padding: '1.5rem' }}>
-                          <CardTitle style={{ fontSize: '1.125rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', marginBottom: '0.75rem' }}>
+                          <CardTitle style={{ fontSize: '1.125rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', marginBottom: '0.75rem', textAlign: 'center' }}>
                             {scenario.name}
                           </CardTitle>
                           <div style={{ backgroundColor: '#f1f5f9', borderRadius: '0.375rem', padding: '0.75rem', marginBottom: '0.75rem' }}>
                             <CardDescription style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em', margin: 0, fontStyle: 'italic' }}>
                               {scenario.headline}
                             </CardDescription>
-                          </div>
-                          <div style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em' }}>
-                            <p>Round {round} • Teams: {teamsDisplay}</p>
                           </div>
                         </CardHeader>
                       </Card>
@@ -363,12 +354,6 @@ export default function DebriefPage() {
                 {availableScenarios.length > 3 && (
                   <div className="scenario-selection-grid-row2" style={{ display: 'flex', justifyContent: 'center', gap: '1rem' }}>
                     {availableScenarios.slice(3, 5).map((scenario: any) => {
-                      const teamDist = isLong ? scenario.teamDistribution?.long : scenario.teamDistribution?.short
-                      const round = isLong ? (scenario.roundLong || scenario.round) : scenario.round
-                      const affectedRounds = isLong ? (scenario.affectedRoundsLong || scenario.affectedRounds) : scenario.affectedRounds
-                      const teamNames = scenarioTeamNames[scenario.id] || []
-                      const teamsDisplay = teamNames.length > 0 ? teamNames.join(", ") : (Array.isArray(teamDist) ? teamDist.map((n: number) => `Team ${n}`).join(", ") : (teamDist || "All"))
-                      
                       return (
                         <Card
                           className="scenario-selection-card"
@@ -394,16 +379,13 @@ export default function DebriefPage() {
                           }}
                         >
                           <CardHeader style={{ padding: '1.5rem' }}>
-                            <CardTitle style={{ fontSize: '1.125rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', marginBottom: '0.75rem' }}>
+                            <CardTitle style={{ fontSize: '1.125rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', marginBottom: '0.75rem', textAlign: 'center' }}>
                               {scenario.name}
                             </CardTitle>
                             <div style={{ backgroundColor: '#f1f5f9', borderRadius: '0.375rem', padding: '0.75rem', marginBottom: '0.75rem' }}>
                               <CardDescription style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em', margin: 0, fontStyle: 'italic' }}>
                                 {scenario.headline}
                               </CardDescription>
-                            </div>
-                            <div style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em' }}>
-                              <p>Round {round} • Teams: {teamsDisplay}</p>
                             </div>
                           </CardHeader>
                         </Card>
