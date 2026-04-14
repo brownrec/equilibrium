@@ -10,7 +10,7 @@ import { isLargeCohortGame, getUniverseDisplay } from "@/lib/game-mode-utils"
 
 export default function MainLeaderboard({ gameMode, sessionName }: { gameMode: string; sessionName?: string | null }) {
   const [teams, setTeams] = useState<TeamData[]>([])
-  const [sortField, setSortField] = useState<"eco" | "env" | "soc" | "credits">("eco")
+  const [sortField, setSortField] = useState<"eco" | "env" | "soc" | "credits">("credits")
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("desc")
   const [loading, setLoading] = useState(true)
   const isUniverseGame = isLargeCohortGame(gameMode)
@@ -99,15 +99,18 @@ export default function MainLeaderboard({ gameMode, sessionName }: { gameMode: s
             <th style={{ width: "14%", textAlign: "right", padding: "0.55rem 0.5rem", fontSize: "0.76rem", color: "#475569" }}>ECO</th>
             <th style={{ width: "14%", textAlign: "right", padding: "0.55rem 0.5rem", fontSize: "0.76rem", color: "#475569" }}>ENV</th>
             <th style={{ width: "14%", textAlign: "right", padding: "0.55rem 0.5rem", fontSize: "0.76rem", color: "#475569" }}>SOC</th>
-            <th style={{ width: "16%", textAlign: "right", padding: "0.55rem 0.5rem", fontSize: "0.76rem", color: "#475569" }}>Cr</th>
+            <th style={{ width: "16%", textAlign: "right", padding: "0.55rem 0.5rem", fontSize: "0.76rem", color: "#92400e", backgroundColor: "#fef3c7" }}>Cr</th>
           </tr>
         </thead>
         <tbody>
-          {tableTeams.map((team, index) => (
-            <tr key={team.id} style={{ backgroundColor: index % 2 === 0 ? "#ffffff" : "#f8fafc" }}>
+          {tableTeams.map((team, index) => {
+            const isBankruptFlag = team.credits < 0 || team.is_bankrupt === true
+            return (
+            <tr key={team.id} style={{ backgroundColor: isBankruptFlag ? "#fef2f2" : (index % 2 === 0 ? "#ffffff" : "#f8fafc") }}>
               <td style={{ padding: "0.55rem 0.5rem", fontWeight: 700, color: "#0f172a" }}>{index + 1}</td>
-              <td style={{ padding: "0.55rem 0.5rem", color: "#0f172a", fontWeight: 600 }}>
+              <td style={{ padding: "0.55rem 0.5rem", color: isBankruptFlag ? "#dc2626" : "#0f172a", fontWeight: 700 }}>
                 {team.team_name}
+                {isBankruptFlag ? " (Bankrupt)" : ""}
               </td>
               <td style={{ padding: "0.55rem 0.5rem", textAlign: "right" }}>
                 <span style={{ color: "#edae49", fontWeight: 700 }}>{team.eco_points}</span>
@@ -118,11 +121,11 @@ export default function MainLeaderboard({ gameMode, sessionName }: { gameMode: s
               <td style={{ padding: "0.55rem 0.5rem", textAlign: "right" }}>
                 <span style={{ color: "#d1495b", fontWeight: 700 }}>{team.soc_points}</span>
               </td>
-              <td style={{ padding: "0.55rem 0.5rem", textAlign: "right", color: "#0f172a", fontWeight: 800, whiteSpace: "nowrap" }}>
+              <td style={{ padding: "0.55rem 0.5rem", textAlign: "right", color: isBankruptFlag ? "#dc2626" : "#92400e", fontWeight: 800, whiteSpace: "nowrap", backgroundColor: "#fef3c7" }}>
                 {Math.round(team.credits)}
               </td>
             </tr>
-          ))}
+          )})}
         </tbody>
       </table>
     </div>

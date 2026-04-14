@@ -72,7 +72,11 @@ export default function MostPopularInvestments({ gameMode, sessionName }: { game
                     }}>
                       #{index + 1}
                     </div>
-                    <span style={{ fontWeight: '500', color: '#0f172a', letterSpacing: '-0.02em', fontSize: '0.875rem' }}>{investment.investment_name}</span>
+                    <span style={{ fontWeight: '500', color: '#0f172a', letterSpacing: '-0.02em', fontSize: '0.875rem' }}>
+                      <span style={{ color: '#475569', fontWeight: 700 }}>{investment.investment_id}</span>
+                      {" - "}
+                      {investment.investment_name}
+                    </span>
                   </div>
                   <Badge style={{ backgroundColor: '#fef3c7', color: '#edae49', padding: '0.375rem 0.75rem', fontSize: '0.875rem', fontWeight: '600', letterSpacing: '-0.02em', borderRadius: '9999px' }}>
                     {investment.teams_count} {investment.teams_count === 1 ? "Team" : "Teams"}
