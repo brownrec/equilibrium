@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
-import { ArrowLeft, Mail } from "lucide-react"
+import { Mail, XCircle } from "lucide-react"
 import { createContactRegistration } from "@/lib/team-operations"
 
 export default function ContactPage() {
@@ -66,24 +66,6 @@ export default function ContactPage() {
   return (
     <div style={{ minHeight: "100vh", backgroundColor: "#f8fafc", padding: "2.25rem 1rem" }}>
       <div style={{ maxWidth: "42rem", margin: "0 auto" }}>
-        <div style={{ marginBottom: "0.9rem", display: "flex", justifyContent: "flex-start" }}>
-          <Button
-            variant="outline"
-            onClick={() => router.push(backPath)}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "0.5rem",
-              borderColor: "#cbd5e1",
-              color: "#334155",
-              backgroundColor: "#e5e7eb",
-              borderRadius: "0.55rem",
-            }}
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Back
-          </Button>
-        </div>
         <Card style={{ border: "1px solid #e2e8f0", borderRadius: "0.9rem", boxShadow: "0 10px 25px -5px rgba(0,0,0,0.08)", backgroundColor: "#ffffff" }}>
           <CardHeader style={{ padding: "1.5rem 1.5rem 1rem 1.5rem" }}>
             <CardTitle style={{ fontSize: "2rem", fontWeight: 700, color: "#0f172a", letterSpacing: "-0.02em" }}>Contact Us</CardTitle>
@@ -179,6 +161,25 @@ export default function ContactPage() {
             </Button>
           </CardFooter>
         </Card>
+      </div>
+      <div style={{ position: "fixed", left: "1rem", bottom: "1rem", zIndex: 40 }}>
+        <Button
+          onClick={() => router.push(backPath)}
+          style={{
+            backgroundColor: "#0f172a",
+            color: "#ffffff",
+            border: "none",
+            borderRadius: "0.5rem",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: "0.45rem",
+            padding: "0.5rem 0.85rem",
+          }}
+        >
+          <XCircle className="h-4 w-4" style={{ width: "1rem", height: "1rem" }} />
+          Back to Main Screen
+        </Button>
       </div>
     </div>
   )

@@ -763,13 +763,6 @@ export default function AdminPage() {
             optedIn: surveyOptIn,
             email: surveyEmail.trim(),
           })
-          if (typeof window !== "undefined") {
-            const subject = encodeURIComponent(`Equilibrium session finished: ${currentSessionName}`)
-            const body = encodeURIComponent(
-              `Session: ${currentSessionName}\nSurvey opted-in: ${surveyOptIn ? "Yes" : "No"}\nSurvey email: ${surveyEmail.trim() || "Not provided"}\n`
-            )
-            window.open(`mailto:aoagca89@gmail.com?subject=${subject}&body=${body}`, "_blank")
-          }
 
           // Mark session as ended by setting session_end_time
           const now = new Date().toISOString()

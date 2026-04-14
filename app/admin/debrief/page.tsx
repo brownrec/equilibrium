@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import Image from "next/image"
-import { ArrowLeft, BarChart3, TrendingUp, Award } from "lucide-react"
+import { BarChart3, TrendingUp, Award, XCircle } from "lucide-react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -210,26 +210,6 @@ export default function DebriefPage() {
       <div className="debrief-container" style={{ maxWidth: '1200px', margin: '0 auto' }}>
         {/* Header */}
         <div style={{ marginBottom: '2rem' }}>
-          <Button
-            variant="outline"
-            onClick={() => router.push("/admin")}
-            style={{
-              marginBottom: '1rem',
-              backgroundColor: '#ffffff',
-              color: '#374151',
-              border: '1px solid #e2e8f0',
-              borderRadius: '0.5rem',
-              padding: '0.5rem 1rem',
-              fontSize: '0.875rem',
-              letterSpacing: '-0.02em',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.5rem'
-            }}
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Back to Control Room
-          </Button>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.5rem' }}>
             <div style={{ width: '2.5rem', height: '2.5rem', backgroundColor: '#f59e0b', borderRadius: '0.5rem', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <BarChart3 className="h-6 w-6" style={{ color: '#ffffff' }} />
@@ -649,6 +629,25 @@ export default function DebriefPage() {
             </div>
           </TabsContent>
         </Tabs>
+      </div>
+      <div style={{ position: "fixed", left: "1rem", bottom: "1rem", zIndex: 40 }}>
+        <Button
+          onClick={() => router.push("/admin")}
+          style={{
+            backgroundColor: "#0f172a",
+            color: "#ffffff",
+            border: "none",
+            borderRadius: "0.5rem",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: "0.45rem",
+            padding: "0.5rem 0.85rem",
+          }}
+        >
+          <XCircle className="h-4 w-4" style={{ width: "1rem", height: "1rem" }} />
+          Back to Main Screen
+        </Button>
       </div>
       <style jsx global>{`
         @media (max-width: 768px) {

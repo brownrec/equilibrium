@@ -4,7 +4,7 @@ import { Suspense } from "react"
 import { useSearchParams, useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
-import { BookOpen, Target, Clock, Users, Settings, TrendingUp, Crown, Monitor, MessageSquare, Database, Lightbulb, ArrowLeft } from "lucide-react"
+import { BookOpen, Target, Clock, Users, Settings, TrendingUp, Crown, Monitor, MessageSquare, Database, Lightbulb, XCircle } from "lucide-react"
 
 function AdminInstructionsContent() {
   const searchParams = useSearchParams()
@@ -38,25 +38,6 @@ function AdminInstructionsContent() {
             </p>
             </div>
           </div>
-          <Button
-            variant="outline"
-            onClick={handleBack}
-            style={{
-              backgroundColor: '#ffffff',
-              color: '#374151',
-              border: '1px solid #e2e8f0',
-              borderRadius: '0.5rem',
-              padding: '0.5rem 1rem',
-              fontSize: '0.875rem',
-              letterSpacing: '-0.02em',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.5rem'
-            }}
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Back to {from === "admin" ? "Admin Control Room" : "Admin Lobby"}
-          </Button>
         </div>
 
         {/* Content Cards */}
@@ -85,90 +66,7 @@ function AdminInstructionsContent() {
           </CardHeader>
           </Card>
 
-          {/* 1. Objective of the Game */}
-          <Card style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06)', border: '1px solid #e2e8f0' }}>
-            <CardHeader style={{ padding: '1.5rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                <div style={{ width: '2.5rem', height: '2.5rem', backgroundColor: '#16a34a', borderRadius: '9999px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                  <Target className="h-5 w-5" style={{ color: '#ffffff' }} />
-                </div>
-                <CardTitle style={{ fontSize: '1.125rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em' }}>
-                  1. Objective of the Game
-                </CardTitle>
-              </div>
-            </CardHeader>
-            <CardContent style={{ padding: '0 1.5rem 1.5rem 1.5rem' }}>
-              <p style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.6' }}>
-                Teams manage an apparel supply chain over several rounds, balancing economic performance with environmental and social outcomes while responding to external scenarios and institutional pressures.
-              </p>
-            </CardContent>
-          </Card>
-
-          {/* 2. Game Flow and Rounds */}
-          <Card style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06)', border: '1px solid #e2e8f0' }}>
-            <CardHeader style={{ padding: '1.5rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                <div style={{ width: '2.5rem', height: '2.5rem', backgroundColor: '#3b82f6', borderRadius: '9999px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                  <Clock className="h-5 w-5" style={{ color: '#ffffff' }} />
-                </div>
-                <CardTitle style={{ fontSize: '1.125rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em' }}>
-                  2. Game Flow and Rounds
-                </CardTitle>
-              </div>
-            </CardHeader>
-            <CardContent style={{ padding: '0 1.5rem 1.5rem 1.5rem' }}>
-              <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                <li style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.6', display: 'flex', gap: '0.5rem' }}>
-                  <span style={{ color: '#3b82f6', fontWeight: '600' }}>•</span>
-                  <span>Each round teams make decisions on investments, production/orders, and bidding.</span>
-                </li>
-                <li style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.6', display: 'flex', gap: '0.5rem' }}>
-                  <span style={{ color: '#3b82f6', fontWeight: '600' }}>•</span>
-                  <span>Rounds are timed from the Admin Control Room; when time is up, teams can no longer change decisions.</span>
-                </li>
-                <li style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.6', display: 'flex', gap: '0.5rem' }}>
-                  <span style={{ color: '#3b82f6', fontWeight: '600' }}>•</span>
-                  <span>Teams click <strong>"I'm Ready!"</strong> when they have finished their decisions.</span>
-                </li>
-              </ul>
-            </CardContent>
-          </Card>
-
-          {/* 3. Actions for Teams */}
-          <Card style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06)', border: '1px solid #e2e8f0' }}>
-            <CardHeader style={{ padding: '1.5rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                <div style={{ width: '2.5rem', height: '2.5rem', backgroundColor: '#7c3aed', borderRadius: '9999px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                  <Users className="h-5 w-5" style={{ color: '#ffffff' }} />
-                </div>
-                <CardTitle style={{ fontSize: '1.125rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em' }}>
-                  3. Actions for Teams
-                </CardTitle>
-              </div>
-            </CardHeader>
-            <CardContent style={{ padding: '0 1.5rem 1.5rem 1.5rem' }}>
-              <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                <li style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.6', display: 'flex', gap: '0.5rem' }}>
-                  <span style={{ color: '#7c3aed', fontWeight: '600' }}>•</span>
-                  <span><strong>Investments:</strong> long-term improvements that affect costs, sustainability, or resilience.</span>
-                </li>
-                <li style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.6', display: 'flex', gap: '0.5rem' }}>
-                  <span style={{ color: '#7c3aed', fontWeight: '600' }}>•</span>
-                  <span><strong>Orders / capacity:</strong> how much to commit to different customers or segments.</span>
-                </li>
-                <li style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.6', display: 'flex', gap: '0.5rem' }}>
-                  <span style={{ color: '#7c3aed', fontWeight: '600' }}>•</span>
-                  <span><strong>Bidding:</strong> teams bid credits for orders; higher bids increase chance of winning but use more budget.</span>
-                </li>
-                <li style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.6', display: 'flex', gap: '0.5rem' }}>
-                  <span style={{ color: '#7c3aed', fontWeight: '600' }}>•</span>
-                  <span><strong>Timing:</strong> all decisions must be made before the round countdown ends.</span>
-                </li>
-              </ul>
-            </CardContent>
-          </Card>
-
-          {/* 4. Starting a Session & Game Modes */}
+          {/* 1. Session Setup and Modes */}
           <Card style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06)', border: '1px solid #e2e8f0' }}>
             <CardHeader style={{ padding: '1.5rem' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
@@ -176,91 +74,29 @@ function AdminInstructionsContent() {
                   <Settings className="h-5 w-5" style={{ color: '#ffffff' }} />
                 </div>
                 <CardTitle style={{ fontSize: '1.125rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em' }}>
-                  4. Starting a Session & Game Modes
-                </CardTitle>
-              </div>
-            </CardHeader>
-            <CardContent style={{ padding: '0 1.5rem 1.5rem 1.5rem' }}>
-              <ol style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                <li style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.6', display: 'flex', gap: '0.5rem' }}>
-                  <span style={{ color: '#f59e0b', fontWeight: '600', minWidth: '1.5rem' }}>1.</span>
-                  <span>From the Admin Lobby, create a <strong>Session Name</strong> (e.g., "Session 1 - MBA Cohort").</span>
-                </li>
-                <li style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.6', display: 'flex', gap: '0.5rem' }}>
-                  <span style={{ color: '#f59e0b', fontWeight: '600', minWidth: '1.5rem' }}>2.</span>
-                  <span>Once the session is set, choose a game mode (Executive, Educative, Champions League, Executive Series).</span>
-                </li>
-                <li style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.6', display: 'flex', gap: '0.5rem' }}>
-                  <span style={{ color: '#f59e0b', fontWeight: '600', minWidth: '1.5rem' }}>3.</span>
-                  <div>
-                    <span>Each mode has a distinct profile in competition intensity, pedagogy, game length, and cohort size:</span>
-                    <ul style={{ listStyle: 'none', padding: 0, margin: '0.5rem 0 0 0', display: 'flex', flexDirection: 'column', gap: '0.375rem' }}>
-                      <li style={{ display: 'flex', gap: '0.5rem' }}>
-                        <span style={{ color: '#f59e0b', fontWeight: '600' }}>•</span>
-                        <span><strong>Executive:</strong> Short game (8 rounds) for low number of participants (up to 30). Best for shorter sessions with small executive groups.</span>
-                      </li>
-                      <li style={{ display: 'flex', gap: '0.5rem' }}>
-                        <span style={{ color: '#f59e0b', fontWeight: '600' }}>•</span>
-                        <span><strong>Educative:</strong> Longer game (11 rounds) for a better learning. Ideal for small student groups (up to 30) in module seminar/workshop activities.</span>
-                      </li>
-                      <li style={{ display: 'flex', gap: '0.5rem' }}>
-                        <span style={{ color: '#f59e0b', fontWeight: '600' }}>•</span>
-                        <span><strong>Champions League:</strong> Longer game (11 rounds) for a better learning. Ideal for large student groups (30-150) in module seminar/workshop activities.</span>
-                      </li>
-                      <li style={{ display: 'flex', gap: '0.5rem' }}>
-                        <span style={{ color: '#f59e0b', fontWeight: '600' }}>•</span>
-                        <span><strong>Executive Series:</strong> Short game (8 rounds) for high number of participants (approximately 30-150). Best for shorter sessions with larger professional cohorts (like seminars or conferences).</span>
-                      </li>
-                    </ul>
-                  </div>
-                </li>
-                <li style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.6', display: 'flex', gap: '0.5rem' }}>
-                  <span style={{ color: '#f59e0b', fontWeight: '600', minWidth: '1.5rem' }}>4.</span>
-                  <span>Session names keep cohorts separate in leaderboards and debriefs.</span>
-                </li>
-              </ol>
-            </CardContent>
-          </Card>
-
-          {/* 5. Scenarios and Institutional Pressures */}
-          <Card style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06)', border: '1px solid #e2e8f0' }}>
-            <CardHeader style={{ padding: '1.5rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                <div style={{ width: '2.5rem', height: '2.5rem', backgroundColor: '#dc2626', borderRadius: '9999px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                  <TrendingUp className="h-5 w-5" style={{ color: '#ffffff' }} />
-                </div>
-                <CardTitle style={{ fontSize: '1.125rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em' }}>
-                  5. Scenarios and Institutional Pressures
+                  1. Session Setup and Modes
                 </CardTitle>
               </div>
             </CardHeader>
             <CardContent style={{ padding: '0 1.5rem 1.5rem 1.5rem' }}>
               <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                 <li style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.6', display: 'flex', gap: '0.5rem' }}>
-                  <span style={{ color: '#dc2626', fontWeight: '600' }}>•</span>
-                  <span><strong>Coercive Pressure:</strong> Formal regulatory frameworks and institutional mandates that enforce standardisation through punitive sanctions or the threat of legal and administrative exclusion.</span>
+                  <span style={{ color: '#f59e0b', fontWeight: '600' }}>•</span>
+                  <span>Create a unique <strong>session name</strong> first. All teams, orders, winners and debrief outputs are grouped by that session.</span>
                 </li>
                 <li style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.6', display: 'flex', gap: '0.5rem' }}>
-                  <span style={{ color: '#dc2626', fontWeight: '600' }}>•</span>
-                  <span><strong>Mimetic Pressure:</strong> The strategic adoption of industry "best practices" and established organisational models as a risk-mitigation response to environmental ambiguity and high-uncertainty scenarios.</span>
+                  <span style={{ color: '#f59e0b', fontWeight: '600' }}>•</span>
+                  <span><strong>Executive / Executive Series</strong>: 8 rounds. <strong>Educative / Champions League</strong>: 11 rounds.</span>
                 </li>
                 <li style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.6', display: 'flex', gap: '0.5rem' }}>
-                  <span style={{ color: '#dc2626', fontWeight: '600' }}>•</span>
-                  <span><strong>Public-Goods Pressure:</strong> The management of collective action dilemmas involving non-excludable resources, where systemic viability depends on balancing individual extraction against the maintenance of shared infrastructure.</span>
-                </li>
-                <li style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.6', display: 'flex', gap: '0.5rem' }}>
-                  <span style={{ color: '#dc2626', fontWeight: '600' }}>•</span>
-                  <span><strong>Reward-Pool Pressure:</strong> Game-theoretic dynamics centred on the optimisation of performance-indexed incentives within a finite distribution framework, driving intense competitive positioning.</span>
-                </li>
-                <li style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.6', display: 'flex', gap: '0.5rem' }}>
-                  <span style={{ color: '#dc2626', fontWeight: '600' }}>•</span>
-                  <span><strong>Media Pressure:</strong> The tactical navigation of reputational risk and narrative framing, where public discourse and stakeholder perception dictate an actor's social capital and "licence to operate."</span>
+                  <span style={{ color: '#f59e0b', fontWeight: '600' }}>•</span>
+                  <span>Small games use one universe; large games split teams across universes and keep each universe competitive.</span>
                 </li>
               </ul>
             </CardContent>
           </Card>
 
-          {/* 6. Metrics: Points, Credits, and Scores */}
+          {/* 2. Credits, Difficulty and Bankruptcy */}
           <Card style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06)', border: '1px solid #e2e8f0' }}>
             <CardHeader style={{ padding: '1.5rem' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
@@ -268,7 +104,37 @@ function AdminInstructionsContent() {
                   <Crown className="h-5 w-5" style={{ color: '#ffffff' }} />
                 </div>
                 <CardTitle style={{ fontSize: '1.125rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em' }}>
-                  6. Metrics: Points, Credits, and Scores
+                  2. Credits, Difficulty and Bankruptcy
+                </CardTitle>
+              </div>
+            </CardHeader>
+            <CardContent style={{ padding: '0 1.5rem 1.5rem 1.5rem' }}>
+              <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                <li style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.6', display: 'flex', gap: '0.5rem' }}>
+                  <span style={{ color: '#7c3aed', fontWeight: '600' }}>•</span>
+                  <span><strong>Starting credits:</strong> Educative/Easy = <strong>50</strong>, Challenging = <strong>40</strong>.</span>
+                </li>
+                <li style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.6', display: 'flex', gap: '0.5rem' }}>
+                  <span style={{ color: '#7c3aed', fontWeight: '600' }}>•</span>
+                  <span>Round base credits are added each round by stage (higher early, lower late), so teams must adapt strategy over time.</span>
+                </li>
+                <li style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.6', display: 'flex', gap: '0.5rem' }}>
+                  <span style={{ color: '#7c3aed', fontWeight: '600' }}>•</span>
+                  <span>Negative credits are allowed. In leaderboard views, bankrupt teams are highlighted in red for fast instructor monitoring.</span>
+                </li>
+              </ul>
+            </CardContent>
+          </Card>
+
+          {/* 3. Orders, Bidding and Premium Orders */}
+          <Card style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06)', border: '1px solid #e2e8f0' }}>
+            <CardHeader style={{ padding: '1.5rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                <div style={{ width: '2.5rem', height: '2.5rem', backgroundColor: '#3b82f6', borderRadius: '9999px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                  <Target className="h-5 w-5" style={{ color: '#ffffff' }} />
+                </div>
+                <CardTitle style={{ fontSize: '1.125rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em' }}>
+                  3. Orders, Bidding and Premium Orders
                 </CardTitle>
               </div>
             </CardHeader>
@@ -276,29 +142,21 @@ function AdminInstructionsContent() {
               <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                 <li style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.6', display: 'flex', gap: '0.5rem' }}>
                   <span style={{ color: '#3b82f6', fontWeight: '600' }}>•</span>
-                  <span><strong>Credits:</strong> financial resources used to bid on orders and purchase investments.</span>
+                  <span>Teams can submit up to <strong>2 bids</strong> per round, but can win <strong>at most 1 order</strong> (highest valid bid path).</span>
                 </li>
                 <li style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.6', display: 'flex', gap: '0.5rem' }}>
                   <span style={{ color: '#3b82f6', fontWeight: '600' }}>•</span>
-                  <span><strong>Eco Points:</strong> measure of environmental sustainability (carbon footprint, resource efficiency).</span>
+                  <span>Premium orders are strategic levers and always appear on the far right when active: <strong>P1 (R1-4)</strong>, <strong>P2 (R5-8)</strong>, <strong>P3 (R9-11 long games)</strong>.</span>
                 </li>
                 <li style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.6', display: 'flex', gap: '0.5rem' }}>
                   <span style={{ color: '#3b82f6', fontWeight: '600' }}>•</span>
-                  <span><strong>Env Points:</strong> measure of environmental protection (water, pollution, biodiversity).</span>
-                </li>
-                <li style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.6', display: 'flex', gap: '0.5rem' }}>
-                  <span style={{ color: '#3b82f6', fontWeight: '600' }}>•</span>
-                  <span><strong>Soc Points:</strong> measure of social responsibility (labor rights, community engagement).</span>
-                </li>
-                <li style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.6', display: 'flex', gap: '0.5rem' }}>
-                  <span style={{ color: '#3b82f6', fontWeight: '600' }}>•</span>
-                  <span>Teams aim to maximize a balanced scorecard combining economic and sustainability outcomes.</span>
+                  <span>Premium visibility is session-scoped: wins from old sessions do not remove premium orders in the current session.</span>
                 </li>
               </ul>
             </CardContent>
           </Card>
 
-          {/* 7. Using the Admin Control Room */}
+          {/* 4. Round Operation Checklist */}
           <Card style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06)', border: '1px solid #e2e8f0' }}>
             <CardHeader style={{ padding: '1.5rem' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
@@ -306,7 +164,7 @@ function AdminInstructionsContent() {
                   <Monitor className="h-5 w-5" style={{ color: '#ffffff' }} />
                 </div>
                 <CardTitle style={{ fontSize: '1.125rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em' }}>
-                  7. Using the Admin Control Room
+                  4. Round Operation Checklist
                 </CardTitle>
               </div>
             </CardHeader>
@@ -314,21 +172,51 @@ function AdminInstructionsContent() {
               <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                 <li style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.6', display: 'flex', gap: '0.5rem' }}>
                   <span style={{ color: '#14b8a6', fontWeight: '600' }}>•</span>
-                  <span>Monitor which teams have joined and their readiness status.</span>
+                  <span><strong>Round 1 start</strong> resets sandbox actions and applies proper session baseline before live play.</span>
                 </li>
                 <li style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.6', display: 'flex', gap: '0.5rem' }}>
                   <span style={{ color: '#14b8a6', fontWeight: '600' }}>•</span>
-                  <span>Start and end rounds, trigger winner calculations, and review leaderboards.</span>
+                  <span>Use readiness and end-round controls to avoid premature closure in large cohorts.</span>
                 </li>
                 <li style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.6', display: 'flex', gap: '0.5rem' }}>
                   <span style={{ color: '#14b8a6', fontWeight: '600' }}>•</span>
-                  <span>Handle bankrupt teams or special cases and coordinate timing with the group.</span>
+                  <span>On session end, notifications are stored in Supabase. External email opening should occur only by explicit survey/email opt-in policy.</span>
                 </li>
               </ul>
             </CardContent>
           </Card>
 
-          {/* 8. Debriefs and Reflection */}
+          {/* 5. Scenario Policy Details */}
+          <Card style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06)', border: '1px solid #e2e8f0' }}>
+            <CardHeader style={{ padding: '1.5rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                <div style={{ width: '2.5rem', height: '2.5rem', backgroundColor: '#dc2626', borderRadius: '9999px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                  <TrendingUp className="h-5 w-5" style={{ color: '#ffffff' }} />
+                </div>
+                <CardTitle style={{ fontSize: '1.125rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em' }}>
+                  5. Scenario Policy Details
+                </CardTitle>
+              </div>
+            </CardHeader>
+            <CardContent style={{ padding: '0 1.5rem 1.5rem 1.5rem' }}>
+              <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                <li style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.6', display: 'flex', gap: '0.5rem' }}>
+                  <span style={{ color: '#dc2626', fontWeight: '600' }}>•</span>
+                  <span><strong>Round 3:</strong> Coercive Pressure. <strong>Round 5:</strong> Mimetic Pressure (early-stage comparisons).</span>
+                </li>
+                <li style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.6', display: 'flex', gap: '0.5rem' }}>
+                  <span style={{ color: '#dc2626', fontWeight: '600' }}>•</span>
+                  <span><strong>Public Goods:</strong> collective target mechanism. <strong>Reward Pooling:</strong> pooled credits distributed by ENV rank.</span>
+                </li>
+                <li style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.6', display: 'flex', gap: '0.5rem' }}>
+                  <span style={{ color: '#dc2626', fontWeight: '600' }}>•</span>
+                  <span><strong>Normative Media Pressure:</strong> greenwashing penalty path plus threat/incentive branch for opted-in teams.</span>
+                </li>
+              </ul>
+            </CardContent>
+          </Card>
+
+          {/* 6. Debrief and Standardised Stats */}
           <Card style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06)', border: '1px solid #e2e8f0' }}>
             <CardHeader style={{ padding: '1.5rem' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
@@ -336,7 +224,7 @@ function AdminInstructionsContent() {
                   <MessageSquare className="h-5 w-5" style={{ color: '#ffffff' }} />
                 </div>
                 <CardTitle style={{ fontSize: '1.125rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em' }}>
-                  8. Debriefs and Reflection
+                  6. Debrief and Standardised Stats
                 </CardTitle>
               </div>
             </CardHeader>
@@ -344,21 +232,21 @@ function AdminInstructionsContent() {
               <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                 <li style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.6', display: 'flex', gap: '0.5rem' }}>
                   <span style={{ color: '#16a34a', fontWeight: '600' }}>•</span>
-                  <span>Use the Debrief views to show bar and line charts across rounds, teams, and metrics.</span>
+                  <span>Use threshold line + pink post-threshold area to explain before/after scenario shifts.</span>
                 </li>
                 <li style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.6', display: 'flex', gap: '0.5rem' }}>
                   <span style={{ color: '#16a34a', fontWeight: '600' }}>•</span>
-                  <span>Switch between main analyses and scenario-based analyses to highlight specific mechanisms and institutional pressures.</span>
+                  <span>Tooltip shows average increase per round before/after scenario and standardized ratios.</span>
                 </li>
                 <li style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.6', display: 'flex', gap: '0.5rem' }}>
                   <span style={{ color: '#16a34a', fontWeight: '600' }}>•</span>
-                  <span>Discuss which strategies worked, which failed, and why under different institutional environments.</span>
+                  <span>Standardized stats now compare selected metric against total points baseline for the same team/group and window.</span>
                 </li>
               </ul>
             </CardContent>
           </Card>
 
-          {/* 9. Sessions and History */}
+          {/* 7. Instructor Focus During Play */}
           <Card style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06)', border: '1px solid #e2e8f0' }}>
             <CardHeader style={{ padding: '1.5rem' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
@@ -366,7 +254,7 @@ function AdminInstructionsContent() {
                   <Database className="h-5 w-5" style={{ color: '#ffffff' }} />
                 </div>
                 <CardTitle style={{ fontSize: '1.125rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em' }}>
-                  9. Sessions and History
+                  7. Instructor Focus During Play
                 </CardTitle>
               </div>
             </CardHeader>
@@ -374,11 +262,15 @@ function AdminInstructionsContent() {
               <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                 <li style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.6', display: 'flex', gap: '0.5rem' }}>
                   <span style={{ color: '#7c3aed', fontWeight: '600' }}>•</span>
-                  <span>Each session is stored with its own teams and results, allowing comparison across cohorts using the debrief tools.</span>
+                  <span>Watch for persistent non-winning teams and use debrief to discuss why requirement fit and investment timing matter.</span>
                 </li>
                 <li style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.6', display: 'flex', gap: '0.5rem' }}>
                   <span style={{ color: '#7c3aed', fontWeight: '600' }}>•</span>
-                  <span>End a session from the Admin Control Room when the game is complete, then start a new one from the Lobby.</span>
+                  <span>Highlight premium-order timing and strategic trade-offs (short-term bids vs long-term point trajectories).</span>
+                </li>
+                <li style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.6', display: 'flex', gap: '0.5rem' }}>
+                  <span style={{ color: '#7c3aed', fontWeight: '600' }}>•</span>
+                  <span>Use bankruptcy flags and credit spread as facilitation cues, not failure labels.</span>
                 </li>
               </ul>
             </CardContent>
@@ -400,20 +292,39 @@ function AdminInstructionsContent() {
               <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                 <li style={{ fontSize: '0.875rem', color: '#e0e7ff', letterSpacing: '-0.02em', lineHeight: '1.6', display: 'flex', gap: '0.5rem' }}>
                   <span style={{ color: '#93c5fd', fontWeight: '600' }}>•</span>
-                  <span>Encourage teams to discuss trade-offs between short-term profits and long-term sustainability</span>
+                  <span>Ask teams to justify one tactical move and one long-term move every 2 rounds.</span>
                 </li>
                 <li style={{ fontSize: '0.875rem', color: '#e0e7ff', letterSpacing: '-0.02em', lineHeight: '1.6', display: 'flex', gap: '0.5rem' }}>
                   <span style={{ color: '#93c5fd', fontWeight: '600' }}>•</span>
-                  <span>Use scenario debriefs to highlight how external pressures shape corporate behavior</span>
+                  <span>During scenario rounds, pause briefly to predict effects before revealing winner outcomes.</span>
                 </li>
                 <li style={{ fontSize: '0.875rem', color: '#e0e7ff', letterSpacing: '-0.02em', lineHeight: '1.6', display: 'flex', gap: '0.5rem' }}>
                   <span style={{ color: '#93c5fd', fontWeight: '600' }}>•</span>
-                  <span>Monitor the leaderboard throughout the game to identify interesting strategic patterns</span>
+                  <span>In debrief, compare before/after scenario windows first, then discuss variance between groups.</span>
                 </li>
               </ul>
-          </CardContent>
-        </Card>
+            </CardContent>
+          </Card>
         </div>
+      </div>
+      <div style={{ position: "fixed", left: "1rem", bottom: "1rem", zIndex: 40 }}>
+        <Button
+          onClick={handleBack}
+          style={{
+            backgroundColor: "#0f172a",
+            color: "#ffffff",
+            border: "none",
+            borderRadius: "0.5rem",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: "0.45rem",
+            padding: "0.5rem 0.85rem",
+          }}
+        >
+          <XCircle className="h-4 w-4" style={{ width: "1rem", height: "1rem" }} />
+          Back to Main Screen
+        </Button>
       </div>
     </div>
   )
