@@ -55,6 +55,12 @@ export default function CumulativeScenarioAnalysis({
         return roundStat[metricKey] || 0
       }
 
+      const getTotalPointsValue = (stats: any[], round: number): number => {
+        const roundStat = stats.find(s => s.round === round)
+        if (!roundStat) return 0
+        return (roundStat.eco_points || 0) + (roundStat.env_points || 0) + (roundStat.soc_points || 0)
+      }
+
       if (scenarioData.id === "1a") {
         // Coercive Pressure
         const affectedTeams = Array.isArray(teamDist) ? teamDist : []
@@ -72,6 +78,8 @@ export default function CumulativeScenarioAnalysis({
           const coerciveValue = coerciveGroup ? getMetricValue(coerciveGroup.stats, r) : 0
           roundData["Control Teams"] = controlValue
           roundData["Coercive Teams"] = coerciveValue
+          roundData["Control Teams__total"] = controlGroup ? getTotalPointsValue(controlGroup.stats, r) : 0
+          roundData["Coercive Teams__total"] = coerciveGroup ? getTotalPointsValue(coerciveGroup.stats, r) : 0
           lineData.push(roundData)
         }
         
@@ -104,6 +112,8 @@ export default function CumulativeScenarioAnalysis({
           const roundData: any = { round: r }
           roundData["Control Teams"] = controlGroup ? getMetricValue(controlGroup.stats, r) : 0
           roundData["Mimetic Teams"] = mimeticGroup ? getMetricValue(mimeticGroup.stats, r) : 0
+          roundData["Control Teams__total"] = controlGroup ? getTotalPointsValue(controlGroup.stats, r) : 0
+          roundData["Mimetic Teams__total"] = mimeticGroup ? getTotalPointsValue(mimeticGroup.stats, r) : 0
           lineData1.push(roundData)
         }
         if (lineData1.length > 0) {
@@ -122,6 +132,9 @@ export default function CumulativeScenarioAnalysis({
           roundData["Control Teams"] = controlGroup ? getMetricValue(controlGroup.stats, r) : 0
           roundData["Coercive Teams"] = coerciveGroup ? getMetricValue(coerciveGroup.stats, r) : 0
           roundData["Mimetic Teams"] = mimeticGroup ? getMetricValue(mimeticGroup.stats, r) : 0
+          roundData["Control Teams__total"] = controlGroup ? getTotalPointsValue(controlGroup.stats, r) : 0
+          roundData["Coercive Teams__total"] = coerciveGroup ? getTotalPointsValue(coerciveGroup.stats, r) : 0
+          roundData["Mimetic Teams__total"] = mimeticGroup ? getTotalPointsValue(mimeticGroup.stats, r) : 0
           lineData2.push(roundData)
         }
         if (lineData2.length > 0) {
@@ -145,6 +158,8 @@ export default function CumulativeScenarioAnalysis({
           const roundData: any = { round: r }
           roundData["Control Teams"] = controlGroup ? getMetricValue(controlGroup.stats, r) : 0
           roundData["Public Goods Teams"] = publicGoodsGroup ? getMetricValue(publicGoodsGroup.stats, r) : 0
+          roundData["Control Teams__total"] = controlGroup ? getTotalPointsValue(controlGroup.stats, r) : 0
+          roundData["Public Goods Teams__total"] = publicGoodsGroup ? getTotalPointsValue(publicGoodsGroup.stats, r) : 0
           lineData.push(roundData)
         }
         if (lineData.length > 0) {
@@ -175,6 +190,8 @@ export default function CumulativeScenarioAnalysis({
           const roundData: any = { round: r }
           roundData["Control Teams"] = controlGroup ? getMetricValue(controlGroup.stats, r) : 0
           roundData["Reward Pooling Teams"] = rewardPoolingGroup ? getMetricValue(rewardPoolingGroup.stats, r) : 0
+          roundData["Control Teams__total"] = controlGroup ? getTotalPointsValue(controlGroup.stats, r) : 0
+          roundData["Reward Pooling Teams__total"] = rewardPoolingGroup ? getTotalPointsValue(rewardPoolingGroup.stats, r) : 0
           lineData1.push(roundData)
         }
         if (lineData1.length > 0) {
@@ -193,6 +210,9 @@ export default function CumulativeScenarioAnalysis({
           roundData["Control Teams"] = controlGroup ? getMetricValue(controlGroup.stats, r) : 0
           roundData["Public Goods Teams"] = publicGoodsGroup ? getMetricValue(publicGoodsGroup.stats, r) : 0
           roundData["Reward Pooling Teams"] = rewardPoolingGroup ? getMetricValue(rewardPoolingGroup.stats, r) : 0
+          roundData["Control Teams__total"] = controlGroup ? getTotalPointsValue(controlGroup.stats, r) : 0
+          roundData["Public Goods Teams__total"] = publicGoodsGroup ? getTotalPointsValue(publicGoodsGroup.stats, r) : 0
+          roundData["Reward Pooling Teams__total"] = rewardPoolingGroup ? getTotalPointsValue(rewardPoolingGroup.stats, r) : 0
           lineData2.push(roundData)
         }
         if (lineData2.length > 0) {
@@ -213,6 +233,11 @@ export default function CumulativeScenarioAnalysis({
           roundData["Mimetic Teams"] = mimeticGroup ? getMetricValue(mimeticGroup.stats, r) : 0
           roundData["Public Goods Teams"] = publicGoodsGroup ? getMetricValue(publicGoodsGroup.stats, r) : 0
           roundData["Reward Pooling Teams"] = rewardPoolingGroup ? getMetricValue(rewardPoolingGroup.stats, r) : 0
+          roundData["Control Teams__total"] = controlGroup ? getTotalPointsValue(controlGroup.stats, r) : 0
+          roundData["Coercive Teams__total"] = coerciveGroup ? getTotalPointsValue(coerciveGroup.stats, r) : 0
+          roundData["Mimetic Teams__total"] = mimeticGroup ? getTotalPointsValue(mimeticGroup.stats, r) : 0
+          roundData["Public Goods Teams__total"] = publicGoodsGroup ? getTotalPointsValue(publicGoodsGroup.stats, r) : 0
+          roundData["Reward Pooling Teams__total"] = rewardPoolingGroup ? getTotalPointsValue(rewardPoolingGroup.stats, r) : 0
           lineData3.push(roundData)
         }
         if (lineData3.length > 0) {
@@ -516,48 +541,40 @@ export default function CumulativeScenarioAnalysis({
   return (
     <div className="cumulative-analysis-root" style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
       <div className="cumulative-analysis-header" style={{ display: 'flex', alignItems: 'center', marginBottom: '1rem', gap: '0.75rem', flexWrap: 'wrap', justifyContent: 'space-between' }}>
-        <Button
-          variant="outline"
-          onClick={() => {
-            if (previousScenario) {
-              setSelectedScenario(previousScenario.id)
-            }
-          }}
-          style={{
-            backgroundColor: '#ffffff',
-            color: '#374151',
-            border: '1px solid #e2e8f0',
-            borderRadius: '0.5rem',
-            padding: '0.5rem 1rem',
-            fontSize: '0.875rem',
-            letterSpacing: '-0.02em',
-            flex: '1 1 18rem'
-          }}
-          disabled={!previousScenario}
-        >
-          {previousScenario ? `< Previous: ${previousScenario.name}` : "No Previous Scenario"}
-        </Button>
-        <Button
-          variant="outline"
-          onClick={() => {
-            if (nextScenario) {
-              setSelectedScenario(nextScenario.id)
-            }
-          }}
-          style={{
-            backgroundColor: '#ffffff',
-            color: '#374151',
-            border: '1px solid #e2e8f0',
-            borderRadius: '0.5rem',
-            padding: '0.5rem 1rem',
-            fontSize: '0.875rem',
-            letterSpacing: '-0.02em',
-            flex: '1 1 18rem'
-          }}
-          disabled={!nextScenario}
-        >
-          {nextScenario ? `Next: ${nextScenario.name} >` : "No Next Scenario"}
-        </Button>
+        {previousScenario && (
+          <Button
+            variant="outline"
+            onClick={() => setSelectedScenario(previousScenario.id)}
+            style={{
+              backgroundColor: '#ffffff',
+              color: '#374151',
+              border: '1px solid #e2e8f0',
+              borderRadius: '0.5rem',
+              padding: '0.5rem 1rem',
+              fontSize: '0.875rem',
+              letterSpacing: '-0.02em'
+            }}
+          >
+            {`< Previous: ${previousScenario.name}`}
+          </Button>
+        )}
+        {nextScenario && (
+          <Button
+            variant="outline"
+            onClick={() => setSelectedScenario(nextScenario.id)}
+            style={{
+              backgroundColor: '#ffffff',
+              color: '#374151',
+              border: '1px solid #e2e8f0',
+              borderRadius: '0.5rem',
+              padding: '0.5rem 1rem',
+              fontSize: '0.875rem',
+              letterSpacing: '-0.02em'
+            }}
+          >
+            {`Next: ${nextScenario.name} >`}
+          </Button>
+        )}
       </div>
 
       {scenario && (

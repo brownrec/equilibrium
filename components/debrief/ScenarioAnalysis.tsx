@@ -128,6 +128,12 @@ export default function ScenarioAnalysis({
     return metric === "eco" ? roundStat.eco_points : metric === "env" ? roundStat.env_points : roundStat.soc_points
   }
 
+  const getTotalPointsValue = (stats: any[], round: number): number => {
+    const roundStat = stats.find(s => s.round === round)
+    if (!roundStat) return 0
+    return (roundStat.eco_points || 0) + (roundStat.env_points || 0) + (roundStat.soc_points || 0)
+  }
+
   const getAverageMetricValue = (stats: any[], rounds: number[]): number => {
     const values = rounds.map(r => getMetricValue(stats, r)).filter(v => v > 0)
     return values.length > 0 ? values.reduce((a, b) => a + b, 0) / values.length : 0
@@ -137,6 +143,12 @@ export default function ScenarioAnalysis({
     if (!teamsData.length) return 0
     const values = teamsData.map((team) => getMetricValue(team.stats, round))
     return values.reduce((sum, value) => sum + value, 0) / values.length
+  }
+
+  const getAveragedTotalForGroup = (teamsData: TeamRoundData[], round: number): number => {
+    if (!teamsData.length) return 0
+    const totals = teamsData.map((team) => getTotalPointsValue(team.stats, round))
+    return totals.reduce((sum, value) => sum + value, 0) / totals.length
   }
 
   const loadChartData = async (scenarioData: any) => {
@@ -337,8 +349,12 @@ export default function ScenarioAnalysis({
             // For universe games, use averaged group data
             const controlValue = getAveragedMetricForGroup(controlTeamsData, r)
             const coerciveValue = getAveragedMetricForGroup(affectedTeamsData, r)
+            const controlTotal = getAveragedTotalForGroup(controlTeamsData, r)
+            const coerciveTotal = getAveragedTotalForGroup(affectedTeamsData, r)
             roundData["Control Teams"] = controlValue
             roundData["Coercive Teams"] = coerciveValue
+            roundData["Control Teams__total"] = controlTotal
+            roundData["Coercive Teams__total"] = coerciveTotal
           } else {
             // Original logic for non-universe games
             controlTeamLabels.forEach((teamLabel, idx) => {
@@ -348,6 +364,7 @@ export default function ScenarioAnalysis({
                 ? controlTeamsData.find(t => t.team_name === teamName)
                 : controlTeamsData[idx]
               roundData[`${teamLabel} (Control)`] = teamData ? getMetricValue(teamData.stats, r) : 0
+              roundData[`${teamLabel} (Control)__total`] = teamData ? getTotalPointsValue(teamData.stats, r) : 0
             })
             coerciveTeamLabels.forEach((teamLabel, idx) => {
               const teamNum = affectedTeams[idx]
@@ -356,6 +373,7 @@ export default function ScenarioAnalysis({
                 ? affectedTeamsData.find(t => t.team_name === teamName)
                 : affectedTeamsData[idx]
               roundData[`${teamLabel} (Coercive)`] = teamData ? getMetricValue(teamData.stats, r) : 0
+              roundData[`${teamLabel} (Coercive)__total`] = teamData ? getTotalPointsValue(teamData.stats, r) : 0
             })
           }
           
@@ -454,8 +472,12 @@ export default function ScenarioAnalysis({
           if (isUniverseGame) {
             const controlValue = getAveragedMetricForGroup(controlTeamsData, r)
             const mimeticValue = getAveragedMetricForGroup(mimeticTeamsData, r)
+            const controlTotal = getAveragedTotalForGroup(controlTeamsData, r)
+            const mimeticTotal = getAveragedTotalForGroup(mimeticTeamsData, r)
             roundData["Control Teams"] = controlValue
             roundData["Mimetic Teams"] = mimeticValue
+            roundData["Control Teams__total"] = controlTotal
+            roundData["Mimetic Teams__total"] = mimeticTotal
           } else {
             controlTeamLabels1.forEach((teamLabel, idx) => {
               const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
@@ -463,6 +485,7 @@ export default function ScenarioAnalysis({
                 ? controlTeamsData.find(t => t.team_name === teamName)
                 : controlTeamsData[idx]
               roundData[`${teamLabel} (Control)`] = teamData ? getMetricValue(teamData.stats, r) : 0
+              roundData[`${teamLabel} (Control)__total`] = teamData ? getTotalPointsValue(teamData.stats, r) : 0
             })
             mimeticTeamLabels1.forEach((teamLabel, idx) => {
               const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
@@ -470,6 +493,7 @@ export default function ScenarioAnalysis({
                 ? mimeticTeamsData.find(t => t.team_name === teamName)
                 : mimeticTeamsData[idx]
               roundData[`${teamLabel} (Mimetic)`] = teamData ? getMetricValue(teamData.stats, r) : 0
+              roundData[`${teamLabel} (Mimetic)__total`] = teamData ? getTotalPointsValue(teamData.stats, r) : 0
             })
           }
           lineData1.push(roundData)
@@ -545,9 +569,15 @@ export default function ScenarioAnalysis({
             const controlValue = getAveragedMetricForGroup(controlTeamsData, r)
             const coerciveValue = getAveragedMetricForGroup(coerciveTeamsData, r)
             const mimeticValue = getAveragedMetricForGroup(mimeticTeamsData, r)
+            const controlTotal = getAveragedTotalForGroup(controlTeamsData, r)
+            const coerciveTotal = getAveragedTotalForGroup(coerciveTeamsData, r)
+            const mimeticTotal = getAveragedTotalForGroup(mimeticTeamsData, r)
             roundData["Control Teams"] = controlValue
             roundData["Coercive Teams"] = coerciveValue
             roundData["Mimetic Teams"] = mimeticValue
+            roundData["Control Teams__total"] = controlTotal
+            roundData["Coercive Teams__total"] = coerciveTotal
+            roundData["Mimetic Teams__total"] = mimeticTotal
           } else {
             controlTeamLabels2.forEach((teamLabel, idx) => {
               const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
@@ -555,6 +585,7 @@ export default function ScenarioAnalysis({
                 ? controlTeamsData.find(t => t.team_name === teamName)
                 : controlTeamsData[idx]
               roundData[`${teamLabel} (Control)`] = teamData ? getMetricValue(teamData.stats, r) : 0
+              roundData[`${teamLabel} (Control)__total`] = teamData ? getTotalPointsValue(teamData.stats, r) : 0
             })
             coerciveTeamLabels.forEach((teamLabel, idx) => {
               const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
@@ -562,6 +593,7 @@ export default function ScenarioAnalysis({
                 ? coerciveTeamsData.find(t => t.team_name === teamName)
                 : coerciveTeamsData[idx]
               roundData[`${teamLabel} (Coercive)`] = teamData ? getMetricValue(teamData.stats, r) : 0
+              roundData[`${teamLabel} (Coercive)__total`] = teamData ? getTotalPointsValue(teamData.stats, r) : 0
             })
             mimeticTeamLabels2.forEach((teamLabel, idx) => {
               const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
@@ -569,6 +601,7 @@ export default function ScenarioAnalysis({
                 ? mimeticTeamsData.find(t => t.team_name === teamName)
                 : mimeticTeamsData[idx]
               roundData[`${teamLabel} (Mimetic)`] = teamData ? getMetricValue(teamData.stats, r) : 0
+              roundData[`${teamLabel} (Mimetic)__total`] = teamData ? getTotalPointsValue(teamData.stats, r) : 0
             })
           }
           lineData2.push(roundData)

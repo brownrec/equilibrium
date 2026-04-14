@@ -406,57 +406,47 @@ export default function DebriefPage() {
               /* Scenario Analysis View */
               <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', justifyContent: 'space-between' }}>
-                  <Button
-                    className="scenario-back-button"
-                    variant="outline"
-                    onClick={() => {
-                      if (previousScenario) {
-                        setSelectedScenario(previousScenario.id)
-                      }
-                    }}
-                    style={{
-                      backgroundColor: '#ffffff',
-                      color: '#374151',
-                      border: '1px solid #e2e8f0',
-                      borderRadius: '0.5rem',
-                      padding: '0.5rem 1rem',
-                      fontSize: '0.875rem',
-                      letterSpacing: '-0.02em',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.5rem',
-                      flex: '1 1 18rem',
-                      justifyContent: 'center'
-                    }}
-                    disabled={!previousScenario}
-                  >
-                    {previousScenario ? `< Previous: ${previousScenario.name}` : "No Previous Scenario"}
-                  </Button>
-                  <Button
-                    variant="outline"
-                    onClick={() => {
-                      if (nextScenario) {
-                        setSelectedScenario(nextScenario.id)
-                      }
-                    }}
-                    style={{
-                      backgroundColor: '#ffffff',
-                      color: '#374151',
-                      border: '1px solid #e2e8f0',
-                      borderRadius: '0.5rem',
-                      padding: '0.5rem 1rem',
-                      fontSize: '0.875rem',
-                      letterSpacing: '-0.02em',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.5rem',
-                      flex: '1 1 18rem',
-                      justifyContent: 'center'
-                    }}
-                    disabled={!nextScenario}
-                  >
-                    {nextScenario ? `Next: ${nextScenario.name} >` : "No Next Scenario"}
-                  </Button>
+                  {previousScenario && (
+                    <Button
+                      className="scenario-back-button"
+                      variant="outline"
+                      onClick={() => setSelectedScenario(previousScenario.id)}
+                      style={{
+                        backgroundColor: '#ffffff',
+                        color: '#374151',
+                        border: '1px solid #e2e8f0',
+                        borderRadius: '0.5rem',
+                        padding: '0.5rem 1rem',
+                        fontSize: '0.875rem',
+                        letterSpacing: '-0.02em',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.5rem'
+                      }}
+                    >
+                      {`< Previous: ${previousScenario.name}`}
+                    </Button>
+                  )}
+                  {nextScenario && (
+                    <Button
+                      variant="outline"
+                      onClick={() => setSelectedScenario(nextScenario.id)}
+                      style={{
+                        backgroundColor: '#ffffff',
+                        color: '#374151',
+                        border: '1px solid #e2e8f0',
+                        borderRadius: '0.5rem',
+                        padding: '0.5rem 1rem',
+                        fontSize: '0.875rem',
+                        letterSpacing: '-0.02em',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.5rem'
+                      }}
+                    >
+                      {`Next: ${nextScenario.name} >`}
+                    </Button>
+                  )}
                 </div>
                 
                 <ScenarioAnalysis

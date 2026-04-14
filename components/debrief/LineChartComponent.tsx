@@ -55,7 +55,7 @@ export default function LineChartComponent({
   const allKeys = new Set<string>()
   filteredData.forEach(d => {
     Object.keys(d).forEach(k => {
-      if (k !== "round") {
+      if (k !== "round" && !k.endsWith("__total")) {
         allKeys.add(k)
       }
     })
@@ -300,18 +300,32 @@ export default function LineChartComponent({
     return totals.reduce((sum, value) => sum + value, 0) / totals.length
   }
 
+  const getWindowAverageTotalForKey = (key: string, rounds: number[]): number => {
+    if (!rounds.length) return 0
+    const keyTotals = rounds.map((round) => {
+      const row = filteredData.find((item) => Number(item.round) === round)
+      if (!row) return NaN
+      const raw = row[`${key}__total`]
+      return typeof raw === "number" ? raw : typeof raw === "string" ? parseFloat(raw) : NaN
+    }).filter((value) => Number.isFinite(value)) as number[]
+    if (keyTotals.length > 0) {
+      return keyTotals.reduce((sum, value) => sum + value, 0) / keyTotals.length
+    }
+    return getWindowAverageTotal(rounds)
+  }
+
   const beforeRounds = getRoundsForWindow("before")
   const afterRounds = getRoundsForWindow("after")
-  const beforeWindowTotal = getWindowAverageTotal(beforeRounds)
-  const afterWindowTotal = getWindowAverageTotal(afterRounds)
 
   const standardizedRows = tooltipRows.map((row) => {
     const beforeAverage = getWindowAverage(row.key, beforeRounds)
     const afterAverage = getWindowAverage(row.key, afterRounds)
+    const beforeTotalForKey = getWindowAverageTotalForKey(row.key, beforeRounds)
+    const afterTotalForKey = getWindowAverageTotalForKey(row.key, afterRounds)
     return {
       ...row,
-      beforeRatio: beforeWindowTotal > 0 ? beforeAverage / beforeWindowTotal : 0,
-      afterRatio: afterWindowTotal > 0 ? afterAverage / afterWindowTotal : 0,
+      beforeRatio: beforeTotalForKey > 0 ? beforeAverage / beforeTotalForKey : 0,
+      afterRatio: afterTotalForKey > 0 ? afterAverage / afterTotalForKey : 0,
     }
   })
 
