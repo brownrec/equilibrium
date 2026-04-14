@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useMemo } from "react"
+import { Suspense, useState, useEffect, useMemo } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import Image from "next/image"
 import { Trophy, RefreshCw, Eye, EyeOff, Play, Clock, CheckCircle, Settings, BarChart3, X, XCircle, AlertCircle, Gamepad2, ArrowLeft, Menu, Mail } from "lucide-react"
@@ -30,7 +30,7 @@ import { recordWonOrder, updateTeamStats, getTeamWonOrders, processCollectiveAct
 import { recordRoundStats } from "@/lib/debrief-operations"
 import MainLeaderboard from "@/components/debrief/MainLeaderboard"
 
-export default function AdminPage() {
+function AdminPageContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const scopedSessionFromUrl = (searchParams.get("session") || "").trim() || null
@@ -1924,6 +1924,23 @@ export default function AdminPage() {
         }
       `}</style>
     </div>
+  )
+}
+
+export default function AdminPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+          <div className="text-center">
+            <RefreshCw className="h-8 w-8 animate-spin text-emerald-600 mx-auto mb-4" />
+            <p className="text-slate-600">Loading admin data...</p>
+          </div>
+        </div>
+      }
+    >
+      <AdminPageContent />
+    </Suspense>
   )
 }
 

@@ -4,6 +4,7 @@ import re
 import urllib.parse
 import urllib.request
 import argparse
+from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from urllib.error import HTTPError
@@ -29,6 +30,10 @@ class TeamState:
     env: int
     soc: int
     purchased: set[str] = field(default_factory=set)
+    archetype: str = "balanced"
+    opted_in: bool = False
+    badge_group: str | None = None
+    greenwashing_penalized: bool = False
 
 
 def load_env(path: Path) -> dict[str, str]:
@@ -109,6 +114,31 @@ def get_team_number(team_name: str) -> int:
     return int(match.group(1)) if match else -1
 
 
+def choose_archetype() -> str:
+    draw = random.random()
+    if draw < 0.26:
+        return "ethical_leader"
+    if draw < 0.48:
+        return "balanced"
+    if draw < 0.66:
+        return "reactive_mimic"
+    if draw < 0.84:
+        return "aggressive_opportunist"
+    return "greenwash_risk"
+
+
+def should_opt_in_badge(archetype: str, difficulty: str) -> bool:
+    base_rates = {
+        "ethical_leader": 0.92,
+        "balanced": 0.7,
+        "reactive_mimic": 0.62,
+        "aggressive_opportunist": 0.35,
+        "greenwash_risk": 0.22,
+    }
+    adjust = -0.08 if difficulty == "challenging" else 0.0
+    return random.random() < max(0.05, min(0.98, base_rates.get(archetype, 0.6) + adjust))
+
+
 class SupabaseRest:
     def __init__(self, base_url: str, api_key: str):
         self.base_url = base_url.rstrip("/") + "/rest/v1"
@@ -170,11 +200,12 @@ def main() -> None:
             "order": "team_name.asc",
         },
     )
-    if len(team_rows) != 30:
-        raise RuntimeError(f"Expected 30 teams in {SESSION_NAME}, got {len(team_rows)}")
+    if len(team_rows) < 6:
+        raise RuntimeError(f"Expected at least 6 teams in {SESSION_NAME}, got {len(team_rows)}")
 
     teams: dict[str, TeamState] = {}
     for row in team_rows:
+        archetype = choose_archetype()
         teams[row["id"]] = TeamState(
             id=row["id"],
             team_name=row["team_name"],
@@ -183,6 +214,8 @@ def main() -> None:
             eco=int(row.get("eco_points", 0)),
             env=int(row.get("env_points", 0)),
             soc=int(row.get("soc_points", 0)),
+            archetype=archetype,
+            opted_in=should_opt_in_badge(archetype, difficulty),
         )
 
     team_ids = list(teams.keys())
@@ -193,6 +226,7 @@ def main() -> None:
     sb.request_json("DELETE", "/team_bids", {"team_id": id_filter}, prefer="return=minimal")
     sb.request_json("DELETE", "/team_won_orders", {"team_id": id_filter}, prefer="return=minimal")
     sb.request_json("DELETE", "/team_round_stats", {"team_id": id_filter}, prefer="return=minimal")
+    sb.request_json("DELETE", "/team_badge_path", {"team_id": id_filter}, prefer="return=minimal")
 
     # Reset team baseline (matches real Round 1 reset behavior)
     starting_credits = get_starting_credits(difficulty)
@@ -220,20 +254,53 @@ def main() -> None:
             },
             prefer="return=minimal",
         )
+        if t.opted_in:
+            sb.request_json(
+                "POST",
+                "/team_badge_path",
+                {"on_conflict": "team_id"},
+                {
+                    "team_id": t.id,
+                    "opted_in": True,
+                    "group_type": None,
+                    "greenwashing_penalized": False,
+                    "updated_at": datetime.now(timezone.utc).isoformat(),
+                },
+                prefer="resolution=merge-duplicates,return=minimal",
+            )
 
     universe_labels = sorted({str(team.universe) for team in teams.values()})
     team_number_lookup = {team_id: get_team_number(team.team_name) for team_id, team in teams.items()}
     winners_by_team_total: dict[str, int] = {team_id: 0 for team_id in teams}
-    badge_opted_teams = {team_id for team_id in teams if random.random() < (0.65 if difficulty == "educative" else 0.45)}
+    badge_opted_teams = {team_id for team_id, team in teams.items() if team.opted_in}
 
-    game_state = sb.request_json("GET", "/game_state", {"select": "id", "order": "updated_at.desc", "limit": "1"})
-    if not game_state:
+    game_state_rows = sb.request_json(
+        "GET",
+        "/game_state",
+        {"select": "id,session_name,updated_at", "order": "updated_at.desc"},
+    )
+    game_state_id = None
+    for row in game_state_rows:
+        if str(row.get("session_name") or "").strip() == SESSION_NAME:
+            game_state_id = row["id"]
+            break
+    if game_state_id is None and game_state_rows:
+        game_state_id = game_state_rows[0]["id"]
+    if game_state_id is None:
         raise RuntimeError("game_state row not found")
-    game_state_id = game_state[0]["id"]
 
-    scenario_expected_rounds = [3, 7, 9]
+    scenario_expected_rounds = [3, 5, 7, 9, 10]
     scenario_observed_rounds: list[int] = []
     round_reports = []
+    behavior_summary = {
+        "badge_opted": len(badge_opted_teams),
+        "greenwash_penalized": 0,
+        "threatening_group": 0,
+        "incentivizing_group": 0,
+        "collective_contributors": 0,
+    }
+
+    archetype_counts = Counter(team.archetype for team in teams.values())
 
     for round_no in range(1, TOTAL_ROUNDS + 1):
         # Round start
@@ -256,7 +323,7 @@ def main() -> None:
             scenario_observed_rounds.append(round_no)
 
         coercive_active = round_no in (3, 4)
-        mimetic_active = round_no in (3, 4)
+        mimetic_active = round_no in (5, 6)
         collective_action_active = round_no == 9
         greenwashing_active = round_no == 7
         reward_pool_trigger_round = 10
@@ -268,6 +335,7 @@ def main() -> None:
         new_investments_rows = []
         for team in teams.values():
             available = []
+            team_number = team_number_lookup.get(team.id, -1)
             for inv in investments:
                 inv_id = inv["id"]
                 if inv_id in team.purchased:
@@ -288,6 +356,36 @@ def main() -> None:
                 if cost <= team.credits:
                     available.append(inv)
 
+            # Scenario reaction: coercive teams prioritize C1 in pressure rounds.
+            if coercive_active and team_number in coercive_team_numbers:
+                c1 = next((inv for inv in available if inv.get("id") == "C1"), None)
+                if c1 is not None and c1.get("id") not in team.purchased and float(c1.get("cost", 0)) <= team.credits:
+                    team.credits -= float(c1.get("cost", 0))
+                    team.eco += int(c1.get("eco_points", 0))
+                    team.env += int(c1.get("env_points", 0))
+                    team.soc += int(c1.get("soc_points", 0))
+                    team.purchased.add("C1")
+                    new_investments_rows.append({"team_id": team.id, "investment_id": "C1"})
+                    available = [inv for inv in available if inv.get("id") != "C1"]
+
+            # Scenario reaction: mimetic teams copy one investment from top performers when possible.
+            if mimetic_active and team_number in mimetic_team_numbers and available:
+                top_performers = sorted(
+                    teams.values(), key=lambda t: (t.eco + t.env + t.soc, t.credits), reverse=True
+                )[:5]
+                copied_ids = []
+                for leader in top_performers:
+                    copied_ids.extend([inv_id for inv_id in leader.purchased if inv_id not in team.purchased])
+                copied_pick = next((inv for inv in available if inv["id"] in copied_ids), None)
+                if copied_pick and float(copied_pick.get("cost", 0)) <= team.credits and random.random() < 0.8:
+                    team.credits -= float(copied_pick.get("cost", 0))
+                    team.eco += int(copied_pick.get("eco_points", 0))
+                    team.env += int(copied_pick.get("env_points", 0))
+                    team.soc += int(copied_pick.get("soc_points", 0))
+                    team.purchased.add(copied_pick["id"])
+                    new_investments_rows.append({"team_id": team.id, "investment_id": copied_pick["id"]})
+                    available = [inv for inv in available if inv.get("id") != copied_pick["id"]]
+
             # Bias toward strategic investments with higher points-per-credit.
             available.sort(
                 key=lambda inv: (
@@ -297,7 +395,15 @@ def main() -> None:
                 reverse=True,
             )
             max_purchases = 2 if difficulty == "educative" else 1
-            purchase_probability = 0.85 if difficulty == "educative" else 0.7
+            base_purchase_probability = 0.85 if difficulty == "educative" else 0.7
+            archetype_adjust = {
+                "ethical_leader": 0.12,
+                "balanced": 0.05,
+                "reactive_mimic": 0.08,
+                "aggressive_opportunist": 0.03,
+                "greenwash_risk": -0.05,
+            }
+            purchase_probability = max(0.2, min(0.98, base_purchase_probability + archetype_adjust.get(team.archetype, 0.0)))
             max_affordable = min(max_purchases, len(available))
             if max_affordable <= 0 or random.random() > purchase_probability:
                 buy_count = 0
@@ -330,13 +436,22 @@ def main() -> None:
         # Scenario 2a (long mode): one-round collective action in R9.
         if collective_action_active:
             contribution_cap = 6 if difficulty == "educative" else 5
-            contribution_bias = 0.75 if difficulty == "educative" else 0.55
+            base_contribution_bias = 0.75 if difficulty == "educative" else 0.55
+            contribution_bias_by_archetype = {
+                "ethical_leader": 0.95,
+                "balanced": 0.78,
+                "reactive_mimic": 0.7,
+                "aggressive_opportunist": 0.45,
+                "greenwash_risk": 0.3,
+            }
             total_contribution = 0.0
             for team in teams.values():
+                contribution_bias = contribution_bias_by_archetype.get(team.archetype, base_contribution_bias)
                 if random.random() <= contribution_bias:
                     amount = min(team.credits, random.randint(1, contribution_cap))
                     team.credits -= amount
                     total_contribution += amount
+                    behavior_summary["collective_contributors"] += 1
             target = round(len(teams) * 4.5)
             if total_contribution >= target:
                 for team in teams.values():
@@ -344,9 +459,51 @@ def main() -> None:
 
         # Scenario 3 (long mode): greenwashing penalty and temporary D-order restriction in R7.
         if greenwashing_active:
+            # Assign badge groups when media pressure starts.
             for team in teams.values():
-                if "A3" in team.purchased and "J1" in team.purchased:
+                if not team.opted_in:
+                    continue
+                if team.badge_group is None:
+                    if team.archetype in {"ethical_leader", "balanced"}:
+                        team.badge_group = "incentivizing" if random.random() < 0.65 else "threatening"
+                    else:
+                        team.badge_group = "threatening" if random.random() < 0.65 else "incentivizing"
+                    behavior_summary[f"{team.badge_group}_group"] += 1
+                    sb.request_json(
+                        "POST",
+                        "/team_badge_path",
+                        {"on_conflict": "team_id"},
+                        {
+                            "team_id": team.id,
+                            "opted_in": True,
+                            "group_type": team.badge_group,
+                            "greenwashing_penalized": team.greenwashing_penalized,
+                            "updated_at": datetime.now(timezone.utc).isoformat(),
+                        },
+                        prefer="resolution=merge-duplicates,return=minimal",
+                    )
+
+            for team in teams.values():
+                explicit_greenwash = "A3" in team.purchased and "J1" in team.purchased
+                behavioral_greenwash = team.archetype == "greenwash_risk" and random.random() < 0.45
+                opportunistic_greenwash = team.archetype == "aggressive_opportunist" and random.random() < 0.18
+                if explicit_greenwash or behavioral_greenwash or opportunistic_greenwash:
                     team.soc = max(0, team.soc - 6)
+                    team.greenwashing_penalized = True
+                    behavior_summary["greenwash_penalized"] += 1
+                    sb.request_json(
+                        "POST",
+                        "/team_badge_path",
+                        {"on_conflict": "team_id"},
+                        {
+                            "team_id": team.id,
+                            "opted_in": bool(team.opted_in),
+                            "group_type": team.badge_group,
+                            "greenwashing_penalized": True,
+                            "updated_at": datetime.now(timezone.utc).isoformat(),
+                        },
+                        prefer="resolution=merge-duplicates,return=minimal",
+                    )
 
         # Determine current orders
         round_orders = []
@@ -370,7 +527,7 @@ def main() -> None:
                     continue
                 if coercive_active and order_type in {"C", "D"} and team_number in coercive_team_numbers and "C1" not in team.purchased:
                     continue
-                if greenwashing_active and order_type == "D" and "A3" in team.purchased and "J1" in team.purchased:
+                if greenwashing_active and order_type == "D" and team.greenwashing_penalized:
                     continue
                 min_bid = float(order.get("min_bid", 0))
                 if team.credits < min_bid:
@@ -386,7 +543,15 @@ def main() -> None:
                 target_bid_count = max_bids_this_round
             else:
                 # Later rounds retain some divergence while keeping engagement high.
-                bid_participation_chance = 0.97 if difficulty == "educative" else 0.88
+                base_bid_participation = 0.97 if difficulty == "educative" else 0.88
+                bid_adjust = {
+                    "ethical_leader": 0.02,
+                    "balanced": 0.0,
+                    "reactive_mimic": 0.01,
+                    "aggressive_opportunist": 0.03,
+                    "greenwash_risk": -0.08,
+                }
+                bid_participation_chance = max(0.35, min(0.99, base_bid_participation + bid_adjust.get(team.archetype, 0.0)))
                 if random.random() > bid_participation_chance:
                     continue
                 if difficulty == "educative":
@@ -398,7 +563,14 @@ def main() -> None:
             for order in chosen_orders:
                 order_id = order["id"]
                 min_bid = float(order.get("min_bid", 0))
-                max_extra = min(28.0, max(0.0, team.credits - min_bid) * 0.4)
+                max_extra_ratio = {
+                    "ethical_leader": 0.34,
+                    "balanced": 0.4,
+                    "reactive_mimic": 0.42,
+                    "aggressive_opportunist": 0.52,
+                    "greenwash_risk": 0.56,
+                }.get(team.archetype, 0.4)
+                max_extra = min(28.0, max(0.0, team.credits - min_bid) * max_extra_ratio)
                 bid_amount = round(min_bid + random.uniform(0, max_extra), 2)
                 bids_rows.append(
                     {
@@ -617,7 +789,14 @@ def main() -> None:
     for team_id, team in teams.items():
         if team_id not in badge_opted_teams:
             continue
-        team.credits += 40 if team.soc >= 55 else -15
+        reached_target = team.soc >= 55
+        if team.badge_group == "incentivizing":
+            team.credits += 40 if reached_target else 0
+        elif team.badge_group == "threatening":
+            team.credits += 0 if reached_target else -15
+        else:
+            # Fallback behavior if group was not assigned for any reason.
+            team.credits += 40 if reached_target else -15
 
     for team in teams.values():
         sb.request_json(
@@ -645,8 +824,17 @@ def main() -> None:
     print(f"Difficulty: {difficulty}")
     print(f"Rounds simulated: {TOTAL_ROUNDS}")
     print(f"Teams: {len(teams)} (A/B/C universes)")
-    print("Scenario timing check (long game expected [3, 7, 9]):")
+    print("Scenario timing check (long game expected [3, 5, 7, 9, 10]):")
     print(f"  observed round starts: {scenario_observed_rounds}")
+    print("Behavior profile mix:")
+    for archetype, count in sorted(archetype_counts.items()):
+        print(f"  - {archetype}: {count}")
+    print("Scenario behavior outcomes:")
+    print(f"  - Badge opt-in teams: {behavior_summary['badge_opted']}")
+    print(f"  - Incentivized group teams: {behavior_summary['incentivizing_group']}")
+    print(f"  - Threatened group teams: {behavior_summary['threatening_group']}")
+    print(f"  - Greenwashing penalties applied: {behavior_summary['greenwash_penalized']}")
+    print(f"  - Collective-action contributors (R9): {behavior_summary['collective_contributors']}")
     print("Round activity summary:")
     for item in round_reports:
         fill_rate = item["winners_recorded"] / max(1, item["order_slots"])
