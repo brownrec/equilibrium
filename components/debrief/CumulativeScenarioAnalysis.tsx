@@ -28,6 +28,14 @@ export default function CumulativeScenarioAnalysis({
   const [loading, setLoading] = useState(false)
 
   const availableScenarios = (scenariosData as any[]).filter(scenario => scenario.id !== "3-badge")
+  const selectedScenarioIndex = selectedScenario
+    ? availableScenarios.findIndex((scenario) => scenario.id === selectedScenario)
+    : -1
+  const previousScenario = selectedScenarioIndex > 0 ? availableScenarios[selectedScenarioIndex - 1] : null
+  const nextScenario =
+    selectedScenarioIndex >= 0 && selectedScenarioIndex < availableScenarios.length - 1
+      ? availableScenarios[selectedScenarioIndex + 1]
+      : null
 
   const loadChartData = async (scenarioData: any) => {
     setLoading(true)
@@ -507,10 +515,14 @@ export default function CumulativeScenarioAnalysis({
 
   return (
     <div className="cumulative-analysis-root" style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-      <div className="cumulative-analysis-header" style={{ display: 'flex', alignItems: 'center', marginBottom: '1rem' }}>
+      <div className="cumulative-analysis-header" style={{ display: 'flex', alignItems: 'center', marginBottom: '1rem', gap: '0.75rem', flexWrap: 'wrap', justifyContent: 'space-between' }}>
         <Button
           variant="outline"
-          onClick={() => setSelectedScenario(null)}
+          onClick={() => {
+            if (previousScenario) {
+              setSelectedScenario(previousScenario.id)
+            }
+          }}
           style={{
             backgroundColor: '#ffffff',
             color: '#374151',
@@ -518,10 +530,33 @@ export default function CumulativeScenarioAnalysis({
             borderRadius: '0.5rem',
             padding: '0.5rem 1rem',
             fontSize: '0.875rem',
-            letterSpacing: '-0.02em'
+            letterSpacing: '-0.02em',
+            flex: '1 1 18rem'
           }}
+          disabled={!previousScenario}
         >
-          ← Back to Scenarios
+          {previousScenario ? `< Previous: ${previousScenario.name}` : "No Previous Scenario"}
+        </Button>
+        <Button
+          variant="outline"
+          onClick={() => {
+            if (nextScenario) {
+              setSelectedScenario(nextScenario.id)
+            }
+          }}
+          style={{
+            backgroundColor: '#ffffff',
+            color: '#374151',
+            border: '1px solid #e2e8f0',
+            borderRadius: '0.5rem',
+            padding: '0.5rem 1rem',
+            fontSize: '0.875rem',
+            letterSpacing: '-0.02em',
+            flex: '1 1 18rem'
+          }}
+          disabled={!nextScenario}
+        >
+          {nextScenario ? `Next: ${nextScenario.name} >` : "No Next Scenario"}
         </Button>
       </div>
 

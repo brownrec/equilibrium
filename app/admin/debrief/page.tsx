@@ -185,6 +185,14 @@ export default function DebriefPage() {
     if (scenario.id === "3-badge") return false // Skip badge opt-in scenario
     return true
   })
+  const selectedScenarioIndex = selectedScenario
+    ? availableScenarios.findIndex((scenario: any) => scenario.id === selectedScenario)
+    : -1
+  const previousScenario = selectedScenarioIndex > 0 ? availableScenarios[selectedScenarioIndex - 1] : null
+  const nextScenario =
+    selectedScenarioIndex >= 0 && selectedScenarioIndex < availableScenarios.length - 1
+      ? availableScenarios[selectedScenarioIndex + 1]
+      : null
 
   if (loading) {
     return (
@@ -397,12 +405,14 @@ export default function DebriefPage() {
             ) : (
               /* Scenario Analysis View */
               <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-                <div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', justifyContent: 'space-between' }}>
                   <Button
                     className="scenario-back-button"
                     variant="outline"
                     onClick={() => {
-                      setSelectedScenario(null)
+                      if (previousScenario) {
+                        setSelectedScenario(previousScenario.id)
+                      }
                     }}
                     style={{
                       backgroundColor: '#ffffff',
@@ -414,11 +424,38 @@ export default function DebriefPage() {
                       letterSpacing: '-0.02em',
                       display: 'flex',
                       alignItems: 'center',
-                      gap: '0.5rem'
+                      gap: '0.5rem',
+                      flex: '1 1 18rem',
+                      justifyContent: 'center'
                     }}
+                    disabled={!previousScenario}
                   >
-                    <ArrowLeft className="h-4 w-4" />
-                    Back to Scenarios
+                    {previousScenario ? `< Previous: ${previousScenario.name}` : "No Previous Scenario"}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      if (nextScenario) {
+                        setSelectedScenario(nextScenario.id)
+                      }
+                    }}
+                    style={{
+                      backgroundColor: '#ffffff',
+                      color: '#374151',
+                      border: '1px solid #e2e8f0',
+                      borderRadius: '0.5rem',
+                      padding: '0.5rem 1rem',
+                      fontSize: '0.875rem',
+                      letterSpacing: '-0.02em',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '0.5rem',
+                      flex: '1 1 18rem',
+                      justifyContent: 'center'
+                    }}
+                    disabled={!nextScenario}
+                  >
+                    {nextScenario ? `Next: ${nextScenario.name} >` : "No Next Scenario"}
                   </Button>
                 </div>
                 
