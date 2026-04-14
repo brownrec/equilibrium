@@ -211,7 +211,7 @@ function AdminLobbyPageContent() {
         current_round: 1, // Reset to round 1 for new session
         round_ended: false,
         round_start_time: null,
-      })
+      }, nextSessionName)
       
       if (success) {
         await upsertSurveySessionRegistration(nextSessionName, {

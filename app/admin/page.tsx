@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect, useMemo } from "react"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import Image from "next/image"
 import { Trophy, RefreshCw, Eye, EyeOff, Play, Clock, CheckCircle, Settings, BarChart3, X, XCircle, AlertCircle, Gamepad2, ArrowLeft, Menu, Mail } from "lucide-react"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
@@ -32,6 +32,8 @@ import MainLeaderboard from "@/components/debrief/MainLeaderboard"
 
 export default function AdminPage() {
   const router = useRouter()
+  const searchParams = useSearchParams()
+  const scopedSessionFromUrl = (searchParams.get("session") || "").trim() || null
   const [teams, setTeams] = useState<TeamData[]>([])
   const [currentRound, setCurrentRound] = useState(1)
   const [showLeaderboard, setShowLeaderboard] = useState(false)
@@ -193,10 +195,10 @@ export default function AdminPage() {
       setSurveyEmail(surveyPreferences.email)
 
       // Get current ACTIVE session name from game state (has name and hasn't ended)
-      const gameState = await getGameState()
-      const currentSessionName = (gameState?.session_name && !gameState?.session_end_time) 
+      const gameState = await getGameState(scopedSessionFromUrl || undefined)
+      const currentSessionName = scopedSessionFromUrl || ((gameState?.session_name && !gameState?.session_end_time) 
         ? gameState.session_name 
-        : null
+        : null)
       
       // Debug: Log session name for troubleshooting
       if (currentSessionName) {
@@ -295,7 +297,7 @@ export default function AdminPage() {
     await updateGameState({
       round_start_time: now,
       round_ended: false,
-    })
+    }, sessionName || scopedSessionFromUrl || undefined)
     setRoundStarted(true)
     setRoundEnded(false)
     setAllTeamsReady(false)
@@ -638,7 +640,7 @@ export default function AdminPage() {
       }
 
       // Mark round as ended
-      await updateGameState({ round_ended: true })
+      await updateGameState({ round_ended: true }, sessionName || scopedSessionFromUrl || undefined)
       setRoundEnded(true)
       setRoundStarted(false)
 
@@ -731,7 +733,7 @@ export default function AdminPage() {
         setLastMinuteCountdown(60)
       },
       onConfirm: async () => {
-        await updateGameState({ round_ended: true })
+        await updateGameState({ round_ended: true }, sessionName || scopedSessionFromUrl || undefined)
         setRoundEnded(true)
         setRoundStarted(false)
         setLastMinuteCountdown(null)
@@ -768,14 +770,7 @@ export default function AdminPage() {
           const now = new Date().toISOString()
           await updateGameState({
             session_end_time: now,
-          })
-
-          // Clear session name and times to allow new session
-          await updateGameState({
-            session_name: null,
-            session_started_at: null,
-            session_end_time: null,
-          })
+          }, sessionName || scopedSessionFromUrl || undefined)
 
           const queryParams = new URLSearchParams()
           if (surveyOptIn) {
@@ -872,7 +867,7 @@ export default function AdminPage() {
         current_round: nextRound,
         round_ended: false,
         round_start_time: now,
-      })
+      }, sessionName || scopedSessionFromUrl || undefined)
         
       if (success) {
         // Update local state immediately

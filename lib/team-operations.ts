@@ -265,7 +265,7 @@ export async function recordWonOrder(
 }
 
 // Get game state
-export async function getGameState(): Promise<{
+export async function getGameState(sessionName?: string | null): Promise<{
   current_round: number
   game_phase: string
   round_ended: boolean
@@ -276,14 +276,18 @@ export async function getGameState(): Promise<{
   session_end_time?: string | null
 } | null> {
   try {
-    // Use order by updated_at desc and limit 1 to get the most recent row
-    // This handles cases where there are multiple rows in the table
-    const { data, error } = await supabase
+    const scopedSessionName = sessionName?.trim()
+    let query = supabase
       .from("game_state")
       .select("*")
       .order("updated_at", { ascending: false })
       .limit(1)
-      .maybeSingle()
+
+    if (scopedSessionName) {
+      query = query.eq("session_name", scopedSessionName)
+    }
+
+    const { data, error } = await query.maybeSingle()
 
     if (error) {
       console.error("Error fetching game state:", error)
@@ -349,14 +353,24 @@ export async function updateGameState(updates: {
   session_name?: string | null
   session_started_at?: string | null
   session_end_time?: string | null
-}): Promise<boolean> {
+}, sessionName?: string | null): Promise<boolean> {
   try {
-    // Get current game state to preserve existing values
-    const { data: currentState } = await supabase
+    const scopedSessionName = sessionName?.trim()
+    const targetSessionName =
+      scopedSessionName ||
+      (updates.session_name !== undefined && updates.session_name !== null ? updates.session_name.trim() : null)
+
+    let currentStateQuery = supabase
       .from("game_state")
       .select("*")
+      .order("updated_at", { ascending: false })
       .limit(1)
-      .maybeSingle()
+
+    if (targetSessionName) {
+      currentStateQuery = currentStateQuery.eq("session_name", targetSessionName)
+    }
+
+    const { data: currentState } = await currentStateQuery.maybeSingle()
 
     // Prepare the update object, merging with existing values
     // Only include fields that exist in the schema to avoid errors
@@ -376,8 +390,11 @@ export async function updateGameState(updates: {
     }
     
     // Include session fields if they're being updated or exist
-    if (updates.session_name !== undefined || currentState?.session_name !== undefined) {
-      updateData.session_name = updates.session_name !== undefined ? updates.session_name : (currentState?.session_name || null)
+    if (updates.session_name !== undefined || currentState?.session_name !== undefined || targetSessionName) {
+      updateData.session_name =
+        updates.session_name !== undefined
+          ? updates.session_name
+          : (currentState?.session_name ?? targetSessionName ?? null)
     }
     if (updates.session_started_at !== undefined || currentState?.session_started_at !== undefined) {
       updateData.session_started_at = updates.session_started_at !== undefined ? updates.session_started_at : (currentState?.session_started_at || null)

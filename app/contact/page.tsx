@@ -26,6 +26,7 @@ export default function ContactPage() {
     if (from === "ended") return "/admin/session-ended"
     return "/admin"
   }, [from])
+  const showBackButton = from !== "player-ended"
 
   const canSubmit = fullName.trim().length > 0 && email.trim().length > 0 && message.trim().length > 0
 
@@ -162,25 +163,27 @@ export default function ContactPage() {
           </CardFooter>
         </Card>
       </div>
-      <div style={{ position: "fixed", left: "1rem", bottom: "1rem", zIndex: 40 }}>
-        <Button
-          onClick={() => router.push(backPath)}
-          style={{
-            backgroundColor: "#0f172a",
-            color: "#ffffff",
-            border: "none",
-            borderRadius: "0.5rem",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: "0.45rem",
-            padding: "0.5rem 0.85rem",
-          }}
-        >
-          <XCircle className="h-4 w-4" style={{ width: "1rem", height: "1rem" }} />
-          Back to Main Screen
-        </Button>
-      </div>
+      {showBackButton && (
+        <div style={{ position: "fixed", left: "1rem", bottom: "1rem", zIndex: 40 }}>
+          <Button
+            onClick={() => router.push(backPath)}
+            style={{
+              backgroundColor: "#0f172a",
+              color: "#ffffff",
+              border: "none",
+              borderRadius: "0.5rem",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: "0.45rem",
+              padding: "0.5rem 0.85rem",
+            }}
+          >
+            <XCircle className="h-4 w-4" style={{ width: "1rem", height: "1rem" }} />
+            Back to Main Screen
+          </Button>
+        </div>
+      )}
     </div>
   )
 }

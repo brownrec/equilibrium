@@ -60,6 +60,8 @@ export default function DashboardPage() {
     "https://forms.cloud.microsoft/Pages/ResponsePage.aspx?id=DJWFoCVM1USUWrhS-kSiId024nW1dVNNtn2lJthRDE1URTYwUk1XWVNZUVpRWjhCMUJRR0dDVlQwVS4u"
   const POST_SURVEY_LINK =
     "https://forms.cloud.microsoft/Pages/ResponsePage.aspx?id=DJWFoCVM1USUWrhS-kSiId024nW1dVNNtn2lJthRDE1UQ1dDS0dBUUxIWjkzT0o5UUhVME1TR0EwMS4u"
+  const getScopedSessionName = () =>
+    typeof window !== "undefined" ? (localStorage.getItem("sessionName") || "").trim() : ""
   
   // Team identification
   const [teamId, setTeamId] = useState<string | null>(null)
@@ -385,13 +387,7 @@ export default function DashboardPage() {
       // Get team names for contributions (filter by universe for large cohort games)
       const gameMode = typeof window !== "undefined" ? (localStorage.getItem("gameMode") || "executive") : "executive"
       const universe = typeof window !== "undefined" ? parseInt(localStorage.getItem("universe") || "1") : 1
-      let currentSessionName: string | null = null
-      try {
-        const gameState = await getGameState()
-        currentSessionName = (gameState?.session_name && !gameState?.session_end_time) ? gameState.session_name : null
-      } catch (error) {
-        console.error("Error getting game state for contributions:", error)
-      }
+      const currentSessionName = getScopedSessionName() || null
       const allTeams = await getAllTeams(gameMode, universe, currentSessionName)
       const progress = allContribs.map(c => {
         const team = allTeams.find(t => t.id === c.team_id)
@@ -417,13 +413,7 @@ export default function DashboardPage() {
       // Get all teams for this game mode to determine team number
       const gameMode = typeof window !== "undefined" ? (localStorage.getItem("gameMode") || "executive") : "executive"
       const universe = typeof window !== "undefined" ? parseInt(localStorage.getItem("universe") || "1") : 1
-      let currentSessionName: string | null = null
-      try {
-        const gameState = await getGameState()
-        currentSessionName = (gameState?.session_name && !gameState?.session_end_time) ? gameState.session_name : null
-      } catch (error) {
-        console.error("Error getting game state for scenarios:", error)
-      }
+      const currentSessionName = getScopedSessionName() || null
       const allTeams = await getAllTeams(gameMode, universe, currentSessionName)
       const gameModeTeams = allTeams
         .sort((a, b) => new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime())
@@ -610,7 +600,7 @@ export default function DashboardPage() {
         let gameState = null
         try {
           console.log("Loading game state...")
-          const gameStatePromise = getGameState()
+          const gameStatePromise = getGameState(getScopedSessionName() || undefined)
           const timeoutPromise = new Promise((_, reject) => 
             setTimeout(() => reject(new Error("Timeout loading game state")), 30000)
           )
@@ -792,7 +782,7 @@ export default function DashboardPage() {
               const universe = typeof window !== "undefined" ? (localStorage.getItem("universe") || "A") : "A"
               let currentSessionName: string | null = null
               try {
-                const gameState = await getGameState()
+                const gameState = await getGameState(getScopedSessionName() || undefined)
                 currentSessionName = (gameState?.session_name && !gameState?.session_end_time) ? gameState.session_name : null
               } catch (error) {
                 console.error("Error getting game state for reward pool:", error)
@@ -873,7 +863,7 @@ export default function DashboardPage() {
     
     const interval = setInterval(async () => {
       if (teamId) {
-        const gameState = await getGameState()
+        const gameState = await getGameState(getScopedSessionName() || undefined)
         if (gameState) {
           const surveyPreferences = await getSurveyPreferences()
           setSurveyOptedIn(surveyPreferences.optedIn)
@@ -1689,7 +1679,7 @@ export default function DashboardPage() {
         await updateGameState({
           current_round: nextRound,
           round_ended: false,
-        })
+        }, getScopedSessionName() || undefined)
       } else {
         if (typeof window !== "undefined") {
           const activeSession = localStorage.getItem("sessionName") || "default-session"
@@ -1756,7 +1746,7 @@ export default function DashboardPage() {
     const universe = typeof window !== "undefined" ? parseInt(localStorage.getItem("universe") || "1") : 1
     let currentSessionName: string | null = null
     try {
-      const gameState = await getGameState()
+      const gameState = await getGameState(getScopedSessionName() || undefined)
       currentSessionName = (gameState?.session_name && !gameState?.session_end_time) ? gameState.session_name : null
     } catch (error) {
       console.error("Error getting game state for winners:", error)
@@ -1900,7 +1890,7 @@ export default function DashboardPage() {
     
     // Mark round as ended
     setRoundEnded(true)
-    await updateGameState({ round_ended: true })
+    await updateGameState({ round_ended: true }, getScopedSessionName() || undefined)
   }
 
   if (sessionEndedForPlayer) {

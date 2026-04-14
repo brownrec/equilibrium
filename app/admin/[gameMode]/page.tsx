@@ -79,7 +79,7 @@ export default function GameModePage() {
       setLoading(true)
       let currentSessionName = sessionFromUrl
       if (!currentSessionName) {
-        const gameState = await getGameState()
+        const gameState = await getGameState(resolvedSessionName || undefined)
         currentSessionName = (gameState?.session_name && !gameState?.session_end_time)
           ? gameState.session_name
           : null
@@ -160,7 +160,7 @@ export default function GameModePage() {
     setAllocatingUniverses(true)
     try {
       // Get current session name
-      const gameState = await getGameState()
+      const gameState = await getGameState(resolvedSessionName || sessionFromUrl || undefined)
       const currentSessionName = (gameState?.session_name && !gameState?.session_end_time) 
         ? gameState.session_name 
         : null
@@ -501,7 +501,14 @@ export default function GameModePage() {
         {/* Action Buttons */}
         <div style={{ display: 'flex', gap: '1rem', justifyContent: 'center', marginTop: '2rem' }}>
           <Button
-            onClick={() => router.push(`/admin`)}
+            onClick={() => {
+              const params = new URLSearchParams()
+              if (resolvedSessionName) params.set("session", resolvedSessionName)
+              if (gameMode) params.set("gameMode", gameMode)
+              if (resolvedDifficulty) params.set("difficulty", resolvedDifficulty)
+              const query = params.toString()
+              router.push(query ? `/admin?${query}` : "/admin")
+            }}
             style={{
               backgroundColor: '#0f172a',
               color: '#ffffff',
