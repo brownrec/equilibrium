@@ -91,7 +91,7 @@ export default function MainLeaderboard({ gameMode, sessionName }: { gameMode: s
 
   const renderTable = (tableTeams: TeamData[]) => (
     <div style={{ overflowX: "auto" }}>
-      <table style={{ width: "100%", borderCollapse: "separate", borderSpacing: 0, tableLayout: "fixed" }}>
+      <table style={{ width: "100%", borderCollapse: "separate", borderSpacing: 0 }}>
         <thead>
           <tr style={{ backgroundColor: "#f8fafc" }}>
             <th style={{ width: "8%", textAlign: "left", padding: "0.55rem 0.5rem", fontSize: "0.76rem", color: "#475569" }}>#</th>
@@ -99,14 +99,14 @@ export default function MainLeaderboard({ gameMode, sessionName }: { gameMode: s
             <th style={{ width: "14%", textAlign: "right", padding: "0.55rem 0.5rem", fontSize: "0.76rem", color: "#475569" }}>ECO</th>
             <th style={{ width: "14%", textAlign: "right", padding: "0.55rem 0.5rem", fontSize: "0.76rem", color: "#475569" }}>ENV</th>
             <th style={{ width: "14%", textAlign: "right", padding: "0.55rem 0.5rem", fontSize: "0.76rem", color: "#475569" }}>SOC</th>
-            <th style={{ width: "16%", textAlign: "right", padding: "0.55rem 0.5rem", fontSize: "0.76rem", color: "#475569" }}>Credits</th>
+            <th style={{ width: "16%", textAlign: "right", padding: "0.55rem 0.5rem", fontSize: "0.76rem", color: "#475569" }}>Cr</th>
           </tr>
         </thead>
         <tbody>
           {tableTeams.map((team, index) => (
             <tr key={team.id} style={{ backgroundColor: index % 2 === 0 ? "#ffffff" : "#f8fafc" }}>
               <td style={{ padding: "0.55rem 0.5rem", fontWeight: 700, color: "#0f172a" }}>{index + 1}</td>
-              <td style={{ padding: "0.55rem 0.5rem", color: "#0f172a", fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+              <td style={{ padding: "0.55rem 0.5rem", color: "#0f172a", fontWeight: 600 }}>
                 {team.team_name}
               </td>
               <td style={{ padding: "0.55rem 0.5rem", textAlign: "right" }}>
@@ -118,8 +118,8 @@ export default function MainLeaderboard({ gameMode, sessionName }: { gameMode: s
               <td style={{ padding: "0.55rem 0.5rem", textAlign: "right" }}>
                 <span style={{ color: "#d1495b", fontWeight: 700 }}>{team.soc_points}</span>
               </td>
-              <td style={{ padding: "0.55rem 0.5rem", textAlign: "right", color: "#0f172a", fontWeight: 800 }}>
-                {team.credits.toFixed(1)} Cr
+              <td style={{ padding: "0.55rem 0.5rem", textAlign: "right", color: "#0f172a", fontWeight: 800, whiteSpace: "nowrap" }}>
+                {Math.round(team.credits)}
               </td>
             </tr>
           ))}

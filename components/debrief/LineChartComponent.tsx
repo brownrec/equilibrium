@@ -35,7 +35,7 @@ export default function LineChartComponent({
   thresholdRound
 }: LineChartComponentProps) {
   const metricKey = `${metric}_points`
-  const metricLabel = metric === "eco" ? "Eco Points" : metric === "env" ? "Env Points" : "Soc Points"
+  const metricLabel = metric === "eco" ? "ECO Points" : metric === "env" ? "ENV Points" : "SOC Points"
   const chartContainerRef = useRef<HTMLDivElement | null>(null)
   const [chartWidth, setChartWidth] = useState(800)
 
@@ -265,6 +265,56 @@ export default function LineChartComponent({
     after: getAverageIncreaseForWindow("after", key),
   }))
 
+  const getRoundsForWindow = (window: "before" | "after"): number[] => {
+    if (typeof thresholdRound !== "number") return []
+    return displayedRounds.filter((round) => (window === "before" ? round <= thresholdRound : round > thresholdRound))
+  }
+
+  const getWindowAverage = (key: string, rounds: number[]): number => {
+    if (!rounds.length) return 0
+    const values = rounds.map((round) => {
+      const row = filteredData.find((item) => Number(item.round) === round)
+      if (!row) return NaN
+      const raw = row[key]
+      return typeof raw === "number" ? raw : typeof raw === "string" ? parseFloat(raw) : NaN
+    }).filter((value) => Number.isFinite(value)) as number[]
+    if (!values.length) return 0
+    return values.reduce((sum, value) => sum + value, 0) / values.length
+  }
+
+  const getWindowAverageTotal = (rounds: number[]): number => {
+    if (!rounds.length || !renderedTeamKeys.length) return 0
+    const totals = rounds.map((round) => {
+      const row = filteredData.find((item) => Number(item.round) === round)
+      if (!row) return NaN
+      let total = 0
+      for (const key of renderedTeamKeys) {
+        const raw = row[key]
+        const value = typeof raw === "number" ? raw : typeof raw === "string" ? parseFloat(raw) : NaN
+        if (!Number.isFinite(value)) return NaN
+        total += value
+      }
+      return total
+    }).filter((value) => Number.isFinite(value)) as number[]
+    if (!totals.length) return 0
+    return totals.reduce((sum, value) => sum + value, 0) / totals.length
+  }
+
+  const beforeRounds = getRoundsForWindow("before")
+  const afterRounds = getRoundsForWindow("after")
+  const beforeWindowTotal = getWindowAverageTotal(beforeRounds)
+  const afterWindowTotal = getWindowAverageTotal(afterRounds)
+
+  const standardizedRows = tooltipRows.map((row) => {
+    const beforeAverage = getWindowAverage(row.key, beforeRounds)
+    const afterAverage = getWindowAverage(row.key, afterRounds)
+    return {
+      ...row,
+      beforeRatio: beforeWindowTotal > 0 ? beforeAverage / beforeWindowTotal : 0,
+      afterRatio: afterWindowTotal > 0 ? afterAverage / afterWindowTotal : 0,
+    }
+  })
+
   // Process title: remove "Between Teams" prefix and split by ":"
   let processedTitle = title
   if (processedTitle.startsWith("Between Teams:")) {
@@ -384,9 +434,9 @@ export default function LineChartComponent({
                   {metric.toUpperCase()} Average Increase
                 </div>
                 <div style={{ display: "grid", gridTemplateColumns: "minmax(120px, 1fr) 1fr 1fr", rowGap: "0.35rem", columnGap: "0.5rem" }}>
-                  <div style={{ fontSize: "0.72rem", color: "#64748b" }}>Line</div>
-                  <div style={{ fontSize: "0.72rem", color: "#64748b" }}>Before Threshold</div>
-                  <div style={{ fontSize: "0.72rem", color: "#64748b" }}>After Threshold</div>
+                  <div style={{ fontSize: "0.72rem", color: "#64748b" }}>Teams</div>
+                  <div style={{ fontSize: "0.72rem", color: "#64748b", textAlign: "center" }}>Before Scenario</div>
+                  <div style={{ fontSize: "0.72rem", color: "#64748b", textAlign: "center" }}>After Scenario</div>
                   {tooltipRows.map((row) => (
                     <React.Fragment key={`tooltip-${row.key}`}>
                       <div style={{ display: "flex", alignItems: "center", gap: "0.4rem", minWidth: 0 }}>
@@ -395,14 +445,32 @@ export default function LineChartComponent({
                           {row.label}
                         </span>
                       </div>
-                      <div style={{ fontWeight: 600, color: "#0f172a", fontSize: "0.82rem" }}>{row.before.toFixed(1)}</div>
-                      <div style={{ fontWeight: 600, color: "#0f172a", fontSize: "0.82rem" }}>{row.after.toFixed(1)}</div>
+                      <div style={{ fontWeight: 600, color: "#0f172a", fontSize: "0.82rem", textAlign: "center" }}>{row.before.toFixed(1)}</div>
+                      <div style={{ fontWeight: 600, color: "#0f172a", fontSize: "0.82rem", textAlign: "center" }}>{row.after.toFixed(1)}</div>
+                    </React.Fragment>
+                  ))}
+                </div>
+                <div style={{ marginTop: "0.55rem", display: "grid", gridTemplateColumns: "minmax(120px, 1fr) 1fr 1fr", rowGap: "0.35rem", columnGap: "0.5rem", borderTop: "1px solid #e2e8f0", paddingTop: "0.45rem" }}>
+                  <div style={{ fontSize: "0.72rem", color: "#64748b" }}>Standardised Stats</div>
+                  <div style={{ fontSize: "0.72rem", color: "#64748b", textAlign: "center" }}>Before Scenario</div>
+                  <div style={{ fontSize: "0.72rem", color: "#64748b", textAlign: "center" }}>After Scenario</div>
+                  {standardizedRows.map((row) => (
+                    <React.Fragment key={`std-${row.key}`}>
+                      <div style={{ color: row.color, fontSize: "0.78rem", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                        {row.label}
+                      </div>
+                      <div style={{ fontWeight: 600, color: "#0f172a", fontSize: "0.82rem", textAlign: "center" }}>
+                        {row.beforeRatio.toFixed(2)}
+                      </div>
+                      <div style={{ fontWeight: 600, color: "#0f172a", fontSize: "0.82rem", textAlign: "center" }}>
+                        {row.afterRatio.toFixed(2)}
+                      </div>
                     </React.Fragment>
                   ))}
                 </div>
                 {thresholdInRange && typeof thresholdRound === "number" && (
                   <div style={{ marginTop: "0.4rem", fontSize: "0.72rem", color: "#64748b" }}>
-                    Threshold round: {thresholdRound}
+                    Scenario round: {thresholdRound}
                   </div>
                 )}
               </div>
@@ -476,7 +544,8 @@ export default function LineChartComponent({
           const groupsToRender = groupOrder.filter((group) => grouped[group]?.length)
 
           return (
-            <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem", width: "100%", maxWidth: "100%" }}>
+            <div style={{ display: "flex", justifyContent: "center", width: "100%" }}>
+              <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem", width: "max-content", maxWidth: "100%" }}>
               {groupsToRender.map((group) => {
                 const keys = grouped[group]
                 const rows = []
@@ -499,6 +568,7 @@ export default function LineChartComponent({
                   </div>
                 ))
               })}
+              </div>
             </div>
           )
         })()}

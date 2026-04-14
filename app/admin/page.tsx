@@ -1742,7 +1742,31 @@ export default function AdminPage() {
               End Round
             </Button>
           )}
-          {((!roundStarted && !roundEnded) || (roundEnded && winnersData.length > 0)) && (
+          {roundEnded && currentRound === getGameLength(adminGameMode) ? (
+            <Button
+              onClick={handleEndSession}
+              style={{
+                backgroundColor: '#dc2626',
+                color: '#ffffff',
+                border: 'none',
+                borderRadius: '0.5rem',
+                padding: '0.5rem 1.5rem',
+                fontSize: '0.875rem',
+                fontWeight: '500',
+                cursor: 'pointer',
+                letterSpacing: '-0.02em',
+                width: '180px',
+                height: 'auto',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '0.5rem'
+              }}
+            >
+              <X className="h-4 w-4" />
+              End Session
+            </Button>
+          ) : (((!roundStarted && !roundEnded) || (roundEnded && winnersData.length > 0)) && (
             <Button
               onClick={handleNextRound}
               style={{
@@ -1766,7 +1790,7 @@ export default function AdminPage() {
               <Play className="h-4 w-4" />
               {isRoundOneStartAction ? "Start Round 1" : "Next Round"}
             </Button>
-          )}
+          ))}
         </div>
       </footer>
 
