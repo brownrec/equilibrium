@@ -110,7 +110,6 @@ export default function MainLeaderboard({ gameMode, sessionName }: { gameMode: s
               <td style={{ padding: "0.55rem 0.5rem", fontWeight: 700, color: "#0f172a" }}>{index + 1}</td>
               <td style={{ padding: "0.55rem 0.5rem", color: isBankruptFlag ? "#dc2626" : "#0f172a", fontWeight: 700 }}>
                 {team.team_name}
-                {isBankruptFlag ? " (Bankrupt)" : ""}
               </td>
               <td style={{ padding: "0.55rem 0.5rem", textAlign: "right" }}>
                 <span style={{ color: "#edae49", fontWeight: 700 }}>{team.eco_points}</span>
