@@ -1359,7 +1359,7 @@ export async function resetSessionTeamsForRoundStart(
     const teamIds = teams.map((team) => team.id)
     const now = new Date().toISOString()
 
-    const startingCredits = difficulty === "challenging" ? 25 : 35
+    const startingCredits = difficulty === "challenging" ? 40 : 50
 
     const { error: teamResetError } = await supabase
       .from("teams")

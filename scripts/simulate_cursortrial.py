@@ -1,7 +1,9 @@
 import json
 import random
+import re
 import urllib.parse
 import urllib.request
+import argparse
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from urllib.error import HTTPError
@@ -12,8 +14,7 @@ SESSION_NAME = "CursorTrial"
 GAME_MODE = "champions-league"  # long + large
 TOTAL_ROUNDS = 11
 RANDOM_SEED = 20260413
-SIM_STARTING_CREDITS = 220.0
-SIM_STARTING_POINTS = 12
+SIM_STARTING_POINTS = 0
 DIFFICULTY = "educative"
 MAX_BIDS_PER_ROUND = 2
 
@@ -59,9 +60,9 @@ def investment_available(investment: dict, current_round: int) -> bool:
     if tier == 1:
         return True
     if tier == 2:
-        return current_round >= 5
+        return current_round >= 4
     if tier == 3:
-        return current_round >= 9
+        return current_round >= 8
     return False
 
 
@@ -87,16 +88,25 @@ def get_round_income(next_round: int, difficulty: str = DIFFICULTY) -> float:
     stage = get_stage_for_round(next_round)
     if difficulty == "challenging":
         if stage == 1:
-            return 15
+            return 18
         if stage == 2:
-            return 10
-        return 5
+            return 14
+        return 11
     # educative
     if stage == 1:
-        return 20
+        return 24
     if stage == 2:
-        return 15
-    return 10
+        return 20
+    return 16
+
+
+def get_starting_credits(difficulty: str) -> float:
+    return 40.0 if difficulty == "challenging" else 50.0
+
+
+def get_team_number(team_name: str) -> int:
+    match = re.search(r"(\d+)", team_name)
+    return int(match.group(1)) if match else -1
 
 
 class SupabaseRest:
@@ -129,7 +139,13 @@ class SupabaseRest:
 
 
 def main() -> None:
-    random.seed(RANDOM_SEED)
+    parser = argparse.ArgumentParser(description="Run full-fidelity CursorTrial simulator")
+    parser.add_argument("--difficulty", choices=["educative", "challenging"], default=DIFFICULTY)
+    parser.add_argument("--seed", type=int, default=RANDOM_SEED)
+    args = parser.parse_args()
+
+    difficulty = args.difficulty
+    random.seed(args.seed)
 
     env = load_env(Path(".env.local"))
     supabase_url = env.get("NEXT_PUBLIC_SUPABASE_URL")
@@ -178,10 +194,11 @@ def main() -> None:
     sb.request_json("DELETE", "/team_won_orders", {"team_id": id_filter}, prefer="return=minimal")
     sb.request_json("DELETE", "/team_round_stats", {"team_id": id_filter}, prefer="return=minimal")
 
-    # Reset team baseline
+    # Reset team baseline (matches real Round 1 reset behavior)
+    starting_credits = get_starting_credits(difficulty)
     for t in teams.values():
         t.credits, t.eco, t.env, t.soc, t.purchased = (
-            SIM_STARTING_CREDITS,
+            starting_credits,
             SIM_STARTING_POINTS,
             SIM_STARTING_POINTS,
             SIM_STARTING_POINTS,
@@ -193,7 +210,7 @@ def main() -> None:
             {"id": f"eq.{t.id}"},
             {
                 "id": t.id,
-                "credits": SIM_STARTING_CREDITS,
+                "credits": starting_credits,
                 "eco_points": SIM_STARTING_POINTS,
                 "env_points": SIM_STARTING_POINTS,
                 "soc_points": SIM_STARTING_POINTS,
@@ -204,13 +221,17 @@ def main() -> None:
             prefer="return=minimal",
         )
 
-    now = datetime.now(timezone.utc).isoformat()
+    universe_labels = sorted({str(team.universe) for team in teams.values()})
+    team_number_lookup = {team_id: get_team_number(team.team_name) for team_id, team in teams.items()}
+    winners_by_team_total: dict[str, int] = {team_id: 0 for team_id in teams}
+    badge_opted_teams = {team_id for team_id in teams if random.random() < (0.65 if difficulty == "educative" else 0.45)}
+
     game_state = sb.request_json("GET", "/game_state", {"select": "id", "order": "updated_at.desc", "limit": "1"})
     if not game_state:
         raise RuntimeError("game_state row not found")
     game_state_id = game_state[0]["id"]
 
-    scenario_expected_rounds = [3, 6, 9]
+    scenario_expected_rounds = [3, 7, 9]
     scenario_observed_rounds: list[int] = []
     round_reports = []
 
@@ -234,6 +255,15 @@ def main() -> None:
         if round_no in scenario_expected_rounds:
             scenario_observed_rounds.append(round_no)
 
+        coercive_active = round_no in (3, 4)
+        mimetic_active = round_no in (3, 4)
+        collective_action_active = round_no == 9
+        greenwashing_active = round_no == 7
+        reward_pool_trigger_round = 10
+
+        coercive_team_numbers = {2, 7}
+        mimetic_team_numbers = {3, 8}
+
         # Investment purchases
         new_investments_rows = []
         for team in teams.values():
@@ -244,8 +274,12 @@ def main() -> None:
                     continue
                 if not investment_available(inv, round_no):
                     continue
-                # Avoid destructive investments in simulator runs to keep signal quality.
-                if int(inv.get("eco_points", 0)) < 0 or int(inv.get("env_points", 0)) < 0 or int(inv.get("soc_points", 0)) < 0:
+                # Keep mostly positive trajectories, but allow occasional risky moves for scenario realism.
+                if (
+                    int(inv.get("eco_points", 0)) < 0
+                    or int(inv.get("env_points", 0)) < 0
+                    or int(inv.get("soc_points", 0)) < 0
+                ) and random.random() > 0.12:
                     continue
                 prereq = inv.get("prereq")
                 if prereq and prereq not in team.purchased:
@@ -254,8 +288,21 @@ def main() -> None:
                 if cost <= team.credits:
                     available.append(inv)
 
-            random.shuffle(available)
-            buy_count = random.randint(0, min(1, len(available)))
+            # Bias toward strategic investments with higher points-per-credit.
+            available.sort(
+                key=lambda inv: (
+                    (int(inv.get("eco_points", 0)) + int(inv.get("env_points", 0)) + int(inv.get("soc_points", 0)))
+                    / max(1.0, float(inv.get("cost", 1)))
+                ),
+                reverse=True,
+            )
+            max_purchases = 2 if difficulty == "educative" else 1
+            purchase_probability = 0.85 if difficulty == "educative" else 0.7
+            max_affordable = min(max_purchases, len(available))
+            if max_affordable <= 0 or random.random() > purchase_probability:
+                buy_count = 0
+            else:
+                buy_count = random.randint(1, max_affordable)
             bought = 0
             for inv in available:
                 if bought >= buy_count:
@@ -272,7 +319,34 @@ def main() -> None:
                 bought += 1
 
         if new_investments_rows:
-            sb.request_json("POST", "/team_investments", None, new_investments_rows, prefer="return=minimal")
+            sb.request_json(
+                "POST",
+                "/team_investments",
+                {"on_conflict": "team_id,investment_id"},
+                new_investments_rows,
+                prefer="resolution=merge-duplicates,return=minimal",
+            )
+
+        # Scenario 2a (long mode): one-round collective action in R9.
+        if collective_action_active:
+            contribution_cap = 6 if difficulty == "educative" else 5
+            contribution_bias = 0.75 if difficulty == "educative" else 0.55
+            total_contribution = 0.0
+            for team in teams.values():
+                if random.random() <= contribution_bias:
+                    amount = min(team.credits, random.randint(1, contribution_cap))
+                    team.credits -= amount
+                    total_contribution += amount
+            target = round(len(teams) * 4.5)
+            if total_contribution >= target:
+                for team in teams.values():
+                    team.soc += 6
+
+        # Scenario 3 (long mode): greenwashing penalty and temporary D-order restriction in R7.
+        if greenwashing_active:
+            for team in teams.values():
+                if "A3" in team.purchased and "J1" in team.purchased:
+                    team.soc = max(0, team.soc - 6)
 
         # Determine current orders
         round_orders = []
@@ -288,9 +362,15 @@ def main() -> None:
         bids_rows = []
         bids_cache: dict[tuple[str, str], list[dict]] = {}
         for team in teams.values():
+            team_number = team_number_lookup.get(team.id, -1)
             eligible_orders = []
             for order in round_orders:
+                order_type = str(order["id"])[-1] if not str(order["id"]).startswith("P") else ""
                 if not has_requirement(order, team):
+                    continue
+                if coercive_active and order_type in {"C", "D"} and team_number in coercive_team_numbers and "C1" not in team.purchased:
+                    continue
+                if greenwashing_active and order_type == "D" and "A3" in team.purchased and "J1" in team.purchased:
                     continue
                 min_bid = float(order.get("min_bid", 0))
                 if team.credits < min_bid:
@@ -305,16 +385,20 @@ def main() -> None:
                 # Full-fidelity opening: every eligible team attempts the maximum allowed bids.
                 target_bid_count = max_bids_this_round
             else:
-                # Later rounds stay probabilistic to preserve divergence across teams.
-                if random.random() > 0.9:
+                # Later rounds retain some divergence while keeping engagement high.
+                bid_participation_chance = 0.97 if difficulty == "educative" else 0.88
+                if random.random() > bid_participation_chance:
                     continue
-                target_bid_count = random.randint(1, max_bids_this_round)
+                if difficulty == "educative":
+                    target_bid_count = max_bids_this_round if random.random() < 0.7 else 1
+                else:
+                    target_bid_count = random.randint(1, max_bids_this_round)
             chosen_orders = random.sample(eligible_orders, target_bid_count)
 
             for order in chosen_orders:
                 order_id = order["id"]
                 min_bid = float(order.get("min_bid", 0))
-                max_extra = min(40.0, max(0.0, team.credits - min_bid))
+                max_extra = min(28.0, max(0.0, team.credits - min_bid) * 0.4)
                 bid_amount = round(min_bid + random.uniform(0, max_extra), 2)
                 bids_rows.append(
                     {
@@ -352,7 +436,7 @@ def main() -> None:
         for order in round_orders:
             order_id = order["id"]
             req_type = order.get("requirement_type")
-            for universe in ["A", "B", "C"]:
+            for universe in universe_labels:
                 key = (universe, order_id)
                 candidate_bids = bids_cache.get(key, [])
                 if not candidate_bids:
@@ -370,6 +454,17 @@ def main() -> None:
                     eligible.append(bid)
                 if not eligible:
                     continue
+
+                # Scenario 1b: mimetic pressure prioritizes specific teams on C/D orders.
+                order_type = str(order_id)[-1] if not str(order_id).startswith("P") else ""
+                if mimetic_active and order_type in {"C", "D"}:
+                    prioritized = [
+                        bid
+                        for bid in eligible
+                        if team_number_lookup.get(bid["team_id"], -1) in mimetic_team_numbers
+                    ]
+                    if prioritized:
+                        eligible = prioritized
 
                 # 1) lowest bid
                 lowest = min(b["bid_amount"] for b in eligible)
@@ -424,6 +519,7 @@ def main() -> None:
             )
             winners_this_round += 1
             winners_per_team[winner_team.id] = winners_per_team.get(winner_team.id, 0) + 1
+            winners_by_team_total[winner_team.id] = winners_by_team_total.get(winner_team.id, 0) + 1
 
         if winners_rows:
             sb.request_json(
@@ -434,9 +530,16 @@ def main() -> None:
                 prefer="resolution=merge-duplicates,return=minimal",
             )
 
+        # Scenario 2b (long mode): reward pool distribution in R10 based on ENV ranking.
+        if round_no == reward_pool_trigger_round:
+            top_env_teams = sorted(teams.values(), key=lambda t: (t.env, t.credits), reverse=True)[:3]
+            reward_distribution = [25, 20, 15]
+            for rank, team in enumerate(top_env_teams):
+                team.credits += reward_distribution[rank]
+
         # Round income applies when advancing to the next round (mirrors dashboard logic)
         if round_no < TOTAL_ROUNDS:
-            income = get_round_income(round_no + 1, DIFFICULTY)
+            income = get_round_income(round_no + 1, difficulty)
             for t in teams.values():
                 t.credits += income
 
@@ -495,19 +598,40 @@ def main() -> None:
             {
                 "round": round_no,
                 "orders_considered": len(round_orders),
+                "order_slots": len(round_orders) * len(universe_labels),
                 "bids_submitted": len(bids_rows),
                 "winners_recorded": winners_this_round,
             }
         )
 
-    # Final session complete marker
+    # Keep session active for UI observation after simulation.
     sb.request_json(
         "PATCH",
         "/game_state",
         {"id": f"eq.{game_state_id}"},
-        {"session_end_time": datetime.now(timezone.utc).isoformat(), "updated_at": datetime.now(timezone.utc).isoformat()},
+        {"session_end_time": None, "updated_at": datetime.now(timezone.utc).isoformat()},
         prefer="return=minimal",
     )
+
+    # Optional badge path outcomes at game end.
+    for team_id, team in teams.items():
+        if team_id not in badge_opted_teams:
+            continue
+        team.credits += 40 if team.soc >= 55 else -15
+
+    for team in teams.values():
+        sb.request_json(
+            "PATCH",
+            "/teams",
+            {"id": f"eq.{team.id}"},
+            {"credits": round(team.credits, 2), "eco_points": team.eco, "env_points": team.env, "soc_points": team.soc},
+            prefer="return=minimal",
+        )
+
+    best_team_id, best_team_wins = max(winners_by_team_total.items(), key=lambda item: item[1])
+    best_team_ratio = best_team_wins / TOTAL_ROUNDS
+    final_report = round_reports[-1] if round_reports else {"order_slots": 1, "winners_recorded": 0}
+    final_round_fill = final_report["winners_recorded"] / max(1, final_report["order_slots"])
 
     leaderboard = sorted(
         teams.values(),
@@ -515,16 +639,22 @@ def main() -> None:
         reverse=True,
     )[:8]
 
+    best_team_name = teams[best_team_id].team_name if best_team_id in teams else best_team_id
+
     print("=== CursorTrial Simulation Complete ===")
+    print(f"Difficulty: {difficulty}")
     print(f"Rounds simulated: {TOTAL_ROUNDS}")
     print(f"Teams: {len(teams)} (A/B/C universes)")
-    print("Scenario timing check (long game expected [3, 6, 9]):")
+    print("Scenario timing check (long game expected [3, 7, 9]):")
     print(f"  observed round starts: {scenario_observed_rounds}")
     print("Round activity summary:")
     for item in round_reports:
+        fill_rate = item["winners_recorded"] / max(1, item["order_slots"])
         print(
-            f"  R{item['round']:>2}: orders={item['orders_considered']}, bids={item['bids_submitted']}, winners={item['winners_recorded']}"
+            f"  R{item['round']:>2}: orders={item['orders_considered']}, slots={item['order_slots']}, bids={item['bids_submitted']}, winners={item['winners_recorded']} ({fill_rate:.1%} fill)"
         )
+    print(f"Final-round order fill: {final_round_fill:.1%}")
+    print(f"Best-team round-win ratio: {best_team_ratio:.1%} ({best_team_name} with {best_team_wins} round wins)")
     print("Top teams by credits:")
     for idx, t in enumerate(leaderboard, start=1):
         print(

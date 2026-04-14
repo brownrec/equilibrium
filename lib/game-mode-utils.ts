@@ -64,14 +64,14 @@ export function shouldShowInvestment(
     return true
   }
   
-  // Tier 2: Shown from round 5 to end (both short and long games)
+  // Tier 2: Shown from round 4 to end (both short and long games)
   if (investment.tier === 2) {
-    return currentRound >= 5
+    return currentRound >= 4
   }
   
-  // Tier 3: Only in long games, from round 9 to end
+  // Tier 3: Only in long games, from round 8 to end
   if (investment.tier === 3) {
-    return isLong && currentRound >= 9
+    return isLong && currentRound >= 8
   }
   
   return false
@@ -195,7 +195,7 @@ export function getOrderScaleForTeamCount(teamCount: number): {
 
 export function getCollectiveActionTargetCredits(teamCount: number): number {
   const normalizedTeamCount = Math.max(1, Math.floor(teamCount))
-  return normalizedTeamCount * 6
+  return Math.round(normalizedTeamCount * 4.5)
 }
 
 export function getRewardPoolConfigForTeamCount(teamCount: number): {

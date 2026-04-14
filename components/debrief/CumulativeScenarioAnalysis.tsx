@@ -527,7 +527,7 @@ export default function CumulativeScenarioAnalysis({
 
       {scenario && (
         <Card style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1)', border: '1px solid #e2e8f0' }}>
-          <CardHeader style={{ padding: '1.5rem' }}>
+          <CardHeader style={{ padding: '1.5rem', textAlign: 'center' }}>
             <CardTitle style={{ fontSize: '1.5rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', marginBottom: '0.75rem' }}>
               {scenario.name}
             </CardTitle>
@@ -542,7 +542,7 @@ export default function CumulativeScenarioAnalysis({
               </div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
-                <div style={{ fontSize: '0.875rem', color: '#475569', letterSpacing: '-0.02em' }}>
+                <div style={{ fontSize: '0.875rem', color: '#475569', letterSpacing: '-0.02em', textAlign: 'center' }}>
                   <span style={{ fontWeight: 600, color: '#0f172a' }}>
                     Round {isLongGame(selectedGameModes.length > 0 ? selectedGameModes[0] : "executive") ? (scenario.roundLong || scenario.round) : scenario.round}
                   </span>
@@ -606,6 +606,11 @@ export default function CumulativeScenarioAnalysis({
                             metric={selectedMetric}
                             title={chart.title}
                             teamGroups={chart.teamGroups}
+                            thresholdRound={
+                              isLongGame(selectedGameModes.length > 0 ? selectedGameModes[0] : "executive")
+                                ? (scenario.roundLong || scenario.round)
+                                : scenario.round
+                            }
                           />
                         ) : (
                           <BarChartComponent

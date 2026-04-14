@@ -3,7 +3,7 @@
 import { useState, useEffect, useMemo } from "react"
 import { useRouter } from "next/navigation"
 import Image from "next/image"
-import { Trophy, RefreshCw, Eye, EyeOff, Play, Clock, CheckCircle, Settings, BarChart3, X, TrendingUp, XCircle, AlertCircle, Gamepad2, ArrowLeft, Menu, Mail } from "lucide-react"
+import { Trophy, RefreshCw, Eye, EyeOff, Play, Clock, CheckCircle, Settings, BarChart3, X, XCircle, AlertCircle, Gamepad2, ArrowLeft, Menu, Mail } from "lucide-react"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -28,6 +28,7 @@ import {
 import { getUniversesForGameMode } from "@/lib/team-operations"
 import { recordWonOrder, updateTeamStats, getTeamWonOrders, processCollectiveAction, processRewardPool } from "@/lib/team-operations"
 import { recordRoundStats } from "@/lib/debrief-operations"
+import MainLeaderboard from "@/components/debrief/MainLeaderboard"
 
 export default function AdminPage() {
   const router = useRouter()
@@ -57,8 +58,6 @@ export default function AdminPage() {
   const [roundNewsFlashConfig, setRoundNewsFlashConfig] = useState<{ title: string; message: string; iconType: "warning" | "flash" } | null>(null)
   const [sessionName, setSessionName] = useState<string | null>(null)
   const [teamsReadyStatus, setTeamsReadyStatus] = useState<Array<{ team_id: string; team_name: string; is_ready: boolean; universe?: string | null }>>([])
-  const [leaderboardSortField, setLeaderboardSortField] = useState<"eco" | "env" | "soc" | "credits">("credits")
-  const [leaderboardSortDirection, setLeaderboardSortDirection] = useState<"asc" | "desc">("desc")
   const [winnersCalculatedForRound, setWinnersCalculatedForRound] = useState<number | null>(null)
   const [showConfirmModal, setShowConfirmModal] = useState(false)
   const [confirmModalConfig, setConfirmModalConfig] = useState<{
@@ -111,6 +110,7 @@ export default function AdminPage() {
         }
         return false
       })
+      .sort((a, b) => Number(a.id.startsWith("P")) - Number(b.id.startsWith("P")))
       .slice(0, 5)
   }, [currentRound, allWonOrders, adminGameMode, teams, selectedUniverse])
 
@@ -123,7 +123,6 @@ export default function AdminPage() {
   const teamStatusMarginTop = compactLayout ? "1rem" : "1.5rem"
   const footerPadding = compactLayout ? "0.65rem 1.5rem" : "1rem 2rem"
   const isRoundOneStartAction = currentRound === 1 && !roundStarted && !roundEnded
-  const isFinalRoundEnded = roundEnded && currentRound === getGameLength(adminGameMode)
 
   const getRoundNewsFlashConfig = (nextRound: number) => {
     if (nextRound === 3) {
@@ -1345,163 +1344,28 @@ export default function AdminPage() {
       <main className="admin-main" style={{ maxWidth: '1200px', margin: '0 auto', padding: mainPadding, backgroundColor: '#f8fafc', flex: 1, width: '100%' }}>
 
         {showLeaderboard ? (
-          /* Leaderboard View - Matching Debrief Page Quality */
-          <Card style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1)', border: '1px solid #e2e8f0', maxWidth: '560px', margin: '0 auto', width: '70%' }}>
-            <CardHeader style={{ padding: '1.5rem' }}>
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1rem' }}>
-                <CardTitle style={{ fontSize: '1.5rem', fontWeight: '700', color: '#0f172a', letterSpacing: '-0.02em', textAlign: 'center' }}>
-                  Leaderboard
-                </CardTitle>
-                <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', justifyContent: 'center' }}>
-                  {(['eco', 'env', 'soc', 'credits'] as const).map((field) => (
-                <Button
-                      key={field}
-                  onClick={() => {
-                        if (leaderboardSortField === field) {
-                          setLeaderboardSortDirection(leaderboardSortDirection === 'desc' ? 'asc' : 'desc')
-                        } else {
-                          setLeaderboardSortField(field)
-                          setLeaderboardSortDirection('desc')
-                        }
-                      }}
-                      style={{
-                        backgroundColor: leaderboardSortField === field
-                          ? '#0f172a'
-                          : field === 'credits'
-                            ? '#fef3c7'
-                            : '#ffffff',
-                        color: leaderboardSortField === field
-                          ? '#ffffff'
-                          : field === 'credits'
-                            ? '#92400e'
-                            : '#374151',
-                        border: field === 'credits' ? '1px solid #fcd34d' : '1px solid #d1d5db',
-                        borderRadius: '0.5rem',
-                        padding: '0.5rem 1rem',
-                        fontSize: '0.875rem',
-                        fontWeight: '500',
-                        cursor: 'pointer',
-                        letterSpacing: '-0.02em',
-                        textTransform: 'capitalize',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '0.5rem'
-                      }}
-                    >
-                      <TrendingUp className="h-4 w-4" />
-                      {field}
-                </Button>
-                  ))}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+            <MainLeaderboard gameMode={adminGameMode} sessionName={sessionName} />
+            <div style={{ position: "fixed", left: "1rem", bottom: "1rem", zIndex: 40 }}>
+              <Button
+                onClick={() => setShowLeaderboard(false)}
+                style={{
+                  backgroundColor: "#0f172a",
+                  color: "#ffffff",
+                  border: "none",
+                  borderRadius: "0.5rem",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: "0.45rem",
+                  padding: "0.5rem 0.85rem",
+                }}
+              >
+                <XCircle className="h-4 w-4" style={{ width: "1rem", height: "1rem" }} />
+                Back to Main Screen
+              </Button>
             </div>
           </div>
-            </CardHeader>
-            <CardContent style={{ padding: '0 1.5rem 1.5rem 1.5rem' }}>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                {(() => {
-                  const sorted = [...teams].sort((a, b) => {
-                    let aVal = 0, bVal = 0
-                    if (leaderboardSortField === 'eco') {
-                      aVal = a.eco_points
-                      bVal = b.eco_points
-                    } else if (leaderboardSortField === 'env') {
-                      aVal = a.env_points
-                      bVal = b.env_points
-                    } else if (leaderboardSortField === 'soc') {
-                      aVal = a.soc_points
-                      bVal = b.soc_points
-                    } else {
-                      aVal = a.credits
-                      bVal = b.credits
-                    }
-                    
-                    if (leaderboardSortField === 'eco') {
-                      // Primary sort by Eco, secondary by Env
-                      if (a.eco_points !== b.eco_points) {
-                        return leaderboardSortDirection === 'desc' ? b.eco_points - a.eco_points : a.eco_points - b.eco_points
-                      }
-                      return leaderboardSortDirection === 'desc' ? b.env_points - a.env_points : a.env_points - b.env_points
-                    }
-                    
-                    return leaderboardSortDirection === 'desc' ? bVal - aVal : aVal - bVal
-                  })
-
-                  return sorted.map((team, index) => {
-                    const podiumColor =
-                      isFinalRoundEnded && index === 0
-                        ? "#d4af37"
-                        : isFinalRoundEnded && index === 1
-                          ? "#9ca3af"
-                          : isFinalRoundEnded && index === 2
-                            ? "#cd7f32"
-                            : null
-                    return (
-                      <div
-                  key={team.id}
-                        style={{
-                          backgroundColor: '#f1f5f9',
-                          border: '1px solid #e2e8f0',
-                          borderRadius: '0.5rem',
-                          padding: '1rem',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          gap: '1rem'
-                        }}
-                      >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flex: 1 }}>
-                          <div style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            minWidth: '3rem',
-                            height: '2.5rem',
-                            padding: '0 0.75rem',
-                            borderRadius: '0.375rem',
-                            backgroundColor: '#000000',
-                            color: '#ffffff',
-                            fontWeight: '700',
-                            fontSize: '1rem',
-                            letterSpacing: '-0.02em',
-                            flexShrink: 0
-                          }}>
-                            #{index + 1}
-                        </div>
-                          <h3 style={{
-                            fontSize: '1rem',
-                            fontWeight: podiumColor ? '800' : '600',
-                            color: podiumColor || (team.is_bankrupt ? '#dc2626' : '#0f172a'),
-                            letterSpacing: '-0.02em',
-                            margin: 0
-                          }}>
-                            {team.team_name}
-                          </h3>
-                          </div>
-                        <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'nowrap' }}>
-                          <Badge style={{ backgroundColor: '#fef3c7', color: '#edae49', padding: '0.375rem 0.75rem', fontSize: '0.875rem', letterSpacing: '-0.02em', borderRadius: '9999px', whiteSpace: 'nowrap' }}>
-                                Eco: {team.eco_points}
-                          </Badge>
-                          <Badge style={{ backgroundColor: '#b6e4d6', color: '#00798c', padding: '0.375rem 0.75rem', fontSize: '0.875rem', letterSpacing: '-0.02em', borderRadius: '9999px', whiteSpace: 'nowrap' }}>
-                                Env: {team.env_points}
-                          </Badge>
-                          <Badge style={{ backgroundColor: '#fce7f3', color: '#d1495b', padding: '0.375rem 0.75rem', fontSize: '0.875rem', letterSpacing: '-0.02em', borderRadius: '9999px', whiteSpace: 'nowrap' }}>
-                                Soc: {team.soc_points}
-                          </Badge>
-                          <Badge style={{ backgroundColor: '#0f172a', color: '#ffffff', padding: '0.375rem 0.75rem', fontSize: '0.875rem', letterSpacing: '-0.02em', borderRadius: '9999px', whiteSpace: 'nowrap' }}>
-                            {team.credits.toFixed(1)} Cr
-                          </Badge>
-                            </div>
-                          </div>
-                    )
-                  })
-                })()}
-                {teams.length === 0 && (
-                  <div style={{ padding: '3rem', textAlign: 'center' }}>
-                    <p style={{ color: '#64748b', letterSpacing: '-0.02em' }}>No teams registered yet.</p>
-                        </div>
-                      )}
-                    </div>
-                  </CardContent>
-                </Card>
         ) : (
           /* Current Round Orders View */
           <div style={{ display: 'flex', flexDirection: 'column', gap: orderSectionGap }}>
@@ -1569,91 +1433,34 @@ export default function AdminPage() {
                       {roundEnded && (() => {
                         const isUniverseGame = isLargeCohortGame(adminGameMode)
                         const winnersForOrder = winnersData.filter((w) => w.orderId === order.id)
-                        const universeRows = availableUniverses.length > 0
-                          ? [...availableUniverses].sort((a, b) => a.localeCompare(b))
-                          : [...new Set(
-                              winnersForOrder
-                                .map((winner) => winner.universe)
-                                .filter((universe): universe is string => !!universe)
-                            )].sort((a, b) => a.localeCompare(b))
-                        const winnerByUniverse = new Map(
-                          winnersForOrder
-                            .filter((winner) => !!winner.universe)
-                            .map((winner) => [winner.universe as string, winner])
+                        const hasValidWinnerAcrossUniverses = winnersForOrder.some(
+                          (winner) =>
+                            winner.winnerTeam !== "No bids" &&
+                            winner.winnerTeam !== "No eligible winner"
                         )
 
                         return (
                           <div style={{ marginTop: '0.5rem', paddingTop: '0.5rem', borderTop: '1px solid #e5e7eb' }}>
-                            {isUniverseGame && selectedUniverse === "all" ? (
-                              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-                                {universeRows.length > 0 ? (
-                                  universeRows.map((universeLetter) => {
-                                    const winnerRow = winnerByUniverse.get(universeLetter)
-                                    const hasValidWinner =
-                                      !!winnerRow &&
-                                      winnerRow.winnerTeam !== "No bids" &&
-                                      winnerRow.winnerTeam !== "No eligible winner"
-                                    const shortUniverseLabel = universeLetter.trim().charAt(0).toUpperCase()
-                                    return (
-                                      <div
-                                        key={`${order.id}-${universeLetter}`}
-                                        style={{
-                                          display: 'flex',
-                                          alignItems: 'center',
-                                          justifyContent: 'center',
-                                          position: 'relative',
-                                          paddingLeft: '0.25rem',
-                                          minHeight: '1.6rem'
-                                        }}
-                                      >
-                                        <span style={{ fontSize: '0.75rem', fontWeight: '700', color: '#334155', letterSpacing: '-0.02em', position: 'absolute', left: '-1rem' }}>
-                                          {shortUniverseLabel}
-                                        </span>
-                                        <Badge
-                                          style={{
-                                            backgroundColor: hasValidWinner ? '#00798c' : '#6b7280',
-                                            color: '#ffffff',
-                                            padding: '0.25rem 0.5rem',
-                                            fontSize: '0.75rem',
-                                            letterSpacing: '-0.02em',
-                                            width: 'fit-content',
-                                            maxWidth: '100%',
-                                            display: 'inline-flex'
-                                          }}
-                                        >
-                                          {hasValidWinner ? winnerRow!.winnerTeam : 'No Winner'}
-                                        </Badge>
-                                      </div>
-                                    )
-                                  })
-                                ) : (
-                                  <div
+                            {isUniverseGame ? (
+                              !hasValidWinnerAcrossUniverses ? (
+                                <div style={{ display: 'flex', justifyContent: 'center' }}>
+                                  <Badge
                                     style={{
-                                      display: 'grid',
-                                      gridTemplateColumns: '6.5rem 1fr',
-                                      gap: '0.5rem',
-                                      alignItems: 'center'
+                                      backgroundColor: '#6b7280',
+                                      color: '#ffffff',
+                                      padding: '0.25rem 0.5rem',
+                                      fontSize: '0.75rem',
+                                      letterSpacing: '-0.02em',
+                                      width: 'fit-content',
+                                      display: 'inline-flex',
+                                      justifyContent: 'center',
+                                      textAlign: 'center'
                                     }}
                                   >
-                                    <span style={{ fontSize: '0.75rem', fontWeight: '600', color: '#475569', letterSpacing: '-0.02em' }}>
-                                      Universe
-                                    </span>
-                                    <Badge
-                                      style={{
-                                        backgroundColor: '#6b7280',
-                                        color: '#ffffff',
-                                        padding: '0.25rem 0.5rem',
-                                        fontSize: '0.75rem',
-                                        letterSpacing: '-0.02em',
-                                        width: 'fit-content',
-                                        display: 'inline-flex'
-                                      }}
-                                    >
-                                      No Winner
-                                    </Badge>
-                                  </div>
-                                )}
-                              </div>
+                                    No Winner
+                                  </Badge>
+                                </div>
+                              ) : null
                             ) : (
                               (() => {
                                 const winner = winnersForOrder[0]
@@ -1696,6 +1503,19 @@ export default function AdminPage() {
             {/* Team Status Box - Two Columns, Double Width of Order Card */}
             {teamsReadyStatus.length > 0 && (() => {
               const isUniverseGame = isLargeCohortGame(adminGameMode)
+              const winnerOrdersByUniverseTeam = new Map<string, string[]>()
+              if (isUniverseGame && roundEnded) {
+                winnersData.forEach((winner) => {
+                  const hasValidWinner =
+                    winner.winnerTeam !== "No bids" &&
+                    winner.winnerTeam !== "No eligible winner" &&
+                    !!winner.universe
+                  if (!hasValidWinner) return
+                  const key = `${winner.universe}|${winner.winnerTeam}`
+                  const existing = winnerOrdersByUniverseTeam.get(key) || []
+                  winnerOrdersByUniverseTeam.set(key, [...existing, winner.orderId])
+                })
+              }
               
               // Group teams by universe for universe games
               const teamsByUniverse: Record<string, typeof teamsReadyStatus> = {}
@@ -1748,13 +1568,53 @@ export default function AdminPage() {
                               </div>
                               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                                 {teamsByUniverse[universe].map((team, index) => (
-                                  <div key={team.team_id} style={{ fontSize: '0.875rem', letterSpacing: '-0.02em', textAlign: 'center', width: '100%' }}>
+                                  <div
+                                    key={team.team_id}
+                                    style={{
+                                      fontSize: '0.875rem',
+                                      letterSpacing: '-0.02em',
+                                      width: '100%',
+                                      display: 'flex',
+                                      alignItems: 'center',
+                                      justifyContent: 'space-between',
+                                      gap: '0.35rem'
+                                    }}
+                                  >
+                                    {(() => {
+                                      const wonOrderCodes = winnerOrdersByUniverseTeam.get(`${universe}|${team.team_name}`) || []
+                                      const isWinnerTeam = wonOrderCodes.length > 0
+                                      return (
+                                        <>
                                     <span style={{
-                                      color: team.is_ready ? '#16a34a' : '#6b7280',
-                                      fontWeight: team.is_ready ? '700' : '400'
+                                          color: isWinnerTeam ? '#b7791f' : (team.is_ready ? '#16a34a' : '#6b7280'),
+                                          fontWeight: isWinnerTeam ? '800' : (team.is_ready ? '700' : '400'),
+                                          textAlign: 'left',
+                                          flex: 1
                                     }}>
                                       {index + 1}. {team.team_name}
                                     </span>
+                                          <div style={{ minWidth: '3.25rem', display: 'flex', justifyContent: 'flex-end', flexWrap: 'wrap', gap: '0.2rem' }}>
+                                            {wonOrderCodes.map((code) => (
+                                              <span
+                                                key={`${team.team_id}-${code}`}
+                                                style={{
+                                                  backgroundColor: '#fef3c7',
+                                                  color: '#92400e',
+                                                  border: '1px solid #fcd34d',
+                                                  borderRadius: '9999px',
+                                                  padding: '0.08rem 0.38rem',
+                                                  fontSize: '0.68rem',
+                                                  fontWeight: 700,
+                                                  lineHeight: 1.2
+                                                }}
+                                              >
+                                                {code}
+                                              </span>
+                                            ))}
+                                          </div>
+                                        </>
+                                      )
+                                    })()}
                                   </div>
                                 ))}
                               </div>

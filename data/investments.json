@@ -6,7 +6,7 @@
     "cost": 16,
     "eco_points": 0,
     "env_points": 0,
-    "soc_points": 9,
+    "soc_points": 10,
     "prereq": null
   },
   {
@@ -16,7 +16,7 @@
     "cost": 23,
     "eco_points": 0,
     "env_points": 0,
-    "soc_points": 14,
+    "soc_points": 16,
     "prereq": null
   },
   {
@@ -25,8 +25,8 @@
     "tier": 1,
     "cost": 14,
     "eco_points": 0,
-    "env_points": 3,
-    "soc_points": 7,
+    "env_points": 4,
+    "soc_points": 8,
     "prereq": null
   },
   {
@@ -35,7 +35,7 @@
     "tier": 1,
     "cost": 16,
     "eco_points": 0,
-    "env_points": 7,
+    "env_points": 9,
     "soc_points": 2,
     "prereq": null
   },
@@ -44,8 +44,8 @@
     "name": "Adopt Energy Audits",
     "tier": 1,
     "cost": 17,
-    "eco_points": 6,
-    "env_points": 4,
+    "eco_points": 7,
+    "env_points": 5,
     "soc_points": 0,
     "prereq": null
   },
@@ -54,8 +54,8 @@
     "name": "Integrate 3D Sampling",
     "tier": 1,
     "cost": 15,
-    "eco_points": 6,
-    "env_points": 5,
+    "eco_points": 7,
+    "env_points": 6,
     "soc_points": 0,
     "prereq": null
   },
@@ -64,7 +64,7 @@
     "name": "Develop a Mobile App for Direct Sales",
     "tier": 1,
     "cost": 11,
-    "eco_points": 7,
+    "eco_points": 8,
     "env_points": 0,
     "soc_points": 0,
     "prereq": null
@@ -74,7 +74,7 @@
     "name": "Train Staff on Lean Manufacturing",
     "tier": 1,
     "cost": 22,
-    "eco_points": 12,
+    "eco_points": 14,
     "env_points": 2,
     "soc_points": 0,
     "prereq": null
@@ -84,9 +84,9 @@
     "name": "Develop Contingency Plans",
     "tier": 1,
     "cost": 19,
-    "eco_points": 7,
+    "eco_points": 8,
     "env_points": 0,
-    "soc_points": 5,
+    "soc_points": 6,
     "prereq": null
   },
   {
@@ -95,7 +95,7 @@
     "tier": 1,
     "cost": 15,
     "eco_points": 12,
-    "env_points": -3,
+    "env_points": -1,
     "soc_points": 0,
     "prereq": null
   },
@@ -105,8 +105,8 @@
     "tier": 1,
     "cost": 8,
     "eco_points": 15,
-    "env_points": -6,
-    "soc_points": -8,
+    "env_points": -4,
+    "soc_points": -6,
     "prereq": null
   },
   {
@@ -115,47 +115,47 @@
     "tier": 1,
     "cost": 10,
     "eco_points": 20,
-    "env_points": -10,
-    "soc_points": -10,
+    "env_points": -8,
+    "soc_points": -8,
     "prereq": null
   },
   {
     "id": "B2",
     "name": "Conduct Supplier Audits",
     "tier": 2,
-    "cost": 23,
+    "cost": 20,
     "eco_points": 0,
     "env_points": 4,
-    "soc_points": 10,
+    "soc_points": 12,
     "prereq": null
   },
   {
     "id": "A3",
     "name": "Establish Worker Grievance Committee",
     "tier": 2,
-    "cost": 30,
+    "cost": 26,
     "eco_points": 0,
     "env_points": 0,
-    "soc_points": 20,
+    "soc_points": 24,
     "prereq": null
   },
   {
     "id": "C2",
     "name": "Switch to Organic Cotton",
     "tier": 2,
-    "cost": 23,
+    "cost": 20,
     "eco_points": 0,
-    "env_points": 10,
-    "soc_points": 6,
+    "env_points": 13,
+    "soc_points": 8,
     "prereq": null
   },
   {
     "id": "D2",
     "name": "Install Solar Panels",
     "tier": 2,
-    "cost": 20,
-    "eco_points": 2,
-    "env_points": 14,
+    "cost": 18,
+    "eco_points": 3,
+    "env_points": 16,
     "soc_points": 2,
     "prereq": null
   },
@@ -163,9 +163,9 @@
     "id": "K1",
     "name": "Invest in Water Reduction Tech",
     "tier": 2,
-    "cost": 23,
-    "eco_points": 4,
-    "env_points": 12,
+    "cost": 20,
+    "eco_points": 5,
+    "env_points": 14,
     "soc_points": 0,
     "prereq": null
   },
@@ -173,49 +173,49 @@
     "id": "K2",
     "name": "Invest in Water Recycling Systems",
     "tier": 2,
-    "cost": 38,
-    "eco_points": 5,
-    "env_points": 20,
-    "soc_points": 5,
+    "cost": 32,
+    "eco_points": 6,
+    "env_points": 24,
+    "soc_points": 6,
     "prereq": null
   },
   {
     "id": "K3",
     "name": "Develop Fabric-to-Fabric Recycling",
     "tier": 2,
-    "cost": 40,
-    "eco_points": 5,
-    "env_points": 25,
-    "soc_points": 5,
+    "cost": 34,
+    "eco_points": 7,
+    "env_points": 28,
+    "soc_points": 7,
     "prereq": null
   },
   {
     "id": "L1",
     "name": "Train Staff on Advanced Quality Control",
     "tier": 2,
-    "cost": 20,
-    "eco_points": 10,
+    "cost": 18,
+    "eco_points": 12,
     "env_points": 0,
-    "soc_points": 2,
+    "soc_points": 3,
     "prereq": null
   },
   {
     "id": "E3",
     "name": "Invest in Cybersecurity Systems",
     "tier": 2,
-    "cost": 30,
-    "eco_points": 20,
+    "cost": 25,
+    "eco_points": 24,
     "env_points": 0,
-    "soc_points": 10,
+    "soc_points": 12,
     "prereq": null
   },
   {
     "id": "H2",
     "name": "Increase Revenue from Online Channels",
     "tier": 2,
-    "cost": 35,
-    "eco_points": 25,
-    "env_points": -5,
+    "cost": 30,
+    "eco_points": 28,
+    "env_points": -3,
     "soc_points": 0,
     "prereq": null
   },
@@ -223,20 +223,20 @@
     "id": "E4",
     "name": "Implement Blockchain for Transparency",
     "tier": 2,
-    "cost": 21,
+    "cost": 19,
     "eco_points": 5,
-    "env_points": -2,
-    "soc_points": 12,
+    "env_points": -1,
+    "soc_points": 14,
     "prereq": null
   },
   {
     "id": "G2",
     "name": "Achieve Full Supply Chain Traceability",
     "tier": 2,
-    "cost": 35,
-    "eco_points": 10,
-    "env_points": 15,
-    "soc_points": 15,
+    "cost": 30,
+    "eco_points": 12,
+    "env_points": 18,
+    "soc_points": 18,
     "prereq": null
   }
 ]

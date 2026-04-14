@@ -46,10 +46,10 @@
     },
     "roundLong": 9,
     "affectedRoundsLong": [9],
-    "briefing": "A coalition of brands is launching an initiative to fund farmer training programs. While voluntary, we believe collective action is key to long-term progress and will enhance reputational value for all involved.\n\nIn this special, one-round \"Fund Farmer Training\" project, all teams are expected to contribute voluntarily. If all teams' total contribution reaches 60 credits, every team in the market receives +6 Social Score bonus. If the target is not met, all contributed credits are lost.\n\nPlease state how much you want to contribute?",
+    "briefing": "A coalition of brands is launching an initiative to fund farmer training programs. While voluntary, we believe collective action is key to long-term progress and will enhance reputational value for all involved.\n\nIn this special, one-round \"Fund Farmer Training\" project, all teams are expected to contribute voluntarily. If all teams' total contribution reaches 45 credits, every team in the market receives +6 Social Score bonus. If the target is not met, all contributed credits are lost.\n\nPlease state how much you want to contribute?",
     "effects": {
       "type": "collectiveAction",
-      "targetCredits": 60,
+      "targetCredits": 45,
       "bonusPoints": 6,
       "bonusType": "soc_points",
       "duration": 1
@@ -97,7 +97,7 @@
     "effects": {
       "type": "greenwashingPenalty",
       "contradictoryInvestments": ["A3", "J1"],
-      "penaltyPoints": -10,
+      "penaltyPoints": -6,
       "penaltyType": "soc_points",
       "blockedOrderTypes": ["D"],
       "duration": 1
@@ -117,8 +117,8 @@
     "effects": {
       "type": "badgePath",
       "targetScore": 55,
-      "bonusCredits": 50,
-      "penaltyCredits": -30
+      "bonusCredits": 40,
+      "penaltyCredits": -15
     }
   }
 ]

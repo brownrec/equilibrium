@@ -1325,7 +1325,7 @@ export default function ScenarioAnalysis({
   return (
     <div className="space-y-6 scenario-analysis-root" style={{ maxWidth: '62rem', margin: '0 auto' }}>
       <Card style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1)', border: '1px solid #e2e8f0' }}>
-        <CardHeader style={{ padding: '1.5rem', paddingBottom: '1rem' }}>
+        <CardHeader style={{ padding: '1.5rem', paddingBottom: '1rem', textAlign: 'center' }}>
           <CardTitle style={{ fontSize: '1.5rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', marginBottom: '0.75rem' }}>
             {scenario.name}
           </CardTitle>
@@ -1334,7 +1334,7 @@ export default function ScenarioAnalysis({
           </CardDescription>
         </CardHeader>
         <CardContent style={{ padding: '0 1.5rem 1.5rem 1.5rem' }}>
-          <div style={{ marginBottom: '1.25rem', fontSize: '0.875rem', color: '#475569', letterSpacing: '-0.02em' }}>
+          <div style={{ marginBottom: '1.25rem', fontSize: '0.875rem', color: '#475569', letterSpacing: '-0.02em', textAlign: 'center' }}>
             <span style={{ fontWeight: 600, color: '#0f172a' }}>Round {round}</span>
             <span> • </span>
             <span style={{ fontWeight: 500 }}>Allocated Teams:</span>
@@ -1406,6 +1406,7 @@ export default function ScenarioAnalysis({
                         title={chart.title}
                         maxRounds={chart.title.includes("1-5") ? 5 : undefined}
                         teamGroups={chart.teamGroups}
+                        thresholdRound={round}
                       />
                     )}
                   </CardContent>

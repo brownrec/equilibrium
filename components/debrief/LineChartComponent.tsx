@@ -1,7 +1,7 @@
 "use client"
 
 import React, { useEffect, useRef, useState } from "react"
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine } from "recharts"
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine, ReferenceArea } from "recharts"
 
 interface LineChartData {
   round: number
@@ -22,6 +22,7 @@ interface LineChartComponentProps {
     affectedNames?: string[]
     affectedLabel?: string
   }
+  thresholdRound?: number
 }
 
 export default function LineChartComponent({ 
@@ -30,7 +31,8 @@ export default function LineChartComponent({
   title, 
   colors = ["#3b82f6", "#10b981", "#8b5cf6", "#f59e0b", "#ef4444", "#06b6d4", "#a855f7", "#ec4899", "#14b8a6", "#f97316", "#84cc16", "#6366f1"],
   maxRounds,
-  teamGroups
+  teamGroups,
+  thresholdRound
 }: LineChartComponentProps) {
   const metricKey = `${metric}_points`
   const metricLabel = metric === "eco" ? "Eco Points" : metric === "env" ? "Env Points" : "Soc Points"
@@ -223,6 +225,45 @@ export default function LineChartComponent({
   }
 
   const renderedTeamKeys = [...sortedTeamKeys]
+  const displayedRounds = filteredData.map((row) => Number(row.round)).filter((round) => Number.isFinite(round))
+  const minDisplayedRound = displayedRounds.length > 0 ? Math.min(...displayedRounds) : 1
+  const maxDisplayedRound = displayedRounds.length > 0 ? Math.max(...displayedRounds) : 1
+  const thresholdInRange =
+    typeof thresholdRound === "number" &&
+    thresholdRound >= minDisplayedRound &&
+    thresholdRound <= maxDisplayedRound
+
+  const getAverageIncreaseForWindow = (window: "before" | "after", key: string): number => {
+    if (filteredData.length < 2 || typeof thresholdRound !== "number") return 0
+
+    const increases: number[] = []
+    for (let i = 1; i < filteredData.length; i++) {
+      const prevRound = Number(filteredData[i - 1].round)
+      const nextRound = Number(filteredData[i].round)
+      const includePair = window === "before" ? nextRound <= thresholdRound : prevRound >= thresholdRound
+      if (!includePair) continue
+      const prevValueRaw = filteredData[i - 1][key]
+      const nextValueRaw = filteredData[i][key]
+      const prevValue =
+        typeof prevValueRaw === "number" ? prevValueRaw : typeof prevValueRaw === "string" ? parseFloat(prevValueRaw) : NaN
+      const nextValue =
+        typeof nextValueRaw === "number" ? nextValueRaw : typeof nextValueRaw === "string" ? parseFloat(nextValueRaw) : NaN
+      if (Number.isFinite(prevValue) && Number.isFinite(nextValue)) {
+        increases.push(nextValue - prevValue)
+      }
+    }
+
+    if (increases.length === 0) return 0
+    return increases.reduce((sum, value) => sum + value, 0) / increases.length
+  }
+
+  const tooltipRows = renderedTeamKeys.map((key, index) => ({
+    key,
+    label: getDisplayName(key),
+    color: getTeamColor(key, index),
+    before: getAverageIncreaseForWindow("before", key),
+    after: getAverageIncreaseForWindow("after", key),
+  }))
 
   // Process title: remove "Between Teams" prefix and split by ":"
   let processedTitle = title
@@ -328,14 +369,44 @@ export default function LineChartComponent({
             allowDataOverflow={false}
           />
           <ReferenceLine y={0} stroke="#94a3b8" strokeDasharray="4 4" />
+          {thresholdInRange && typeof thresholdRound === "number" && (
+            <>
+              <ReferenceArea x1={thresholdRound} x2={maxDisplayedRound} fill="#fdf2f8" fillOpacity={0.5} />
+              <ReferenceLine x={thresholdRound} stroke="#be123c" strokeDasharray="5 4" strokeWidth={2} />
+            </>
+          )}
           <Tooltip 
             contentStyle={{ backgroundColor: "white", border: "1px solid #e2e8f0", borderRadius: "6px", fontSize: '0.875rem' }}
             cursor={{ stroke: "#94a3b8", strokeWidth: 1 }}
-            formatter={(value: number | string | undefined) => {
-              if (value === undefined) return ""
-              const numeric = typeof value === "number" ? value : parseFloat(value)
-              return Number.isFinite(numeric) ? numeric.toFixed(1) : value
-            }}
+            content={() => (
+              <div style={{ backgroundColor: "white", border: "1px solid #e2e8f0", borderRadius: "6px", padding: "0.6rem", minWidth: "340px" }}>
+                <div style={{ fontSize: "0.75rem", color: "#64748b", marginBottom: "0.45rem", textTransform: "uppercase", letterSpacing: "0.04em" }}>
+                  {metric.toUpperCase()} Average Increase
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: "minmax(120px, 1fr) 1fr 1fr", rowGap: "0.35rem", columnGap: "0.5rem" }}>
+                  <div style={{ fontSize: "0.72rem", color: "#64748b" }}>Line</div>
+                  <div style={{ fontSize: "0.72rem", color: "#64748b" }}>Before Threshold</div>
+                  <div style={{ fontSize: "0.72rem", color: "#64748b" }}>After Threshold</div>
+                  {tooltipRows.map((row) => (
+                    <React.Fragment key={`tooltip-${row.key}`}>
+                      <div style={{ display: "flex", alignItems: "center", gap: "0.4rem", minWidth: 0 }}>
+                        <span style={{ width: "12px", height: "2px", backgroundColor: row.color, flexShrink: 0 }} />
+                        <span style={{ color: row.color, fontSize: "0.78rem", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                          {row.label}
+                        </span>
+                      </div>
+                      <div style={{ fontWeight: 600, color: "#0f172a", fontSize: "0.82rem" }}>{row.before.toFixed(1)}</div>
+                      <div style={{ fontWeight: 600, color: "#0f172a", fontSize: "0.82rem" }}>{row.after.toFixed(1)}</div>
+                    </React.Fragment>
+                  ))}
+                </div>
+                {thresholdInRange && typeof thresholdRound === "number" && (
+                  <div style={{ marginTop: "0.4rem", fontSize: "0.72rem", color: "#64748b" }}>
+                    Threshold round: {thresholdRound}
+                  </div>
+                )}
+              </div>
+            )}
           />
           {renderedTeamKeys.map((key, index) => {
             const color = getTeamColor(key, index)

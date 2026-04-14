@@ -158,17 +158,16 @@ export default function DashboardPage() {
 
   const getRoundIncome = (nextRound: number, mode: string, difficulty: "educative" | "challenging"): number => {
     const stage = getStageForRound(nextRound)
-    const isLong = getGameLength(mode) > 8
 
     if (difficulty === "challenging") {
-      if (stage === 1) return 15
-      if (stage === 2) return 10
-      return isLong ? 5 : 10
+      if (stage === 1) return 18
+      if (stage === 2) return 14
+      return 11
     }
 
-    if (stage === 1) return 20
-    if (stage === 2) return 15
-    return isLong ? 10 : 15
+    if (stage === 1) return 24
+    if (stage === 2) return 20
+    return 16
   }
 
   const getLoanTerms = (difficulty: "educative" | "challenging") => {
@@ -941,7 +940,7 @@ export default function DashboardPage() {
 
             if (roundJustStarted && !alreadyShown && teamId) {
               try {
-                const roundOneStartingCredits = gameDifficulty === "challenging" ? 25 : 35
+                const roundOneStartingCredits = gameDifficulty === "challenging" ? 40 : 50
                 setCredits(roundOneStartingCredits)
                 setEcoPoints(0)
                 setEnvPoints(0)
@@ -1118,7 +1117,7 @@ export default function DashboardPage() {
         }
       }
       
-      return orders
+      return [...orders].sort((a, b) => Number(a.id.startsWith("P")) - Number(b.id.startsWith("P")))
     } catch (error) {
       console.error("Error getting current round orders:", error)
       // Return basic orders without scenario effects if there's an error
@@ -1139,6 +1138,7 @@ export default function DashboardPage() {
           }
           return false
         })
+        .sort((a, b) => Number(a.id.startsWith("P")) - Number(b.id.startsWith("P")))
         .slice(0, 5)
     }
   }

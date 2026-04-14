@@ -3,7 +3,6 @@
 import { useState, useEffect, useMemo } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
 import { getAllTeams } from "@/lib/team-operations"
 import { TeamData } from "@/lib/team-operations"
 import { TrendingUp, Trophy } from "lucide-react"
@@ -43,7 +42,6 @@ export default function MainLeaderboard({ gameMode, sessionName }: { gameMode: s
   const sortedTeams = useMemo(() => {
     return [...teams].sort((a, b) => {
       if (sortField === "eco") {
-        // Primary sort by Eco, secondary by Env
         if (a.eco_points !== b.eco_points) {
           return sortDirection === "desc" ? b.eco_points - a.eco_points : a.eco_points - b.eco_points
         }
@@ -66,112 +64,96 @@ export default function MainLeaderboard({ gameMode, sessionName }: { gameMode: s
     })
   }, [teams, sortField, sortDirection])
 
-  // Group teams by universe for universe-based games
   const teamsByUniverse = useMemo(() => {
     if (!isUniverseGame) return null
-    
+
     const grouped: Record<string, TeamData[]> = {}
-    sortedTeams.forEach(team => {
+    sortedTeams.forEach((team) => {
       const universe = team.universe || "Unassigned"
       if (!grouped[universe]) {
         grouped[universe] = []
       }
       grouped[universe].push(team)
     })
-    
-    // Sort universes (A, B, C, etc.)
+
     const sortedUniverses = Object.keys(grouped).sort((a, b) => {
       if (a === "Unassigned") return 1
       if (b === "Unassigned") return -1
       return a.localeCompare(b)
     })
-    
-    return { grouped, sortedUniverses: sortedUniverses.slice(0, 5) } // Limit to 5 universes
+
+    return { grouped, sortedUniverses }
   }, [sortedTeams, isUniverseGame])
 
   if (loading) {
     return <Card><CardContent style={{ padding: '2rem', textAlign: 'center', color: '#64748b', letterSpacing: '-0.02em' }}>Loading...</CardContent></Card>
   }
 
-  const renderTeamRow = (team: TeamData, index: number) => (
-    <div
-      key={team.id}
-      style={{
-        backgroundColor: '#f1f5f9',
-        border: '1px solid #e2e8f0',
-        borderRadius: '0.5rem',
-        padding: '1rem',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        gap: '1rem'
-      }}
-    >
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flex: 1 }}>
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          minWidth: '3rem',
-          height: '2.5rem',
-          padding: '0 0.75rem',
-          borderRadius: '0.375rem',
-          backgroundColor: '#000000',
-          color: '#ffffff',
-          fontWeight: '700',
-          fontSize: '1rem',
-          letterSpacing: '-0.02em',
-          flexShrink: 0
-        }}>
-          #{index + 1}
-        </div>
-        <h3 style={{ fontSize: '1rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', margin: 0 }}>
-          {team.team_name}
-        </h3>
-      </div>
-      <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'nowrap' }}>
-        <Badge style={{ backgroundColor: '#fef3c7', color: '#edae49', padding: '0.375rem 0.75rem', fontSize: '0.875rem', letterSpacing: '-0.02em', borderRadius: '9999px', whiteSpace: 'nowrap' }}>
-          Eco: {team.eco_points}
-        </Badge>
-        <Badge style={{ backgroundColor: '#b6e4d6', color: '#00798c', padding: '0.375rem 0.75rem', fontSize: '0.875rem', letterSpacing: '-0.02em', borderRadius: '9999px', whiteSpace: 'nowrap' }}>
-          Env: {team.env_points}
-        </Badge>
-        <Badge style={{ backgroundColor: '#fce7f3', color: '#d1495b', padding: '0.375rem 0.75rem', fontSize: '0.875rem', letterSpacing: '-0.02em', borderRadius: '9999px', whiteSpace: 'nowrap' }}>
-          Soc: {team.soc_points}
-        </Badge>
-        <Badge style={{ backgroundColor: '#0f172a', color: '#ffffff', padding: '0.375rem 0.75rem', fontSize: '0.875rem', letterSpacing: '-0.02em', borderRadius: '9999px', whiteSpace: 'nowrap' }}>
-          {team.credits.toFixed(1)} Cr
-        </Badge>
-      </div>
+  const renderTable = (tableTeams: TeamData[]) => (
+    <div style={{ overflowX: "auto" }}>
+      <table style={{ width: "100%", borderCollapse: "separate", borderSpacing: 0, tableLayout: "fixed" }}>
+        <thead>
+          <tr style={{ backgroundColor: "#f8fafc" }}>
+            <th style={{ width: "8%", textAlign: "left", padding: "0.55rem 0.5rem", fontSize: "0.76rem", color: "#475569" }}>#</th>
+            <th style={{ width: "34%", textAlign: "left", padding: "0.55rem 0.5rem", fontSize: "0.76rem", color: "#475569" }}>Team</th>
+            <th style={{ width: "14%", textAlign: "right", padding: "0.55rem 0.5rem", fontSize: "0.76rem", color: "#475569" }}>ECO</th>
+            <th style={{ width: "14%", textAlign: "right", padding: "0.55rem 0.5rem", fontSize: "0.76rem", color: "#475569" }}>ENV</th>
+            <th style={{ width: "14%", textAlign: "right", padding: "0.55rem 0.5rem", fontSize: "0.76rem", color: "#475569" }}>SOC</th>
+            <th style={{ width: "16%", textAlign: "right", padding: "0.55rem 0.5rem", fontSize: "0.76rem", color: "#475569" }}>Credits</th>
+          </tr>
+        </thead>
+        <tbody>
+          {tableTeams.map((team, index) => (
+            <tr key={team.id} style={{ backgroundColor: index % 2 === 0 ? "#ffffff" : "#f8fafc" }}>
+              <td style={{ padding: "0.55rem 0.5rem", fontWeight: 700, color: "#0f172a" }}>{index + 1}</td>
+              <td style={{ padding: "0.55rem 0.5rem", color: "#0f172a", fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                {team.team_name}
+              </td>
+              <td style={{ padding: "0.55rem 0.5rem", textAlign: "right" }}>
+                <span style={{ color: "#edae49", fontWeight: 700 }}>{team.eco_points}</span>
+              </td>
+              <td style={{ padding: "0.55rem 0.5rem", textAlign: "right" }}>
+                <span style={{ color: "#00798c", fontWeight: 700 }}>{team.env_points}</span>
+              </td>
+              <td style={{ padding: "0.55rem 0.5rem", textAlign: "right" }}>
+                <span style={{ color: "#d1495b", fontWeight: 700 }}>{team.soc_points}</span>
+              </td>
+              <td style={{ padding: "0.55rem 0.5rem", textAlign: "right", color: "#0f172a", fontWeight: 800 }}>
+                {team.credits.toFixed(1)} Cr
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   )
 
   return (
-    <Card style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1)', border: '1px solid #e2e8f0', maxWidth: isUniverseGame ? '100%' : '560px', margin: '0 auto', width: isUniverseGame ? '100%' : '70%' }}>
-      <CardHeader style={{ padding: '1.5rem' }}>
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1rem' }}>
-          <CardTitle style={{ fontSize: '1.5rem', fontWeight: '700', color: '#0f172a', letterSpacing: '-0.02em', textAlign: 'center' }}>
+    <Card style={{ backgroundColor: "#ffffff", borderRadius: "0.5rem", boxShadow: "0 1px 3px 0 rgba(0, 0, 0, 0.1)", border: "1px solid #e2e8f0", maxWidth: "100%", margin: "0 auto", width: "100%" }}>
+      <CardHeader style={{ padding: "1.25rem" }}>
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "0.9rem" }}>
+          <CardTitle style={{ fontSize: "1.5rem", fontWeight: "700", color: "#0f172a", letterSpacing: "-0.02em", textAlign: "center" }}>
             Main Leaderboard
           </CardTitle>
-          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', justifyContent: 'center' }}>
-            {(['eco', 'env', 'soc', 'credits'] as const).map((field) => (
+          <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", justifyContent: "center" }}>
+            {(["eco", "env", "soc", "credits"] as const).map((field) => (
               <Button
                 key={field}
                 onClick={() => handleSort(field)}
                 style={{
-                  backgroundColor: sortField === field ? '#0f172a' : '#ffffff',
-                  color: sortField === field ? '#ffffff' : '#374151',
-                  border: '1px solid #d1d5db',
-                  borderRadius: '0.5rem',
-                  padding: '0.5rem 1rem',
-                  fontSize: '0.875rem',
-                  fontWeight: '500',
-                  cursor: 'pointer',
-                  letterSpacing: '-0.02em',
-                  textTransform: 'capitalize',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.5rem'
+                  backgroundColor: sortField === field ? "#0f172a" : field === "credits" ? "#fef3c7" : "#ffffff",
+                  color: sortField === field ? "#ffffff" : field === "credits" ? "#92400e" : "#374151",
+                  border: field === "credits" ? "1px solid #fcd34d" : "1px solid #d1d5db",
+                  borderRadius: "0.5rem",
+                  padding: "0.5rem 1rem",
+                  fontSize: "0.875rem",
+                  fontWeight: "500",
+                  cursor: "pointer",
+                  letterSpacing: "-0.02em",
+                  textTransform: "capitalize",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "0.5rem"
                 }}
               >
                 <TrendingUp className="h-4 w-4" />
@@ -181,22 +163,20 @@ export default function MainLeaderboard({ gameMode, sessionName }: { gameMode: s
           </div>
         </div>
       </CardHeader>
-      <CardContent style={{ padding: '0 1.5rem 1.5rem 1.5rem' }}>
+      <CardContent style={{ padding: "0 1rem 1rem 1rem" }}>
         {isUniverseGame && teamsByUniverse ? (
-          <div style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.min(teamsByUniverse.sortedUniverses.length, 5)}, 1fr)`, gap: '1.5rem' }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "1rem" }}>
             {teamsByUniverse.sortedUniverses.map((universe) => (
-              <div key={universe} style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                <h3 style={{ fontSize: '1.125rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', marginBottom: '0.5rem', textAlign: 'center' }}>
+              <div key={universe} style={{ display: "flex", flexDirection: "column", gap: "0.5rem", border: "1px solid #e2e8f0", borderRadius: "0.5rem", overflow: "hidden" }}>
+                <h3 style={{ fontSize: "1rem", fontWeight: "700", color: "#0f172a", letterSpacing: "-0.02em", margin: 0, textAlign: "center", padding: "0.7rem", backgroundColor: "#f8fafc", borderBottom: "1px solid #e2e8f0" }}>
                   {getUniverseDisplay(universe)}
                 </h3>
-                {teamsByUniverse.grouped[universe].map((team, index) => renderTeamRow(team, index))}
+                {renderTable(teamsByUniverse.grouped[universe])}
               </div>
             ))}
           </div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-            {sortedTeams.map((team, index) => renderTeamRow(team, index))}
-          </div>
+          renderTable(sortedTeams)
         )}
       </CardContent>
     </Card>
