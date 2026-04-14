@@ -1401,9 +1401,9 @@ export default function AdminPage() {
                       overflow: 'visible'
                     }}
                   >
-                    <CardHeader style={{ padding: '1rem', paddingBottom: '0.75rem' }}>
+                    <CardHeader style={{ padding: '1rem', paddingBottom: '0.75rem', minHeight: '6.25rem' }}>
                       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '0.5rem', gap: '0.5rem', width: '100%', minWidth: 0 }}>
-                        <CardTitle style={{ fontSize: '1rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', flex: 1, minWidth: 0 }}>
+                        <CardTitle style={{ fontSize: '1rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', flex: 1, minWidth: 0, lineHeight: '1.3', minHeight: '3.9rem', maxHeight: '3.9rem', overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical' }}>
                           {order.id}. {order.name}
                         </CardTitle>
                         <Badge style={{ backgroundColor: '#4ade80', color: '#ffffff', padding: '0.25rem 0.5rem', fontSize: '0.75rem', letterSpacing: '-0.02em', borderRadius: '0.375rem', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', flexShrink: 0, alignSelf: 'flex-start', marginLeft: '0.25rem' }}>
@@ -1416,9 +1416,9 @@ export default function AdminPage() {
                         <CardDescription style={{ fontSize: '0.8rem', color: '#64748b', letterSpacing: '-0.02em', lineHeight: '1.4', minHeight: '3.5rem', maxHeight: '3.5rem', overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical' }}>
                           {order.description}
                         </CardDescription>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginTop: 'auto', minHeight: '3.5rem' }}>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginTop: 'auto', minHeight: '4rem' }}>
                           <span style={{ fontSize: '0.875rem', fontWeight: '500', color: '#374151', letterSpacing: '-0.02em' }}>Requirements</span>
-                          <Badge variant="outline" style={{ borderColor: '#d1d5db', color: '#6b7280', padding: '0.25rem 0.5rem', fontSize: '0.75rem', letterSpacing: '-0.02em', width: 'fit-content', borderRadius: '0.375rem' }}>
+                          <Badge variant="outline" style={{ borderColor: '#d1d5db', color: '#6b7280', padding: '0.25rem 0.5rem', fontSize: '0.75rem', letterSpacing: '-0.02em', width: 'fit-content', borderRadius: '0.375rem', minHeight: '1.75rem', display: 'inline-flex', alignItems: 'center' }}>
                           {getRequirementDisplay(order)}
                         </Badge>
                       </div>
@@ -1440,10 +1440,10 @@ export default function AdminPage() {
                         )
 
                         return (
-                          <div style={{ marginTop: '0.5rem', paddingTop: '0.5rem', borderTop: '1px solid #e5e7eb' }}>
+                          <div style={{ marginTop: '0.5rem', paddingTop: '0.5rem', borderTop: '1px solid #e5e7eb', minHeight: '2rem', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                             {isUniverseGame ? (
                               !hasValidWinnerAcrossUniverses ? (
-                                <div style={{ display: 'flex', justifyContent: 'center' }}>
+                                <div style={{ display: 'flex', justifyContent: 'center', width: '100%' }}>
                                   <Badge
                                     style={{
                                       backgroundColor: '#6b7280',
@@ -1460,7 +1460,9 @@ export default function AdminPage() {
                                     No Winner
                                   </Badge>
                                 </div>
-                              ) : null
+                              ) : (
+                                <span style={{ display: 'inline-block', width: '1px', height: '1px', opacity: 0 }} aria-hidden="true">.</span>
+                              )
                             ) : (
                               (() => {
                                 const winner = winnersForOrder[0]
@@ -1470,7 +1472,7 @@ export default function AdminPage() {
                                   winner.winnerTeam !== "No eligible winner"
 
                                 return (
-                                  <div style={{ display: 'flex', justifyContent: 'center' }}>
+                                  <div style={{ display: 'flex', justifyContent: 'center', width: '100%' }}>
                                     <Badge
                                       style={{
                                         backgroundColor: hasValidWinner ? '#00798c' : '#6b7280',
@@ -1576,8 +1578,10 @@ export default function AdminPage() {
                                       width: '100%',
                                       display: 'flex',
                                       alignItems: 'center',
-                                      justifyContent: 'space-between',
-                                      gap: '0.35rem'
+                                      justifyContent: 'center',
+                                      gap: '0.35rem',
+                                      position: 'relative',
+                                      minHeight: '1.4rem'
                                     }}
                                   >
                                     {(() => {
@@ -1588,12 +1592,11 @@ export default function AdminPage() {
                                     <span style={{
                                           color: isWinnerTeam ? '#b7791f' : (team.is_ready ? '#16a34a' : '#6b7280'),
                                           fontWeight: isWinnerTeam ? '800' : (team.is_ready ? '700' : '400'),
-                                          textAlign: 'left',
-                                          flex: 1
+                                          textAlign: 'center'
                                     }}>
                                       {index + 1}. {team.team_name}
                                     </span>
-                                          <div style={{ minWidth: '3.25rem', display: 'flex', justifyContent: 'flex-end', flexWrap: 'wrap', gap: '0.2rem' }}>
+                                          <div style={{ minWidth: '3.25rem', display: 'flex', justifyContent: 'flex-end', flexWrap: 'wrap', gap: '0.2rem', position: 'absolute', right: 0 }}>
                                             {wonOrderCodes.map((code) => (
                                               <span
                                                 key={`${team.team_id}-${code}`}
