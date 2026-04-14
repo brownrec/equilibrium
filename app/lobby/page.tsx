@@ -38,7 +38,7 @@ function LobbyPageContent() {
   const [duplicateNameError, setDuplicateNameError] = useState<string | null>(null)
 
   const getStartingCredits = (): number => {
-    return gameDifficulty === "challenging" ? 25 : 35
+    return gameDifficulty === "challenging" ? 40 : 50
   }
 
   const getNextTeamLogId = async (baseTeamName: string): Promise<string> => {

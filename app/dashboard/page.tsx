@@ -896,7 +896,7 @@ export default function DashboardPage() {
           
           // Load all won orders to check if premium orders have been won
           try {
-            const wonOrdersData = await getAllWonOrders()
+            const wonOrdersData = await getAllWonOrders(activeSessionName || null)
             const wonOrderIds = new Set(wonOrdersData.map(w => w.order_id))
             setAllWonOrders(wonOrderIds)
           } catch (error) {

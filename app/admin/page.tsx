@@ -207,7 +207,7 @@ export default function AdminPage() {
       
       const [teamsData, wonOrdersData] = await Promise.all([
         getAllTeams(undefined, undefined, currentSessionName), // Filter by current active session
-        getAllWonOrders(),
+        getAllWonOrders(currentSessionName),
       ])
       
       // Debug: Log how many teams were found
@@ -650,7 +650,7 @@ export default function AdminPage() {
       await loadData()
       
       // Refresh won orders to ensure premium orders disappear if won
-      const wonOrdersData = await getAllWonOrders()
+      const wonOrdersData = await getAllWonOrders(sessionName)
       const wonOrderIds = new Set(wonOrdersData.map(w => w.order_id))
       setAllWonOrders(wonOrderIds)
     } catch (error) {

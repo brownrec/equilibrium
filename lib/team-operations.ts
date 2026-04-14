@@ -701,8 +701,39 @@ export async function getTeamWonOrders(
   return data
 }
 
-// Get all won orders across all teams (to check if premium orders have been won)
-export async function getAllWonOrders(): Promise<Array<{ order_id: string; round: number }>> {
+// Get all won orders across teams.
+// When sessionName is provided, results are scoped to that session only.
+export async function getAllWonOrders(
+  sessionName?: string | null
+): Promise<Array<{ order_id: string; round: number }>> {
+  if (sessionName && sessionName.trim().length > 0) {
+    const { data: sessionTeams, error: teamsError } = await supabase
+      .from("teams")
+      .select("id")
+      .eq("session_name", sessionName.trim())
+
+    if (teamsError || !sessionTeams || sessionTeams.length === 0) {
+      return []
+    }
+
+    const teamIds = sessionTeams.map((team) => team.id).filter(Boolean)
+    if (teamIds.length === 0) {
+      return []
+    }
+
+    const { data, error } = await supabase
+      .from("team_won_orders")
+      .select("order_id, round")
+      .in("team_id", teamIds)
+      .order("round", { ascending: true })
+
+    if (error || !data) {
+      return []
+    }
+
+    return data
+  }
+
   const { data, error } = await supabase
     .from("team_won_orders")
     .select("order_id, round")
