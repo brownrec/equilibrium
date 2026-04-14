@@ -441,7 +441,8 @@ export default function DebriefPage() {
                         letterSpacing: '-0.02em',
                         display: 'flex',
                         alignItems: 'center',
-                        gap: '0.5rem'
+                        gap: '0.5rem',
+                        marginLeft: 'auto'
                       }}
                     >
                       {`Next: ${nextScenario.name} >`}

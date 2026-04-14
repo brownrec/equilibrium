@@ -569,7 +569,8 @@ export default function CumulativeScenarioAnalysis({
               borderRadius: '0.5rem',
               padding: '0.5rem 1rem',
               fontSize: '0.875rem',
-              letterSpacing: '-0.02em'
+              letterSpacing: '-0.02em',
+              marginLeft: 'auto'
             }}
           >
             {`Next: ${nextScenario.name} >`}
