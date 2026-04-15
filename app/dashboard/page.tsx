@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useState, useEffect, useRef } from "react"
+import React, { useState, useEffect, useMemo, useRef } from "react"
 import { useRouter } from "next/navigation"
 import Image from "next/image"
 import { Leaf, Droplet, Users, RefreshCw, Coins, CheckCircle2, XCircle, Briefcase, Trophy, DollarSign, Star, AlertCircle, ClipboardList, Mail } from "lucide-react"
@@ -25,6 +25,18 @@ import {
   getCollectiveActionTargetCredits,
   getRewardPoolConfigForTeamCount,
 } from "@/lib/game-mode-utils"
+import {
+  getLoanTermsForDifficulty,
+  getOrderPayoutCredits,
+  getRoundIncomeForDifficulty,
+  getStartingCreditsForDifficulty,
+  scaleBadgeTargetScore,
+  scaleCollectiveBonusPoints,
+  scaleCollectiveTarget,
+  scaleInvestmentByDifficulty,
+  scaleOrderByDifficulty,
+  scaleRewardCredits,
+} from "@/lib/balance-config"
 import {
   loadTeamData,
   updateTeamStats,
@@ -152,36 +164,27 @@ export default function DashboardPage() {
   const [surveyOptedIn, setSurveyOptedIn] = useState(false)
   const [showRoundZeroSurveyBox, setShowRoundZeroSurveyBox] = useState(true)
 
-  const getStageForRound = (round: number): 1 | 2 | 3 => {
-    if (round >= 9) return 3
-    if (round >= 5) return 2
-    return 1
-  }
-
-  const getRoundIncome = (nextRound: number, mode: string, difficulty: "educative" | "challenging"): number => {
-    const stage = getStageForRound(nextRound)
-
-    if (difficulty === "challenging") {
-      if (stage === 1) return 18
-      if (stage === 2) return 14
-      return 11
-    }
-
-    if (stage === 1) return 24
-    if (stage === 2) return 20
-    return 16
-  }
+  const getRoundIncome = (nextRound: number, _mode: string, difficulty: "educative" | "challenging"): number =>
+    getRoundIncomeForDifficulty(nextRound, difficulty)
 
   const getLoanTerms = (difficulty: "educative" | "challenging") => {
-    if (difficulty === "challenging") {
-      return { repayment: 55, penaltyType: "env_points" as const, penaltyPoints: 12 }
-    }
-    return { repayment: 50, penaltyType: "eco_points" as const, penaltyPoints: 4 }
+    const terms = getLoanTermsForDifficulty(difficulty)
+    return { repayment: terms.repayment, penaltyType: terms.penaltyType, penaltyPoints: terms.penaltyPoints, creditTopUp: terms.creditTopUp }
   }
 
   const getLoanStorageKey = (keyType: "taken" | "settled", activeTeamId: string, activeSessionName: string) =>
     `${keyType === "taken" ? "bankruptcyLoanTaken" : "bankruptcyLoanSettled"}:${activeTeamId}:${activeSessionName}`
   const getRoundPurchaseStorageKey = (activeTeamId: string, round: number) => `roundPurchaseIds:${activeTeamId}:${round}`
+
+  const balancedInvestments = useMemo(
+    () => (investmentsData as Investment[]).map((investment) => scaleInvestmentByDifficulty(investment, gameDifficulty)),
+    [gameDifficulty]
+  )
+
+  const balancedOrders = useMemo(
+    () => (ordersData as Order[]).map((order) => scaleOrderByDifficulty(order, gameDifficulty)),
+    [gameDifficulty]
+  )
 
   const formatPointDelta = (value: number): string => (value > 0 ? `+${value}` : `${value}`)
 
@@ -351,13 +354,13 @@ export default function DashboardPage() {
   const openPortfolio = async () => {
     if (showInfoMode || !teamId) return
     setShowPortfolio(true)
-    const investments = (investmentsData as Investment[]).filter((inv) => purchasedInvestments.has(inv.id))
+    const investments = balancedInvestments.filter((inv) => purchasedInvestments.has(inv.id))
     setPortfolioInvestments(investments)
 
     const wonOrdersData = await getTeamWonOrders(teamId)
     const wonOrdersWithDetails = wonOrdersData
       .map((won) => {
-        const order = (ordersData as Order[]).find((o) => o.id === won.order_id)
+        const order = balancedOrders.find((o) => o.id === won.order_id)
         return order
           ? {
               order,
@@ -681,7 +684,7 @@ export default function DashboardPage() {
             for (const scenario of collectiveActionScenarios) {
               const allContribs = await getAllContributions(scenario.id, previousRound)
               const total = allContribs.reduce((sum, c) => sum + c.contribution_amount, 0)
-              const targetReached = total >= getCollectiveActionTargetCredits(teamCountInScope)
+              const targetReached = total >= scaleCollectiveTarget(getCollectiveActionTargetCredits(teamCountInScope), gameDifficulty)
               
               // Check if bonus was awarded by checking current soc_points vs expected
               const currentTeamData = await loadTeamData(storedTeamId)
@@ -729,9 +732,9 @@ export default function DashboardPage() {
             const scenariosData = await import("@/data/scenarios.json").then(m => m.default)
             const scenario3 = (scenariosData as any[]).find((s: any) => s.id === "3")
             const badgeScenario = (scenariosData as any[]).find((s: any) => s.id === "3-badge")
-            const badgeTargetScore = Number(badgeScenario?.effects?.targetScore ?? 55)
-            const badgeBonusCredits = Number(badgeScenario?.effects?.bonusCredits ?? 50)
-            const badgePenaltyCredits = Number(badgeScenario?.effects?.penaltyCredits ?? -30)
+            const badgeTargetScore = scaleBadgeTargetScore(Number(badgeScenario?.effects?.targetScore ?? 55), normalizedDifficulty)
+            const badgeBonusCredits = scaleRewardCredits(Number(badgeScenario?.effects?.bonusCredits ?? 40), normalizedDifficulty)
+            const badgePenaltyCredits = -scaleRewardCredits(Math.abs(Number(badgeScenario?.effects?.penaltyCredits ?? -15)), normalizedDifficulty)
             const scenario3Round = scenario3 ? getScenarioRound(scenario3, gameMode) : 6
             
             if (currentRoundNum === scenario3Round) {
@@ -930,7 +933,7 @@ export default function DashboardPage() {
 
             if (roundJustStarted && !alreadyShown && teamId) {
               try {
-                const roundOneStartingCredits = gameDifficulty === "challenging" ? 40 : 50
+                const roundOneStartingCredits = getStartingCreditsForDifficulty(gameDifficulty)
                 setCredits(roundOneStartingCredits)
                 setEcoPoints(0)
                 setEnvPoints(0)
@@ -1061,7 +1064,7 @@ export default function DashboardPage() {
       const orderScale = getOrderScaleForTeamCount(effectiveTeamCount)
 
       // First, get regular orders for the current round based on team-count scaling.
-      const regularOrders = (ordersData as Order[])
+      const regularOrders = balancedOrders
         .filter((order) => {
           if (order.id.startsWith("P")) return false
           if (order.round !== currentRound) return false
@@ -1070,7 +1073,7 @@ export default function DashboardPage() {
         })
       
       // Then, get premium orders that should be shown
-      const premiumOrders = (ordersData as Order[])
+      const premiumOrders = balancedOrders
         .filter((order) => {
           if (order.id.startsWith("P")) {
             if (orderScale.includePremiumOrders && shouldShowPremiumOrder(order.id, currentRound, gameMode)) {
@@ -1114,7 +1117,7 @@ export default function DashboardPage() {
       const gameMode = typeof window !== "undefined" ? (localStorage.getItem("gameMode") || "executive") : "executive"
       const effectiveTeamCount = currentRound === 1 && !roundLive ? 10 : teamCountInScope
       const orderScale = getOrderScaleForTeamCount(effectiveTeamCount)
-      return (ordersData as Order[])
+      return balancedOrders
         .filter((order) => {
           // Regular orders: show if they match the current round
           if (!order.id.startsWith("P")) {
@@ -1175,7 +1178,7 @@ export default function DashboardPage() {
 
   // Get available investments (filter by tier and round based on game mode, and exclude already purchased ones)
   const gameMode = typeof window !== "undefined" ? (localStorage.getItem("gameMode") || "executive") : "executive"
-  const availableInvestments = (investmentsData as Investment[]).filter((inv) => {
+  const availableInvestments = balancedInvestments.filter((inv) => {
     // Filter by tier and round based on game mode
     if (!shouldShowInvestment(inv, currentRound, gameMode)) {
       return false
@@ -1261,7 +1264,7 @@ export default function DashboardPage() {
 
     if (hasEligibleAffordableOrder) return
 
-    const newCredits = credits + 40
+    const newCredits = credits + loanTerms.creditTopUp
     const loanTerms = getLoanTerms(gameDifficulty)
 
     setCredits(newCredits)
@@ -1272,7 +1275,7 @@ export default function DashboardPage() {
       console.error("Failed to persist bankruptcy loan credits:", error)
     })
     setInfoMessage(
-      `Emergency loan applied: +40 credits. End-game repayment is ${loanTerms.repayment} credits.`
+      `Emergency loan applied: +${loanTerms.creditTopUp} credits. End-game repayment is ${loanTerms.repayment} credits.`
     )
   }, [
     teamId,
@@ -1649,7 +1652,7 @@ export default function DashboardPage() {
           // Check if target was reached
           const allContribs = await getAllContributions(activeCollectiveAction.id, currentRound)
           const total = allContribs.reduce((sum, c) => sum + c.contribution_amount, 0)
-          const targetReached = total >= getCollectiveActionTargetCredits(teamCountInScope)
+          const targetReached = total >= scaleCollectiveTarget(getCollectiveActionTargetCredits(teamCountInScope), gameDifficulty)
           
           // Check if bonus was awarded (by checking if soc_points increased)
           const teamData = await loadTeamData(teamId)
@@ -1760,6 +1763,7 @@ export default function DashboardPage() {
       teamId: string
       bidAmount: number
       revenue: number
+      minBid: number
     }> = []
 
     for (const order of currentRoundOrders) {
@@ -1805,28 +1809,31 @@ export default function DashboardPage() {
           teamId: winner.teamId,
           bidAmount: winner.bidAmount,
           revenue: order.revenue,
+          minBid: order.min_bid,
         })
       }
     }
 
     // A team may bid on up to 2 orders, but can win only 1.
     // Keep only the highest-income win candidate per team.
-    const selectedWinnerByTeam = new Map<string, { orderId: string; bidAmount: number; revenue: number }>()
+    const selectedWinnerByTeam = new Map<string, { orderId: string; bidAmount: number; revenue: number; minBid: number }>()
     for (const candidate of [...provisionalWinners].sort((a, b) => b.bidAmount - a.bidAmount)) {
       if (!selectedWinnerByTeam.has(candidate.teamId)) {
         selectedWinnerByTeam.set(candidate.teamId, {
           orderId: candidate.orderId,
           bidAmount: candidate.bidAmount,
           revenue: candidate.revenue,
+          minBid: candidate.minBid,
         })
       }
     }
-    const selectedWinnerByOrder = new Map<string, { teamId: string; bidAmount: number; revenue: number }>()
+    const selectedWinnerByOrder = new Map<string, { teamId: string; bidAmount: number; revenue: number; minBid: number }>()
     selectedWinnerByTeam.forEach((selection, teamId) => {
       selectedWinnerByOrder.set(selection.orderId, {
         teamId,
         bidAmount: selection.bidAmount,
         revenue: selection.revenue,
+        minBid: selection.minBid,
       })
     })
 
@@ -1834,7 +1841,12 @@ export default function DashboardPage() {
       await recordWonOrder(winnerInfo.teamId, orderId, currentRound, winnerInfo.revenue)
       const winningTeam = allTeams.find((team) => team.id === winnerInfo.teamId)
       if (winningTeam) {
-        const newCredits = winningTeam.credits + winnerInfo.bidAmount
+        const payoutCredits = getOrderPayoutCredits(
+          { revenue: winnerInfo.revenue, min_bid: winnerInfo.minBid },
+          winnerInfo.bidAmount,
+          gameDifficulty
+        )
+        const newCredits = winningTeam.credits + payoutCredits
         winningTeam.credits = newCredits
         await updateTeamStats(winnerInfo.teamId, { credits: newCredits })
       }
@@ -1851,12 +1863,14 @@ export default function DashboardPage() {
     setWonOrders(newWonOrders)
     
     // Calculate final credits (after all wins/losses)
-    // Only winners receive payment - they get the bid amount they bid
+    // Only winners receive payment - payout scales by difficulty profile.
     let finalCredits = creditsBefore
     for (const result of results) {
       if (result.won) {
-        // Won: receive the bid amount you bid
-        finalCredits = finalCredits + result.bidAmount
+        const wonOrder = currentRoundOrders.find((order) => order.id === result.orderId)
+        if (wonOrder) {
+          finalCredits = finalCredits + getOrderPayoutCredits(wonOrder, result.bidAmount, gameDifficulty)
+        }
       }
       // Lost: no payment (credits remain the same)
     }
@@ -2580,7 +2594,7 @@ export default function DashboardPage() {
                     {currentScenario.effects.requiredInvestment ? (
                       <>For the next {currentScenario.effects.duration} rounds, all {currentScenario.effects.orderTypes.join(" & ")} orders require the investment: <strong>{currentScenario.effects.requiredInvestment}</strong></>
                     ) : currentScenario.effects.type === "collectiveAction" ? (
-                      <>If all teams contribute a total of {getCollectiveActionTargetCredits(teamCountInScope)} credits, everyone receives +{currentScenario.effects.bonusPoints} {currentScenario.effects.bonusType === "soc_points" ? "Social" : currentScenario.effects.bonusType === "env_points" ? "Environmental" : "Economic"} Points. If the target is not met, all contributions are lost.</>
+                      <>If all teams contribute a total of {scaleCollectiveTarget(getCollectiveActionTargetCredits(teamCountInScope), gameDifficulty)} credits, everyone receives +{scaleCollectiveBonusPoints(currentScenario.effects.bonusPoints, gameDifficulty)} {currentScenario.effects.bonusType === "soc_points" ? "Social" : currentScenario.effects.bonusType === "env_points" ? "Environmental" : "Economic"} Points. If the target is not met, all contributions are lost.</>
                     ) : (
                       <>For the next {currentScenario.effects.duration} rounds, all {currentScenario.effects.orderTypes.join(" & ")} orders will prioritize teams with higher environmental efficiency scores.</>
                     )}
@@ -2954,7 +2968,7 @@ export default function DashboardPage() {
               {contributionResult.targetReached ? (
                 <div style={{ backgroundColor: '#ecfdf5', padding: '1rem', borderRadius: '0.5rem', border: '1px solid #86efac' }}>
                   <p style={{ color: '#166534', fontWeight: '600', marginBottom: '0.5rem', fontSize: '0.875rem', lineHeight: '1.5' }}>
-                    Congratulations! The collective target of {getCollectiveActionTargetCredits(teamCountInScope)} credits was reached.
+                    Congratulations! The collective target of {scaleCollectiveTarget(getCollectiveActionTargetCredits(teamCountInScope), gameDifficulty)} credits was reached.
                   </p>
                   <p style={{ color: '#15803d', fontSize: '0.875rem', lineHeight: '1.5', margin: 0 }}>
                     All teams have received +10 Social Points as a bonus.
@@ -2963,7 +2977,7 @@ export default function DashboardPage() {
               ) : (
                 <div style={{ backgroundColor: '#fef2f2', padding: '1rem', borderRadius: '0.5rem', border: '1px solid #fca5a5' }}>
                   <p style={{ color: '#991b1b', fontWeight: '600', marginBottom: '0.5rem', fontSize: '0.875rem', lineHeight: '1.5' }}>
-                    The collective target of {getCollectiveActionTargetCredits(teamCountInScope)} credits was not reached.
+                    The collective target of {scaleCollectiveTarget(getCollectiveActionTargetCredits(teamCountInScope), gameDifficulty)} credits was not reached.
                   </p>
                   <p style={{ color: '#b91c1c', fontSize: '0.875rem', lineHeight: '1.5', margin: 0 }}>
                     All contributed credits have been lost. No bonus points were awarded.
@@ -3262,18 +3276,21 @@ export default function DashboardPage() {
             <CardContent className="py-6">
               <div className="space-y-4">
                 <p className="text-slate-700">
-                  To help you avoid bankruptcy, the bank has given your team an automatic emergency loan of <strong>40 credits</strong>.
+                  To help you avoid bankruptcy, the bank has given your team an automatic emergency loan of <strong>{getLoanTerms(gameDifficulty).creditTopUp} credits</strong>.
                 </p>
                 <p className="text-slate-600 text-sm">
                   Loan terms for this session:
                 </p>
                 <ul className="list-disc list-inside text-slate-600 text-sm space-y-1 ml-4">
                   <li>
-                    End-game repayment: <strong>{gameDifficulty === "challenging" ? 55 : 50} credits</strong>
+                    End-game repayment: <strong>{getLoanTerms(gameDifficulty).repayment} credits</strong>
                   </li>
                   <li>
                     If repayment drives you below 0 credits, penalty:{" "}
-                    <strong>{gameDifficulty === "challenging" ? "-12 ENV" : "-4 ECO"} points</strong>
+                    <strong>
+                      -{getLoanTerms(gameDifficulty).penaltyPoints} {getLoanTerms(gameDifficulty).penaltyType === "env_points" ? "ENV" : "ECO"}
+                    </strong>{" "}
+                    points
                   </li>
                 </ul>
                 <p className="text-slate-700 font-semibold mt-4">

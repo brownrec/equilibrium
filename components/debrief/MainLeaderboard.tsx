@@ -3,14 +3,15 @@
 import { useState, useEffect, useMemo } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { getAllTeams } from "@/lib/team-operations"
+import { ECO_GIFT_MIN_CREDITS } from "@/lib/balance-config"
+import { getAllTeams, getEcoGiftStatuses } from "@/lib/team-operations"
 import { TeamData } from "@/lib/team-operations"
-import { TrendingUp, Trophy } from "lucide-react"
+import { TrendingUp } from "lucide-react"
 import { isLargeCohortGame, getUniverseDisplay } from "@/lib/game-mode-utils"
 
 export default function MainLeaderboard({ gameMode, sessionName }: { gameMode: string; sessionName?: string | null }) {
   const [teams, setTeams] = useState<TeamData[]>([])
-  const [sortField, setSortField] = useState<"eco" | "env" | "soc" | "credits">("credits")
+  const [sortField, setSortField] = useState<"eco" | "env" | "soc" | "credits">("eco")
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("desc")
   const [loading, setLoading] = useState(true)
   const isUniverseGame = isLargeCohortGame(gameMode)
@@ -64,6 +65,11 @@ export default function MainLeaderboard({ gameMode, sessionName }: { gameMode: s
     })
   }, [teams, sortField, sortDirection])
 
+  const ecoGiftStatusMap = useMemo(() => {
+    const statuses = getEcoGiftStatuses(teams, gameMode, ECO_GIFT_MIN_CREDITS)
+    return new Map(statuses.map((status) => [status.teamId, status]))
+  }, [teams, gameMode])
+
   const teamsByUniverse = useMemo(() => {
     if (!isUniverseGame) return null
 
@@ -109,7 +115,40 @@ export default function MainLeaderboard({ gameMode, sessionName }: { gameMode: s
             <tr key={team.id} style={{ backgroundColor: isBankruptFlag ? "#fef2f2" : (index % 2 === 0 ? "#ffffff" : "#f8fafc") }}>
               <td style={{ padding: "0.55rem 0.5rem", fontWeight: 700, color: "#0f172a" }}>{index + 1}</td>
               <td style={{ padding: "0.55rem 0.5rem", color: isBankruptFlag ? "#dc2626" : "#0f172a", fontWeight: 700 }}>
-                {team.team_name}
+                <div style={{ display: "flex", alignItems: "center", gap: "0.4rem", flexWrap: "wrap" }}>
+                  <span>{team.team_name}</span>
+                  {ecoGiftStatusMap.get(team.id)?.isGiftEligible ? (
+                    <span
+                      style={{
+                        backgroundColor: "#dcfce7",
+                        color: "#166534",
+                        border: "1px solid #86efac",
+                        borderRadius: "9999px",
+                        padding: "0.1rem 0.45rem",
+                        fontSize: "0.68rem",
+                        fontWeight: 700,
+                        letterSpacing: "-0.01em",
+                      }}
+                    >
+                      ECO Winner + Gift Eligible
+                    </span>
+                  ) : ecoGiftStatusMap.get(team.id)?.isEcoWinner ? (
+                    <span
+                      style={{
+                        backgroundColor: "#fef3c7",
+                        color: "#92400e",
+                        border: "1px solid #fcd34d",
+                        borderRadius: "9999px",
+                        padding: "0.1rem 0.45rem",
+                        fontSize: "0.68rem",
+                        fontWeight: 700,
+                        letterSpacing: "-0.01em",
+                      }}
+                    >
+                      ECO Winner (Need {ECO_GIFT_MIN_CREDITS} Cr)
+                    </span>
+                  ) : null}
+                </div>
               </td>
               <td style={{ padding: "0.55rem 0.5rem", textAlign: "right" }}>
                 <span style={{ color: "#edae49", fontWeight: 700 }}>{team.eco_points}</span>
@@ -137,6 +176,9 @@ export default function MainLeaderboard({ gameMode, sessionName }: { gameMode: s
           <CardTitle style={{ fontSize: "1.5rem", fontWeight: "700", color: "#0f172a", letterSpacing: "-0.02em", textAlign: "center" }}>
             Main Leaderboard
           </CardTitle>
+          <p style={{ margin: 0, fontSize: "0.82rem", color: "#475569", textAlign: "center", lineHeight: 1.45 }}>
+            Game winner objective is ECO score. Gift requires ECO winner status and at least {ECO_GIFT_MIN_CREDITS} credits.
+          </p>
           <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", justifyContent: "center" }}>
             {(["eco", "env", "soc", "credits"] as const).map((field) => (
               <Button

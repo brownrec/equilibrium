@@ -2,6 +2,15 @@
 
 import { supabase } from "./supabase"
 import type { Order, Bid } from "./game-utils"
+import { isLargeCohortGame } from "./game-mode-utils"
+import {
+  ECO_GIFT_MIN_CREDITS,
+  GameDifficulty,
+  getOrderPayoutCredits,
+  getStartingCreditsForDifficulty,
+  scaleBadgeTargetScore,
+  scaleRewardCredits,
+} from "./balance-config"
 
 export type TeamData = {
   id: string
@@ -22,6 +31,49 @@ export type TeamData = {
 export type SurveyPreferences = {
   optedIn: boolean
   email: string
+}
+
+export type EcoGiftStatus = {
+  teamId: string
+  isEcoWinner: boolean
+  isGiftEligible: boolean
+}
+
+export function sortTeamsByEco(teams: TeamData[]): TeamData[] {
+  return [...teams].sort((a, b) => {
+    if (b.eco_points !== a.eco_points) return b.eco_points - a.eco_points
+    if (b.env_points !== a.env_points) return b.env_points - a.env_points
+    if (b.soc_points !== a.soc_points) return b.soc_points - a.soc_points
+    return b.credits - a.credits
+  })
+}
+
+export function getEcoGiftStatuses(
+  teams: TeamData[],
+  gameMode: string,
+  minCredits: number = ECO_GIFT_MIN_CREDITS
+): EcoGiftStatus[] {
+  const universeScoped = isLargeCohortGame(gameMode)
+  const maxEcoByScope = new Map<string, number>()
+
+  teams.forEach((team) => {
+    const scopeKey = universeScoped ? (team.universe || "Unassigned") : "global"
+    const currentMax = maxEcoByScope.get(scopeKey)
+    if (currentMax === undefined || team.eco_points > currentMax) {
+      maxEcoByScope.set(scopeKey, team.eco_points)
+    }
+  })
+
+  return teams.map((team) => {
+    const scopeKey = universeScoped ? (team.universe || "Unassigned") : "global"
+    const maxEco = maxEcoByScope.get(scopeKey)
+    const isEcoWinner = maxEco !== undefined && team.eco_points === maxEco
+    return {
+      teamId: team.id,
+      isEcoWinner,
+      isGiftEligible: isEcoWinner && team.credits >= minCredits,
+    }
+  })
 }
 
 const parsePhaseWithSurveyMeta = (rawPhase: string | null | undefined): {
@@ -767,9 +819,10 @@ export async function getAllWonOrders(
 // Optionally filtered by game mode and universe
 export async function calculateRoundWinners(
   round: number, 
-  orders: Array<{ id: string; revenue: number }>,
+  orders: Array<{ id: string; revenue: number; min_bid?: number }>,
   gameMode?: string,
-  universe?: number
+  universe?: number,
+  difficulty: GameDifficulty = "educative"
 ): Promise<boolean> {
   try {
     // Import game utils
@@ -817,7 +870,12 @@ export async function calculateRoundWinners(
         // Update winning team's credits
         const winningTeam = allTeams.find(t => t.id === winner.teamId)
         if (winningTeam) {
-          const newCredits = winningTeam.credits + winner.bidAmount
+          const payoutCredits = getOrderPayoutCredits(
+            { revenue: order.revenue, min_bid: order.min_bid ?? winner.bidAmount },
+            winner.bidAmount,
+            difficulty
+          )
+          const newCredits = winningTeam.credits + payoutCredits
           await updateTeamStats(winner.teamId, { credits: newCredits })
         }
       }
@@ -1223,14 +1281,14 @@ export async function applyGreenwashingPenalty(
 }
 
 // Check badge path results at end of game (round 8)
-export async function checkBadgePathResults(): Promise<void> {
+export async function checkBadgePathResults(difficulty: GameDifficulty = "educative"): Promise<void> {
   try {
     const scenariosData = await import("@/data/scenarios.json")
     const badgeScenario = (scenariosData.default as any[]).find((scenario: any) => scenario.id === "3-badge")
     const badgeEffects = badgeScenario?.effects || {}
-    const targetScore = Number(badgeEffects.targetScore ?? 55)
-    const bonusCredits = Number(badgeEffects.bonusCredits ?? 50)
-    const penaltyCredits = Number(badgeEffects.penaltyCredits ?? -30)
+    const targetScore = scaleBadgeTargetScore(Number(badgeEffects.targetScore ?? 55), difficulty)
+    const bonusCredits = scaleRewardCredits(Number(badgeEffects.bonusCredits ?? 40), difficulty)
+    const penaltyCredits = -scaleRewardCredits(Math.abs(Number(badgeEffects.penaltyCredits ?? -15)), difficulty)
 
     const allTeams = await getAllTeams()
     const badgePathTeams = await getAllBadgePathTeams()
@@ -1407,7 +1465,7 @@ export async function resetSessionTeamsForRoundStart(
     const teamIds = teams.map((team) => team.id)
     const now = new Date().toISOString()
 
-    const startingCredits = difficulty === "challenging" ? 40 : 50
+    const startingCredits = getStartingCreditsForDifficulty(difficulty)
 
     const { error: teamResetError } = await supabase
       .from("teams")

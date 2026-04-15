@@ -93,7 +93,7 @@
       "short": "all",
       "long": "all"
     },
-    "briefing": "An independent media group is running a surprise audit on the apparel industry, comparing suppliers' public sustainability investments with their operational practices to expose 'greenwashing'.\n\nAs a result of the audits, following firms are suspected for 'greenwashing' due to their contradicting activities like investing in \"Establish Worker Grievance Committee\" while they also do \"Aggressive Cost-Cutting Tactics (GW)\". These firms are penalised with -10 Social Score and are blocked from bidding on orders from \"Ethical Brands\" (Ds) for the next round.",
+    "briefing": "An independent media group is running a surprise audit on the apparel industry, comparing suppliers' public sustainability investments with their operational practices to expose 'greenwashing'.\n\nAs a result of the audits, following firms are suspected for 'greenwashing' due to their contradicting activities like investing in \"Establish Worker Grievance Committee\" while they also do \"Aggressive Cost-Cutting Tactics (GW)\". These firms are penalised with Social Score loss and are blocked from bidding on orders from \"Ethical Brands\" (Ds) for the next round.",
     "effects": {
       "type": "greenwashingPenalty",
       "contradictoryInvestments": ["A3", "J1"],

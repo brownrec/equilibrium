@@ -112,7 +112,7 @@ function AdminInstructionsContent() {
               <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                 <li style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.6', display: 'flex', gap: '0.5rem' }}>
                   <span style={{ color: '#7c3aed', fontWeight: '600' }}>•</span>
-                  <span><strong>Starting credits:</strong> Educative/Easy = <strong>50</strong>, Challenging = <strong>40</strong>.</span>
+                  <span><strong>Starting credits:</strong> Educative = <strong>50</strong>, Challenging = <strong>38</strong>.</span>
                 </li>
                 <li style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.6', display: 'flex', gap: '0.5rem' }}>
                   <span style={{ color: '#7c3aed', fontWeight: '600' }}>•</span>
@@ -206,7 +206,7 @@ function AdminInstructionsContent() {
                 </li>
                 <li style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.6', display: 'flex', gap: '0.5rem' }}>
                   <span style={{ color: '#dc2626', fontWeight: '600' }}>•</span>
-                  <span><strong>Public Goods:</strong> collective target mechanism. <strong>Reward Pooling:</strong> pooled credits distributed by ENV rank.</span>
+                  <span><strong>Public Goods:</strong> collective target mechanism. <strong>Reward Pooling:</strong> pooled credits distributed by the configured scenario score type.</span>
                 </li>
                 <li style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.6', display: 'flex', gap: '0.5rem' }}>
                   <span style={{ color: '#dc2626', fontWeight: '600' }}>•</span>
@@ -232,7 +232,7 @@ function AdminInstructionsContent() {
               <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                 <li style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.6', display: 'flex', gap: '0.5rem' }}>
                   <span style={{ color: '#16a34a', fontWeight: '600' }}>•</span>
-                  <span>Use threshold line + pink post-threshold area to explain before/after scenario shifts.</span>
+                  <span>Game-end winner is ECO-first; gift eligibility requires ECO winner status and at least 40 remaining credits.</span>
                 </li>
                 <li style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.6', display: 'flex', gap: '0.5rem' }}>
                   <span style={{ color: '#16a34a', fontWeight: '600' }}>•</span>

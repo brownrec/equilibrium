@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { supabase } from "@/lib/supabase"
+import { getStartingCreditsForDifficulty } from "@/lib/balance-config"
 import { isLargeCohortGame, getUniverseDisplay, getGameLength } from "@/lib/game-mode-utils"
 import { XCircle } from "lucide-react"
 
@@ -38,7 +39,7 @@ function LobbyPageContent() {
   const [duplicateNameError, setDuplicateNameError] = useState<string | null>(null)
 
   const getStartingCredits = (): number => {
-    return gameDifficulty === "challenging" ? 40 : 50
+    return getStartingCreditsForDifficulty(gameDifficulty)
   }
 
   const getNextTeamLogId = async (baseTeamName: string): Promise<string> => {
@@ -535,7 +536,7 @@ function LobbyPageContent() {
               ))}
             </div>
             <p style={{ marginTop: '0.75rem', marginBottom: 0, color: '#a16207', fontSize: '0.875rem', fontWeight: 700, letterSpacing: '-0.02em' }}>
-              Compete over {getGameLength(gameMode)} rounds to finish with the most credits.
+              Compete over {getGameLength(gameMode)} rounds to lead in ECO, while preserving enough credits for gift eligibility.
             </p>
           </CardContent>
         </Card>

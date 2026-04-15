@@ -20,6 +20,14 @@ DIFFICULTY = "educative"
 MAX_BIDS_PER_ROUND = 2
 
 
+def is_long_mode(game_mode: str) -> bool:
+    return game_mode in {"educative", "champions-league"}
+
+
+def scenario_rounds_for_mode(game_mode: str) -> list[int]:
+    return [3, 5, 7, 9, 10] if is_long_mode(game_mode) else [3, 5, 6]
+
+
 @dataclass
 class TeamState:
     id: str
@@ -172,9 +180,18 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Run full-fidelity CursorTrial simulator")
     parser.add_argument("--difficulty", choices=["educative", "challenging"], default=DIFFICULTY)
     parser.add_argument("--seed", type=int, default=RANDOM_SEED)
+    parser.add_argument(
+        "--game-mode",
+        choices=["executive", "educative", "champions-league", "executive-series"],
+        default=GAME_MODE,
+    )
+    parser.add_argument("--session-name", default=SESSION_NAME)
     args = parser.parse_args()
 
     difficulty = args.difficulty
+    game_mode = args.game_mode
+    session_name = args.session_name.strip() or SESSION_NAME
+    total_rounds = 11 if is_long_mode(game_mode) else 8
     random.seed(args.seed)
 
     env = load_env(Path(".env.local"))
@@ -189,19 +206,19 @@ def main() -> None:
     orders = json.loads(Path("data/orders.json").read_text())
     investment_map = {inv["id"]: inv for inv in investments}
 
-    # Load teams for CursorTrial
+    # Load teams for requested session and mode
     team_rows = sb.request_json(
         "GET",
         "/teams",
         {
             "select": "id,team_name,universe,credits,eco_points,env_points,soc_points",
-            "session_name": f"eq.{SESSION_NAME}",
-            "game_mode": f"eq.{GAME_MODE}",
+            "session_name": f"eq.{session_name}",
+            "game_mode": f"eq.{game_mode}",
             "order": "team_name.asc",
         },
     )
     if len(team_rows) < 6:
-        raise RuntimeError(f"Expected at least 6 teams in {SESSION_NAME}, got {len(team_rows)}")
+        raise RuntimeError(f"Expected at least 6 teams in {session_name} ({game_mode}), got {len(team_rows)}")
 
     teams: dict[str, TeamState] = {}
     for row in team_rows:
@@ -281,7 +298,7 @@ def main() -> None:
     )
     game_state_id = None
     for row in game_state_rows:
-        if str(row.get("session_name") or "").strip() == SESSION_NAME:
+        if str(row.get("session_name") or "").strip() == session_name:
             game_state_id = row["id"]
             break
     if game_state_id is None and game_state_rows:
@@ -289,7 +306,7 @@ def main() -> None:
     if game_state_id is None:
         raise RuntimeError("game_state row not found")
 
-    scenario_expected_rounds = [3, 5, 7, 9, 10]
+    scenario_expected_rounds = scenario_rounds_for_mode(game_mode)
     scenario_observed_rounds: list[int] = []
     round_reports = []
     behavior_summary = {
@@ -302,7 +319,7 @@ def main() -> None:
 
     archetype_counts = Counter(team.archetype for team in teams.values())
 
-    for round_no in range(1, TOTAL_ROUNDS + 1):
+    for round_no in range(1, total_rounds + 1):
         # Round start
         sb.request_json(
             "PATCH",
@@ -312,7 +329,7 @@ def main() -> None:
                 "current_round": round_no,
                 "round_ended": False,
                 "round_start_time": datetime.now(timezone.utc).isoformat(),
-                "session_name": SESSION_NAME,
+                "session_name": session_name,
                 "session_end_time": None,
                 "updated_at": datetime.now(timezone.utc).isoformat(),
             },
@@ -324,9 +341,9 @@ def main() -> None:
 
         coercive_active = round_no in (3, 4)
         mimetic_active = round_no in (5, 6)
-        collective_action_active = round_no == 9
-        greenwashing_active = round_no == 7
-        reward_pool_trigger_round = 10
+        collective_action_active = round_no == (9 if is_long_mode(game_mode) else 3)
+        greenwashing_active = round_no == (7 if is_long_mode(game_mode) else 6)
+        reward_pool_trigger_round = 10 if is_long_mode(game_mode) else 5
 
         coercive_team_numbers = {2, 7}
         mimetic_team_numbers = {3, 8}
@@ -710,7 +727,7 @@ def main() -> None:
                 team.credits += reward_distribution[rank]
 
         # Round income applies when advancing to the next round (mirrors dashboard logic)
-        if round_no < TOTAL_ROUNDS:
+        if round_no < total_rounds:
             income = get_round_income(round_no + 1, difficulty)
             for t in teams.values():
                 t.credits += income
@@ -808,7 +825,7 @@ def main() -> None:
         )
 
     best_team_id, best_team_wins = max(winners_by_team_total.items(), key=lambda item: item[1])
-    best_team_ratio = best_team_wins / TOTAL_ROUNDS
+    best_team_ratio = best_team_wins / total_rounds
     final_report = round_reports[-1] if round_reports else {"order_slots": 1, "winners_recorded": 0}
     final_round_fill = final_report["winners_recorded"] / max(1, final_report["order_slots"])
 
@@ -820,11 +837,13 @@ def main() -> None:
 
     best_team_name = teams[best_team_id].team_name if best_team_id in teams else best_team_id
 
-    print("=== CursorTrial Simulation Complete ===")
+    print("=== Simulation Complete ===")
+    print(f"Session: {session_name}")
+    print(f"Game mode: {game_mode}")
     print(f"Difficulty: {difficulty}")
-    print(f"Rounds simulated: {TOTAL_ROUNDS}")
+    print(f"Rounds simulated: {total_rounds}")
     print(f"Teams: {len(teams)} (A/B/C universes)")
-    print("Scenario timing check (long game expected [3, 5, 7, 9, 10]):")
+    print(f"Scenario timing check (expected {scenario_expected_rounds}):")
     print(f"  observed round starts: {scenario_observed_rounds}")
     print("Behavior profile mix:")
     for archetype, count in sorted(archetype_counts.items()):

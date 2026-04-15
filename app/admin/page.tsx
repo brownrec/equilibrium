@@ -7,7 +7,7 @@ import { Trophy, RefreshCw, Eye, EyeOff, Play, Clock, CheckCircle, Settings, Bar
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { getAllTeams, getGameState, updateGameState, getAllBidsForRound, areAllTeamsReady, getAllWonOrders, detectGreenwashingTeams, applyGreenwashingPenalty, checkBadgePathResults, getAllTeamsReadyStatus, resetSessionTeamsForRoundStart, getSurveyPreferences, markSurveySessionEnded } from "@/lib/team-operations"
+import { getAllTeams, getGameState, updateGameState, getAllBidsForRound, areAllTeamsReady, getAllWonOrders, detectGreenwashingTeams, applyGreenwashingPenalty, checkBadgePathResults, getAllTeamsReadyStatus, resetSessionTeamsForRoundStart, getSurveyPreferences, markSurveySessionEnded, sortTeamsByEco } from "@/lib/team-operations"
 import { TeamData } from "@/lib/team-operations"
 import { Order, getRequirementDisplay, calculateOrderWinner, Bid } from "@/lib/game-utils"
 import ordersData from "@/data/orders.json"
@@ -25,6 +25,14 @@ import {
   getRewardPoolConfigForTeamCount,
   isLongGame,
 } from "@/lib/game-mode-utils"
+import {
+  getOrderPayoutCredits,
+  scaleCollectiveBonusPoints,
+  scaleCollectiveTarget,
+  scaleGreenwashingPenalty,
+  scaleOrderByDifficulty,
+  scaleRewardCredits,
+} from "@/lib/balance-config"
 import { getUniversesForGameMode } from "@/lib/team-operations"
 import { recordWonOrder, updateTeamStats, getTeamWonOrders, processCollectiveAction, processRewardPool } from "@/lib/team-operations"
 import { recordRoundStats } from "@/lib/debrief-operations"
@@ -54,6 +62,8 @@ function AdminPageContent() {
   const [allWonOrders, setAllWonOrders] = useState<Set<string>>(new Set()) // Track all won orders across all teams (for premium orders)
   const [showGreenwashingPopup, setShowGreenwashingPopup] = useState(false)
   const [greenwashingTeams, setGreenwashingTeams] = useState<Array<{ team_id: string; team_name: string }>>([])
+  const [greenwashingPenaltyPoints, setGreenwashingPenaltyPoints] = useState(-10)
+  const [greenwashingContradictoryInvestments, setGreenwashingContradictoryInvestments] = useState<[string, string]>(["A3", "J1"])
   const [pendingNextRound, setPendingNextRound] = useState<number | null>(null) // Store next round number when showing popup
   const [showRoundNewsFlash, setShowRoundNewsFlash] = useState(false)
   const [pendingRoundNewsFlash, setPendingRoundNewsFlash] = useState<number | null>(null)
@@ -82,6 +92,10 @@ function AdminPageContent() {
   const [adminGameMode, setAdminGameMode] = useState<string>("executive")
   const [selectedUniverse, setSelectedUniverse] = useState<string | "all">("all") // "all" for viewing all universes, or a specific letter (A, B, C, etc.)
   const [availableUniverses, setAvailableUniverses] = useState<string[]>([])
+  const balancedOrders = useMemo(
+    () => (ordersData as Order[]).map((order) => scaleOrderByDifficulty(order, adminDifficulty)),
+    [adminDifficulty]
+  )
   
   const currentRoundOrders = useMemo(() => {
     const scaledTeamCount = (() => {
@@ -97,7 +111,7 @@ function AdminPageContent() {
 
     const orderScale = getOrderScaleForTeamCount(scaledTeamCount)
 
-    return (ordersData as Order[])
+    return balancedOrders
       .filter((order) => {
         // Regular orders: show if they match the current round
         if (!order.id.startsWith("P")) {
@@ -114,7 +128,7 @@ function AdminPageContent() {
       })
       .sort((a, b) => Number(a.id.startsWith("P")) - Number(b.id.startsWith("P")))
       .slice(0, 5)
-  }, [currentRound, allWonOrders, adminGameMode, teams, selectedUniverse])
+  }, [currentRound, allWonOrders, adminGameMode, teams, selectedUniverse, balancedOrders])
 
   const compactLayout = !isLargeCohortGame(adminGameMode)
   const headerPadding = compactLayout ? "0.75rem 1.5rem" : "1rem 2rem"
@@ -219,8 +233,8 @@ function AdminPageContent() {
       const wonOrderIds = new Set(wonOrdersData.map(w => w.order_id))
       setAllWonOrders(wonOrderIds)
 
-      // Sort teams by credits (descending)
-      const sortedTeams = teamsData.sort((a, b) => b.credits - a.credits)
+      // ECO-first ranking for game winner objective.
+      const sortedTeams = sortTeamsByEco(teamsData)
       setTeams(sortedTeams)
       
       // Determine game mode from teams (use most common game mode, or default to executive)
@@ -408,7 +422,8 @@ function AdminPageContent() {
             })
             await recordWonOrder(teamId, selection.order.id, currentRound, selection.order.revenue)
             if (winningTeam) {
-              const newCredits = winningTeam.credits + selection.bidAmount
+              const payoutCredits = getOrderPayoutCredits(selection.order, selection.bidAmount, adminDifficulty)
+              const newCredits = winningTeam.credits + payoutCredits
               winningTeam.credits = newCredits
               await updateTeamStats(teamId, { credits: newCredits })
             }
@@ -542,7 +557,8 @@ function AdminPageContent() {
           })
           await recordWonOrder(teamId, selection.order.id, currentRound, selection.order.revenue)
           if (winningTeam) {
-            const newCredits = winningTeam.credits + selection.bidAmount
+            const payoutCredits = getOrderPayoutCredits(selection.order, selection.bidAmount, adminDifficulty)
+            const newCredits = winningTeam.credits + payoutCredits
             winningTeam.credits = newCredits
             await updateTeamStats(teamId, { credits: newCredits })
           }
@@ -596,11 +612,13 @@ function AdminPageContent() {
           sessionName
         )
         const teamCountForScenario = Math.max(1, scopedTeams.length)
+        const scaledTarget = scaleCollectiveTarget(getCollectiveActionTargetCredits(teamCountForScenario), adminDifficulty)
+        const scaledBonusPoints = scaleCollectiveBonusPoints(scenario.effects.bonusPoints, adminDifficulty)
         await processCollectiveAction(
           scenario.id,
           currentRound,
-          getCollectiveActionTargetCredits(teamCountForScenario),
-          scenario.effects.bonusPoints,
+          scaledTarget,
+          scaledBonusPoints,
           scenario.effects.bonusType,
           scopedTeams.map((team) => team.id)
         )
@@ -622,12 +640,18 @@ function AdminPageContent() {
           sessionName
         )
         const teamCountForScenario = Math.max(1, scopedTeams.length)
-        const rewardPoolConfig = getRewardPoolConfigForTeamCount(teamCountForScenario)
+        const defaultRewardPoolConfig = getRewardPoolConfigForTeamCount(teamCountForScenario)
+        const scenarioRewards = Array.isArray(scenario.effects?.rewards) ? scenario.effects.rewards : []
+        const baseRewards = scenarioRewards.length > 0 ? scenarioRewards : defaultRewardPoolConfig.rewards
+        const scaledRewards = baseRewards.map((reward: { rank: number; credits: number }) => ({
+          ...reward,
+          credits: scaleRewardCredits(reward.credits, adminDifficulty),
+        }))
         const results = await processRewardPool(
           scenario.id,
           currentRound,
           scenario.effects.scoreType,
-          rewardPoolConfig.rewards,
+          scaledRewards,
           scopedTeams.map((team) => team.id)
         )
         console.log(`Reward Pool ${scenario.id} processed:`, results)
@@ -636,7 +660,7 @@ function AdminPageContent() {
       // Check badge path results at end of final round
       const gameLength = getGameLength(adminGameMode)
       if (currentRound === gameLength) {
-        await checkBadgePathResults()
+        await checkBadgePathResults(adminDifficulty)
       }
 
       // Mark round as ended
@@ -821,7 +845,17 @@ function AdminPageContent() {
     const scenario3Round = scenario3 ? getScenarioRound(scenario3, adminGameMode) : 6
     if (nextRound === scenario3Round) {
       try {
-        const penalizedTeams = await detectGreenwashingTeams("A4", "N1") // "Provide Fair Wages" and "Aggressive Cost-Cutting"
+        const contradictory = Array.isArray(scenario3?.effects?.contradictoryInvestments)
+          ? scenario3.effects.contradictoryInvestments
+          : ["A3", "J1"]
+        const [investmentA, investmentB] = contradictory.length >= 2
+          ? [String(contradictory[0]), String(contradictory[1])]
+          : ["A3", "J1"]
+        const scaledPenalty = scaleGreenwashingPenalty(Number(scenario3?.effects?.penaltyPoints ?? -10), adminDifficulty)
+        setGreenwashingPenaltyPoints(scaledPenalty)
+        setGreenwashingContradictoryInvestments([investmentA, investmentB])
+
+        const penalizedTeams = await detectGreenwashingTeams(investmentA, investmentB)
         setGreenwashingTeams(penalizedTeams)
         setPendingNextRound(nextRound)
         setShowGreenwashingPopup(true)
@@ -849,7 +883,7 @@ function AdminPageContent() {
       await advanceWithPreChecks(nextRound)
     } else {
       // Round 8 - check badge path results before ending
-      await checkBadgePathResults()
+      await checkBadgePathResults(adminDifficulty)
       setAlertModalConfig({
         title: "Game Complete",
         message: "Game complete! All 8 rounds finished. Badge path results have been processed."
@@ -883,7 +917,7 @@ function AdminPageContent() {
         // Reload teams data (but preserve the currentRound we just set)
         try {
           const teamsData = await getAllTeams(undefined, undefined, sessionName)
-          const sortedTeams = teamsData.sort((a, b) => b.credits - a.credits)
+          const sortedTeams = sortTeamsByEco(teamsData)
           setTeams(sortedTeams)
         } catch (error) {
           console.error("Error loading teams:", error)
@@ -1061,7 +1095,7 @@ function AdminPageContent() {
               onClick={async () => {
                 if (greenwashingTeams.length > 0) {
                   const teamIds = greenwashingTeams.map(t => t.team_id)
-                  await applyGreenwashingPenalty(teamIds, -10)
+                  await applyGreenwashingPenalty(teamIds, greenwashingPenaltyPoints)
                 }
                 setShowGreenwashingPopup(false)
                 setGreenwashingTeams([])
@@ -1093,7 +1127,7 @@ function AdminPageContent() {
                   An independent media group is running a surprise audit on the apparel industry, comparing suppliers' public sustainability investments with their operational practices to expose 'greenwashing'.
                 </p>
                 <p className="text-slate-700 whitespace-pre-line leading-relaxed font-semibold" style={{ fontSize: '0.875rem', color: '#374151', lineHeight: '1.75', fontWeight: '600' }}>
-                  As a result of the audits, following firms are suspected for 'greenwashing' due to their contradicting activities like investing in "Provide Fair Wages" while they also do "Aggressive Cost-Cutting". These firms are penalised with -10 Social Score and are blocked from bidding on orders from "Ethical Brands" (Ds) for the next round.
+                  As a result of the audits, following firms are suspected for 'greenwashing' due to their contradicting activities like investing in "{greenwashingContradictoryInvestments[0]}" while they also do "{greenwashingContradictoryInvestments[1]}". These firms are penalised with {greenwashingPenaltyPoints} Social Score and are blocked from bidding on orders from "Ethical Brands" (Ds) for the next round.
                 </p>
               </div>
               {greenwashingTeams.length > 0 ? (
@@ -1102,7 +1136,7 @@ function AdminPageContent() {
                   <ul className="space-y-2" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                     {greenwashingTeams.map((team) => (
                       <li key={team.team_id} className="text-red-700" style={{ fontSize: '0.875rem', color: '#b91c1c' }}>
-                        • {team.team_name} (-10 Social Score, blocked from D orders)
+                        • {team.team_name} ({greenwashingPenaltyPoints} Social Score, blocked from D orders)
                       </li>
                     ))}
                   </ul>
@@ -1118,7 +1152,7 @@ function AdminPageContent() {
                 onClick={async () => {
                   if (greenwashingTeams.length > 0) {
                     const teamIds = greenwashingTeams.map(t => t.team_id)
-                    await applyGreenwashingPenalty(teamIds, -10)
+                    await applyGreenwashingPenalty(teamIds, greenwashingPenaltyPoints)
                   }
                   setShowGreenwashingPopup(false)
                   setGreenwashingTeams([])

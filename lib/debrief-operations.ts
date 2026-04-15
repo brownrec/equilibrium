@@ -374,7 +374,7 @@ export async function getBadgePathTeams(gameMode: string, universe?: string): Pr
 
 // Get teams that were penalized for greenwashing
 export async function getGreenwashingTeams(gameMode: string, universe?: string): Promise<TeamRoundData[]> {
-  const penalized = await detectGreenwashingTeams("A4", "N1")
+  const penalized = await detectGreenwashingTeams("A3", "J1")
   const allTeams = await getAllTeams(gameMode, universe)
   
   const penalizedTeamIds = new Set(penalized.map(t => t.team_id))
