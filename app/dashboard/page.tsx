@@ -1264,8 +1264,8 @@ export default function DashboardPage() {
 
     if (hasEligibleAffordableOrder) return
 
-    const newCredits = credits + loanTerms.creditTopUp
     const loanTerms = getLoanTerms(gameDifficulty)
+    const newCredits = credits + loanTerms.creditTopUp
 
     setCredits(newCredits)
     setShowBankruptcy(true)
