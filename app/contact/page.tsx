@@ -26,7 +26,7 @@ export default function ContactPage() {
     if (from === "ended") return "/admin/session-ended"
     return "/admin"
   }, [from])
-  const showBackButton = from !== "player-ended"
+  const showBackButton = from !== "player-ended" && from !== "ended"
 
   const canSubmit = fullName.trim().length > 0 && email.trim().length > 0 && message.trim().length > 0
 

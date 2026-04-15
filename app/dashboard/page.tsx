@@ -1923,7 +1923,7 @@ export default function DashboardPage() {
               Session Ended!
             </CardTitle>
             <CardDescription style={{ fontSize: "0.95rem", color: "#475569", marginTop: "0.25rem", letterSpacing: "-0.01em", lineHeight: 1.6 }}>
-              Your instructor has ended this session. You have been disconnected from the game.
+              Thank you for playing Equilibrium. Please contact us for feedback and further communication!
             </CardDescription>
           </CardHeader>
           <CardContent style={{ display: "flex", justifyContent: "center", paddingTop: "0.3rem", paddingBottom: "1.85rem", paddingLeft: "2rem", paddingRight: "2rem" }}>
@@ -3567,7 +3567,7 @@ export default function DashboardPage() {
               </div>
             </div>
           )}
-          {isRoundZeroSandbox && surveyOptedIn && showRoundZeroSurveyBox && (
+          {isRoundZeroSandbox && (!surveyOptedIn || showRoundZeroSurveyBox) && (
             <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '0.8rem' }}>
               <div
                 style={{
@@ -3587,29 +3587,31 @@ export default function DashboardPage() {
                 }}
               >
                 <span style={{ fontSize: '0.84rem', fontWeight: 500, letterSpacing: '-0.01em', lineHeight: 1.4, textAlign: 'center' }}>
-                  Till Round 1 starts, players can discover the investments and customer orders, and practice with the buttons!
+                  Till game starts, you can practice with the game in Round 0. Click on info button to remember How to Play!
                 </span>
-                <Button
-                  type="button"
-                  onClick={() => {
-                    setShowRoundZeroSurveyBox(false)
-                    window.open(PRE_SURVEY_LINK, "_blank", "noopener,noreferrer")
-                  }}
-                  style={{
-                    backgroundColor: '#ffffff',
-                    color: '#0f172a',
-                    border: 'none',
-                    borderRadius: '0.5rem',
-                    width: '100%',
-                    maxWidth: '240px',
-                    minHeight: '40px',
-                    fontSize: '0.84rem',
-                    fontWeight: 700,
-                    lineHeight: 1.2
-                  }}
-                >
-                  Pre-Game Survey
-                </Button>
+                {surveyOptedIn && (
+                  <Button
+                    type="button"
+                    onClick={() => {
+                      setShowRoundZeroSurveyBox(false)
+                      window.open(PRE_SURVEY_LINK, "_blank", "noopener,noreferrer")
+                    }}
+                    style={{
+                      backgroundColor: '#ffffff',
+                      color: '#0f172a',
+                      border: 'none',
+                      borderRadius: '0.5rem',
+                      width: '100%',
+                      maxWidth: '240px',
+                      minHeight: '40px',
+                      fontSize: '0.84rem',
+                      fontWeight: 700,
+                      lineHeight: 1.2
+                    }}
+                  >
+                    Pre-Game Survey
+                  </Button>
+                )}
               </div>
             </div>
           )}

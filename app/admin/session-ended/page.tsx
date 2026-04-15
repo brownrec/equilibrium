@@ -31,7 +31,7 @@ function SessionEndedContent() {
               Thanks for Playing Equilibrium!
             </CardTitle>
             <CardDescription style={{ fontSize: "0.95rem", color: "#475569", marginTop: "0.35rem", lineHeight: 1.6 }}>
-              The session has ended successfully.
+              The session has ended successfully. Please contact us for feedback and further communication!
             </CardDescription>
           </CardHeader>
           <CardContent style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "0.95rem", padding: "0.8rem 1.5rem 1.8rem 1.5rem" }}>
@@ -52,28 +52,11 @@ function SessionEndedContent() {
             )}
             <div style={{ display: "flex", gap: "0.65rem", flexWrap: "wrap", justifyContent: "center", marginTop: "0.55rem" }}>
               <Button
-                onClick={() => router.push("/admin/lobby")}
+                onClick={() => router.push("/contact?from=ended")}
                 style={{
                   backgroundColor: "#0f172a",
                   color: "#ffffff",
                   border: "none",
-                  minWidth: "190px",
-                  borderRadius: "0.55rem",
-                  fontWeight: 600,
-                  display: "inline-flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: "0.45rem",
-                }}
-              >
-                Back to Admin Lobby
-              </Button>
-              <Button
-                onClick={() => router.push("/contact?from=ended")}
-                variant="outline"
-                style={{
-                  border: "1px solid #cbd5e1",
-                  color: "#334155",
                   minWidth: "190px",
                   borderRadius: "0.55rem",
                   fontWeight: 600,
