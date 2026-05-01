@@ -186,6 +186,17 @@ export default function DebriefPage() {
     if (scenario.id === "3-badge") return false // Skip badge opt-in scenario
     return true
   })
+  const scenarioSelectionText: Record<string, string> = {
+    "1a": "Coercive pressure: What happens if a customer strictly asks for a specific sustainable action?",
+    "1b": "Mimetic Pressure: What happens if a customer prefers you to be among the most environmental teams?",
+    "2b": "Reward Pooling: What happens if a customer creates a Carbon Bonus Pool for the most environmental teams?",
+    "2a": "Public Goods: What happens when you are asked to tip in for public benefits, where a return depends on a total contribution from all teams? So, you may not get a return if the target is not reached.",
+    "3": "Normative Media Pressure: What happens if you are incentivised or threatened by media, or penalised for greenwashing after an audit?",
+  }
+  const orderedScenarioIds = ["1a", "1b", "2b", "2a", "3"]
+  const orderedScenarios = orderedScenarioIds
+    .map((scenarioId) => availableScenarios.find((scenario: any) => scenario.id === scenarioId))
+    .filter(Boolean) as any[]
   const selectedScenarioIndex = selectedScenario
     ? availableScenarios.findIndex((scenario: any) => scenario.id === selectedScenario)
     : -1
@@ -298,91 +309,38 @@ export default function DebriefPage() {
 
           <TabsContent value="scenario">
             {!selectedScenario ? (
-              /* Scenario Selection Grid - 3 in first row, 2 centered in second row */
-              <div className="scenario-selection-grid-wrap" style={{ display: 'flex', flexDirection: 'column', gap: '1rem', maxWidth: '75%', margin: '0 auto' }}>
-                {/* First row: 3 cards */}
-                <div className="scenario-selection-grid-row1" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1rem' }}>
-                  {availableScenarios.slice(0, 3).map((scenario: any) => {
-                    return (
-                      <Card
-                        className="scenario-selection-card"
-                        key={scenario.id}
-                        style={{
-                          backgroundColor: '#ffffff',
-                          borderRadius: '0.5rem',
-                          boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1)',
-                          border: '1px solid #e2e8f0',
-                          cursor: 'pointer',
-                          transition: 'box-shadow 0.2s'
-                        }}
-                        onMouseEnter={(e) => {
-                          e.currentTarget.style.boxShadow = '0 4px 6px -1px rgba(0, 0, 0, 0.1)'
-                        }}
-                        onMouseLeave={(e) => {
-                          e.currentTarget.style.boxShadow = '0 1px 3px 0 rgba(0, 0, 0, 0.1)'
-                        }}
-                        onClick={() => {
-                          setSelectedScenario(scenario.id)
-                          setSelectedView("scenario")
-                        }}
-                      >
-                        <CardHeader style={{ padding: '1.5rem' }}>
-                          <CardTitle style={{ fontSize: '1.125rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', marginBottom: '0.75rem', textAlign: 'center' }}>
-                            {scenario.name}
-                          </CardTitle>
-                          <div style={{ backgroundColor: '#f1f5f9', borderRadius: '0.375rem', padding: '0.75rem', marginBottom: '0.75rem' }}>
-                            <CardDescription style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em', margin: 0, fontStyle: 'italic' }}>
-                              {scenario.headline}
-                            </CardDescription>
-                          </div>
-                        </CardHeader>
-                      </Card>
-                    )
-                  })}
-                </div>
-                {/* Second row: 2 cards centered */}
-                {availableScenarios.length > 3 && (
-                  <div className="scenario-selection-grid-row2" style={{ display: 'flex', justifyContent: 'center', gap: '1rem' }}>
-                    {availableScenarios.slice(3, 5).map((scenario: any) => {
-                      return (
-                        <Card
-                          className="scenario-selection-card"
-                          key={scenario.id}
-                          style={{
-                            backgroundColor: '#ffffff',
-                            borderRadius: '0.5rem',
-                            boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1)',
-                            border: '1px solid #e2e8f0',
-                            cursor: 'pointer',
-                            transition: 'box-shadow 0.2s',
-                            width: 'calc(33.333% - 0.5rem)'
-                          }}
-                          onMouseEnter={(e) => {
-                            e.currentTarget.style.boxShadow = '0 4px 6px -1px rgba(0, 0, 0, 0.1)'
-                          }}
-                          onMouseLeave={(e) => {
-                            e.currentTarget.style.boxShadow = '0 1px 3px 0 rgba(0, 0, 0, 0.1)'
-                          }}
-                          onClick={() => {
-                            setSelectedScenario(scenario.id)
-                            setSelectedView("scenario")
-                          }}
-                        >
-                          <CardHeader style={{ padding: '1.5rem' }}>
-                            <CardTitle style={{ fontSize: '1.125rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', marginBottom: '0.75rem', textAlign: 'center' }}>
-                              {scenario.name}
-                            </CardTitle>
-                            <div style={{ backgroundColor: '#f1f5f9', borderRadius: '0.375rem', padding: '0.75rem', marginBottom: '0.75rem' }}>
-                              <CardDescription style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em', margin: 0, fontStyle: 'italic' }}>
-                                {scenario.headline}
-                              </CardDescription>
-                            </div>
-                          </CardHeader>
-                        </Card>
-                      )
-                    })}
-                  </div>
-                )}
+              /* Scenario Selection List - vertically ordered */
+              <div className="scenario-selection-grid-wrap" style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', maxWidth: '75%', margin: '0 auto' }}>
+                {orderedScenarios.map((scenario: any) => (
+                  <Card
+                    className="scenario-selection-card"
+                    key={scenario.id}
+                    style={{
+                      backgroundColor: '#ffffff',
+                      borderRadius: '0.5rem',
+                      boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1)',
+                      border: '1px solid #e2e8f0',
+                      cursor: 'pointer',
+                      transition: 'box-shadow 0.2s'
+                    }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.boxShadow = '0 4px 6px -1px rgba(0, 0, 0, 0.1)'
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.boxShadow = '0 1px 3px 0 rgba(0, 0, 0, 0.1)'
+                    }}
+                    onClick={() => {
+                      setSelectedScenario(scenario.id)
+                      setSelectedView("scenario")
+                    }}
+                  >
+                    <CardHeader style={{ padding: '1rem 1.25rem' }}>
+                      <CardTitle style={{ fontSize: '1rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', margin: 0, textAlign: 'left', lineHeight: '1.45' }}>
+                        {scenarioSelectionText[scenario.id] || `${scenario.name}: ${scenario.headline}`}
+                      </CardTitle>
+                    </CardHeader>
+                  </Card>
+                ))}
               </div>
             ) : (
               /* Scenario Analysis View */
