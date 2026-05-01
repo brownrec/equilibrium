@@ -14,8 +14,8 @@ type TrendsAnalysisProps = {
 
 const CATEGORY_COLORS = {
   eco: "#edae49",
-  sust: "#16a34a",
-  balanced: "#f59e0b",
+  sust: "#00798c",
+  balanced: "#d1495b",
 }
 
 type DisplayTrendPoint = {
@@ -61,15 +61,14 @@ function TrendsChart({
               key={category}
               onClick={() => setSelectedCategory(category)}
               style={{
-                backgroundColor: CATEGORY_COLORS[category],
-                color: "#ffffff",
-                border: selectedCategory === category ? "2px solid #0f172a" : "1px solid #e2e8f0",
+                backgroundColor: selectedCategory === category ? CATEGORY_COLORS[category] : "#ffffff",
+                color: selectedCategory === category ? "#ffffff" : "#374151",
+                border: "1px solid #e2e8f0",
                 borderRadius: "0.5rem",
                 padding: "0.4rem 0.9rem",
                 fontSize: "0.875rem",
                 fontWeight: 500,
                 minWidth: "90px",
-                opacity: selectedCategory === category ? 1 : 0.82,
                 letterSpacing: "-0.02em",
               }}
             >
@@ -86,9 +85,9 @@ function TrendsChart({
               <XAxis dataKey="round" tick={{ fontSize: 12, fill: "#64748b" }} label={{ value: "Round", position: "insideBottom", offset: -8, style: { fontSize: 12, fill: "#64748b" } }} />
               <YAxis allowDecimals={false} domain={[0, yMax]} tick={{ fontSize: 12, fill: "#64748b" }} label={{ value: yAxisLabel, angle: -90, position: "insideLeft", style: { fontSize: 12, fill: "#64748b", textAnchor: "middle" } }} />
               <Tooltip />
-              <Line type="monotone" dataKey="eco" name="ECO-dominant" stroke={CATEGORY_COLORS.eco} strokeWidth={2.7} dot={{ r: 2 }} />
-              <Line type="monotone" dataKey="sust" name="SUST-dominant" stroke={CATEGORY_COLORS.sust} strokeWidth={2.7} dot={{ r: 2 }} />
-              <Line type="monotone" dataKey="balanced" name="Balanced" stroke={CATEGORY_COLORS.balanced} strokeWidth={2.7} dot={{ r: 2 }} />
+              <Line type="monotone" dataKey="eco" name="ECO-dominant" stroke={CATEGORY_COLORS.eco} strokeWidth={2.7} dot={{ r: 4, fill: CATEGORY_COLORS.eco }} activeDot={{ r: 6, fill: CATEGORY_COLORS.eco }} />
+              <Line type="monotone" dataKey="sust" name="SUST-dominant" stroke={CATEGORY_COLORS.sust} strokeWidth={2.7} dot={{ r: 4, fill: CATEGORY_COLORS.sust }} activeDot={{ r: 6, fill: CATEGORY_COLORS.sust }} />
+              <Line type="monotone" dataKey="balanced" name="Balanced" stroke={CATEGORY_COLORS.balanced} strokeWidth={2.7} dot={{ r: 4, fill: CATEGORY_COLORS.balanced }} activeDot={{ r: 6, fill: CATEGORY_COLORS.balanced }} />
             </LineChart>
           </ResponsiveContainer>
         </div>
@@ -119,13 +118,13 @@ export default function TrendsAnalysis({ gameMode, sessionName }: TrendsAnalysis
     balanced: [],
   })
   const [loading, setLoading] = useState(true)
+  const gameLength = getGameLength(gameMode)
 
   useEffect(() => {
     let mounted = true
     const load = async () => {
       setLoading(true)
       try {
-        const gameLength = getGameLength(gameMode)
         const trends = await getTrendsAnalysisData(gameMode, sessionName, gameLength)
         if (!mounted) return
         setInvestmentTrend(trends.investmentTrend)
@@ -158,6 +157,15 @@ export default function TrendsAnalysis({ gameMode, sessionName }: TrendsAnalysis
     [investmentTrend, bidTrend]
   )
 
+  const createZeroSeries = (rounds: number): CategoryTrendPoint[] =>
+    Array.from({ length: Math.max(1, rounds) }, (_, idx) => ({
+      round: idx + 1,
+      eco: 0,
+      env: 0,
+      soc: 0,
+      balanced: 0,
+    }))
+
   const mapToDisplaySeries = (series: CategoryTrendPoint[]): DisplayTrendPoint[] =>
     series.map((point) => ({
       round: point.round,
@@ -166,26 +174,19 @@ export default function TrendsAnalysis({ gameMode, sessionName }: TrendsAnalysis
       balanced: point.balanced,
     }))
 
-  const mapCategorySeries = (source: Record<TrendCategory, CategoryTrendPoint[]>): Record<TrendCategory, DisplayTrendPoint[]> => ({
-    eco: mapToDisplaySeries(source.eco),
-    sust: mapToDisplaySeries(source.sust),
-    balanced: mapToDisplaySeries(source.balanced),
-  })
+  const mapCategorySeries = (source: Record<TrendCategory, CategoryTrendPoint[]>): Record<TrendCategory, DisplayTrendPoint[]> => {
+    const fallback = createZeroSeries(gameLength)
+    return {
+      eco: mapToDisplaySeries(source.eco.length > 0 ? source.eco : fallback),
+      sust: mapToDisplaySeries(source.sust.length > 0 ? source.sust : fallback),
+      balanced: mapToDisplaySeries(source.balanced.length > 0 ? source.balanced : fallback),
+    }
+  }
 
   if (loading) {
     return (
       <Card style={{ backgroundColor: "#ffffff", borderRadius: "0.5rem", boxShadow: "0 1px 3px 0 rgba(0, 0, 0, 0.1)", border: "1px solid #e2e8f0" }}>
         <CardContent style={{ padding: "1.5rem", textAlign: "center", color: "#64748b" }}>Loading trends analysis...</CardContent>
-      </Card>
-    )
-  }
-
-  if (!hasData) {
-    return (
-      <Card style={{ backgroundColor: "#ffffff", borderRadius: "0.5rem", boxShadow: "0 1px 3px 0 rgba(0, 0, 0, 0.1)", border: "1px solid #e2e8f0", width: "min(100%, 920px)", margin: "0 auto" }}>
-        <CardContent style={{ padding: "1rem", color: "#64748b" }}>
-          No trend data found for this session.
-        </CardContent>
       </Card>
     )
   }
@@ -209,6 +210,11 @@ export default function TrendsAnalysis({ gameMode, sessionName }: TrendsAnalysis
         dataByCategory={mapCategorySeries(bidTrend)}
         yAxisLabel="Number of bids"
       />
+      {!hasData && (
+        <p style={{ margin: 0, textAlign: "center", fontSize: "0.82rem", color: "#64748b", letterSpacing: "-0.02em" }}>
+          No trend records yet; showing zero baseline graph.
+        </p>
+      )}
     </div>
   )
 }

@@ -530,13 +530,31 @@ export default function LineChartComponent({
       {/* Custom legend below chart - constrained within card */}
       <div style={{ paddingTop: "0.5rem", width: "100%", maxWidth: "100%", overflow: "hidden" }}>
         {(() => {
-          const renderGroupRow = (label: string, keys: string[]) => (
-            <div key={label} style={{ display: "flex", alignItems: "flex-start", gap: "0.6rem", width: "100%" }}>
-              <div style={{ fontStyle: "italic", color: "#0f172a", fontWeight: 500, minWidth: "110px", paddingTop: "0.1rem" }}>
-                {label}:
-              </div>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: "0.45rem 1rem", minWidth: 0 }}>
-                {keys.map((key, idx) => {
+          const renderGroupRow = (label: string, keys: string[]) => {
+            const slotsPerRow = 3
+            const rows: Array<Array<string | null>> = []
+            for (let i = 0; i < keys.length; i += slotsPerRow) {
+              const chunk = keys.slice(i, i + slotsPerRow)
+              while (chunk.length < slotsPerRow) chunk.push(null)
+              rows.push(chunk)
+            }
+
+            return rows.map((row, rowIndex) => (
+              <div
+                key={`${label}-${rowIndex}`}
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "minmax(120px, 140px) repeat(3, minmax(0, 1fr))",
+                  gap: "0.45rem 0.9rem",
+                  alignItems: "center",
+                  width: "100%",
+                }}
+              >
+                <div style={{ fontStyle: "italic", color: "#0f172a", fontWeight: 500, whiteSpace: "nowrap" }}>
+                  {rowIndex === 0 ? `${label}:` : ""}
+                </div>
+                {row.map((key, idx) => {
+                  if (!key) return <div key={`${label}-${rowIndex}-empty-${idx}`} />
                   const color = getTeamColor(key, idx)
                   return (
                     <div key={key} style={{ display: "flex", alignItems: "center", gap: "0.45rem", minWidth: 0 }}>
@@ -548,8 +566,8 @@ export default function LineChartComponent({
                   )
                 })}
               </div>
-            </div>
-          )
+            ))
+          }
 
           if (isUniverseGame) {
             const byUniverseGroup: Record<string, string[]> = {}
@@ -577,7 +595,7 @@ export default function LineChartComponent({
             return (
               <div style={{ display: "flex", justifyContent: "center", width: "100%" }}>
                 <div style={{ display: "flex", flexDirection: "column", gap: "0.45rem", width: "100%", maxWidth: "860px" }}>
-                  {groups.map((label) => renderGroupRow(label, byUniverseGroup[label]))}
+                  {groups.flatMap((label) => renderGroupRow(label, byUniverseGroup[label]))}
                 </div>
               </div>
             )
@@ -621,7 +639,7 @@ export default function LineChartComponent({
           return (
             <div style={{ display: "flex", justifyContent: "center", width: "100%" }}>
               <div style={{ display: "flex", flexDirection: "column", gap: "0.45rem", width: "100%", maxWidth: "860px" }}>
-                {groupsToRender.map((group) => renderGroupRow(group, grouped[group]))}
+                {groupsToRender.flatMap((group) => renderGroupRow(group, grouped[group]))}
               </div>
             </div>
           )
