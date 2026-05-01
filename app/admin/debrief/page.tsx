@@ -192,12 +192,12 @@ export default function DebriefPage() {
     .map((scenarioId) => availableScenarios.find((scenario: any) => scenario.id === scenarioId))
     .filter(Boolean) as any[]
   const selectedScenarioIndex = selectedScenario
-    ? availableScenarios.findIndex((scenario: any) => scenario.id === selectedScenario)
+    ? orderedScenarios.findIndex((scenario: any) => scenario.id === selectedScenario)
     : -1
-  const previousScenario = selectedScenarioIndex > 0 ? availableScenarios[selectedScenarioIndex - 1] : null
+  const previousScenario = selectedScenarioIndex > 0 ? orderedScenarios[selectedScenarioIndex - 1] : null
   const nextScenario =
-    selectedScenarioIndex >= 0 && selectedScenarioIndex < availableScenarios.length - 1
-      ? availableScenarios[selectedScenarioIndex + 1]
+    selectedScenarioIndex >= 0 && selectedScenarioIndex < orderedScenarios.length - 1
+      ? orderedScenarios[selectedScenarioIndex + 1]
       : null
 
   if (loading) {
@@ -305,7 +305,7 @@ export default function DebriefPage() {
             {!selectedScenario ? (
               /* Scenario Selection List - vertically ordered */
               <div className="scenario-selection-grid-wrap" style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', maxWidth: '75%', margin: '0 auto' }}>
-                {orderedScenarios.map((scenario: any) => (
+                {orderedScenarios.map((scenario: any, index: number) => (
                   <Card
                     className="scenario-selection-card"
                     key={scenario.id}
@@ -330,7 +330,7 @@ export default function DebriefPage() {
                   >
                     <CardHeader style={{ padding: '1rem 1.25rem' }}>
                       <CardTitle style={{ fontSize: '1rem', fontWeight: '400', color: '#0f172a', letterSpacing: '-0.02em', margin: 0, textAlign: 'left', lineHeight: '1.45' }}>
-                        {SCENARIO_QUESTION_TEXT[scenario.id] || scenario.headline}
+                        {`${index + 1}. ${SCENARIO_QUESTION_TEXT[scenario.id] || scenario.headline}`}
                       </CardTitle>
                     </CardHeader>
                   </Card>

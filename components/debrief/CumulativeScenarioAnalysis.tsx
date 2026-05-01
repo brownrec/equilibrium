@@ -10,6 +10,7 @@ import { getGameLength, isLongGame } from "@/lib/game-mode-utils"
 import scenariosData from "@/data/scenarios.json"
 import LineChartComponent from "./LineChartComponent"
 import BarChartComponent from "./BarChartComponent"
+import { SCENARIO_QUESTION_TEXT } from "@/lib/scenario-copy"
 
 type Metric = "eco" | "env" | "soc"
 
@@ -28,13 +29,17 @@ export default function CumulativeScenarioAnalysis({
   const [loading, setLoading] = useState(false)
 
   const availableScenarios = (scenariosData as any[]).filter(scenario => scenario.id !== "3-badge")
+  const orderedScenarioIds = ["1a", "1b", "2b", "2a", "3"]
+  const orderedScenarios = orderedScenarioIds
+    .map((scenarioId) => availableScenarios.find((scenario: any) => scenario.id === scenarioId))
+    .filter(Boolean) as any[]
   const selectedScenarioIndex = selectedScenario
-    ? availableScenarios.findIndex((scenario) => scenario.id === selectedScenario)
+    ? orderedScenarios.findIndex((scenario) => scenario.id === selectedScenario)
     : -1
-  const previousScenario = selectedScenarioIndex > 0 ? availableScenarios[selectedScenarioIndex - 1] : null
+  const previousScenario = selectedScenarioIndex > 0 ? orderedScenarios[selectedScenarioIndex - 1] : null
   const nextScenario =
-    selectedScenarioIndex >= 0 && selectedScenarioIndex < availableScenarios.length - 1
-      ? availableScenarios[selectedScenarioIndex + 1]
+    selectedScenarioIndex >= 0 && selectedScenarioIndex < orderedScenarios.length - 1
+      ? orderedScenarios[selectedScenarioIndex + 1]
       : null
 
   const loadChartData = async (scenarioData: any) => {
@@ -416,7 +421,7 @@ export default function CumulativeScenarioAnalysis({
     return (
       <div className="cumulative-scenario-grid-wrap" style={{ display: 'flex', flexDirection: 'column', gap: '1rem', maxWidth: '75%', margin: '0 auto' }}>
         <div className="cumulative-scenario-grid-row1" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1rem' }}>
-          {availableScenarios.slice(0, 3).map((scenario: any) => (
+          {orderedScenarios.slice(0, 3).map((scenario: any, index: number) => (
             <Card
               key={scenario.id}
               style={{
@@ -430,22 +435,15 @@ export default function CumulativeScenarioAnalysis({
               onClick={() => setSelectedScenario(scenario.id)}
             >
               <CardHeader style={{ padding: '1rem' }}>
-                <CardTitle style={{ fontSize: '1.125rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em' }}>
-                  {scenario.name}
+                <CardTitle style={{ fontSize: '1rem', fontWeight: '400', color: '#0f172a', letterSpacing: '-0.02em', lineHeight: '1.45' }}>
+                  {`${index + 1}. ${SCENARIO_QUESTION_TEXT[scenario.id] || scenario.headline}`}
                 </CardTitle>
               </CardHeader>
-              <CardContent style={{ padding: '0 1rem 1rem 1rem' }}>
-                <div style={{ backgroundColor: '#f1f5f9', borderRadius: '0.375rem', padding: '0.75rem', marginBottom: '0.75rem' }}>
-                  <CardDescription style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em', margin: 0, fontStyle: 'italic' }}>
-                    {scenario.headline}
-                  </CardDescription>
-                </div>
-              </CardContent>
             </Card>
           ))}
         </div>
         <div className="cumulative-scenario-grid-row2" style={{ display: 'flex', justifyContent: 'center', gap: '1rem', marginTop: '1rem' }}>
-          {availableScenarios.slice(3).map((scenario: any) => (
+          {orderedScenarios.slice(3).map((scenario: any, index: number) => (
             <Card
               key={scenario.id}
               style={{
@@ -460,17 +458,10 @@ export default function CumulativeScenarioAnalysis({
               onClick={() => setSelectedScenario(scenario.id)}
             >
               <CardHeader style={{ padding: '1rem' }}>
-                <CardTitle style={{ fontSize: '1.125rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em' }}>
-                  {scenario.name}
+                <CardTitle style={{ fontSize: '1rem', fontWeight: '400', color: '#0f172a', letterSpacing: '-0.02em', lineHeight: '1.45' }}>
+                  {`${index + 4}. ${SCENARIO_QUESTION_TEXT[scenario.id] || scenario.headline}`}
                 </CardTitle>
               </CardHeader>
-              <CardContent style={{ padding: '0 1rem 1rem 1rem' }}>
-                <div style={{ backgroundColor: '#f1f5f9', borderRadius: '0.375rem', padding: '0.75rem', marginBottom: '0.75rem' }}>
-                  <CardDescription style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em', margin: 0, fontStyle: 'italic' }}>
-                    {scenario.headline}
-                  </CardDescription>
-                </div>
-              </CardContent>
             </Card>
           ))}
         </div>
@@ -478,7 +469,7 @@ export default function CumulativeScenarioAnalysis({
     )
   }
 
-  const scenario = availableScenarios.find(s => s.id === selectedScenario)
+  const scenario = orderedScenarios.find(s => s.id === selectedScenario)
   const getPotentialInsights = (scenarioId: string) => {
     if (scenarioId === "1a") {
       return (
