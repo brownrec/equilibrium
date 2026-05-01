@@ -44,11 +44,15 @@ function TrendsChart({
     { key: "balanced", label: "Balanced" },
   ]
   const selectedData = dataByCategory[selectedCategory] || []
+  const maxValue = selectedData.reduce((max, point) => {
+    return Math.max(max, point.eco, point.sust, point.balanced)
+  }, 0)
+  const yMax = Math.max(4, Math.ceil(maxValue * 1.1))
 
   return (
     <Card style={{ backgroundColor: "#ffffff", borderRadius: "0.5rem", boxShadow: "0 1px 3px 0 rgba(0, 0, 0, 0.1)", border: "1px solid #e2e8f0", width: "min(100%, 920px)", margin: "0 auto" }}>
       <CardHeader style={{ padding: "1rem 1rem 0.5rem 1rem" }}>
-        <CardTitle style={{ fontSize: "1rem", fontWeight: 600, color: "#0f172a", letterSpacing: "-0.02em" }}>
+        <CardTitle style={{ fontSize: "1rem", fontWeight: 600, color: "#0f172a", letterSpacing: "-0.02em", textAlign: "center" }}>
           {title}
         </CardTitle>
         <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", justifyContent: "center", marginTop: "0.55rem" }}>
@@ -59,13 +63,14 @@ function TrendsChart({
               style={{
                 backgroundColor: CATEGORY_COLORS[category],
                 color: "#ffffff",
-                border: selectedCategory === category ? "2px solid #0f172a" : "1px solid transparent",
+                border: selectedCategory === category ? "2px solid #0f172a" : "1px solid #e2e8f0",
                 borderRadius: "0.5rem",
                 padding: "0.4rem 0.9rem",
-                fontSize: "0.8rem",
+                fontSize: "0.875rem",
                 fontWeight: 500,
-                minWidth: "84px",
+                minWidth: "90px",
                 opacity: selectedCategory === category ? 1 : 0.82,
+                letterSpacing: "-0.02em",
               }}
             >
               {category === "eco" ? "ECO" : category === "sust" ? "SUST" : "BALANCED"}
@@ -76,10 +81,10 @@ function TrendsChart({
       <CardContent style={{ padding: "0.75rem 1rem 1rem 1rem" }}>
         <div style={{ width: "100%", height: 280 }}>
           <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={selectedData} margin={{ top: 12, right: 20, left: 8, bottom: 4 }}>
+            <LineChart data={selectedData} margin={{ top: 12, right: 20, left: 40, bottom: 30 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-              <XAxis dataKey="round" tick={{ fontSize: 12, fill: "#64748b" }} label={{ value: "Rounds", position: "insideBottom", offset: -2, style: { fontSize: 12, fill: "#64748b" } }} />
-              <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: "#64748b" }} label={{ value: yAxisLabel, angle: -90, position: "insideLeft", style: { fontSize: 12, fill: "#64748b", textAnchor: "middle" } }} />
+              <XAxis dataKey="round" tick={{ fontSize: 12, fill: "#64748b" }} label={{ value: "Round", position: "insideBottom", offset: -8, style: { fontSize: 12, fill: "#64748b" } }} />
+              <YAxis allowDecimals={false} domain={[0, yMax]} tick={{ fontSize: 12, fill: "#64748b" }} label={{ value: yAxisLabel, angle: -90, position: "insideLeft", style: { fontSize: 12, fill: "#64748b", textAnchor: "middle" } }} />
               <Tooltip />
               <Line type="monotone" dataKey="eco" name="ECO-dominant" stroke={CATEGORY_COLORS.eco} strokeWidth={2.7} dot={{ r: 2 }} />
               <Line type="monotone" dataKey="sust" name="SUST-dominant" stroke={CATEGORY_COLORS.sust} strokeWidth={2.7} dot={{ r: 2 }} />
