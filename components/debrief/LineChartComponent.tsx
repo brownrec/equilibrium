@@ -123,22 +123,39 @@ export default function LineChartComponent({
   
   // Team color mapping
   const getTeamColor = (key: string, index?: number): string => {
+    const strategyLetter = key.includes("(E)") ? "E" : key.includes("(S)") ? "S" : key.includes("(B)") ? "B" : null
+    const strategyColorByGroup = (group: "control" | "coercive" | "mimetic" | "public" | "reward"): string => {
+      if (group === "control") {
+        return strategyLetter === "E" ? "#111827" : strategyLetter === "S" ? "#4b5563" : "#9ca3af"
+      }
+      if (group === "coercive") {
+        return strategyLetter === "E" ? "#1d4ed8" : strategyLetter === "S" ? "#2563eb" : "#93c5fd"
+      }
+      if (group === "mimetic") {
+        return strategyLetter === "E" ? "#166534" : strategyLetter === "S" ? "#16a34a" : "#86efac"
+      }
+      if (group === "public") {
+        return strategyLetter === "E" ? "#b45309" : strategyLetter === "S" ? "#d97706" : "#fcd34d"
+      }
+      return strategyLetter === "E" ? "#7c3aed" : strategyLetter === "S" ? "#8b5cf6" : "#c4b5fd"
+    }
+
     // Check if this is a universe-based game with group names
     if (key && typeof key === 'string') {
       if (key.includes("Control Teams") || key === "Control Teams") {
-        return "#111827" // dark slate
+        return strategyColorByGroup("control")
       }
       if (key.includes("Coercive Teams") || key === "Coercive Teams") {
-        return "#1d4ed8" // blue
+        return strategyColorByGroup("coercive")
       }
       if (key.includes("Mimetic Teams") || key === "Mimetic Teams") {
-        return "#166534" // green
+        return strategyColorByGroup("mimetic")
       }
       if (key.includes("Public Goods Teams") || key === "Public Goods Teams") {
-        return "#b45309" // amber
+        return strategyColorByGroup("public")
       }
       if (key.includes("Reward Pooling Teams") || key === "Reward Pooling Teams") {
-        return "#7c3aed" // violet
+        return strategyColorByGroup("reward")
       }
       // Legacy support for "Affected Teams"
       if (key.includes("Affected Teams") || key === "Affected Teams") {
@@ -191,7 +208,6 @@ export default function LineChartComponent({
       .replace(/\s*\(Affected\)\s*$/i, "")
       .replace(/\s*\(Public Goods\)\s*$/i, "")
       .replace(/\s*\(Reward Pooling\)\s*$/i, "")
-      .replace(/\s*\([^)]*\)\s*$/, "")
       .trim()
 
     const numberNameMatch = withoutGroup.match(/^(\d+)\.(.+)$/)
@@ -203,8 +219,8 @@ export default function LineChartComponent({
 
   // Check if this is a universe game (group names as keys)
   const isUniverseGame = teamKeys.some(k =>
-    k === "Control Teams" || k === "Coercive Teams" || k === "Mimetic Teams" ||
-    k === "Public Goods Teams" || k === "Reward Pooling Teams" || k === "Affected Teams"
+    k.includes("Control Teams") || k.includes("Coercive Teams") || k.includes("Mimetic Teams") ||
+    k.includes("Public Goods Teams") || k.includes("Reward Pooling Teams") || k.includes("Affected Teams")
   )
 
   const getGroupName = (key: string): string => {

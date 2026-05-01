@@ -140,6 +140,46 @@ export default function ScenarioAnalysis({
     return values.length > 0 ? values.reduce((a, b) => a + b, 0) / values.length : 0
   }
 
+  const getTeamStrategyLetter = (team: TeamRoundData): "E" | "S" | "B" => {
+    const latestStat = [...team.stats].sort((a, b) => b.round - a.round)[0]
+    if (!latestStat) return "B"
+    const eco = latestStat.eco_points || 0
+    const env = latestStat.env_points || 0
+    const soc = latestStat.soc_points || 0
+    if (eco >= env && eco >= soc) return "E"
+    if ((env + soc) > eco) return "S"
+    return "B"
+  }
+
+  const applyUniverseStrategySeries = (
+    roundData: Record<string, any>,
+    teamsData: TeamRoundData[],
+    round: number,
+    groupLabel: string,
+    includeTotal = true
+  ) => {
+    const buckets: Record<"E" | "S" | "B", TeamRoundData[]> = { E: [], S: [], B: [] }
+    teamsData.forEach((team) => {
+      buckets[getTeamStrategyLetter(team)].push(team)
+    })
+
+    ;(["E", "S", "B"] as const).forEach((letter) => {
+      const key = `${groupLabel} (${letter})`
+      const bucketTeams = buckets[letter]
+      if (bucketTeams.length === 0) {
+        roundData[key] = 0
+        if (includeTotal) roundData[`${key}__total`] = 0
+        return
+      }
+      const avgMetric = bucketTeams.reduce((sum, team) => sum + getMetricValue(team.stats, round), 0) / bucketTeams.length
+      roundData[key] = avgMetric
+      if (includeTotal) {
+        const avgTotal = bucketTeams.reduce((sum, team) => sum + getTotalPointsValue(team.stats, round), 0) / bucketTeams.length
+        roundData[`${key}__total`] = avgTotal
+      }
+    })
+  }
+
   const getAveragedMetricForGroup = (teamsData: TeamRoundData[], round: number): number => {
     if (!teamsData.length) return 0
     const values = teamsData.map((team) => getMetricValue(team.stats, round))
@@ -259,9 +299,13 @@ export default function ScenarioAnalysis({
     const getScenarioTeams = async (teamNumbers: number[], groupLabel: string): Promise<TeamRoundData[]> => {
       if (isUniverseGame) {
         const rawTeams = await getTeamsByNumbersAcrossUniverses(gameMode, teamNumbers, sessionName || undefined)
-        return averageGroupAcrossUniverses(rawTeams, groupLabel)
+        return rawTeams
       }
-      return await getTeamsByNumbers(gameMode, teamNumbers, undefined, sessionName || undefined)
+      const teams = await getTeamsByNumbers(gameMode, teamNumbers, undefined, sessionName || undefined)
+      return teams.map((team) => ({
+        ...team,
+        team_name: `${team.team_name} (${getTeamStrategyLetter(team)})`,
+      }))
     }
     
     // Debug: Log game mode and universe game status
@@ -320,7 +364,7 @@ export default function ScenarioAnalysis({
         
         // For universe games, use group names; otherwise use individual team names
         const controlTeamLabels = isUniverseGame
-          ? ["Control Teams"]
+          ? controlTeamsData.map((team) => team.team_name)
           : controlTeams.map((num, idx) => {
               const teamData = controlTeamsData[idx]
               const teamName = teamData?.team_name || 
@@ -334,7 +378,7 @@ export default function ScenarioAnalysis({
             })
         
         const coerciveTeamLabels = isUniverseGame
-          ? ["Coercive Teams"]
+          ? affectedTeamsData.map((team) => team.team_name)
           : affectedTeams.map((num, idx) => {
               const teamName = affectedTeamsData[idx]?.team_name || currentTeamsMap.get(num)
               if (teamName && typeof teamName === 'string' && teamName.trim() && teamName.trim().length > 0) {
@@ -347,15 +391,8 @@ export default function ScenarioAnalysis({
           const roundData: any = { round: r }
           
           if (isUniverseGame) {
-            // For universe games, use averaged group data
-            const controlValue = getAveragedMetricForGroup(controlTeamsData, r)
-            const coerciveValue = getAveragedMetricForGroup(affectedTeamsData, r)
-            const controlTotal = getAveragedTotalForGroup(controlTeamsData, r)
-            const coerciveTotal = getAveragedTotalForGroup(affectedTeamsData, r)
-            roundData["Control Teams"] = controlValue
-            roundData["Coercive Teams"] = coerciveValue
-            roundData["Control Teams__total"] = controlTotal
-            roundData["Coercive Teams__total"] = coerciveTotal
+            applyUniverseStrategySeries(roundData, controlTeamsData, r, "Control Teams", true)
+            applyUniverseStrategySeries(roundData, affectedTeamsData, r, "Coercive Teams", true)
           } else {
             // Original logic for non-universe games
             controlTeamLabels.forEach((teamLabel, idx) => {
@@ -389,9 +426,9 @@ export default function ScenarioAnalysis({
             Object.keys(lineData[0]).forEach(key => {
               if (key !== 'round') {
                 if (isUniverseGame) {
-                  if (key === "Control Teams") {
+                  if (key.startsWith("Control Teams (")) {
                     controlKeys.push(key)
-                  } else if (key === "Coercive Teams") {
+                  } else if (key.startsWith("Coercive Teams (")) {
                     coerciveKeys.push(key)
                   }
                 } else {
@@ -450,7 +487,7 @@ export default function ScenarioAnalysis({
         const lineData1: any[] = []
         
         const controlTeamLabels1 = isUniverseGame
-          ? ["Control Teams"]
+          ? controlTeamsData.map((team) => team.team_name)
           : controlTeams.map((num, idx) => {
               const teamName = controlTeamsData[idx]?.team_name || currentTeamsMap.get(num)
               if (teamName && teamName.trim() && teamName.trim().length > 0) {
@@ -459,7 +496,7 @@ export default function ScenarioAnalysis({
               return `Team ${num}`
             })
         const mimeticTeamLabels1 = isUniverseGame
-          ? ["Mimetic Teams"]
+          ? mimeticTeamsData.map((team) => team.team_name)
           : mimeticTeams.map((num, idx) => {
               const teamName = mimeticTeamsData[idx]?.team_name || currentTeamsMap.get(num)
               if (teamName && teamName.trim() && teamName.trim().length > 0) {
@@ -471,14 +508,8 @@ export default function ScenarioAnalysis({
         for (let r = 1; r <= maxRound; r++) {
           const roundData: any = { round: r }
           if (isUniverseGame) {
-            const controlValue = getAveragedMetricForGroup(controlTeamsData, r)
-            const mimeticValue = getAveragedMetricForGroup(mimeticTeamsData, r)
-            const controlTotal = getAveragedTotalForGroup(controlTeamsData, r)
-            const mimeticTotal = getAveragedTotalForGroup(mimeticTeamsData, r)
-            roundData["Control Teams"] = controlValue
-            roundData["Mimetic Teams"] = mimeticValue
-            roundData["Control Teams__total"] = controlTotal
-            roundData["Mimetic Teams__total"] = mimeticTotal
+            applyUniverseStrategySeries(roundData, controlTeamsData, r, "Control Teams", true)
+            applyUniverseStrategySeries(roundData, mimeticTeamsData, r, "Mimetic Teams", true)
           } else {
             controlTeamLabels1.forEach((teamLabel, idx) => {
               const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
@@ -507,8 +538,8 @@ export default function ScenarioAnalysis({
             Object.keys(lineData1[0]).forEach(key => {
               if (key !== 'round') {
                 if (isUniverseGame) {
-                  if (key === "Control Teams") controlKeys1.push(key)
-                  else if (key === "Mimetic Teams") mimeticKeys1.push(key)
+                  if (key.startsWith("Control Teams (")) controlKeys1.push(key)
+                  else if (key.startsWith("Mimetic Teams (")) mimeticKeys1.push(key)
                 } else {
                   if (key.includes('(Control)')) controlKeys1.push(key)
                   else if (key.includes('(Mimetic)')) mimeticKeys1.push(key)
@@ -537,7 +568,7 @@ export default function ScenarioAnalysis({
         const lineData2: any[] = []
         
         const controlTeamLabels2 = isUniverseGame
-          ? ["Control Teams"]
+          ? controlTeamsData.map((team) => team.team_name)
           : controlTeams.map((num, idx) => {
               const teamName = controlTeamsData[idx]?.team_name || currentTeamsMap.get(num)
               if (teamName && teamName.trim() && teamName.trim().length > 0) {
@@ -546,7 +577,7 @@ export default function ScenarioAnalysis({
               return `Team ${num}`
             })
         const coerciveTeamLabels = isUniverseGame
-          ? ["Coercive Teams"]
+          ? coerciveTeamsData.map((team) => team.team_name)
           : coerciveTeams.map((num, idx) => {
               const teamName = coerciveTeamsData[idx]?.team_name || currentTeamsMap.get(num)
               if (teamName && teamName.trim() && teamName.trim().length > 0) {
@@ -555,7 +586,7 @@ export default function ScenarioAnalysis({
               return `Team ${num}`
             })
         const mimeticTeamLabels2 = isUniverseGame
-          ? ["Mimetic Teams"]
+          ? mimeticTeamsData.map((team) => team.team_name)
           : mimeticTeams.map((num, idx) => {
               const teamName = mimeticTeamsData[idx]?.team_name || currentTeamsMap.get(num)
               if (teamName && teamName.trim() && teamName.trim().length > 0) {
@@ -567,18 +598,9 @@ export default function ScenarioAnalysis({
         for (let r = 1; r <= maxRound; r++) {
           const roundData: any = { round: r }
           if (isUniverseGame) {
-            const controlValue = getAveragedMetricForGroup(controlTeamsData, r)
-            const coerciveValue = getAveragedMetricForGroup(coerciveTeamsData, r)
-            const mimeticValue = getAveragedMetricForGroup(mimeticTeamsData, r)
-            const controlTotal = getAveragedTotalForGroup(controlTeamsData, r)
-            const coerciveTotal = getAveragedTotalForGroup(coerciveTeamsData, r)
-            const mimeticTotal = getAveragedTotalForGroup(mimeticTeamsData, r)
-            roundData["Control Teams"] = controlValue
-            roundData["Coercive Teams"] = coerciveValue
-            roundData["Mimetic Teams"] = mimeticValue
-            roundData["Control Teams__total"] = controlTotal
-            roundData["Coercive Teams__total"] = coerciveTotal
-            roundData["Mimetic Teams__total"] = mimeticTotal
+            applyUniverseStrategySeries(roundData, controlTeamsData, r, "Control Teams", true)
+            applyUniverseStrategySeries(roundData, coerciveTeamsData, r, "Coercive Teams", true)
+            applyUniverseStrategySeries(roundData, mimeticTeamsData, r, "Mimetic Teams", true)
           } else {
             controlTeamLabels2.forEach((teamLabel, idx) => {
               const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
@@ -616,9 +638,9 @@ export default function ScenarioAnalysis({
             Object.keys(lineData2[0]).forEach(key => {
               if (key !== 'round') {
                 if (isUniverseGame) {
-                  if (key === "Control Teams") controlKeys2.push(key)
-                  else if (key === "Coercive Teams") coerciveKeys.push(key)
-                  else if (key === "Mimetic Teams") mimeticKeys.push(key)
+                  if (key.startsWith("Control Teams (")) controlKeys2.push(key)
+                  else if (key.startsWith("Coercive Teams (")) coerciveKeys.push(key)
+                  else if (key.startsWith("Mimetic Teams (")) mimeticKeys.push(key)
                 } else {
                   if (key.includes('(Control)')) controlKeys2.push(key)
                   else if (key.includes('(Coercive)')) coerciveKeys.push(key)
@@ -663,7 +685,7 @@ export default function ScenarioAnalysis({
         const lineData: any[] = []
         
         const controlTeamLabels3 = isUniverseGame
-          ? ["Control Teams"]
+          ? controlTeamsData.map((team) => team.team_name)
           : controlTeams.map((num, idx) => {
               const teamName = controlTeamsData[idx]?.team_name || currentTeamsMap.get(num)
               if (teamName && teamName.trim() && teamName.trim().length > 0) {
@@ -672,7 +694,7 @@ export default function ScenarioAnalysis({
               return `Team ${num}`
             })
         const publicGoodsTeamLabels3 = isUniverseGame
-          ? ["Public Goods Teams"]
+          ? publicGoodsTeamsData.map((team) => team.team_name)
           : publicGoodsTeams.map((num, idx) => {
               const teamName = publicGoodsTeamsData[idx]?.team_name || currentTeamsMap.get(num)
               if (teamName && teamName.trim() && teamName.trim().length > 0) {
@@ -684,10 +706,8 @@ export default function ScenarioAnalysis({
         for (let r = 1; r <= gameLength; r++) {
           const roundData: any = { round: r }
           if (isUniverseGame) {
-            const controlValue = getAveragedMetricForGroup(controlTeamsData, r)
-            const publicGoodsValue = getAveragedMetricForGroup(publicGoodsTeamsData, r)
-            roundData["Control Teams"] = controlValue
-            roundData["Public Goods Teams"] = publicGoodsValue
+            applyUniverseStrategySeries(roundData, controlTeamsData, r, "Control Teams", false)
+            applyUniverseStrategySeries(roundData, publicGoodsTeamsData, r, "Public Goods Teams", false)
           } else {
             controlTeamLabels3.forEach((teamLabel, idx) => {
               const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
@@ -714,8 +734,8 @@ export default function ScenarioAnalysis({
             Object.keys(lineData[0]).forEach(key => {
               if (key !== 'round') {
                 if (isUniverseGame) {
-                  if (key === "Control Teams") controlKeys3.push(key)
-                  else if (key === "Public Goods Teams") publicGoodsKeys3.push(key)
+                  if (key.startsWith("Control Teams (")) controlKeys3.push(key)
+                  else if (key.startsWith("Public Goods Teams (")) publicGoodsKeys3.push(key)
                 } else {
                   if (key.includes('(Control)')) controlKeys3.push(key)
                   else if (key.includes('(Public Goods)')) publicGoodsKeys3.push(key)
@@ -778,7 +798,7 @@ export default function ScenarioAnalysis({
         const lineData1: any[] = []
         
         const controlTeamLabels4 = isUniverseGame
-          ? ["Control Teams"]
+          ? controlTeamsData.map((team) => team.team_name)
           : controlTeams.map((num, idx) => {
               const teamName = controlTeamsData[idx]?.team_name || currentTeamsMap.get(num)
               if (teamName && teamName.trim() && teamName.trim().length > 0) {
@@ -787,7 +807,7 @@ export default function ScenarioAnalysis({
               return `Team ${num}`
             })
         const rewardPoolingTeamLabels1 = isUniverseGame
-          ? ["Reward Pooling Teams"]
+          ? rewardPoolingTeamsData.map((team) => team.team_name)
           : rewardPoolingTeams.map((num, idx) => {
               const teamName = rewardPoolingTeamsData[idx]?.team_name || currentTeamsMap.get(num)
               if (teamName && teamName.trim() && teamName.trim().length > 0) {
@@ -799,10 +819,8 @@ export default function ScenarioAnalysis({
         for (let r = 1; r <= gameLength; r++) {
           const roundData: any = { round: r }
           if (isUniverseGame) {
-            const controlValue = getAveragedMetricForGroup(controlTeamsData, r)
-            const rewardPoolingValue = getAveragedMetricForGroup(rewardPoolingTeamsData, r)
-            roundData["Control Teams"] = controlValue
-            roundData["Reward Pooling Teams"] = rewardPoolingValue
+            applyUniverseStrategySeries(roundData, controlTeamsData, r, "Control Teams", false)
+            applyUniverseStrategySeries(roundData, rewardPoolingTeamsData, r, "Reward Pooling Teams", false)
           } else {
             controlTeamLabels4.forEach((teamLabel, idx) => {
               const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
@@ -829,8 +847,8 @@ export default function ScenarioAnalysis({
             Object.keys(lineData1[0]).forEach(key => {
               if (key !== 'round') {
                 if (isUniverseGame) {
-                  if (key === "Control Teams") controlKeys4.push(key)
-                  else if (key === "Reward Pooling Teams") rewardPoolingKeys1.push(key)
+                  if (key.startsWith("Control Teams (")) controlKeys4.push(key)
+                  else if (key.startsWith("Reward Pooling Teams (")) rewardPoolingKeys1.push(key)
                 } else {
                   if (key.includes('(Control)')) controlKeys4.push(key)
                   else if (key.includes('(Reward Pooling)')) rewardPoolingKeys1.push(key)
@@ -859,7 +877,7 @@ export default function ScenarioAnalysis({
         const lineData2: any[] = []
         
         const controlTeamLabels5 = isUniverseGame
-          ? ["Control Teams"]
+          ? controlTeamsData.map((team) => team.team_name)
           : controlTeams.map((num, idx) => {
               const teamName = controlTeamsData[idx]?.team_name || currentTeamsMap.get(num)
               if (teamName && teamName.trim() && teamName.trim().length > 0) {
@@ -868,7 +886,7 @@ export default function ScenarioAnalysis({
               return `Team ${num}`
             })
         const publicGoodsTeamLabels = isUniverseGame
-          ? ["Public Goods Teams"]
+          ? publicGoodsTeamsData.map((team) => team.team_name)
           : publicGoodsTeams.map((num, idx) => {
               const teamName = publicGoodsTeamsData[idx]?.team_name || currentTeamsMap.get(num)
               if (teamName && teamName.trim() && teamName.trim().length > 0) {
@@ -877,7 +895,7 @@ export default function ScenarioAnalysis({
               return `Team ${num}`
             })
         const rewardPoolingTeamLabels2 = isUniverseGame
-          ? ["Reward Pooling Teams"]
+          ? rewardPoolingTeamsData.map((team) => team.team_name)
           : rewardPoolingTeams.map((num, idx) => {
               const teamName = rewardPoolingTeamsData[idx]?.team_name || currentTeamsMap.get(num)
               if (teamName && teamName.trim() && teamName.trim().length > 0) {
@@ -889,12 +907,9 @@ export default function ScenarioAnalysis({
         for (let r = 1; r <= gameLength; r++) {
           const roundData: any = { round: r }
           if (isUniverseGame) {
-            const controlValue = getAveragedMetricForGroup(controlTeamsData, r)
-            const publicGoodsValue = getAveragedMetricForGroup(publicGoodsTeamsData, r)
-            const rewardPoolingValue = getAveragedMetricForGroup(rewardPoolingTeamsData, r)
-            roundData["Control Teams"] = controlValue
-            roundData["Public Goods Teams"] = publicGoodsValue
-            roundData["Reward Pooling Teams"] = rewardPoolingValue
+            applyUniverseStrategySeries(roundData, controlTeamsData, r, "Control Teams", false)
+            applyUniverseStrategySeries(roundData, publicGoodsTeamsData, r, "Public Goods Teams", false)
+            applyUniverseStrategySeries(roundData, rewardPoolingTeamsData, r, "Reward Pooling Teams", false)
           } else {
             controlTeamLabels5.forEach((teamLabel, idx) => {
               const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
@@ -929,9 +944,9 @@ export default function ScenarioAnalysis({
             Object.keys(lineData2[0]).forEach(key => {
               if (key !== 'round') {
                 if (isUniverseGame) {
-                  if (key === "Control Teams") controlKeys5.push(key)
-                  else if (key === "Public Goods Teams") publicGoodsKeys.push(key)
-                  else if (key === "Reward Pooling Teams") rewardPoolingKeys2.push(key)
+                  if (key.startsWith("Control Teams (")) controlKeys5.push(key)
+                  else if (key.startsWith("Public Goods Teams (")) publicGoodsKeys.push(key)
+                  else if (key.startsWith("Reward Pooling Teams (")) rewardPoolingKeys2.push(key)
                 } else {
                   if (key.includes('(Control)')) controlKeys5.push(key)
                   else if (key.includes('(Public Goods)')) publicGoodsKeys.push(key)
@@ -957,7 +972,7 @@ export default function ScenarioAnalysis({
         const lineData3: any[] = []
         
         const controlTeamLabels6 = isUniverseGame
-          ? ["Control Teams"]
+          ? controlTeamsData.map((team) => team.team_name)
           : controlTeams.map((num, idx) => {
               const teamName = controlTeamsData[idx]?.team_name || currentTeamsMap.get(num)
               if (teamName && teamName.trim() && teamName.trim().length > 0) {
@@ -966,7 +981,7 @@ export default function ScenarioAnalysis({
               return `Team ${num}`
             })
         const coerciveTeamLabels = isUniverseGame
-          ? ["Coercive Teams"]
+          ? coerciveTeamsData.map((team) => team.team_name)
           : coerciveTeams.map((num, idx) => {
               const teamName = coerciveTeamsData[idx]?.team_name || currentTeamsMap.get(num)
               if (teamName && teamName.trim() && teamName.trim().length > 0) {
@@ -975,7 +990,7 @@ export default function ScenarioAnalysis({
               return `Team ${num}`
             })
         const mimeticTeamLabels = isUniverseGame
-          ? ["Mimetic Teams"]
+          ? mimeticTeamsData.map((team) => team.team_name)
           : mimeticTeams.map((num, idx) => {
               const teamName = mimeticTeamsData[idx]?.team_name || currentTeamsMap.get(num)
               if (teamName && teamName.trim() && teamName.trim().length > 0) {
@@ -984,7 +999,7 @@ export default function ScenarioAnalysis({
               return `Team ${num}`
             })
         const publicGoodsTeamLabels2 = isUniverseGame
-          ? ["Public Goods Teams"]
+          ? publicGoodsTeamsData.map((team) => team.team_name)
           : publicGoodsTeams.map((num, idx) => {
               const teamName = publicGoodsTeamsData[idx]?.team_name || currentTeamsMap.get(num)
               if (teamName && teamName.trim() && teamName.trim().length > 0) {
@@ -993,7 +1008,7 @@ export default function ScenarioAnalysis({
               return `Team ${num}`
             })
         const rewardPoolingTeamLabels3 = isUniverseGame
-          ? ["Reward Pooling Teams"]
+          ? rewardPoolingTeamsData.map((team) => team.team_name)
           : rewardPoolingTeams.map((num, idx) => {
               const teamName = rewardPoolingTeamsData[idx]?.team_name || currentTeamsMap.get(num)
               if (teamName && teamName.trim() && teamName.trim().length > 0) {
@@ -1005,16 +1020,11 @@ export default function ScenarioAnalysis({
         for (let r = 1; r <= gameLength; r++) {
           const roundData: any = { round: r }
           if (isUniverseGame) {
-            const controlValue = getAveragedMetricForGroup(controlTeamsData, r)
-            const coerciveValue = getAveragedMetricForGroup(coerciveTeamsData, r)
-            const mimeticValue = getAveragedMetricForGroup(mimeticTeamsData, r)
-            const publicGoodsValue = getAveragedMetricForGroup(publicGoodsTeamsData, r)
-            const rewardPoolingValue = getAveragedMetricForGroup(rewardPoolingTeamsData, r)
-            roundData["Control Teams"] = controlValue
-            roundData["Coercive Teams"] = coerciveValue
-            roundData["Mimetic Teams"] = mimeticValue
-            roundData["Public Goods Teams"] = publicGoodsValue
-            roundData["Reward Pooling Teams"] = rewardPoolingValue
+            applyUniverseStrategySeries(roundData, controlTeamsData, r, "Control Teams", false)
+            applyUniverseStrategySeries(roundData, coerciveTeamsData, r, "Coercive Teams", false)
+            applyUniverseStrategySeries(roundData, mimeticTeamsData, r, "Mimetic Teams", false)
+            applyUniverseStrategySeries(roundData, publicGoodsTeamsData, r, "Public Goods Teams", false)
+            applyUniverseStrategySeries(roundData, rewardPoolingTeamsData, r, "Reward Pooling Teams", false)
           } else {
             controlTeamLabels6.forEach((teamLabel, idx) => {
               const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
@@ -1065,11 +1075,11 @@ export default function ScenarioAnalysis({
             Object.keys(lineData3[0]).forEach(key => {
               if (key !== 'round') {
                 if (isUniverseGame) {
-                  if (key === "Control Teams") controlKeys6.push(key)
-                  else if (key === "Coercive Teams") coerciveKeys.push(key)
-                  else if (key === "Mimetic Teams") mimeticKeys.push(key)
-                  else if (key === "Public Goods Teams") publicGoodsKeys2.push(key)
-                  else if (key === "Reward Pooling Teams") rewardPoolingKeys3.push(key)
+                  if (key.startsWith("Control Teams (")) controlKeys6.push(key)
+                  else if (key.startsWith("Coercive Teams (")) coerciveKeys.push(key)
+                  else if (key.startsWith("Mimetic Teams (")) mimeticKeys.push(key)
+                  else if (key.startsWith("Public Goods Teams (")) publicGoodsKeys2.push(key)
+                  else if (key.startsWith("Reward Pooling Teams (")) rewardPoolingKeys3.push(key)
                 } else {
                   if (key.includes('(Control)')) controlKeys6.push(key)
                   else if (key.includes('(Coercive)')) coerciveKeys.push(key)
