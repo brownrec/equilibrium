@@ -46,7 +46,9 @@ BEGIN
       'team_round_stats',
       'team_won_orders',
       'teams',
-      'bids'
+      'bids',
+      'contact_regs',
+      'survey_session_regs'
     ])
   LOOP
     -- Skip tables that do not exist in this project.
