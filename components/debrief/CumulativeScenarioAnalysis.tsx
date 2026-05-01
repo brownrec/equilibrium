@@ -420,51 +420,33 @@ export default function CumulativeScenarioAnalysis({
   if (!selectedScenario) {
     return (
       <div className="cumulative-scenario-grid-wrap" style={{ display: 'flex', flexDirection: 'column', gap: '1rem', maxWidth: '75%', margin: '0 auto' }}>
-        <div className="cumulative-scenario-grid-row1" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1rem' }}>
-          {orderedScenarios.slice(0, 3).map((scenario: any, index: number) => (
-            <Card
-              key={scenario.id}
-              style={{
-                backgroundColor: '#ffffff',
-                borderRadius: '0.5rem',
-                boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1)',
-                border: '1px solid #e2e8f0',
-                cursor: 'pointer',
-                transition: 'all 0.2s ease-in-out'
-              }}
-              onClick={() => setSelectedScenario(scenario.id)}
-            >
-              <CardHeader style={{ padding: '1rem' }}>
-                <CardTitle style={{ fontSize: '1rem', fontWeight: '400', color: '#0f172a', letterSpacing: '-0.02em', lineHeight: '1.45' }}>
-                  {`${index + 1}. ${SCENARIO_QUESTION_TEXT[scenario.id] || scenario.headline}`}
-                </CardTitle>
-              </CardHeader>
-            </Card>
-          ))}
-        </div>
-        <div className="cumulative-scenario-grid-row2" style={{ display: 'flex', justifyContent: 'center', gap: '1rem', marginTop: '1rem' }}>
-          {orderedScenarios.slice(3).map((scenario: any, index: number) => (
-            <Card
-              key={scenario.id}
-              style={{
-                backgroundColor: '#ffffff',
-                borderRadius: '0.5rem',
-                boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1)',
-                border: '1px solid #e2e8f0',
-                cursor: 'pointer',
-                transition: 'all 0.2s ease-in-out',
-                width: 'calc(33.333% - 0.5rem)'
-              }}
-              onClick={() => setSelectedScenario(scenario.id)}
-            >
-              <CardHeader style={{ padding: '1rem' }}>
-                <CardTitle style={{ fontSize: '1rem', fontWeight: '400', color: '#0f172a', letterSpacing: '-0.02em', lineHeight: '1.45' }}>
-                  {`${index + 4}. ${SCENARIO_QUESTION_TEXT[scenario.id] || scenario.headline}`}
-                </CardTitle>
-              </CardHeader>
-            </Card>
-          ))}
-        </div>
+        {orderedScenarios.map((scenario: any, index: number) => (
+          <Card
+            key={scenario.id}
+            className="cumulative-scenario-card"
+            style={{
+              backgroundColor: '#ffffff',
+              borderRadius: '0.5rem',
+              boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1)',
+              border: '1px solid #e2e8f0',
+              cursor: 'pointer',
+              transition: 'all 0.2s ease-in-out'
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.boxShadow = '0 4px 6px -1px rgba(0, 0, 0, 0.1)'
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.boxShadow = '0 1px 3px 0 rgba(0, 0, 0, 0.1)'
+            }}
+            onClick={() => setSelectedScenario(scenario.id)}
+          >
+            <CardHeader style={{ padding: '1rem 1.25rem' }}>
+              <CardTitle style={{ fontSize: '1rem', fontWeight: '400', color: '#0f172a', letterSpacing: '-0.02em', lineHeight: '1.45', margin: 0 }}>
+                {`${index + 1}. ${SCENARIO_QUESTION_TEXT[scenario.id] || scenario.headline}`}
+              </CardTitle>
+            </CardHeader>
+          </Card>
+        ))}
       </div>
     )
   }
