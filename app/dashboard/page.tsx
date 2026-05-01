@@ -119,6 +119,7 @@ export default function DashboardPage() {
   const [isReady, setIsReady] = useState(false)
   const [badgePathOptedIn, setBadgePathOptedIn] = useState(false)
   const [showBadgePathOptIn, setShowBadgePathOptIn] = useState(false)
+  const [introStrategyChoice, setIntroStrategyChoice] = useState<"eco" | "sustainable" | "balanced" | null>(null)
   const [showReadyConfirmModal, setShowReadyConfirmModal] = useState(false)
   const [showBadgePathReminder, setShowBadgePathReminder] = useState(false)
   const [badgePathReminderMessage, setBadgePathReminderMessage] = useState<string>("")
@@ -249,6 +250,8 @@ export default function DashboardPage() {
       if (badgeScenario) {
         setCurrentScenario(badgeScenario)
         setShowBadgePathOptIn(true)
+        setIntroStrategyChoice(null)
+        setBadgePathOptedIn(false)
         setBadgePathOptInShownForRound(1)
       }
     } else if (badgeStatus?.opted_in) {
@@ -2473,37 +2476,97 @@ export default function DashboardPage() {
           <Card className="modal-content max-h-[90vh] overflow-y-auto bg-white shadow-xl" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: 'min(92vw, 500px)', maxWidth: '500px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative', padding: '1.5rem', boxSizing: 'border-box' }}>
             <CardHeader style={{ padding: '0 0 1rem 0' }}>
               <CardTitle className="modal-title" style={{ fontSize: '1.5rem', fontWeight: '600', color: '#059669', letterSpacing: '-0.02em', marginBottom: '0.5rem' }}>
-                {currentScenario.headline}
+                {gameDifficulty === "educative" ? "Team Strategy" : currentScenario.headline}
               </CardTitle>
               <CardDescription style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em' }}>
                 Round {currentRound} - Optional Path
               </CardDescription>
             </CardHeader>
             <CardContent style={{ padding: '0 0 1.5rem 0' }}>
-              <div style={{ backgroundColor: '#f1f5f9', padding: '1rem', borderRadius: '0.5rem', border: '1px solid #e2e8f0', marginBottom: '1.5rem' }}>
-                <p style={{ fontSize: '0.875rem', color: '#334155', letterSpacing: '-0.02em', lineHeight: '1.75', whiteSpace: 'pre-line', margin: 0 }}>
-                  {currentScenario.briefing}
-                </p>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.75rem' }}>
-                <input
-                  type="checkbox"
-                  id="badgePathOptIn"
-                  checked={badgePathOptedIn}
-                  onChange={(e) => {
-                    setBadgePathOptedIn(e.target.checked)
-                  }}
-                  style={{ marginTop: '0.125rem', width: '1rem', height: '1rem', cursor: 'pointer' }}
-                />
-                <label htmlFor="badgePathOptIn" style={{ fontSize: '0.875rem', fontWeight: '500', color: '#334155', letterSpacing: '-0.02em', lineHeight: '1.5', cursor: 'pointer' }}>
-                  I want to be included in the "Verified Ethical Badge" path
-                </label>
-              </div>
+              {gameDifficulty === "educative" ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                  {[
+                    {
+                      id: "eco" as const,
+                      text: "Our team is ECO-dominant, we aim market leadership, we want to win the game and the gift.",
+                    },
+                    {
+                      id: "sustainable" as const,
+                      text: "Our team is sustainability-dominant, we prioritise green and humane practices in our business.",
+                    },
+                    {
+                      id: "balanced" as const,
+                      text: "We care for environmental and social practices in our business, however we will follow a balanced strategy and still win the game.",
+                    },
+                  ].map((option) => (
+                    <label
+                      key={option.id}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'flex-start',
+                        gap: '0.65rem',
+                        border: introStrategyChoice === option.id ? '1px solid #059669' : '1px solid #e2e8f0',
+                        backgroundColor: introStrategyChoice === option.id ? '#ecfdf5' : '#f8fafc',
+                        borderRadius: '0.5rem',
+                        padding: '0.75rem',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <input
+                        type="radio"
+                        name="introTeamStrategy"
+                        checked={introStrategyChoice === option.id}
+                        onChange={() => {
+                          setIntroStrategyChoice(option.id)
+                          setBadgePathOptedIn(option.id !== "eco")
+                        }}
+                        style={{ marginTop: '0.15rem' }}
+                      />
+                      <span style={{ fontSize: '0.875rem', color: '#334155', letterSpacing: '-0.02em', lineHeight: '1.45' }}>
+                        {option.text}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              ) : (
+                <>
+                  <div style={{ backgroundColor: '#f1f5f9', padding: '1rem', borderRadius: '0.5rem', border: '1px solid #e2e8f0', marginBottom: '1.5rem' }}>
+                    <p style={{ fontSize: '0.875rem', color: '#334155', letterSpacing: '-0.02em', lineHeight: '1.75', whiteSpace: 'pre-line', margin: 0 }}>
+                      {currentScenario.briefing}
+                    </p>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.75rem' }}>
+                    <input
+                      type="checkbox"
+                      id="badgePathOptIn"
+                      checked={badgePathOptedIn}
+                      onChange={(e) => {
+                        setBadgePathOptedIn(e.target.checked)
+                      }}
+                      style={{ marginTop: '0.125rem', width: '1rem', height: '1rem', cursor: 'pointer' }}
+                    />
+                    <label htmlFor="badgePathOptIn" style={{ fontSize: '0.875rem', fontWeight: '500', color: '#334155', letterSpacing: '-0.02em', lineHeight: '1.5', cursor: 'pointer' }}>
+                      I want to be included in the "Verified Ethical Badge" path
+                    </label>
+                  </div>
+                </>
+              )}
             </CardContent>
             <CardFooter style={{ padding: '0', display: 'flex', justifyContent: 'center' }}>
               <Button
                 onClick={async () => {
-                  if (badgePathOptedIn && teamId) {
+                  if (gameDifficulty === "educative") {
+                    if (!introStrategyChoice) {
+                      setErrorMessage("Please select one team strategy option to continue.")
+                      return
+                    }
+                    if (introStrategyChoice !== "eco" && teamId) {
+                      await optIntoBadgePath(teamId)
+                      setBadgePathOptedIn(true)
+                    } else {
+                      setBadgePathOptedIn(false)
+                    }
+                  } else if (badgePathOptedIn && teamId) {
                     await optIntoBadgePath(teamId)
                   }
                   // Mark as shown even if user didn't opt in, so it doesn't reappear

@@ -71,6 +71,8 @@ function AdminPageContent() {
   const [sessionName, setSessionName] = useState<string | null>(null)
   const [teamsReadyStatus, setTeamsReadyStatus] = useState<Array<{ team_id: string; team_name: string; is_ready: boolean; universe?: string | null }>>([])
   const [winnersCalculatedForRound, setWinnersCalculatedForRound] = useState<number | null>(null)
+  const [bidderCountsByOrder, setBidderCountsByOrder] = useState<Record<string, number>>({})
+  const [hasRoundOneStarted, setHasRoundOneStarted] = useState(false)
   const [showConfirmModal, setShowConfirmModal] = useState(false)
   const [confirmModalConfig, setConfirmModalConfig] = useState<{
     title: string
@@ -139,6 +141,7 @@ function AdminPageContent() {
   const teamStatusMarginTop = compactLayout ? "1rem" : "1.5rem"
   const footerPadding = compactLayout ? "0.65rem 1.5rem" : "1rem 2rem"
   const isRoundOneStartAction = currentRound === 1 && !roundStarted && !roundEnded
+  const isPracticeRoundEnded = currentRound === 1 && roundEnded && !hasRoundOneStarted
 
   const getRoundNewsFlashConfig = (nextRound: number) => {
     if (nextRound === 3) {
@@ -265,6 +268,7 @@ function AdminPageContent() {
       if (gameState) {
         setCurrentRound(gameState.current_round)
         setRoundEnded(gameState.round_ended || false)
+        setHasRoundOneStarted(Boolean(gameState.round_start_time))
         
         // Only set session name if session is active (has name and hasn't ended)
         const loadedSessionName = (gameState.session_name && !gameState.session_end_time) 
@@ -314,8 +318,10 @@ function AdminPageContent() {
     }, sessionName || scopedSessionFromUrl || undefined)
     setRoundStarted(true)
     setRoundEnded(false)
+    setHasRoundOneStarted(true)
     setAllTeamsReady(false)
     setShowAllReadyNotification(false)
+    setBidderCountsByOrder({})
   }
 
   // Calculate winners and update leaderboard
@@ -324,6 +330,23 @@ function AdminPageContent() {
     const winners: Array<{ orderId: string; orderName: string; winnerTeam: string; bidAmount: number; universe?: string | null }> = []
     
     try {
+      const roundBids = await getAllBidsForRound(currentRound)
+      const scopedTeamsForBidCount = await getAllTeams(
+        adminGameMode,
+        selectedUniverse !== "all" ? selectedUniverse : undefined,
+        sessionName
+      )
+      const scopedTeamIds = new Set(scopedTeamsForBidCount.map((team) => team.id))
+      const bidderCounts: Record<string, number> = {}
+      currentRoundOrders.forEach((order) => {
+        bidderCounts[order.id] = 0
+      })
+      roundBids.forEach((bid) => {
+        if (!scopedTeamIds.has(bid.team_id)) return
+        bidderCounts[bid.order_id] = (bidderCounts[bid.order_id] || 0) + 1
+      })
+      setBidderCountsByOrder(bidderCounts)
+
       // For large cohort games, calculate winners per universe
       if (isLargeCohortGame(adminGameMode) && selectedUniverse === "all") {
         // Calculate winners for each universe separately
@@ -768,6 +791,21 @@ function AdminPageContent() {
     setShowConfirmModal(true)
   }
 
+  const handleEndPracticeRound = () => {
+    setConfirmModalConfig({
+      title: "End Practice Round",
+      message: "Are you sure you want to end the practice round? This will calculate and show practice winners.",
+      onConfirm: async () => {
+        await updateGameState({ round_ended: true }, sessionName || scopedSessionFromUrl || undefined)
+        setRoundEnded(true)
+        setRoundStarted(false)
+        setShowConfirmModal(false)
+        setConfirmModalConfig(null)
+      }
+    })
+    setShowConfirmModal(true)
+  }
+
   // End current session
   const handleEndSession = () => {
     if (!sessionName) {
@@ -876,6 +914,12 @@ function AdminPageContent() {
       return
     }
 
+    // Practice round has ended; start official session at Round 1.
+    if (isPracticeRoundEnded) {
+      await handleStartRound()
+      return
+    }
+
     // Otherwise, advance to next round
     const gameLength = getGameLength(adminGameMode)
     if (currentRound < gameLength) {
@@ -911,6 +955,7 @@ function AdminPageContent() {
         setLastMinuteCountdown(null)
         setWinnersData([])
         setWinnersCalculatedForRound(null)
+        setBidderCountsByOrder({})
         setAllTeamsReady(false)
         setShowAllReadyNotification(false)
         
@@ -1462,7 +1507,7 @@ function AdminPageContent() {
                         )
 
                         return (
-                          <div style={{ marginTop: '0.5rem', paddingTop: '0.5rem', borderTop: '1px solid #e5e7eb', minHeight: '2rem', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                          <div style={{ marginTop: '0.5rem', paddingTop: '0.5rem', borderTop: '1px solid #e5e7eb', minHeight: '2rem', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '0.4rem' }}>
                             {isUniverseGame ? (
                               !hasValidWinnerAcrossUniverses ? (
                                 <div style={{ display: 'flex', justifyContent: 'center', width: '100%' }}>
@@ -1515,6 +1560,9 @@ function AdminPageContent() {
                                 )
                               })()
                             )}
+                            <span style={{ fontSize: '0.75rem', color: '#475569', textAlign: 'center', letterSpacing: '-0.01em' }}>
+                              Bidders: {bidderCountsByOrder[order.id] || 0}
+                            </span>
                           </div>
                         )
                       })()}
@@ -1742,7 +1790,31 @@ function AdminPageContent() {
           </div>
         )}
         <div style={{ display: 'flex', justifyContent: 'center', gap: '1rem', maxWidth: '1200px', margin: '0 auto', flexWrap: 'wrap' }}>
-          {roundStarted && !roundEnded && (
+          {isRoundOneStartAction ? (
+            <Button
+              onClick={handleEndPracticeRound}
+              style={{
+                backgroundColor: '#f472b6',
+                color: '#ffffff',
+                border: 'none',
+                borderRadius: '0.5rem',
+                padding: '0.5rem 1.5rem',
+                fontSize: '0.875rem',
+                fontWeight: '500',
+                cursor: 'pointer',
+                letterSpacing: '-0.02em',
+                width: '180px',
+                height: 'auto',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '0.5rem'
+              }}
+            >
+              <Clock className="h-4 w-4" />
+              End Practice Round
+            </Button>
+          ) : roundStarted && !roundEnded && (
             <Button
               onClick={handleEndRoundEarly}
               style={{
@@ -1791,9 +1863,9 @@ function AdminPageContent() {
               <X className="h-4 w-4" />
               End Session
             </Button>
-          ) : (((!roundStarted && !roundEnded) || (roundEnded && winnersData.length > 0)) && (
+          ) : ((isPracticeRoundEnded || (((!roundStarted && !roundEnded) || (roundEnded && winnersData.length > 0)) && !isRoundOneStartAction)) && (
             <Button
-              onClick={handleNextRound}
+              onClick={isPracticeRoundEnded ? handleStartRound : handleNextRound}
               style={{
                 backgroundColor: '#16a34a',
                 color: '#ffffff',
@@ -1813,7 +1885,7 @@ function AdminPageContent() {
               }}
             >
               <Play className="h-4 w-4" />
-              {isRoundOneStartAction ? "Start Round 1" : "Next Round"}
+              {isPracticeRoundEnded ? "Start Session" : (isRoundOneStartAction ? "Start Round 1" : "Next Round")}
             </Button>
           ))}
         </div>

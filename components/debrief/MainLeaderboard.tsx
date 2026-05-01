@@ -3,8 +3,7 @@
 import { useState, useEffect, useMemo } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { ECO_GIFT_MIN_CREDITS } from "@/lib/balance-config"
-import { getAllTeams, getEcoGiftStatuses } from "@/lib/team-operations"
+import { getAllTeams } from "@/lib/team-operations"
 import { TeamData } from "@/lib/team-operations"
 import { TrendingUp } from "lucide-react"
 import { isLargeCohortGame, getUniverseDisplay } from "@/lib/game-mode-utils"
@@ -65,11 +64,6 @@ export default function MainLeaderboard({ gameMode, sessionName }: { gameMode: s
     })
   }, [teams, sortField, sortDirection])
 
-  const ecoGiftStatusMap = useMemo(() => {
-    const statuses = getEcoGiftStatuses(teams, gameMode, ECO_GIFT_MIN_CREDITS)
-    return new Map(statuses.map((status) => [status.teamId, status]))
-  }, [teams, gameMode])
-
   const teamsByUniverse = useMemo(() => {
     if (!isUniverseGame) return null
 
@@ -102,10 +96,10 @@ export default function MainLeaderboard({ gameMode, sessionName }: { gameMode: s
           <tr style={{ backgroundColor: "#f8fafc" }}>
             <th style={{ width: "8%", textAlign: "left", padding: "0.55rem 0.5rem", fontSize: "0.76rem", color: "#475569" }}>#</th>
             <th style={{ width: "34%", textAlign: "left", padding: "0.55rem 0.5rem", fontSize: "0.76rem", color: "#475569" }}>Team</th>
-            <th style={{ width: "14%", textAlign: "right", padding: "0.55rem 0.5rem", fontSize: "0.76rem", color: "#475569" }}>ECO</th>
+            <th style={{ width: "14%", textAlign: "right", padding: "0.55rem 0.5rem", fontSize: "0.76rem", color: "#92400e", backgroundColor: "#fef3c7" }}>ECO</th>
             <th style={{ width: "14%", textAlign: "right", padding: "0.55rem 0.5rem", fontSize: "0.76rem", color: "#475569" }}>ENV</th>
             <th style={{ width: "14%", textAlign: "right", padding: "0.55rem 0.5rem", fontSize: "0.76rem", color: "#475569" }}>SOC</th>
-            <th style={{ width: "16%", textAlign: "right", padding: "0.55rem 0.5rem", fontSize: "0.76rem", color: "#92400e", backgroundColor: "#fef3c7" }}>Cr</th>
+            <th style={{ width: "16%", textAlign: "right", padding: "0.55rem 0.5rem", fontSize: "0.76rem", color: "#475569" }}>Cr</th>
           </tr>
         </thead>
         <tbody>
@@ -117,40 +111,9 @@ export default function MainLeaderboard({ gameMode, sessionName }: { gameMode: s
               <td style={{ padding: "0.55rem 0.5rem", color: isBankruptFlag ? "#dc2626" : "#0f172a", fontWeight: 700 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: "0.4rem", flexWrap: "wrap" }}>
                   <span>{team.team_name}</span>
-                  {ecoGiftStatusMap.get(team.id)?.isGiftEligible ? (
-                    <span
-                      style={{
-                        backgroundColor: "#dcfce7",
-                        color: "#166534",
-                        border: "1px solid #86efac",
-                        borderRadius: "9999px",
-                        padding: "0.1rem 0.45rem",
-                        fontSize: "0.68rem",
-                        fontWeight: 700,
-                        letterSpacing: "-0.01em",
-                      }}
-                    >
-                      ECO Winner + Gift Eligible
-                    </span>
-                  ) : ecoGiftStatusMap.get(team.id)?.isEcoWinner ? (
-                    <span
-                      style={{
-                        backgroundColor: "#fef3c7",
-                        color: "#92400e",
-                        border: "1px solid #fcd34d",
-                        borderRadius: "9999px",
-                        padding: "0.1rem 0.45rem",
-                        fontSize: "0.68rem",
-                        fontWeight: 700,
-                        letterSpacing: "-0.01em",
-                      }}
-                    >
-                      ECO Winner (Need {ECO_GIFT_MIN_CREDITS} Cr)
-                    </span>
-                  ) : null}
                 </div>
               </td>
-              <td style={{ padding: "0.55rem 0.5rem", textAlign: "right" }}>
+              <td style={{ padding: "0.55rem 0.5rem", textAlign: "right", backgroundColor: "#fef3c7" }}>
                 <span style={{ color: "#edae49", fontWeight: 700 }}>{team.eco_points}</span>
               </td>
               <td style={{ padding: "0.55rem 0.5rem", textAlign: "right" }}>
@@ -159,7 +122,7 @@ export default function MainLeaderboard({ gameMode, sessionName }: { gameMode: s
               <td style={{ padding: "0.55rem 0.5rem", textAlign: "right" }}>
                 <span style={{ color: "#d1495b", fontWeight: 700 }}>{team.soc_points}</span>
               </td>
-              <td style={{ padding: "0.55rem 0.5rem", textAlign: "right", color: isBankruptFlag ? "#dc2626" : "#92400e", fontWeight: 800, whiteSpace: "nowrap", backgroundColor: "#fef3c7" }}>
+              <td style={{ padding: "0.55rem 0.5rem", textAlign: "right", color: isBankruptFlag ? "#dc2626" : "#374151", fontWeight: 700, whiteSpace: "nowrap" }}>
                 {Math.round(team.credits)}
               </td>
             </tr>
@@ -177,7 +140,7 @@ export default function MainLeaderboard({ gameMode, sessionName }: { gameMode: s
             Main Leaderboard
           </CardTitle>
           <p style={{ margin: 0, fontSize: "0.82rem", color: "#475569", textAlign: "center", lineHeight: 1.45 }}>
-            Game winner objective is ECO score. Gift requires ECO winner status and at least {ECO_GIFT_MIN_CREDITS} credits.
+            Game winner objective is ECO score.
           </p>
           <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", justifyContent: "center" }}>
             {(["eco", "env", "soc", "credits"] as const).map((field) => (
@@ -185,9 +148,9 @@ export default function MainLeaderboard({ gameMode, sessionName }: { gameMode: s
                 key={field}
                 onClick={() => handleSort(field)}
                 style={{
-                  backgroundColor: sortField === field ? "#0f172a" : field === "credits" ? "#fef3c7" : "#ffffff",
-                  color: sortField === field ? "#ffffff" : field === "credits" ? "#92400e" : "#374151",
-                  border: field === "credits" ? "1px solid #fcd34d" : "1px solid #d1d5db",
+                  backgroundColor: sortField === field ? "#0f172a" : field === "eco" ? "#fef3c7" : "#ffffff",
+                  color: sortField === field ? "#ffffff" : field === "eco" ? "#92400e" : "#374151",
+                  border: field === "eco" ? "1px solid #fcd34d" : "1px solid #d1d5db",
                   borderRadius: "0.5rem",
                   padding: "0.5rem 1rem",
                   fontSize: "0.875rem",
