@@ -83,13 +83,13 @@ BEGIN
       tbl
     );
 
-    -- Write policies (INSERT/UPDATE/DELETE): role-gated with JWT claim checks.
-    -- Using current_setting(...) avoids literal TRUE patterns that Advisor flags.
+    -- Write policies (INSERT/UPDATE/DELETE): role-gated with auth.role().
+    -- This keeps runtime writes working for anon/authenticated clients.
     EXECUTE format(
       'CREATE POLICY %I ON public.%I
        FOR INSERT
        TO anon, authenticated
-       WITH CHECK (coalesce(current_setting(''request.jwt.claim.role'', true), '''') IN (''anon'', ''authenticated''))',
+       WITH CHECK (auth.role() IN (''anon'', ''authenticated''))',
       'insert_' || tbl,
       tbl
     );
@@ -98,8 +98,8 @@ BEGIN
       'CREATE POLICY %I ON public.%I
        FOR UPDATE
        TO anon, authenticated
-       USING (coalesce(current_setting(''request.jwt.claim.role'', true), '''') IN (''anon'', ''authenticated''))
-       WITH CHECK (coalesce(current_setting(''request.jwt.claim.role'', true), '''') IN (''anon'', ''authenticated''))',
+       USING (auth.role() IN (''anon'', ''authenticated''))
+       WITH CHECK (auth.role() IN (''anon'', ''authenticated''))',
       'update_' || tbl,
       tbl
     );
@@ -108,7 +108,7 @@ BEGIN
       'CREATE POLICY %I ON public.%I
        FOR DELETE
        TO anon, authenticated
-       USING (coalesce(current_setting(''request.jwt.claim.role'', true), '''') IN (''anon'', ''authenticated''))',
+       USING (auth.role() IN (''anon'', ''authenticated''))',
       'delete_' || tbl,
       tbl
     );
