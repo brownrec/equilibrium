@@ -2,6 +2,14 @@
 
 import { supabase } from "./supabase"
 import { getAllTeams, getTeamWonOrders, getBadgePathStatus, getAllBadgePathTeams, detectGreenwashingTeams, TeamData } from "./team-operations"
+import investmentsData from "@/data/investments.json"
+import ordersData from "@/data/orders.json"
+import {
+  createEmptyCategoryCounts,
+  getInvestmentCategory,
+  getOrderCategory,
+  SustainabilityCategory,
+} from "./category-utils"
 
 export type RoundStats = {
   round: number
@@ -17,6 +25,19 @@ export type TeamRoundData = {
   team_name: string
   universe?: string | null
   stats: RoundStats[]
+}
+
+export type CategoryTrendPoint = {
+  round: number
+  eco: number
+  env: number
+  soc: number
+  balanced: number
+}
+
+export type TrendsAnalysisData = {
+  investmentTrend: CategoryTrendPoint[]
+  bidTrend: CategoryTrendPoint[]
 }
 
 // Record team stats for a round (should be called after each round ends)
@@ -468,6 +489,149 @@ export async function getOrderWinnersCount(
   }
   
   return results.sort((a, b) => b.orders_won - a.orders_won)
+}
+
+export async function getTrendsAnalysisData(
+  gameMode: string,
+  sessionName?: string | null,
+  maxRounds = 8
+): Promise<TrendsAnalysisData> {
+  const totalRounds = Math.max(1, maxRounds)
+  const teams = await getAllTeams(gameMode, undefined, sessionName || undefined)
+  const teamIds = teams.map((team) => team.id)
+  const rounds = Array.from({ length: totalRounds }, (_, index) => index + 1)
+
+  const emptySeries: CategoryTrendPoint[] = rounds.map((round) => ({
+    round,
+    ...createEmptyCategoryCounts(),
+  }))
+
+  if (teamIds.length === 0) {
+    return {
+      investmentTrend: emptySeries,
+      bidTrend: emptySeries,
+    }
+  }
+
+  const teamIdSet = new Set(teamIds)
+  const orderCategoryById = new Map<string, SustainabilityCategory>(
+    (ordersData as Array<any>).map((order) => [String(order.id), getOrderCategory(order)])
+  )
+  const investmentCategoryById = new Map<string, SustainabilityCategory>(
+    (investmentsData as Array<any>).map((investment) => [String(investment.id), getInvestmentCategory(investment)])
+  )
+
+  const { data: bidsData } = await supabase
+    .from("team_bids")
+    .select("team_id, order_id, round, submitted_at")
+    .in("team_id", teamIds)
+    .order("submitted_at", { ascending: true })
+
+  const roundStartTimes = new Map<number, number>()
+  ;(bidsData || []).forEach((bid: any) => {
+    const round = Number(bid.round)
+    if (!Number.isFinite(round)) return
+    const submittedAt = Date.parse(String(bid.submitted_at || ""))
+    if (!Number.isFinite(submittedAt)) return
+    const existing = roundStartTimes.get(round)
+    if (existing === undefined || submittedAt < existing) {
+      roundStartTimes.set(round, submittedAt)
+    }
+  })
+  const knownRounds = Array.from(roundStartTimes.keys()).sort((a, b) => a - b)
+
+  const inferPurchaseRound = (purchasedAtRaw: unknown): number => {
+    if (knownRounds.length === 0) return 1
+    const purchasedAt = Date.parse(String(purchasedAtRaw || ""))
+    if (!Number.isFinite(purchasedAt)) return 1
+    let inferred = knownRounds[0]
+    for (const round of knownRounds) {
+      const start = roundStartTimes.get(round)
+      if (start !== undefined && purchasedAt >= start) {
+        inferred = round
+      }
+    }
+    return Math.max(1, Math.min(totalRounds, inferred))
+  }
+
+  const { data: investmentsRows } = await supabase
+    .from("team_investments")
+    .select("team_id, investment_id, purchased_at")
+    .in("team_id", teamIds)
+    .order("purchased_at", { ascending: true })
+
+  const investmentByRoundCategory = new Map<number, Map<SustainabilityCategory, Set<string>>>()
+  rounds.forEach((round) => {
+    const categoryMap = new Map<SustainabilityCategory, Set<string>>()
+    categoryMap.set("eco", new Set())
+    categoryMap.set("env", new Set())
+    categoryMap.set("soc", new Set())
+    categoryMap.set("balanced", new Set())
+    investmentByRoundCategory.set(round, categoryMap)
+  })
+
+  ;(investmentsRows || []).forEach((row: any) => {
+    const teamId = String(row.team_id)
+    if (!teamIdSet.has(teamId)) return
+    const category = investmentCategoryById.get(String(row.investment_id))
+    if (!category) return
+    const round = inferPurchaseRound(row.purchased_at)
+    const categorySet = investmentByRoundCategory.get(round)?.get(category)
+    categorySet?.add(teamId)
+  })
+
+  const bidByRoundCategory = new Map<number, Map<SustainabilityCategory, Set<string>>>()
+  rounds.forEach((round) => {
+    const categoryMap = new Map<SustainabilityCategory, Set<string>>()
+    categoryMap.set("eco", new Set())
+    categoryMap.set("env", new Set())
+    categoryMap.set("soc", new Set())
+    categoryMap.set("balanced", new Set())
+    bidByRoundCategory.set(round, categoryMap)
+  })
+
+  ;(bidsData || []).forEach((bid: any) => {
+    const round = Number(bid.round)
+    if (!Number.isFinite(round) || round < 1 || round > totalRounds) return
+    const teamId = String(bid.team_id)
+    if (!teamIdSet.has(teamId)) return
+    const category = orderCategoryById.get(String(bid.order_id))
+    if (!category) return
+    bidByRoundCategory.get(round)?.get(category)?.add(teamId)
+  })
+
+  const makeTrend = (source: Map<number, Map<SustainabilityCategory, Set<string>>>): CategoryTrendPoint[] => {
+    const cumulative = {
+      eco: new Set<string>(),
+      env: new Set<string>(),
+      soc: new Set<string>(),
+      balanced: new Set<string>(),
+    }
+
+    return rounds.map((round) => {
+      const categoryMap = source.get(round)
+      if (categoryMap) {
+        ;(["eco", "env", "soc", "balanced"] as SustainabilityCategory[]).forEach((category) => {
+          const teamsForCategory = categoryMap.get(category) || new Set<string>()
+          teamsForCategory.forEach((teamId) => {
+            cumulative[category].add(teamId)
+          })
+        })
+      }
+      return {
+        round,
+        eco: cumulative.eco.size,
+        env: cumulative.env.size,
+        soc: cumulative.soc.size,
+        balanced: cumulative.balanced.size,
+      }
+    })
+  }
+
+  return {
+    investmentTrend: makeTrend(investmentByRoundCategory),
+    bidTrend: makeTrend(bidByRoundCategory),
+  }
 }
 
 // Get investment popularity (count of teams that purchased each investment)

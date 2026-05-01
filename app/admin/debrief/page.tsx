@@ -15,6 +15,7 @@ import scenariosData from "@/data/scenarios.json"
 import MainLeaderboard from "@/components/debrief/MainLeaderboard"
 import OrderWinners from "@/components/debrief/OrderWinners"
 import MostPopularInvestments from "@/components/debrief/MostPopularInvestments"
+import TrendsAnalysis from "@/components/debrief/TrendsAnalysis"
 import ScenarioAnalysis from "@/components/debrief/ScenarioAnalysis"
 import CumulativeScenarioAnalysis from "@/components/debrief/CumulativeScenarioAnalysis"
 import { getAllSessions, SessionInfo } from "@/lib/debrief-operations"
@@ -291,6 +292,7 @@ export default function DebriefPage() {
               <MainLeaderboard gameMode={gameMode} sessionName={sessionName} />
               <OrderWinners gameMode={gameMode} sessionName={sessionName} />
               <MostPopularInvestments gameMode={gameMode} sessionName={sessionName} />
+              <TrendsAnalysis gameMode={gameMode} sessionName={sessionName} />
             </div>
           </TabsContent>
 
