@@ -14,8 +14,8 @@ type TrendsAnalysisProps = {
 
 const CATEGORY_COLORS = {
   eco: "#edae49",
-  sust: "#0ea5a4",
-  balanced: "#64748b",
+  sust: "#16a34a",
+  balanced: "#f59e0b",
 }
 
 type DisplayTrendPoint = {
@@ -25,35 +25,25 @@ type DisplayTrendPoint = {
   balanced: number
 }
 
-type TrendMetric = "eco" | "sust" | "balanced"
+type TrendCategory = "eco" | "sust" | "balanced"
 
 function TrendsChart({
   title,
-  data,
+  dataByCategory,
   yAxisLabel,
 }: {
   title: string
-  data: DisplayTrendPoint[]
+  dataByCategory: Record<TrendCategory, DisplayTrendPoint[]>
   yAxisLabel: string
 }) {
-  const [visibleMetrics, setVisibleMetrics] = useState<Record<TrendMetric, boolean>>({
-    eco: true,
-    sust: true,
-    balanced: true,
-  })
+  const [selectedCategory, setSelectedCategory] = useState<TrendCategory>("eco")
 
-  const toggleMetric = (metric: TrendMetric) => {
-    setVisibleMetrics((prev) => ({
-      ...prev,
-      [metric]: !prev[metric],
-    }))
-  }
-
-  const legendItems: Array<{ key: TrendMetric; label: string }> = [
+  const legendItems: Array<{ key: TrendCategory; label: string }> = [
     { key: "eco", label: "ECO-dominant" },
     { key: "sust", label: "SUST-dominant" },
     { key: "balanced", label: "Balanced" },
   ]
+  const selectedData = dataByCategory[selectedCategory] || []
 
   return (
     <Card style={{ backgroundColor: "#ffffff", borderRadius: "0.5rem", boxShadow: "0 1px 3px 0 rgba(0, 0, 0, 0.1)", border: "1px solid #e2e8f0", width: "min(100%, 920px)", margin: "0 auto" }}>
@@ -62,22 +52,23 @@ function TrendsChart({
           {title}
         </CardTitle>
         <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", justifyContent: "center", marginTop: "0.55rem" }}>
-          {legendItems.map((item) => (
+          {(["eco", "sust", "balanced"] as TrendCategory[]).map((category) => (
             <Button
-              key={item.key}
-              onClick={() => toggleMetric(item.key)}
+              key={category}
+              onClick={() => setSelectedCategory(category)}
               style={{
-                backgroundColor: visibleMetrics[item.key] ? "#0f172a" : "#ffffff",
-                color: visibleMetrics[item.key] ? "#ffffff" : "#475569",
-                border: "1px solid #d1d5db",
+                backgroundColor: CATEGORY_COLORS[category],
+                color: "#ffffff",
+                border: selectedCategory === category ? "2px solid #0f172a" : "1px solid transparent",
                 borderRadius: "0.5rem",
                 padding: "0.4rem 0.9rem",
                 fontSize: "0.8rem",
                 fontWeight: 500,
                 minWidth: "84px",
+                opacity: selectedCategory === category ? 1 : 0.82,
               }}
             >
-              {item.key.toUpperCase()}
+              {category === "eco" ? "ECO" : category === "sust" ? "SUST" : "BALANCED"}
             </Button>
           ))}
         </div>
@@ -85,26 +76,20 @@ function TrendsChart({
       <CardContent style={{ padding: "0.75rem 1rem 1rem 1rem" }}>
         <div style={{ width: "100%", height: 280 }}>
           <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={data} margin={{ top: 12, right: 20, left: 8, bottom: 4 }}>
+            <LineChart data={selectedData} margin={{ top: 12, right: 20, left: 8, bottom: 4 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
               <XAxis dataKey="round" tick={{ fontSize: 12, fill: "#64748b" }} label={{ value: "Rounds", position: "insideBottom", offset: -2, style: { fontSize: 12, fill: "#64748b" } }} />
               <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: "#64748b" }} label={{ value: yAxisLabel, angle: -90, position: "insideLeft", style: { fontSize: 12, fill: "#64748b", textAnchor: "middle" } }} />
               <Tooltip />
-              {visibleMetrics.eco && (
-                <Line type="monotone" dataKey="eco" name="ECO-dominant" stroke={CATEGORY_COLORS.eco} strokeWidth={2.5} dot={{ r: 2 }} />
-              )}
-              {visibleMetrics.sust && (
-                <Line type="monotone" dataKey="sust" name="SUST-dominant" stroke={CATEGORY_COLORS.sust} strokeWidth={2.5} dot={{ r: 2 }} />
-              )}
-              {visibleMetrics.balanced && (
-                <Line type="monotone" dataKey="balanced" name="Balanced" stroke={CATEGORY_COLORS.balanced} strokeWidth={2.5} dot={{ r: 2 }} />
-              )}
+              <Line type="monotone" dataKey="eco" name="ECO-dominant" stroke={CATEGORY_COLORS.eco} strokeWidth={2.7} dot={{ r: 2 }} />
+              <Line type="monotone" dataKey="sust" name="SUST-dominant" stroke={CATEGORY_COLORS.sust} strokeWidth={2.7} dot={{ r: 2 }} />
+              <Line type="monotone" dataKey="balanced" name="Balanced" stroke={CATEGORY_COLORS.balanced} strokeWidth={2.7} dot={{ r: 2 }} />
             </LineChart>
           </ResponsiveContainer>
         </div>
         <div style={{ display: "flex", justifyContent: "center", paddingTop: "0.55rem", width: "100%" }}>
           <div style={{ display: "flex", flexWrap: "wrap", gap: "0.65rem 1.2rem", justifyContent: "center" }}>
-            {legendItems.filter((item) => visibleMetrics[item.key]).map((item) => (
+            {legendItems.map((item) => (
               <div key={`legend-${item.key}`} style={{ display: "flex", alignItems: "center", gap: "0.4rem" }}>
                 <span style={{ width: "16px", height: "3px", backgroundColor: CATEGORY_COLORS[item.key], borderRadius: "999px" }} />
                 <span style={{ color: "#334155", fontSize: "0.82rem", whiteSpace: "nowrap" }}>{item.label}</span>
@@ -118,8 +103,16 @@ function TrendsChart({
 }
 
 export default function TrendsAnalysis({ gameMode, sessionName }: TrendsAnalysisProps) {
-  const [investmentTrend, setInvestmentTrend] = useState<CategoryTrendPoint[]>([])
-  const [bidTrend, setBidTrend] = useState<CategoryTrendPoint[]>([])
+  const [investmentTrend, setInvestmentTrend] = useState<Record<TrendCategory, CategoryTrendPoint[]>>({
+    eco: [],
+    sust: [],
+    balanced: [],
+  })
+  const [bidTrend, setBidTrend] = useState<Record<TrendCategory, CategoryTrendPoint[]>>({
+    eco: [],
+    sust: [],
+    balanced: [],
+  })
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
@@ -135,8 +128,8 @@ export default function TrendsAnalysis({ gameMode, sessionName }: TrendsAnalysis
       } catch (error) {
         console.error("Failed to load trends analysis:", error)
         if (!mounted) return
-        setInvestmentTrend([])
-        setBidTrend([])
+        setInvestmentTrend({ eco: [], sust: [], balanced: [] })
+        setBidTrend({ eco: [], sust: [], balanced: [] })
       } finally {
         if (mounted) {
           setLoading(false)
@@ -150,8 +143,14 @@ export default function TrendsAnalysis({ gameMode, sessionName }: TrendsAnalysis
   }, [gameMode, sessionName])
 
   const hasData = useMemo(
-    () => investmentTrend.length > 0 || bidTrend.length > 0,
-    [investmentTrend.length, bidTrend.length]
+    () =>
+      investmentTrend.eco.length > 0 ||
+      investmentTrend.sust.length > 0 ||
+      investmentTrend.balanced.length > 0 ||
+      bidTrend.eco.length > 0 ||
+      bidTrend.sust.length > 0 ||
+      bidTrend.balanced.length > 0,
+    [investmentTrend, bidTrend]
   )
 
   const mapToDisplaySeries = (series: CategoryTrendPoint[]): DisplayTrendPoint[] =>
@@ -161,6 +160,12 @@ export default function TrendsAnalysis({ gameMode, sessionName }: TrendsAnalysis
       sust: point.env + point.soc,
       balanced: point.balanced,
     }))
+
+  const mapCategorySeries = (source: Record<TrendCategory, CategoryTrendPoint[]>): Record<TrendCategory, DisplayTrendPoint[]> => ({
+    eco: mapToDisplaySeries(source.eco),
+    sust: mapToDisplaySeries(source.sust),
+    balanced: mapToDisplaySeries(source.balanced),
+  })
 
   if (loading) {
     return (
@@ -191,12 +196,12 @@ export default function TrendsAnalysis({ gameMode, sessionName }: TrendsAnalysis
       </div>
       <TrendsChart
         title="Teams investing by category over rounds (cumulative)"
-        data={mapToDisplaySeries(investmentTrend)}
+        dataByCategory={mapCategorySeries(investmentTrend)}
         yAxisLabel="Number of investments"
       />
       <TrendsChart
         title="Teams bidding by order category over rounds (cumulative)"
-        data={mapToDisplaySeries(bidTrend)}
+        dataByCategory={mapCategorySeries(bidTrend)}
         yAxisLabel="Number of bids"
       />
     </div>

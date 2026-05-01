@@ -133,7 +133,7 @@ export default function MainLeaderboard({ gameMode, sessionName }: { gameMode: s
   )
 
   return (
-    <Card style={{ backgroundColor: "#ffffff", borderRadius: "0.5rem", boxShadow: "0 1px 3px 0 rgba(0, 0, 0, 0.1)", border: "1px solid #e2e8f0", maxWidth: "100%", margin: "0 auto", width: "100%" }}>
+    <Card style={{ backgroundColor: "#ffffff", borderRadius: "0.5rem", boxShadow: "0 1px 3px 0 rgba(0, 0, 0, 0.1)", border: "1px solid #e2e8f0", maxWidth: "560px", margin: "0 auto", width: "70%" }}>
       <CardHeader style={{ padding: "1.25rem" }}>
         <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "0.9rem" }}>
           <CardTitle style={{ fontSize: "1.5rem", fontWeight: "700", color: "#0f172a", letterSpacing: "-0.02em", textAlign: "center" }}>

@@ -36,8 +36,8 @@ export type CategoryTrendPoint = {
 }
 
 export type TrendsAnalysisData = {
-  investmentTrend: CategoryTrendPoint[]
-  bidTrend: CategoryTrendPoint[]
+  investmentTrend: Record<"eco" | "sust" | "balanced", CategoryTrendPoint[]>
+  bidTrend: Record<"eco" | "sust" | "balanced", CategoryTrendPoint[]>
 }
 
 // Record team stats for a round (should be called after each round ends)
@@ -501,19 +501,38 @@ export async function getTrendsAnalysisData(
   const teamIds = teams.map((team) => team.id)
   const rounds = Array.from({ length: totalRounds }, (_, index) => index + 1)
 
-  const emptySeries: CategoryTrendPoint[] = rounds.map((round) => ({
-    round,
-    ...createEmptyCategoryCounts(),
-  }))
+  const makeEmptySeries = (): CategoryTrendPoint[] =>
+    rounds.map((round) => ({
+      round,
+      ...createEmptyCategoryCounts(),
+    }))
+  const emptyTrendByCategory = {
+    eco: makeEmptySeries(),
+    sust: makeEmptySeries(),
+    balanced: makeEmptySeries(),
+  }
 
   if (teamIds.length === 0) {
     return {
-      investmentTrend: emptySeries,
-      bidTrend: emptySeries,
+      investmentTrend: emptyTrendByCategory,
+      bidTrend: emptyTrendByCategory,
     }
   }
 
   const teamIdSet = new Set(teamIds)
+  const teamStrategyById = new Map<string, "eco" | "env" | "soc" | "balanced">()
+  teams.forEach((team) => {
+    const eco = Number(team.eco_points || 0)
+    const env = Number(team.env_points || 0)
+    const soc = Number(team.soc_points || 0)
+    let strategy: "eco" | "env" | "soc" | "balanced" = "balanced"
+    if (eco >= env && eco >= soc) {
+      strategy = "eco"
+    } else if (env + soc > eco) {
+      strategy = "env"
+    }
+    teamStrategyById.set(team.id, strategy)
+  })
   const orderCategoryById = new Map<string, SustainabilityCategory>(
     (ordersData as Array<any>).map((order) => [String(order.id), getOrderCategory(order)])
   )
@@ -560,10 +579,22 @@ export async function getTrendsAnalysisData(
     .in("team_id", teamIds)
     .order("purchased_at", { ascending: true })
 
-  const investmentByRoundCategory = new Map<number, Record<SustainabilityCategory, number>>()
-  rounds.forEach((round) => {
-    investmentByRoundCategory.set(round, createEmptyCategoryCounts())
+  const createStrategyCountRecord = () => ({
+    eco: 0,
+    env: 0,
+    soc: 0,
+    balanced: 0,
   })
+  const createRoundMap = () => {
+    const map = new Map<number, Record<SustainabilityCategory, number>>()
+    rounds.forEach((round) => map.set(round, createStrategyCountRecord()))
+    return map
+  }
+  const investmentBySelectedCategory: Record<"eco" | "sust" | "balanced", Map<number, Record<SustainabilityCategory, number>>> = {
+    eco: createRoundMap(),
+    sust: createRoundMap(),
+    balanced: createRoundMap(),
+  }
 
   ;(investmentsRows || []).forEach((row: any) => {
     const teamId = String(row.team_id)
@@ -571,15 +602,21 @@ export async function getTrendsAnalysisData(
     const category = investmentCategoryById.get(String(row.investment_id))
     if (!category) return
     const round = inferPurchaseRound(row.purchased_at)
-    const categoryCounts = investmentByRoundCategory.get(round)
-    if (!categoryCounts) return
-    categoryCounts[category] += 1
+    const strategy = teamStrategyById.get(teamId) || "balanced"
+    if (category === "eco") {
+      investmentBySelectedCategory.eco.get(round)![strategy] += 1
+    } else if (category === "balanced") {
+      investmentBySelectedCategory.balanced.get(round)![strategy] += 1
+    } else {
+      investmentBySelectedCategory.sust.get(round)![strategy] += 1
+    }
   })
 
-  const bidByRoundCategory = new Map<number, Record<SustainabilityCategory, number>>()
-  rounds.forEach((round) => {
-    bidByRoundCategory.set(round, createEmptyCategoryCounts())
-  })
+  const bidBySelectedCategory: Record<"eco" | "sust" | "balanced", Map<number, Record<SustainabilityCategory, number>>> = {
+    eco: createRoundMap(),
+    sust: createRoundMap(),
+    balanced: createRoundMap(),
+  }
 
   ;(bidsData || []).forEach((bid: any) => {
     const round = Number(bid.round)
@@ -588,9 +625,14 @@ export async function getTrendsAnalysisData(
     if (!teamIdSet.has(teamId)) return
     const category = orderCategoryById.get(String(bid.order_id))
     if (!category) return
-    const categoryCounts = bidByRoundCategory.get(round)
-    if (!categoryCounts) return
-    categoryCounts[category] += 1
+    const strategy = teamStrategyById.get(teamId) || "balanced"
+    if (category === "eco") {
+      bidBySelectedCategory.eco.get(round)![strategy] += 1
+    } else if (category === "balanced") {
+      bidBySelectedCategory.balanced.get(round)![strategy] += 1
+    } else {
+      bidBySelectedCategory.sust.get(round)![strategy] += 1
+    }
   })
 
   const makeTrend = (source: Map<number, Record<SustainabilityCategory, number>>): CategoryTrendPoint[] => {
@@ -612,8 +654,16 @@ export async function getTrendsAnalysisData(
   }
 
   return {
-    investmentTrend: makeTrend(investmentByRoundCategory),
-    bidTrend: makeTrend(bidByRoundCategory),
+    investmentTrend: {
+      eco: makeTrend(investmentBySelectedCategory.eco),
+      sust: makeTrend(investmentBySelectedCategory.sust),
+      balanced: makeTrend(investmentBySelectedCategory.balanced),
+    },
+    bidTrend: {
+      eco: makeTrend(bidBySelectedCategory.eco),
+      sust: makeTrend(bidBySelectedCategory.sust),
+      balanced: makeTrend(bidBySelectedCategory.balanced),
+    },
   }
 }
 
