@@ -18,6 +18,7 @@ import MostPopularInvestments from "@/components/debrief/MostPopularInvestments"
 import TrendsAnalysis from "@/components/debrief/TrendsAnalysis"
 import ScenarioAnalysis from "@/components/debrief/ScenarioAnalysis"
 import CumulativeScenarioAnalysis from "@/components/debrief/CumulativeScenarioAnalysis"
+import { SCENARIO_QUESTION_TEXT } from "@/lib/scenario-copy"
 import { getAllSessions, SessionInfo } from "@/lib/debrief-operations"
 
 export default function DebriefPage() {
@@ -186,13 +187,6 @@ export default function DebriefPage() {
     if (scenario.id === "3-badge") return false // Skip badge opt-in scenario
     return true
   })
-  const scenarioSelectionText: Record<string, string> = {
-    "1a": "Coercive pressure: What happens if a customer strictly asks for a specific sustainable action?",
-    "1b": "Mimetic Pressure: What happens if a customer prefers you to be among the most environmental teams?",
-    "2b": "Reward Pooling: What happens if a customer creates a Carbon Bonus Pool for the most environmental teams?",
-    "2a": "Public Goods: What happens when you are asked to tip in for public benefits, where a return depends on a total contribution from all teams? So, you may not get a return if the target is not reached.",
-    "3": "Normative Media Pressure: What happens if you are incentivised or threatened by media, or penalised for greenwashing after an audit?",
-  }
   const orderedScenarioIds = ["1a", "1b", "2b", "2a", "3"]
   const orderedScenarios = orderedScenarioIds
     .map((scenarioId) => availableScenarios.find((scenario: any) => scenario.id === scenarioId))
@@ -335,8 +329,8 @@ export default function DebriefPage() {
                     }}
                   >
                     <CardHeader style={{ padding: '1rem 1.25rem' }}>
-                      <CardTitle style={{ fontSize: '1rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', margin: 0, textAlign: 'left', lineHeight: '1.45' }}>
-                        {scenarioSelectionText[scenario.id] || `${scenario.name}: ${scenario.headline}`}
+                      <CardTitle style={{ fontSize: '1rem', fontWeight: '400', color: '#0f172a', letterSpacing: '-0.02em', margin: 0, textAlign: 'left', lineHeight: '1.45' }}>
+                        {SCENARIO_QUESTION_TEXT[scenario.id] || scenario.headline}
                       </CardTitle>
                     </CardHeader>
                   </Card>
