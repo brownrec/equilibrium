@@ -2443,6 +2443,62 @@ export default function DashboardPage() {
           }
         }
         
+        @media (max-width: 640px) {
+          .team-strategy-modal {
+            width: min(96vw, 540px) !important;
+            max-height: 92vh !important;
+            padding: 1rem !important;
+          }
+
+          .team-strategy-header {
+            padding-bottom: 0.75rem !important;
+          }
+
+          .team-strategy-title {
+            font-size: 1.2rem !important;
+            line-height: 1.25 !important;
+            text-align: center !important;
+            margin: 0 !important;
+            white-space: normal !important;
+          }
+
+          .team-strategy-subtitle {
+            text-align: center !important;
+          }
+
+          .team-strategy-question {
+            font-size: 0.9rem !important;
+            line-height: 1.4 !important;
+          }
+
+          .team-strategy-option {
+            gap: 0.6rem !important;
+            padding: 0.65rem !important;
+          }
+
+          .team-strategy-option input[type="radio"] {
+            width: 1rem !important;
+            height: 1rem !important;
+            margin-top: 0.2rem !important;
+            flex: 0 0 auto !important;
+          }
+
+          .team-strategy-option-text {
+            font-size: 0.82rem !important;
+            line-height: 1.35 !important;
+          }
+
+          .team-strategy-footer {
+            padding-top: 0.25rem !important;
+          }
+
+          .team-strategy-continue {
+            width: 100% !important;
+            min-height: 2.5rem !important;
+            font-size: 0.95rem !important;
+          }
+        }
+
         @media (max-width: 480px) {
           /* Extra small mobile */
           .dashboard-header {
@@ -2473,18 +2529,21 @@ export default function DashboardPage() {
       {/* Badge Path Opt-In Popup (Round 1) */}
       {showBadgePathOptIn && currentScenario && currentScenario.id === "3-badge" && (
         <div className="modal-overlay fixed inset-0 flex items-center justify-center" style={{ zIndex: 9999, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17, 24, 39, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <Card className="modal-content max-h-[90vh] overflow-y-auto bg-white shadow-xl" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: 'min(92vw, 500px)', maxWidth: '500px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative', padding: '1.5rem', boxSizing: 'border-box' }}>
-            <CardHeader style={{ padding: '0 0 1rem 0' }}>
-              <CardTitle className="modal-title" style={{ fontSize: '1.5rem', fontWeight: '600', color: '#059669', letterSpacing: '-0.02em', marginBottom: '0.5rem' }}>
+          <Card className="modal-content team-strategy-modal max-h-[90vh] overflow-y-auto bg-white shadow-xl" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: 'min(92vw, 500px)', maxWidth: '500px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative', padding: '1.5rem', boxSizing: 'border-box' }}>
+            <CardHeader className="team-strategy-header" style={{ padding: '0 0 1rem 0' }}>
+              <CardTitle className="modal-title team-strategy-title" style={{ fontSize: '1.5rem', fontWeight: '600', color: '#059669', letterSpacing: '-0.02em', marginBottom: '0.5rem' }}>
                 {gameDifficulty === "educative" ? "Team Strategy" : currentScenario.headline}
               </CardTitle>
-              <CardDescription style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em' }}>
+              <CardDescription className="team-strategy-subtitle" style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em' }}>
                 Round {currentRound} - Optional Path
               </CardDescription>
             </CardHeader>
             <CardContent style={{ padding: '0 0 1.5rem 0' }}>
               {gameDifficulty === "educative" ? (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                  <p className="team-strategy-question" style={{ margin: 0, color: '#334155', fontSize: '0.95rem', lineHeight: '1.45', fontWeight: 500 }}>
+                    What is the most suitable statement for your team?
+                  </p>
                   {[
                     {
                       id: "eco" as const,
@@ -2501,6 +2560,7 @@ export default function DashboardPage() {
                   ].map((option) => (
                     <label
                       key={option.id}
+                      className="team-strategy-option"
                       style={{
                         display: 'flex',
                         alignItems: 'flex-start',
@@ -2522,7 +2582,7 @@ export default function DashboardPage() {
                         }}
                         style={{ marginTop: '0.15rem' }}
                       />
-                      <span style={{ fontSize: '0.875rem', color: '#334155', letterSpacing: '-0.02em', lineHeight: '1.45' }}>
+                      <span className="team-strategy-option-text" style={{ fontSize: '0.875rem', color: '#334155', letterSpacing: '-0.02em', lineHeight: '1.45' }}>
                         {option.text}
                       </span>
                     </label>
@@ -2552,8 +2612,9 @@ export default function DashboardPage() {
                 </>
               )}
             </CardContent>
-            <CardFooter style={{ padding: '0', display: 'flex', justifyContent: 'center' }}>
+            <CardFooter className="team-strategy-footer" style={{ padding: '0', display: 'flex', justifyContent: 'center' }}>
               <Button
+                className="team-strategy-continue"
                 onClick={async () => {
                   if (gameDifficulty === "educative") {
                     if (!introStrategyChoice) {
