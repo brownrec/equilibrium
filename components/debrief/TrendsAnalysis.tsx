@@ -92,13 +92,16 @@ function TrendsChart({
           </ResponsiveContainer>
         </div>
         <div style={{ display: "flex", justifyContent: "center", paddingTop: "0.55rem", width: "100%" }}>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: "0.65rem 1.2rem", justifyContent: "center" }}>
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "0.35rem" }}>
+            <div style={{ fontSize: "0.82rem", color: "#475569", fontWeight: 600, letterSpacing: "-0.02em" }}>Teams</div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "0.65rem 1.2rem", justifyContent: "center" }}>
             {legendItems.map((item) => (
               <div key={`legend-${item.key}`} style={{ display: "flex", alignItems: "center", gap: "0.4rem" }}>
                 <span style={{ width: "16px", height: "3px", backgroundColor: CATEGORY_COLORS[item.key], borderRadius: "999px" }} />
                 <span style={{ color: "#334155", fontSize: "0.82rem", whiteSpace: "nowrap" }}>{item.label}</span>
               </div>
             ))}
+            </div>
           </div>
         </div>
       </CardContent>
@@ -201,12 +204,12 @@ export default function TrendsAnalysis({ gameMode, sessionName }: TrendsAnalysis
         </div>
       </div>
       <TrendsChart
-        title="Teams investing by category over rounds (cumulative)"
+        title="Investment trend among teams"
         dataByCategory={mapCategorySeries(investmentTrend)}
         yAxisLabel="Number of investments"
       />
       <TrendsChart
-        title="Teams bidding by order category over rounds (cumulative)"
+        title="Order trends among teams"
         dataByCategory={mapCategorySeries(bidTrend)}
         yAxisLabel="Number of bids"
       />
