@@ -534,7 +534,7 @@ export default function LineChartComponent({
             const slotsPerRow = 3
             const rows: Array<Array<string | null>> = []
             for (let i = 0; i < keys.length; i += slotsPerRow) {
-              const chunk = keys.slice(i, i + slotsPerRow)
+              const chunk: Array<string | null> = [...keys.slice(i, i + slotsPerRow)]
               while (chunk.length < slotsPerRow) chunk.push(null)
               rows.push(chunk)
             }
