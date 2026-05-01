@@ -560,14 +560,9 @@ export async function getTrendsAnalysisData(
     .in("team_id", teamIds)
     .order("purchased_at", { ascending: true })
 
-  const investmentByRoundCategory = new Map<number, Map<SustainabilityCategory, Set<string>>>()
+  const investmentByRoundCategory = new Map<number, Record<SustainabilityCategory, number>>()
   rounds.forEach((round) => {
-    const categoryMap = new Map<SustainabilityCategory, Set<string>>()
-    categoryMap.set("eco", new Set())
-    categoryMap.set("env", new Set())
-    categoryMap.set("soc", new Set())
-    categoryMap.set("balanced", new Set())
-    investmentByRoundCategory.set(round, categoryMap)
+    investmentByRoundCategory.set(round, createEmptyCategoryCounts())
   })
 
   ;(investmentsRows || []).forEach((row: any) => {
@@ -576,18 +571,14 @@ export async function getTrendsAnalysisData(
     const category = investmentCategoryById.get(String(row.investment_id))
     if (!category) return
     const round = inferPurchaseRound(row.purchased_at)
-    const categorySet = investmentByRoundCategory.get(round)?.get(category)
-    categorySet?.add(teamId)
+    const categoryCounts = investmentByRoundCategory.get(round)
+    if (!categoryCounts) return
+    categoryCounts[category] += 1
   })
 
-  const bidByRoundCategory = new Map<number, Map<SustainabilityCategory, Set<string>>>()
+  const bidByRoundCategory = new Map<number, Record<SustainabilityCategory, number>>()
   rounds.forEach((round) => {
-    const categoryMap = new Map<SustainabilityCategory, Set<string>>()
-    categoryMap.set("eco", new Set())
-    categoryMap.set("env", new Set())
-    categoryMap.set("soc", new Set())
-    categoryMap.set("balanced", new Set())
-    bidByRoundCategory.set(round, categoryMap)
+    bidByRoundCategory.set(round, createEmptyCategoryCounts())
   })
 
   ;(bidsData || []).forEach((bid: any) => {
@@ -597,33 +588,25 @@ export async function getTrendsAnalysisData(
     if (!teamIdSet.has(teamId)) return
     const category = orderCategoryById.get(String(bid.order_id))
     if (!category) return
-    bidByRoundCategory.get(round)?.get(category)?.add(teamId)
+    const categoryCounts = bidByRoundCategory.get(round)
+    if (!categoryCounts) return
+    categoryCounts[category] += 1
   })
 
-  const makeTrend = (source: Map<number, Map<SustainabilityCategory, Set<string>>>): CategoryTrendPoint[] => {
-    const cumulative = {
-      eco: new Set<string>(),
-      env: new Set<string>(),
-      soc: new Set<string>(),
-      balanced: new Set<string>(),
-    }
+  const makeTrend = (source: Map<number, Record<SustainabilityCategory, number>>): CategoryTrendPoint[] => {
+    const cumulative: Record<SustainabilityCategory, number> = createEmptyCategoryCounts()
 
     return rounds.map((round) => {
-      const categoryMap = source.get(round)
-      if (categoryMap) {
-        ;(["eco", "env", "soc", "balanced"] as SustainabilityCategory[]).forEach((category) => {
-          const teamsForCategory = categoryMap.get(category) || new Set<string>()
-          teamsForCategory.forEach((teamId) => {
-            cumulative[category].add(teamId)
-          })
-        })
-      }
+      const categoryCounts = source.get(round) || createEmptyCategoryCounts()
+      ;(["eco", "env", "soc", "balanced"] as SustainabilityCategory[]).forEach((category) => {
+        cumulative[category] += categoryCounts[category] || 0
+      })
       return {
         round,
-        eco: cumulative.eco.size,
-        env: cumulative.env.size,
-        soc: cumulative.soc.size,
-        balanced: cumulative.balanced.size,
+        eco: cumulative.eco,
+        env: cumulative.env,
+        soc: cumulative.soc,
+        balanced: cumulative.balanced,
       }
     })
   }

@@ -530,22 +530,67 @@ export default function LineChartComponent({
       {/* Custom legend below chart - constrained within card */}
       <div style={{ paddingTop: "0.5rem", width: "100%", maxWidth: "100%", overflow: "hidden" }}>
         {(() => {
-          if (isUniverseGame || isPromiseCheckScenario) {
+          const renderGroupRow = (label: string, keys: string[]) => (
+            <div key={label} style={{ display: "flex", alignItems: "flex-start", gap: "0.6rem", width: "100%" }}>
+              <div style={{ fontStyle: "italic", color: "#0f172a", fontWeight: 500, minWidth: "110px", paddingTop: "0.1rem" }}>
+                {label}:
+              </div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "0.45rem 1rem", minWidth: 0 }}>
+                {keys.map((key, idx) => {
+                  const color = getTeamColor(key, idx)
+                  return (
+                    <div key={key} style={{ display: "flex", alignItems: "center", gap: "0.45rem", minWidth: 0 }}>
+                      <div style={{ width: "18px", height: "3px", backgroundColor: color, flexShrink: 0 }} />
+                      <span style={{ color, whiteSpace: "nowrap", lineHeight: 1.3 }} title={getDisplayName(key)}>
+                        {getDisplayName(key)}
+                      </span>
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          )
+
+          if (isUniverseGame) {
+            const byUniverseGroup: Record<string, string[]> = {}
+            renderedTeamKeys.forEach((key) => {
+              const groupLabel = key.includes("Control Teams")
+                ? "Control Teams"
+                : key.includes("Coercive Teams")
+                  ? "Coercive Teams"
+                  : key.includes("Mimetic Teams")
+                    ? "Mimetic Teams"
+                    : key.includes("Public Goods Teams")
+                      ? "Public Goods Teams"
+                      : key.includes("Reward Pooling Teams")
+                        ? "Reward Pooling Teams"
+                        : key.includes("Affected Teams")
+                          ? "Affected Teams"
+                          : "Other"
+              if (!byUniverseGroup[groupLabel]) byUniverseGroup[groupLabel] = []
+              byUniverseGroup[groupLabel].push(key)
+            })
+
+            const order = ["Control Teams", "Coercive Teams", "Mimetic Teams", "Public Goods Teams", "Reward Pooling Teams", "Affected Teams", "Other"]
+            const groups = order.filter((label) => byUniverseGroup[label]?.length)
+
+            return (
+              <div style={{ display: "flex", justifyContent: "center", width: "100%" }}>
+                <div style={{ display: "flex", flexDirection: "column", gap: "0.45rem", width: "100%", maxWidth: "860px" }}>
+                  {groups.map((label) => renderGroupRow(label, byUniverseGroup[label]))}
+                </div>
+              </div>
+            )
+          }
+
+          if (isPromiseCheckScenario) {
             const rows = []
             for (let i = 0; i < renderedTeamKeys.length; i += 2) {
               rows.push([renderedTeamKeys[i], renderedTeamKeys[i + 1]])
             }
             return (
               <div style={{ display: "flex", justifyContent: "center", width: "100%" }}>
-                <div
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns: "repeat(2, minmax(170px, 1fr))",
-                    gap: "0.5rem 1.5rem",
-                    width: "100%",
-                    maxWidth: "520px",
-                  }}
-                >
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(170px, 1fr))", gap: "0.5rem 1.5rem", width: "100%", maxWidth: "520px" }}>
                   {rows.flat().filter(Boolean).map((key, idx) => {
                     const color = getTeamColor(key!, idx)
                     return (
@@ -575,29 +620,8 @@ export default function LineChartComponent({
 
           return (
             <div style={{ display: "flex", justifyContent: "center", width: "100%" }}>
-              <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem", width: "max-content", maxWidth: "100%" }}>
-              {groupsToRender.map((group) => {
-                const keys = grouped[group]
-                const rows = []
-                for (let i = 0; i < keys.length; i += 2) rows.push([keys[i], keys[i + 1]])
-                return rows.map((pair, idx) => (
-                  <div key={`${group}-${idx}`} style={{ display: "grid", gridTemplateColumns: "minmax(70px, 110px) minmax(0, 1fr) minmax(0, 1fr)", gap: "0.5rem 0.75rem", alignItems: "center", width: "100%", maxWidth: "100%" }}>
-                    <div style={{ fontStyle: "italic", color: "#000000", fontWeight: 500, minWidth: 0 }}>{idx === 0 ? group : ""}</div>
-                    {[pair[0], pair[1]].map((key, colIdx) => {
-                      if (!key) return <div key={`${group}-${idx}-empty-${colIdx}`} />
-                      const color = getTeamColor(key)
-                      return (
-                        <div key={key} style={{ display: "flex", alignItems: "center", gap: "0.5rem", minWidth: 0 }}>
-                          <div style={{ width: "20px", height: "3px", backgroundColor: color, flexShrink: 0 }} />
-                          <span style={{ color, whiteSpace: "normal", overflowWrap: "anywhere", lineHeight: 1.35 }} title={getDisplayName(key)}>
-                            {getDisplayName(key)}
-                          </span>
-                        </div>
-                      )
-                    })}
-                  </div>
-                ))
-              })}
+              <div style={{ display: "flex", flexDirection: "column", gap: "0.45rem", width: "100%", maxWidth: "860px" }}>
+                {groupsToRender.map((group) => renderGroupRow(group, grouped[group]))}
               </div>
             </div>
           )

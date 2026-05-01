@@ -172,7 +172,17 @@ export default function MainLeaderboard({ gameMode, sessionName }: { gameMode: s
       </CardHeader>
       <CardContent style={{ padding: "0 1rem 1rem 1rem" }}>
         {isUniverseGame && teamsByUniverse ? (
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "1rem" }}>
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns:
+                teamsByUniverse.sortedUniverses.length === 1
+                  ? "minmax(0, 760px)"
+                  : "repeat(auto-fit, minmax(280px, 1fr))",
+              justifyContent: "center",
+              gap: "1rem",
+            }}
+          >
             {teamsByUniverse.sortedUniverses.map((universe) => (
               <div key={universe} style={{ display: "flex", flexDirection: "column", gap: "0.5rem", border: "1px solid #e2e8f0", borderRadius: "0.5rem", overflow: "hidden" }}>
                 <h3 style={{ fontSize: "1rem", fontWeight: "700", color: "#0f172a", letterSpacing: "-0.02em", margin: 0, textAlign: "center", padding: "0.7rem", backgroundColor: "#f8fafc", borderBottom: "1px solid #e2e8f0" }}>
