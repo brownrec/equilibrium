@@ -198,18 +198,24 @@ body {
     overflow-x: visible !important;
     max-width: none !important;
   }
+
+  .debrief-page .trends-analysis-stack {
+    overflow-x: visible !important;
+    max-width: none !important;
+  }
 }
 
 /* Desktop: allow full-width leaderboard row (avoid * { max-width: 100% } collapsing multi-universe) */
 .debrief-leaderboard-universes {
   display: flex;
   flex-direction: row;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 1rem;
-  justify-content: center;
+  justify-content: flex-start;
   align-items: flex-start;
   width: 100%;
   max-width: none !important;
+  overflow-x: auto !important;
   box-sizing: border-box;
 }
 

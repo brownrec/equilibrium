@@ -70,6 +70,14 @@ BEGIN
   ) THEN
     ALTER TABLE teams ADD COLUMN game_mode TEXT DEFAULT 'executive';
   END IF;
+
+  -- Add strategy_profile if missing
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_name = 'teams' AND column_name = 'strategy_profile'
+  ) THEN
+    ALTER TABLE teams ADD COLUMN strategy_profile TEXT;
+  END IF;
   
   -- Add consecutive_rounds_without_progress if missing
   IF NOT EXISTS (
@@ -85,6 +93,22 @@ BEGIN
     WHERE table_name = 'teams' AND column_name = 'is_bankrupt'
   ) THEN
     ALTER TABLE teams ADD COLUMN is_bankrupt BOOLEAN DEFAULT false;
+  END IF;
+END $$;
+
+-- Ensure strategy profile values are constrained when column exists
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1
+    FROM information_schema.columns
+    WHERE table_name = 'teams' AND column_name = 'strategy_profile'
+  ) THEN
+    ALTER TABLE teams
+      DROP CONSTRAINT IF EXISTS teams_strategy_profile_check;
+    ALTER TABLE teams
+      ADD CONSTRAINT teams_strategy_profile_check
+      CHECK (strategy_profile IN ('eco', 'sust', 'balanced') OR strategy_profile IS NULL);
   END IF;
 END $$;
 

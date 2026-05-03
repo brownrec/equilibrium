@@ -6,8 +6,14 @@ import { Badge } from "@/components/ui/badge"
 import { getInvestmentPopularity } from "@/lib/debrief-operations"
 import { TrendingUp } from "lucide-react"
 
+const INVESTMENT_TYPE_COLORS = {
+  eco: "#edae49",
+  sust: "#16a34a",
+  balanced: "#f97316",
+} as const
+
 export default function MostPopularInvestments({ gameMode, sessionName }: { gameMode: string; sessionName?: string | null }) {
-  const [investments, setInvestments] = useState<Array<{ investment_id: string; investment_name: string; teams_count: number }>>([])
+  const [investments, setInvestments] = useState<Array<{ investment_id: string; investment_name: string; teams_count: number; investment_type: "eco" | "sust" | "balanced" }>>([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
@@ -73,9 +79,12 @@ export default function MostPopularInvestments({ gameMode, sessionName }: { game
                       #{index + 1}
                     </div>
                     <span style={{ fontWeight: '500', color: '#0f172a', letterSpacing: '-0.02em', fontSize: '0.875rem' }}>
-                      <span style={{ color: '#475569', fontWeight: 700 }}>{investment.investment_id}</span>
+                      <span style={{ color: INVESTMENT_TYPE_COLORS[investment.investment_type], fontWeight: 700 }}>{investment.investment_id}</span>
                       {" - "}
                       {investment.investment_name}
+                    </span>
+                    <span style={{ fontSize: "0.72rem", fontWeight: 700, textTransform: "uppercase", color: INVESTMENT_TYPE_COLORS[investment.investment_type], letterSpacing: "-0.01em" }}>
+                      {investment.investment_type === "eco" ? "Eco" : investment.investment_type === "sust" ? "Sustainable" : "Balanced"}
                     </span>
                   </div>
                   <Badge style={{ backgroundColor: '#fef3c7', color: '#edae49', padding: '0.375rem 0.75rem', fontSize: '0.875rem', fontWeight: '600', letterSpacing: '-0.02em', borderRadius: '9999px' }}>

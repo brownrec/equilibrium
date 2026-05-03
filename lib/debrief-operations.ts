@@ -40,6 +40,22 @@ export type TrendsAnalysisData = {
   bidTrend: Record<"eco" | "sust" | "balanced", CategoryTrendPoint[]>
 }
 
+type TrendStrategy = "eco" | "env" | "soc" | "balanced"
+
+function resolveTrendStrategy(team: TeamData): TrendStrategy {
+  const persisted = String(team.strategy_profile || "").trim().toLowerCase()
+  if (persisted === "eco") return "eco"
+  if (persisted === "sust") return "env"
+  if (persisted === "balanced") return "balanced"
+
+  const eco = Number(team.eco_points || 0)
+  const env = Number(team.env_points || 0)
+  const soc = Number(team.soc_points || 0)
+  if (eco >= env && eco >= soc) return "eco"
+  if (env + soc > eco) return "env"
+  return "balanced"
+}
+
 // Record team stats for a round (should be called after each round ends)
 export async function recordRoundStats(teamId: string, round: number): Promise<boolean> {
   try {
@@ -476,15 +492,16 @@ export async function getOrderWinnersCount(
   gameMode: string,
   universe?: string,
   sessionName?: string | null
-): Promise<Array<{ team_name: string; orders_won: number }>> {
+): Promise<Array<{ team_name: string; orders_won: number; dominance: "eco" | "sust" | "balanced" }>> {
   const allTeams = await getAllTeams(gameMode, universe, sessionName)
-  const results: Array<{ team_name: string; orders_won: number }> = []
+  const results: Array<{ team_name: string; orders_won: number; dominance: "eco" | "sust" | "balanced" }> = []
   
   for (const team of allTeams) {
     const wonOrders = await getTeamWonOrders(team.id)
     results.push({
       team_name: team.team_name,
       orders_won: wonOrders.length,
+      dominance: teamDominanceFromProfileOrPoints(team),
     })
   }
   
@@ -539,18 +556,9 @@ export async function getTrendsAnalysisData(
   }
 
   const teamIdSet = new Set(teamIds)
-  const teamStrategyById = new Map<string, "eco" | "env" | "soc" | "balanced">()
+  const teamStrategyById = new Map<string, TrendStrategy>()
   teams.forEach((team) => {
-    const eco = Number(team.eco_points || 0)
-    const env = Number(team.env_points || 0)
-    const soc = Number(team.soc_points || 0)
-    let strategy: "eco" | "env" | "soc" | "balanced" = "balanced"
-    if (eco >= env && eco >= soc) {
-      strategy = "eco"
-    } else if (env + soc > eco) {
-      strategy = "env"
-    }
-    teamStrategyById.set(team.id, strategy)
+    teamStrategyById.set(team.id, resolveTrendStrategy(team))
   })
   const orderCategoryById = new Map<string, SustainabilityCategory>(
     (ordersData as Array<any>).map((order) => [String(order.id), getOrderCategory(order)])
@@ -703,13 +711,21 @@ export type DebriefNumericalBriefing = {
   ordersWonLastRounds: number
 }
 
-function teamDominanceFromPoints(team: TeamData): "eco" | "sust" | "balanced" {
+export function teamDominanceFromPoints(team: TeamData): "eco" | "sust" | "balanced" {
   const eco = Number(team.eco_points || 0)
   const env = Number(team.env_points || 0)
   const soc = Number(team.soc_points || 0)
   if (eco >= env && eco >= soc) return "eco"
   if (env + soc > eco) return "sust"
   return "balanced"
+}
+
+export function teamDominanceFromProfileOrPoints(team: TeamData): "eco" | "sust" | "balanced" {
+  const profile = String(team.strategy_profile || "").trim().toLowerCase()
+  if (profile === "eco") return "eco"
+  if (profile === "sust") return "sust"
+  if (profile === "balanced") return "balanced"
+  return teamDominanceFromPoints(team)
 }
 
 /** Per-team investment / order-win counts and last-three-round aggregates (debrief-scoped teams, not active-session guard). */
@@ -803,7 +819,7 @@ export async function getDebriefNumericalBriefing(
   const rows: DebriefTeamPerformanceRow[] = teams.map((t) => ({
     team_name: t.team_name,
     universe: t.universe ?? null,
-    dominance: teamDominanceFromPoints(t),
+    dominance: teamDominanceFromProfileOrPoints(t),
     investments_total: invCount.get(t.id) || 0,
     orders_won_total: winCount.get(t.id) || 0,
   }))
@@ -835,7 +851,7 @@ export async function getInvestmentPopularity(
   gameMode: string,
   universe?: string,
   sessionName?: string | null
-): Promise<Array<{ investment_id: string; investment_name: string; teams_count: number }>> {
+): Promise<Array<{ investment_id: string; investment_name: string; teams_count: number; investment_type: "eco" | "sust" | "balanced" }>> {
   const { supabase } = await import("./supabase")
   const allTeams = await getAllTeams(gameMode, universe, sessionName)
   
@@ -869,7 +885,14 @@ export async function getInvestmentPopularity(
     .map(([investment_id, teams_count]) => ({
       investment_id,
       investment_name: investmentNames[investment_id] || investment_id,
-      teams_count
+      teams_count,
+      investment_type: (() => {
+        const investment = (investments as Array<any>).find((inv) => String(inv.id) === investment_id)
+        const category = investment ? getInvestmentCategory(investment) : "balanced"
+        if (category === "eco") return "eco"
+        if (category === "balanced") return "balanced"
+        return "sust"
+      })(),
     }))
     .sort((a, b) => b.teams_count - a.teams_count)
   

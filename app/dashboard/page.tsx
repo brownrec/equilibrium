@@ -55,6 +55,7 @@ import {
   getAllWonOrders,
   optIntoBadgePath,
   getBadgePathStatus,
+  setTeamStrategyProfile,
   submitContribution,
   getTeamContribution,
   getAllContributions,
@@ -2620,6 +2621,15 @@ export default function DashboardPage() {
                     if (!introStrategyChoice) {
                       setErrorMessage("Please select one team strategy option to continue.")
                       return
+                    }
+                    if (teamId) {
+                      const normalizedStrategy: "eco" | "sust" | "balanced" =
+                        introStrategyChoice === "eco"
+                          ? "eco"
+                          : introStrategyChoice === "sustainable"
+                            ? "sust"
+                            : "balanced"
+                      await setTeamStrategyProfile(teamId, normalizedStrategy)
                     }
                     if (introStrategyChoice !== "eco" && teamId) {
                       await optIntoBadgePath(teamId)

@@ -6,6 +6,7 @@ CREATE TABLE IF NOT EXISTS teams (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   team_name TEXT UNIQUE NOT NULL,
   team_log_id TEXT,
+  strategy_profile TEXT CHECK (strategy_profile IN ('eco', 'sust', 'balanced')),
   credits NUMERIC(10, 2) DEFAULT 20.0,
   eco_points INTEGER DEFAULT 0,
   env_points INTEGER DEFAULT 0,

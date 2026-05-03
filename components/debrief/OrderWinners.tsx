@@ -6,8 +6,14 @@ import { Badge } from "@/components/ui/badge"
 import { getOrderWinnersCount } from "@/lib/debrief-operations"
 import { Trophy } from "lucide-react"
 
+const DOMINANCE_COLORS = {
+  eco: "#edae49",
+  sust: "#16a34a",
+  balanced: "#f97316",
+} as const
+
 export default function OrderWinners({ gameMode, sessionName }: { gameMode: string; sessionName?: string | null }) {
-  const [winners, setWinners] = useState<Array<{ team_name: string; orders_won: number }>>([])
+  const [winners, setWinners] = useState<Array<{ team_name: string; orders_won: number; dominance: "eco" | "sust" | "balanced" }>>([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
@@ -72,7 +78,7 @@ export default function OrderWinners({ gameMode, sessionName }: { gameMode: stri
                     }}>
                       #{index + 1}
                     </div>
-                    <span style={{ fontWeight: '500', color: '#0f172a', letterSpacing: '-0.02em', fontSize: '0.875rem' }}>{winner.team_name}</span>
+                    <span style={{ fontWeight: '700', color: DOMINANCE_COLORS[winner.dominance], letterSpacing: '-0.02em', fontSize: '0.875rem' }}>{winner.team_name}</span>
                   </div>
                   <Badge style={{ backgroundColor: '#fef3c7', color: '#edae49', padding: '0.375rem 0.75rem', fontSize: '0.875rem', fontWeight: '600', letterSpacing: '-0.02em', borderRadius: '9999px' }}>
                     {winner.orders_won} {winner.orders_won === 1 ? "Order" : "Orders"} Won

@@ -8,6 +8,25 @@ import { TeamData } from "@/lib/team-operations"
 import { TrendingUp } from "lucide-react"
 import { isLargeCohortGame, getUniverseDisplay } from "@/lib/game-mode-utils"
 
+const DOMINANCE_COLORS = {
+  eco: "#edae49",
+  sust: "#16a34a",
+  balanced: "#f97316",
+} as const
+
+const getTeamDominance = (team: TeamData): "eco" | "sust" | "balanced" => {
+  const profile = String(team.strategy_profile || "").trim().toLowerCase()
+  if (profile === "eco") return "eco"
+  if (profile === "sust") return "sust"
+  if (profile === "balanced") return "balanced"
+  const eco = Number(team.eco_points || 0)
+  const env = Number(team.env_points || 0)
+  const soc = Number(team.soc_points || 0)
+  if (eco >= env && eco >= soc) return "eco"
+  if (env + soc > eco) return "sust"
+  return "balanced"
+}
+
 export default function MainLeaderboard({ gameMode, sessionName }: { gameMode: string; sessionName?: string | null }) {
   const [teams, setTeams] = useState<TeamData[]>([])
   const [sortField, setSortField] = useState<"eco" | "env" | "soc" | "credits">("eco")
@@ -117,10 +136,11 @@ export default function MainLeaderboard({ gameMode, sessionName }: { gameMode: s
         <tbody>
           {tableTeams.map((team, index) => {
             const isBankruptFlag = team.credits < 0 || team.is_bankrupt === true
+            const dominance = getTeamDominance(team)
             return (
             <tr key={team.id} style={{ backgroundColor: isBankruptFlag ? "#fef2f2" : (index % 2 === 0 ? "#ffffff" : "#f8fafc") }}>
               <td style={{ padding: "0.55rem 0.45rem", fontWeight: 700, color: "#0f172a" }}>{index + 1}</td>
-              <td style={{ padding: "0.55rem 0.45rem", color: isBankruptFlag ? "#dc2626" : "#0f172a", fontWeight: 700 }}>
+              <td style={{ padding: "0.55rem 0.45rem", color: DOMINANCE_COLORS[dominance], fontWeight: 700 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: "0.4rem", flexWrap: "wrap" }}>
                   <span>{team.team_name}</span>
                 </div>
@@ -197,10 +217,14 @@ export default function MainLeaderboard({ gameMode, sessionName }: { gameMode: s
           <div
             className={`debrief-leaderboard-universes${teamsByUniverse.sortedUniverses.length > 1 ? " multi-universe" : ""}`}
             style={{
+              display: "grid",
+              gridAutoFlow: "column",
+              gridAutoColumns: isMultiUniverse ? "356px" : "minmax(0, 1fr)",
+              alignItems: "flex-start",
+              gap: "1rem",
               width: "100%",
               overflowX: "auto",
               overflowY: "hidden",
-              whiteSpace: "nowrap",
               paddingBottom: "0.25rem",
             }}
           >
@@ -209,12 +233,9 @@ export default function MainLeaderboard({ gameMode, sessionName }: { gameMode: s
                 key={universe}
                 className="debrief-leaderboard-universe-col debrief-leaderboard-universe-col--fixed"
                 style={{
-                  display: "inline-flex",
-                  verticalAlign: "top",
-                  marginRight: "1rem",
-                  width: isMultiUniverse ? "356px" : "100%",
+                  display: "flex",
+                  width: "100%",
                   minWidth: isMultiUniverse ? "356px" : 0,
-                  maxWidth: isMultiUniverse ? "356px" : "100%",
                   flexDirection: "column",
                   gap: "0.5rem",
                   border: "1px solid #e2e8f0",

@@ -1,8 +1,8 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip } from "recharts"
 import {
   CategoryTrendPoint,
   DebriefNumericalBriefing,
@@ -31,45 +31,25 @@ type DisplayTrendPoint = {
 
 type TrendCategory = "eco" | "sust" | "balanced"
 
-const CHART_HEIGHT = 450
-
-function toPath(
-  data: DisplayTrendPoint[],
-  key: "eco" | "sust" | "balanced",
-  yMax: number,
-  width: number,
-  height: number
-) {
-  const left = 56
-  const right = 24
-  const top = 16
-  const bottom = 42
-  const plotW = Math.max(1, width - left - right)
-  const plotH = Math.max(1, height - top - bottom)
-  const n = Math.max(1, data.length - 1)
-  return data
-    .map((p, i) => {
-      const x = left + (i / n) * plotW
-      const yVal = Number(p[key] || 0)
-      const y = top + (1 - Math.min(1, yVal / Math.max(1, yMax))) * plotH
-      return `${i === 0 ? "M" : "L"}${x.toFixed(2)} ${y.toFixed(2)}`
-    })
-    .join(" ")
-}
+const CHART_HEIGHT = 420
 
 function TrendsChart({
   title,
-  dataByCategory,
+  data,
   yAxisLabel,
+  selectedCategory,
+  onCategoryChange,
 }: {
   title: string
-  dataByCategory: Record<TrendCategory, DisplayTrendPoint[]>
+  data: DisplayTrendPoint[]
   yAxisLabel: string
+  selectedCategory: TrendCategory
+  onCategoryChange: (category: TrendCategory) => void
 }) {
-  const [selectedCategory, setSelectedCategory] = useState<TrendCategory>("eco")
+  const chartContainerRef = useRef<HTMLDivElement | null>(null)
   const [chartWidth, setChartWidth] = useState(() => {
-    if (typeof window === "undefined") return 900
-    return Math.max(720, Math.min(1200, Math.floor(window.innerWidth - 180)))
+    if (typeof window === "undefined") return 860
+    return Math.max(760, Math.min(1200, Math.floor(window.innerWidth - 180)))
   })
 
   const legendItems: Array<{ key: TrendCategory; label: string }> = [
@@ -77,20 +57,19 @@ function TrendsChart({
     { key: "sust", label: "SUST-dominant" },
     { key: "balanced", label: "Balanced" },
   ]
-  const selectedData = dataByCategory[selectedCategory] || []
   const maxValue =
-    selectedData.length === 0
+    data.length === 0
       ? 0
-      : selectedData.reduce((max, point) => Math.max(max, point.eco, point.sust, point.balanced), 0)
-  const isAllZeroSeries = selectedData.every(
+      : data.reduce((max, point) => Math.max(max, point.eco, point.sust, point.balanced), 0)
+  const isAllZeroSeries = data.every(
     (point) => point.eco === 0 && point.sust === 0 && point.balanced === 0
   )
-  const yMax = Math.max(4, Math.ceil(maxValue * 1.1))
-  const selectedCategoryLabel = selectedCategory === "eco" ? "ECO" : selectedCategory === "sust" ? "SUST" : "BALANCED"
+  const yMax = Math.max(4, Math.ceil(maxValue * 1.12))
 
   useEffect(() => {
     const updateWidth = () => {
-      const next = Math.max(720, Math.min(1200, Math.floor(window.innerWidth - 180)))
+      const measuredWidth = chartContainerRef.current?.clientWidth || 0
+      const next = measuredWidth > 340 ? measuredWidth : Math.max(760, Math.min(1200, Math.floor(window.innerWidth - 180)))
       setChartWidth(next)
     }
     updateWidth()
@@ -111,30 +90,33 @@ function TrendsChart({
         <CardTitle style={{ fontSize: "1rem", fontWeight: 600, color: "#0f172a", letterSpacing: "-0.02em", textAlign: "center" }}>
           {title}
         </CardTitle>
-        <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", justifyContent: "center", marginTop: "0.55rem" }}>
+        <div style={{ display: "flex", justifyContent: "center", marginTop: "0.45rem", gap: "0.5rem", flexWrap: "wrap" }}>
           {(["eco", "sust", "balanced"] as TrendCategory[]).map((category) => (
-            <Button
-              key={category}
-              onClick={() => setSelectedCategory(category)}
+            <button
+              key={`${title}-${category}`}
+              type="button"
+              onClick={() => onCategoryChange(category)}
               style={{
-                backgroundColor: selectedCategory === category ? CATEGORY_COLORS[category] : "#ffffff",
-                color: selectedCategory === category ? "#ffffff" : "#374151",
                 border: "1px solid #e2e8f0",
                 borderRadius: "0.5rem",
-                padding: "0.4rem 0.9rem",
-                fontSize: "0.875rem",
-                fontWeight: 500,
-                minWidth: "90px",
+                padding: "0.34rem 0.9rem",
+                fontSize: "0.8rem",
                 letterSpacing: "-0.02em",
+                cursor: "pointer",
+                textTransform: "uppercase",
+                backgroundColor: selectedCategory === category ? "#edae49" : "#ffffff",
+                color: selectedCategory === category ? "#ffffff" : "#334155",
+                fontWeight: selectedCategory === category ? 700 : 500,
               }}
             >
-              {category === "eco" ? "ECO" : category === "sust" ? "SUST" : "BALANCED"}
-            </Button>
+              {category}
+            </button>
           ))}
         </div>
       </CardHeader>
       <CardContent style={{ padding: "0.75rem 1rem 1rem 1rem", minWidth: 0, overflow: "visible" }}>
         <div
+          ref={chartContainerRef}
           className="debrief-recharts-mount"
           style={{
             width: "100%",
@@ -144,20 +126,26 @@ function TrendsChart({
             overflowY: "visible",
           }}
         >
-          <svg width={chartWidth} height={CHART_HEIGHT} role="img" aria-label={`${title} chart`}>
-            <rect x={0} y={0} width={chartWidth} height={CHART_HEIGHT} fill="#ffffff" />
-            <line x1={56} y1={408} x2={chartWidth - 24} y2={408} stroke="#94a3b8" strokeWidth="1" />
-            <line x1={56} y1={16} x2={56} y2={408} stroke="#94a3b8" strokeWidth="1" />
-            <path d={toPath(selectedData, "eco", yMax, chartWidth, CHART_HEIGHT)} fill="none" stroke={CATEGORY_COLORS.eco} strokeWidth="3" />
-            <path d={toPath(selectedData, "sust", yMax, chartWidth, CHART_HEIGHT)} fill="none" stroke={CATEGORY_COLORS.sust} strokeWidth="3" />
-            <path d={toPath(selectedData, "balanced", yMax, chartWidth, CHART_HEIGHT)} fill="none" stroke={CATEGORY_COLORS.balanced} strokeWidth="3" />
-            <text x={chartWidth / 2} y={438} textAnchor="middle" fontSize="12" fill="#64748b">Round</text>
-            <text x={18} y={220} textAnchor="middle" fontSize="12" fill="#64748b" transform="rotate(-90,18,220)">{yAxisLabel}</text>
-          </svg>
+          <LineChart width={chartWidth} height={CHART_HEIGHT} data={data} margin={{ top: 18, right: 24, left: 48, bottom: 44 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+            <XAxis dataKey="round" tick={{ fontSize: 12, fill: "#64748b" }} label={{ value: "Round", position: "insideBottom", offset: -6, style: { fill: "#64748b", fontSize: 12 } }} />
+            <YAxis
+              tick={{ fontSize: 12, fill: "#64748b" }}
+              domain={[0, yMax]}
+              label={{ value: yAxisLabel, angle: -90, position: "insideLeft", style: { fill: "#64748b", fontSize: 12, textAnchor: "middle" } }}
+            />
+            <Tooltip
+              contentStyle={{ backgroundColor: "white", border: "1px solid #e2e8f0", borderRadius: "6px", fontSize: "0.8rem" }}
+              formatter={(value: any, name: any) => [Number(value || 0), name]}
+            />
+            <Line type="monotone" dataKey="eco" name="ECO-dominant" stroke={CATEGORY_COLORS.eco} strokeWidth={3} dot={{ r: 4, fill: CATEGORY_COLORS.eco }} />
+            <Line type="monotone" dataKey="sust" name="SUST-dominant" stroke={CATEGORY_COLORS.sust} strokeWidth={3} dot={{ r: 4, fill: CATEGORY_COLORS.sust }} />
+            <Line type="monotone" dataKey="balanced" name="Balanced" stroke={CATEGORY_COLORS.balanced} strokeWidth={3} dot={{ r: 4, fill: CATEGORY_COLORS.balanced }} />
+          </LineChart>
         </div>
         {isAllZeroSeries && (
           <p style={{ margin: "0.35rem 0 0", textAlign: "center", fontSize: "0.8rem", color: "#64748b", letterSpacing: "-0.02em" }}>
-            No cumulative records yet for the selected {selectedCategoryLabel} category in this session.
+            No cumulative records yet for this session.
           </p>
         )}
         <div style={{ display: "flex", justifyContent: "center", paddingTop: "0.55rem", width: "100%" }}>
@@ -195,12 +183,16 @@ export default function TrendsAnalysis({ gameMode, sessionName }: TrendsAnalysis
   })
   const [loading, setLoading] = useState(true)
   const [briefing, setBriefing] = useState<DebriefNumericalBriefing | null>(null)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [selectedInvestmentCategory, setSelectedInvestmentCategory] = useState<TrendCategory>("eco")
+  const [selectedBidCategory, setSelectedBidCategory] = useState<TrendCategory>("eco")
   const gameLength = getGameLength(gameMode)
 
   useEffect(() => {
     let mounted = true
     const load = async () => {
       setLoading(true)
+      setLoadError(null)
       try {
         const [trends, numBriefing] = await Promise.all([
           getTrendsAnalysisData(gameMode, sessionName, gameLength),
@@ -216,6 +208,7 @@ export default function TrendsAnalysis({ gameMode, sessionName }: TrendsAnalysis
         setInvestmentTrend({ eco: [], sust: [], balanced: [] })
         setBidTrend({ eco: [], sust: [], balanced: [] })
         setBriefing(null)
+        setLoadError("Unable to load trend data. Please refresh the page or check the session filters.")
       } finally {
         if (mounted) {
           setLoading(false)
@@ -239,30 +232,25 @@ export default function TrendsAnalysis({ gameMode, sessionName }: TrendsAnalysis
     [investmentTrend, bidTrend]
   )
 
-  const createZeroSeries = (rounds: number): CategoryTrendPoint[] =>
-    Array.from({ length: Math.max(1, rounds) }, (_, idx) => ({
-      round: idx + 1,
-      eco: 0,
-      env: 0,
-      soc: 0,
-      balanced: 0,
-    }))
-
-  const mapToDisplaySeries = (series: CategoryTrendPoint[]): DisplayTrendPoint[] =>
-    series.map((point) => ({
-      round: point.round,
-      eco: point.eco,
-      sust: point.env + point.soc,
-      balanced: point.balanced,
-    }))
-
-  const mapCategorySeries = (source: Record<TrendCategory, CategoryTrendPoint[]>): Record<TrendCategory, DisplayTrendPoint[]> => {
-    const fallback = createZeroSeries(gameLength)
-    return {
-      eco: mapToDisplaySeries(source.eco.length > 0 ? source.eco : fallback),
-      sust: mapToDisplaySeries(source.sust.length > 0 ? source.sust : fallback),
-      balanced: mapToDisplaySeries(source.balanced.length > 0 ? source.balanced : fallback),
+  const strategySeriesForCategory = (
+    source: Record<TrendCategory, CategoryTrendPoint[]>,
+    category: TrendCategory
+  ): DisplayTrendPoint[] => {
+    const rows = source[category] || []
+    if (!rows.length) {
+      return Array.from({ length: Math.max(1, gameLength) }, (_, idx) => ({
+        round: idx + 1,
+        eco: 0,
+        sust: 0,
+        balanced: 0,
+      }))
     }
+    return rows.map((point) => ({
+      round: Number(point.round),
+      eco: Number(point.eco || 0),
+      sust: Number(point.env || 0) + Number(point.soc || 0),
+      balanced: Number(point.balanced || 0),
+    }))
   }
 
   if (loading) {
@@ -274,7 +262,7 @@ export default function TrendsAnalysis({ gameMode, sessionName }: TrendsAnalysis
   }
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+    <div className="trends-analysis-stack" style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
       <div style={{ display: "flex", justifyContent: "center" }}>
         <div style={{ backgroundColor: "#dcfce7", border: "1px solid #bbf7d0", borderRadius: "999px", padding: "0.45rem 1rem", minWidth: "fit-content" }}>
           <span style={{ fontSize: "1rem", fontWeight: 600, color: "#166534", letterSpacing: "-0.02em", display: "block", textAlign: "center" }}>
@@ -284,13 +272,17 @@ export default function TrendsAnalysis({ gameMode, sessionName }: TrendsAnalysis
       </div>
       <TrendsChart
         title="Investment trend among teams"
-        dataByCategory={mapCategorySeries(investmentTrend)}
-        yAxisLabel="Number of investments"
+        data={strategySeriesForCategory(investmentTrend, selectedInvestmentCategory)}
+        yAxisLabel="Cumulative investments"
+        selectedCategory={selectedInvestmentCategory}
+        onCategoryChange={setSelectedInvestmentCategory}
       />
       <TrendsChart
         title="Order trends among teams"
-        dataByCategory={mapCategorySeries(bidTrend)}
-        yAxisLabel="Number of bids"
+        data={strategySeriesForCategory(bidTrend, selectedBidCategory)}
+        yAxisLabel="Cumulative bids"
+        selectedCategory={selectedBidCategory}
+        onCategoryChange={setSelectedBidCategory}
       />
       {briefing && (
         <Card
@@ -341,6 +333,11 @@ export default function TrendsAnalysis({ gameMode, sessionName }: TrendsAnalysis
             </p>
           </CardContent>
         </Card>
+      )}
+      {loadError && (
+        <p style={{ margin: 0, textAlign: "center", fontSize: "0.82rem", color: "#b91c1c", letterSpacing: "-0.02em", fontWeight: 600 }}>
+          {loadError}
+        </p>
       )}
       {!hasData && (
         <p style={{ margin: 0, textAlign: "center", fontSize: "0.82rem", color: "#64748b", letterSpacing: "-0.02em" }}>

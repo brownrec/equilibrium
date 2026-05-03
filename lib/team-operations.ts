@@ -15,6 +15,7 @@ import {
 export type TeamData = {
   id: string
   team_name: string
+  strategy_profile?: "eco" | "sust" | "balanced" | null
   credits: number
   eco_points: number
   env_points: number
@@ -26,6 +27,26 @@ export type TeamData = {
   universe?: string | null // Changed to string for letter-based universes (A, B, C, etc.)
   session_name?: string | null // Session name to filter teams by session
   created_at?: string
+}
+
+export async function setTeamStrategyProfile(
+  teamId: string,
+  strategyProfile: "eco" | "sust" | "balanced"
+): Promise<boolean> {
+  const { error } = await supabase
+    .from("teams")
+    .update({
+      strategy_profile: strategyProfile,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", teamId)
+
+  if (error) {
+    console.error("Error updating team strategy profile:", error)
+    return false
+  }
+
+  return true
 }
 
 export type SurveyPreferences = {
