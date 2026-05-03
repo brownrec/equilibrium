@@ -496,8 +496,27 @@ export async function getTrendsAnalysisData(
   sessionName?: string | null,
   maxRounds = 8
 ): Promise<TrendsAnalysisData> {
+  const getDebriefScopedTeams = async (): Promise<TeamData[]> => {
+    const scopedSession = sessionName?.trim()
+    let query = supabase
+      .from("teams")
+      .select("*")
+      .eq("game_mode", gameMode)
+
+    if (scopedSession) {
+      query = query.eq("session_name", scopedSession)
+    }
+
+    const { data, error } = await query.order("created_at", { ascending: true })
+    if (error || !data) {
+      console.error("getTrendsAnalysisData - failed to load teams:", error)
+      return []
+    }
+    return data as TeamData[]
+  }
+
   const totalRounds = Math.max(1, maxRounds)
-  const teams = await getAllTeams(gameMode, undefined, sessionName || undefined)
+  const teams = await getDebriefScopedTeams()
   const teamIds = teams.map((team) => team.id)
   const rounds = Array.from({ length: totalRounds }, (_, index) => index + 1)
 
@@ -599,8 +618,7 @@ export async function getTrendsAnalysisData(
   ;(investmentsRows || []).forEach((row: any) => {
     const teamId = String(row.team_id)
     if (!teamIdSet.has(teamId)) return
-    const category = investmentCategoryById.get(String(row.investment_id))
-    if (!category) return
+    const category = investmentCategoryById.get(String(row.investment_id)) || "balanced"
     const round = inferPurchaseRound(row.purchased_at)
     const strategy = teamStrategyById.get(teamId) || "balanced"
     if (category === "eco") {
@@ -623,8 +641,7 @@ export async function getTrendsAnalysisData(
     if (!Number.isFinite(round) || round < 1 || round > totalRounds) return
     const teamId = String(bid.team_id)
     if (!teamIdSet.has(teamId)) return
-    const category = orderCategoryById.get(String(bid.order_id))
-    if (!category) return
+    const category = orderCategoryById.get(String(bid.order_id)) || "balanced"
     const strategy = teamStrategyById.get(teamId) || "balanced"
     if (category === "eco") {
       bidBySelectedCategory.eco.get(round)![strategy] += 1
@@ -664,6 +681,152 @@ export async function getTrendsAnalysisData(
       sust: makeTrend(bidBySelectedCategory.sust),
       balanced: makeTrend(bidBySelectedCategory.balanced),
     },
+  }
+}
+
+export type DebriefTeamPerformanceRow = {
+  team_name: string
+  universe: string | null
+  dominance: "eco" | "sust" | "balanced"
+  investments_total: number
+  orders_won_total: number
+}
+
+export type DebriefNumericalBriefing = {
+  teams: DebriefTeamPerformanceRow[]
+  bestByInvestments: DebriefTeamPerformanceRow
+  worstByInvestments: DebriefTeamPerformanceRow
+  bestByOrders: DebriefTeamPerformanceRow
+  worstByOrders: DebriefTeamPerformanceRow
+  lastRoundsLabel: string
+  investmentsLastRounds: number
+  ordersWonLastRounds: number
+}
+
+function teamDominanceFromPoints(team: TeamData): "eco" | "sust" | "balanced" {
+  const eco = Number(team.eco_points || 0)
+  const env = Number(team.env_points || 0)
+  const soc = Number(team.soc_points || 0)
+  if (eco >= env && eco >= soc) return "eco"
+  if (env + soc > eco) return "sust"
+  return "balanced"
+}
+
+/** Per-team investment / order-win counts and last-three-round aggregates (debrief-scoped teams, not active-session guard). */
+export async function getDebriefNumericalBriefing(
+  gameMode: string,
+  sessionName: string | null | undefined,
+  totalRounds: number
+): Promise<DebriefNumericalBriefing | null> {
+  const scopedSession = sessionName?.trim()
+  if (!scopedSession) return null
+
+  let query = supabase.from("teams").select("*").eq("game_mode", gameMode).eq("session_name", scopedSession)
+  const { data: teamRows, error: teamsError } = await query.order("created_at", { ascending: true })
+  if (teamsError || !teamRows?.length) return null
+
+  const teams = teamRows as TeamData[]
+  const teamIds = teams.map((t) => t.id)
+  const tr = Math.max(1, totalRounds)
+  const rStart = Math.max(1, tr - 2)
+  const rEnd = tr
+
+  const { data: bidsData } = await supabase
+    .from("team_bids")
+    .select("team_id, order_id, round, submitted_at")
+    .in("team_id", teamIds)
+    .order("submitted_at", { ascending: true })
+
+  const roundStartTimes = new Map<number, number>()
+  ;(bidsData || []).forEach((bid: any) => {
+    const round = Number(bid.round)
+    if (!Number.isFinite(round)) return
+    const submittedAt = Date.parse(String(bid.submitted_at || ""))
+    if (!Number.isFinite(submittedAt)) return
+    const existing = roundStartTimes.get(round)
+    if (existing === undefined || submittedAt < existing) {
+      roundStartTimes.set(round, submittedAt)
+    }
+  })
+  const knownRounds = Array.from(roundStartTimes.keys()).sort((a, b) => a - b)
+
+  const inferPurchaseRound = (purchasedAtRaw: unknown): number => {
+    if (knownRounds.length === 0) return 1
+    const purchasedAt = Date.parse(String(purchasedAtRaw || ""))
+    if (!Number.isFinite(purchasedAt)) return 1
+    let inferred = knownRounds[0]
+    for (const round of knownRounds) {
+      const start = roundStartTimes.get(round)
+      if (start !== undefined && purchasedAt >= start) {
+        inferred = round
+      }
+    }
+    return Math.max(1, Math.min(tr, inferred))
+  }
+
+  const { data: investmentsRows } = await supabase
+    .from("team_investments")
+    .select("team_id, purchased_at")
+    .in("team_id", teamIds)
+
+  const { data: wonRows } = await supabase
+    .from("team_won_orders")
+    .select("team_id, round")
+    .in("team_id", teamIds)
+
+  const invCount = new Map<string, number>()
+  let investmentsLastRounds = 0
+  teamIds.forEach((id) => invCount.set(id, 0))
+  ;(investmentsRows || []).forEach((row: any) => {
+    const tid = String(row.team_id)
+    if (!invCount.has(tid)) return
+    invCount.set(tid, (invCount.get(tid) || 0) + 1)
+    const pr = inferPurchaseRound(row.purchased_at)
+    if (pr >= rStart && pr <= rEnd) {
+      investmentsLastRounds += 1
+    }
+  })
+
+  const winCount = new Map<string, number>()
+  let ordersWonLastRounds = 0
+  teamIds.forEach((id) => winCount.set(id, 0))
+  ;(wonRows || []).forEach((row: any) => {
+    const tid = String(row.team_id)
+    if (!winCount.has(tid)) return
+    winCount.set(tid, (winCount.get(tid) || 0) + 1)
+    const wr = Number(row.round)
+    if (Number.isFinite(wr) && wr >= rStart && wr <= rEnd) {
+      ordersWonLastRounds += 1
+    }
+  })
+
+  const rows: DebriefTeamPerformanceRow[] = teams.map((t) => ({
+    team_name: t.team_name,
+    universe: t.universe ?? null,
+    dominance: teamDominanceFromPoints(t),
+    investments_total: invCount.get(t.id) || 0,
+    orders_won_total: winCount.get(t.id) || 0,
+  }))
+
+  const byInv = [...rows].sort((a, b) => {
+    if (b.investments_total !== a.investments_total) return b.investments_total - a.investments_total
+    return a.team_name.localeCompare(b.team_name)
+  })
+  const byOrd = [...rows].sort((a, b) => {
+    if (b.orders_won_total !== a.orders_won_total) return b.orders_won_total - a.orders_won_total
+    return a.team_name.localeCompare(b.team_name)
+  })
+  const byInvAsc = [...byInv].reverse()
+
+  return {
+    teams: rows.sort((a, b) => a.team_name.localeCompare(b.team_name)),
+    bestByInvestments: byInv[0],
+    worstByInvestments: byInvAsc[0],
+    bestByOrders: byOrd[0],
+    worstByOrders: [...byOrd].reverse()[0],
+    lastRoundsLabel: `Rounds ${rStart}–${rEnd}`,
+    investmentsLastRounds,
+    ordersWonLastRounds,
   }
 }
 

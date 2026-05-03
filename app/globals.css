@@ -73,6 +73,19 @@ body {
   box-sizing: border-box;
 }
 
+/*
+ * Recharts debrief charts: universal max-width breaks SVG internals (plots render blank).
+ * Scoped reset on the chart mount only (shared Line + Trends + Bar wrappers).
+ */
+.debrief-recharts-mount,
+.debrief-recharts-mount * {
+  max-width: none !important;
+}
+
+.debrief-recharts-mount {
+  overflow-x: auto !important;
+}
+
 /* Mobile-specific fixes */
 @media (max-width: 768px) {
   html, body {
@@ -103,8 +116,12 @@ body {
     overflow-x: hidden !important;
   }
   
-  /* Prevent horizontal overflow */
-  main, section, div, article, header, footer {
+  /*
+   * Do NOT blanket `div { overflow-x: hidden }`: Recharts nests many classless wrapper divs
+   * (lines/surface). Those match `div` and clip charts to blank on mobile/tablet debrief.
+   * Keep overflow guard on landmarks only.
+   */
+  main, section, article, header, footer {
     max-width: 100vw !important;
     overflow-x: hidden !important;
     box-sizing: border-box !important;
@@ -135,4 +152,97 @@ body {
     white-space: normal !important;
     word-wrap: break-word !important;
   }
+
+  /*
+   * Debrief trend charts use Recharts SVG. Mobile rules above match `[class*="card"]` (e.g. bg-card)
+   * and blanket `div { overflow-x: hidden }`, which clips or breaks nested chart layout.
+   */
+  .trends-debrief-chart-card {
+    overflow-x: auto !important;
+  }
+
+  /*
+   * Shadcn Card uses classes like `bg-card` which match `[class*="card"]` with HIGHER
+   * specificity than `.trends-debrief-chart-card` alone, so charts were clipped (blank Recharts).
+   */
+  [class*="Card"].trends-debrief-chart-card,
+  [class*="card"].trends-debrief-chart-card {
+    overflow-x: visible !important;
+    overflow-y: visible !important;
+  }
+
+  [class*="Card"].main-leaderboard-debrief-card,
+  [class*="card"].main-leaderboard-debrief-card {
+    overflow-x: visible !important;
+  }
+
+  .debrief-leaderboard-universes {
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+    max-width: none !important;
+  }
+
+  .debrief-recharts-mount div[class*="recharts-"],
+  .debrief-recharts-mount svg,
+  .debrief-recharts-mount .recharts-wrapper {
+    overflow-x: visible !important;
+    overflow-y: visible !important;
+    max-width: none !important;
+  }
+
+  /*
+   * Must beat `[style*="display: flex"] { overflow-x: hidden }` — same nodes use inline `display:flex`
+   * and matched with higher specificity unless we qualify with `.debrief-page` (two classes).
+   */
+  .debrief-page .debrief-main-tab-stack {
+    overflow-x: visible !important;
+    max-width: none !important;
+  }
+}
+
+/* Desktop: allow full-width leaderboard row (avoid * { max-width: 100% } collapsing multi-universe) */
+.debrief-leaderboard-universes {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 1rem;
+  justify-content: center;
+  align-items: flex-start;
+  width: 100%;
+  max-width: none !important;
+  box-sizing: border-box;
+}
+
+/* Fixed-width columns beat global `* { max-width: 100% }` so A/B/C sit in one horizontal row */
+.debrief-leaderboard-universe-col.debrief-leaderboard-universe-col--fixed {
+  flex: 0 0 auto !important;
+  width: 356px !important;
+  max-width: none !important;
+  box-sizing: border-box;
+}
+
+@media (max-width: 380px) {
+  .debrief-leaderboard-universe-col.debrief-leaderboard-universe-col--fixed {
+    width: min(356px, 92vw) !important;
+  }
+}
+
+.debrief-leaderboard-universes.multi-universe {
+  flex-wrap: nowrap !important;
+  overflow-x: auto !important;
+  -webkit-overflow-scrolling: touch;
+  justify-content: flex-start !important;
+}
+
+/* Trends cards: never clip SVG (mobile + desktop) */
+[class*="Card"].trends-debrief-chart-card,
+[class*="card"].trends-debrief-chart-card {
+  overflow-x: visible !important;
+  overflow-y: visible !important;
+}
+
+[class*="Card"].main-leaderboard-debrief-card,
+[class*="card"].main-leaderboard-debrief-card {
+  max-width: min(1640px, 100vw) !important;
+  width: 100% !important;
 }

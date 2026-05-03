@@ -45,45 +45,47 @@ export default function BarChartComponent({ data, metric, title, colors = ["#3b8
           </p>
         )}
       </div>
-      <ResponsiveContainer width="100%" height={350}>
-        <BarChart data={data} margin={{ top: 20, right: 30, left: 60, bottom: 60 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-          <XAxis 
-            dataKey="name" 
-            angle={-45}
-            textAnchor="end"
-            height={80}
-            tick={{ fontSize: 12, fill: '#64748b' }}
-          />
-          <YAxis 
-            label={{ value: metricLabel, angle: -90, position: "insideLeft", style: { fontSize: '0.875rem', fill: '#64748b', textAnchor: 'middle' } }}
-            tick={{ fontSize: 12, fill: '#64748b' }}
-          />
-          <Tooltip 
-            contentStyle={{ backgroundColor: "white", border: "1px solid #e2e8f0", borderRadius: "6px", fontSize: '0.875rem' }}
-            formatter={(value: number | string | undefined) => {
-              if (value === undefined) return ""
-              const numeric = typeof value === "number" ? value : parseFloat(value)
-              return Number.isFinite(numeric) ? numeric.toFixed(1) : value
-            }}
-          />
-          <Legend 
-            wrapperStyle={{ paddingTop: "20px", fontSize: '0.875rem' }}
-            iconType="square"
-            verticalAlign="bottom"
-            height={36}
-          />
-          {dataKeys.map((key, index) => (
-            <Bar
-              key={key}
-              dataKey={key}
-              fill={colors[index % colors.length]}
-              name={key}
-              radius={[4, 4, 0, 0]}
+      <div className="debrief-recharts-mount" style={{ width: "100%", overflowX: "auto", overflowY: "hidden" }}>
+        <ResponsiveContainer width="100%" height={350}>
+          <BarChart data={data} margin={{ top: 20, right: 30, left: 60, bottom: 60 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+            <XAxis
+              dataKey="name"
+              angle={-45}
+              textAnchor="end"
+              height={80}
+              tick={{ fontSize: 12, fill: '#64748b' }}
             />
-          ))}
-        </BarChart>
-      </ResponsiveContainer>
+            <YAxis
+              label={{ value: metricLabel, angle: -90, position: "insideLeft", style: { fontSize: '0.875rem', fill: '#64748b', textAnchor: 'middle' } }}
+              tick={{ fontSize: 12, fill: '#64748b' }}
+            />
+            <Tooltip
+              contentStyle={{ backgroundColor: "white", border: "1px solid #e2e8f0", borderRadius: "6px", fontSize: '0.875rem' }}
+              formatter={(value: number | string | undefined) => {
+                if (value === undefined) return ""
+                const numeric = typeof value === "number" ? value : parseFloat(value)
+                return Number.isFinite(numeric) ? numeric.toFixed(1) : value
+              }}
+            />
+            <Legend
+              wrapperStyle={{ paddingTop: "20px", fontSize: '0.875rem' }}
+              iconType="square"
+              verticalAlign="bottom"
+              height={36}
+            />
+            {dataKeys.map((key, index) => (
+              <Bar
+                key={key}
+                dataKey={key}
+                fill={colors[index % colors.length]}
+                name={key}
+                radius={[4, 4, 0, 0]}
+              />
+            ))}
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
     </div>
   )
 }

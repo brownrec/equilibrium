@@ -429,7 +429,7 @@ export default function LineChartComponent({
           </p>
         )}
       </div>
-      <div ref={chartContainerRef} style={{ width: "100%", overflowX: "auto", overflowY: "hidden" }}>
+      <div ref={chartContainerRef} className="debrief-recharts-mount" style={{ width: "100%", overflowX: "auto", overflowY: "hidden" }}>
         <LineChart 
           width={chartWidth}
           height={450}

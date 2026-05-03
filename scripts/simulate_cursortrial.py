@@ -133,6 +133,22 @@ def choose_archetype() -> str:
     return "balanced"
 
 
+def stratified_three_way_archetypes(team_count: int, rng: random.Random) -> list[str]:
+    """
+    ~1/3 eco_dominant, ~1/3 balanced, ~1/3 SUST-ish (each team randomly env_dominant or soc_dominant).
+    Handles remainders when team_count % 3 != 0 by giving extra seats to sust bucket.
+    """
+    if team_count <= 0:
+        return []
+    n_eco = team_count // 3
+    n_bal = team_count // 3
+    n_sust = team_count - n_eco - n_bal
+    sust_roles = ["env_dominant" if rng.random() < 0.5 else "soc_dominant" for _ in range(n_sust)]
+    parts = ["eco_dominant"] * n_eco + ["balanced"] * n_bal + sust_roles
+    rng.shuffle(parts)
+    return parts
+
+
 def should_opt_in_badge(archetype: str, difficulty: str) -> bool:
     base_rates = {
         "eco_dominant": 0.84,
@@ -225,6 +241,17 @@ def main() -> None:
         default=GAME_MODE,
     )
     parser.add_argument("--session-name", default=SESSION_NAME)
+    parser.add_argument(
+        "--uniform-archetypes",
+        action="store_true",
+        help="Legacy random archetype mix; default is stratified eco / balanced / SUST-split thirds",
+    )
+    parser.add_argument(
+        "--expected-team-count",
+        type=int,
+        default=0,
+        help="Fail if fetched team rows do not match this count (0 = disable)",
+    )
     args = parser.parse_args()
 
     difficulty = args.difficulty
@@ -258,12 +285,25 @@ def main() -> None:
     )
     if len(team_rows) < 6:
         raise RuntimeError(f"Expected at least 6 teams in {session_name} ({game_mode}), got {len(team_rows)}")
+    if args.expected_team_count > 0 and len(team_rows) != args.expected_team_count:
+        raise RuntimeError(f"Team count mismatch: expected {args.expected_team_count}, got {len(team_rows)}")
+
+    assign_rng = random.Random(args.seed)
+    sorted_team_rows = sorted(team_rows, key=lambda r: get_team_number(str(r.get("team_name") or "")))
+    if args.uniform_archetypes:
+        archetype_per_team = [(row["id"], choose_archetype()) for row in sorted_team_rows]
+    else:
+        arch_list = stratified_three_way_archetypes(len(sorted_team_rows), assign_rng)
+        archetype_per_team = [(sorted_team_rows[i]["id"], arch_list[i]) for i in range(len(sorted_team_rows))]
+
+    arche_by_id = {tid: arc for tid, arc in archetype_per_team}
 
     teams: dict[str, TeamState] = {}
-    for row in team_rows:
-        archetype = choose_archetype()
-        teams[row["id"]] = TeamState(
-            id=row["id"],
+    for row in sorted_team_rows:
+        tid = row["id"]
+        archetype = arche_by_id[tid]
+        teams[tid] = TeamState(
+            id=tid,
             team_name=row["team_name"],
             universe=row.get("universe") or "A",
             credits=float(row.get("credits", 35)),
@@ -275,6 +315,7 @@ def main() -> None:
         )
 
     team_ids = list(teams.keys())
+    investments_bought_totals: dict[str, int] = {tid: 0 for tid in team_ids}
     id_filter = "in.(" + ",".join(team_ids) + ")"
 
     # Clean previous sim data for this session
@@ -455,6 +496,11 @@ def main() -> None:
                 team.soc += int(inv.get("soc_points", 0))
                 team.purchased.add(inv["id"])
                 new_investments_rows.append({"team_id": team.id, "investment_id": inv["id"]})
+
+        for row_inv in new_investments_rows:
+            tid = row_inv.get("team_id")
+            if tid:
+                investments_bought_totals[tid] = investments_bought_totals.get(tid, 0) + 1
 
         if new_investments_rows:
             sb.request_json(
@@ -783,6 +829,7 @@ def main() -> None:
                 "order_slots": len(round_orders) * len(universe_labels),
                 "bids_submitted": len(bids_rows),
                 "winners_recorded": winners_this_round,
+                "investments_recorded": len(new_investments_rows),
             }
         )
 
@@ -846,9 +893,42 @@ def main() -> None:
     print("Round activity summary:")
     for item in round_reports:
         fill_rate = item["winners_recorded"] / max(1, item["order_slots"])
+        inv_n = item.get("investments_recorded", 0)
         print(
-            f"  R{item['round']:>2}: orders={item['orders_considered']}, slots={item['order_slots']}, bids={item['bids_submitted']}, winners={item['winners_recorded']} ({fill_rate:.1%} fill)"
+            f"  R{item['round']:>2}: orders={item['orders_considered']}, slots={item['order_slots']}, bids={item['bids_submitted']}, winners={item['winners_recorded']} ({fill_rate:.1%} fill), investments={inv_n}"
         )
+
+    last3 = round_reports[-3:] if len(round_reports) >= 3 else round_reports
+    if last3:
+        r_low = last3[0]["round"]
+        r_high = last3[-1]["round"]
+        inv_last3 = sum(x.get("investments_recorded", 0) for x in last3)
+        bids_won_last3 = sum(x["winners_recorded"] for x in last3)
+        print(f"\nAggregates rounds {r_low}-{r_high} ({len(last3)} rounds):")
+        print(f"  - Total new investments booked: {inv_last3}")
+        print(f"  - Total order wins awarded (all teams): {bids_won_last3}")
+
+    print("\nOrder wins ranking (teams):")
+    order_rank = sorted(winners_by_team_total.items(), key=lambda kv: kv[1], reverse=True)
+    best_w_team, best_w_n = order_rank[0]
+    worst_w_team, worst_w_n = order_rank[-1]
+    print(f"  - Most wins: {teams[best_w_team].team_name} [{teams[best_w_team].archetype}] -> {best_w_n}")
+    print(f"  - Fewest wins: {teams[worst_w_team].team_name} [{teams[worst_w_team].archetype}] -> {worst_w_n}")
+    print("  - Top 5 by wins:")
+    for tid, wn in order_rank[:5]:
+        print(f"      + {teams[tid].team_name}: {wn}")
+
+    print("\nInvestments purchased ranking (lifetime over simulation, after DB seed reset):")
+    inv_rank = sorted(investments_bought_totals.items(), key=lambda kv: kv[1], reverse=True)
+    bi_team, bi_n = inv_rank[0]
+    wi_team, wi_n = inv_rank[-1]
+    print(f"  - Most purchases: {teams[bi_team].team_name} [{teams[bi_team].archetype}] -> {bi_n}")
+    print(f"  - Fewest purchases: {teams[wi_team].team_name} [{teams[wi_team].archetype}] -> {wi_n}")
+    print("  - Lowest 5 by purchases:")
+    for tid, invc in sorted(inv_rank[-5:], key=lambda kv: kv[1]):
+        print(f"      - {teams[tid].team_name}: {invc}")
+
+    print("\nDebrief URL: https://equigame.uk/admin/debrief")
     print(f"Final-round order fill: {final_round_fill:.1%}")
     print(f"Best-team round-win ratio: {best_team_ratio:.1%} ({best_team_name} with {best_team_wins} round wins)")
     print("Top teams by ECO (tie-break by credits):")

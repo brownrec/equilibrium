@@ -133,45 +133,29 @@ export default function DebriefPage() {
       // Keep session context even after ending, so scenario charts
       // can resolve team names for the most recent session.
       const currentSessionName = gameState?.session_name || null
+      const sessions = await getAllSessions()
       
       console.log("Debrief loadGameMode - gameState:", gameState, "currentSessionName:", currentSessionName)
       
       if (currentSessionName) {
         setSessionName(currentSessionName)
       }
-      
-      // Get teams from the current active session only
-      const teams = await getAllTeams(undefined, undefined, currentSessionName || undefined)
-      console.log("Debrief loadGameMode - Found", teams.length, "teams for session:", currentSessionName)
-      teams.forEach((team, idx) => {
-        console.log(`Team ${idx + 1}:`, team.team_name, "game_mode:", team.game_mode, "session_name:", team.session_name)
-      })
-      
-      if (teams.length > 0) {
-        // Get most common game mode from current session teams
-        const gameModeCounts: Record<string, number> = {}
-        teams.forEach(team => {
-          const mode = team.game_mode || "executive"
-          gameModeCounts[mode] = (gameModeCounts[mode] || 0) + 1
-        })
-        const mostCommonMode = Object.entries(gameModeCounts).sort((a, b) => b[1] - a[1])[0]?.[0] || "executive"
-        console.log("Debrief page - Detected gameMode:", mostCommonMode, "from", teams.length, "teams in session:", currentSessionName, "counts:", gameModeCounts)
-        setGameMode(mostCommonMode)
-      } else {
-        console.log("Debrief page - No teams found for session:", currentSessionName)
-        // Fallback: try without session filter
-        const allTeams = await getAllTeams()
-        if (allTeams.length > 0) {
-          const gameModeCounts: Record<string, number> = {}
-          allTeams.forEach(team => {
-            const mode = team.game_mode || "executive"
-            gameModeCounts[mode] = (gameModeCounts[mode] || 0) + 1
-          })
-          const mostCommonMode = Object.entries(gameModeCounts).sort((a, b) => b[1] - a[1])[0]?.[0] || "executive"
-          console.log("Debrief page - Fallback: Detected gameMode:", mostCommonMode, "from all teams")
-          setGameMode(mostCommonMode)
-        }
+
+      // Use session metadata instead of active-only team lookup, so ended sessions
+      // still resolve the correct game mode for debrief/trends.
+      const matchedSession = currentSessionName
+        ? sessions.find((session) => session.session_name === currentSessionName)
+        : null
+      const matchedMode = matchedSession?.game_mode?.trim()
+      if (matchedMode) {
+        console.log("Debrief page - Resolved gameMode from session metadata:", matchedMode, "session:", currentSessionName)
+        setGameMode(matchedMode)
+        return
       }
+
+      const fallbackMode = sessions.find((session) => session.game_mode?.trim())?.game_mode?.trim() || "executive"
+      console.log("Debrief page - Fallback gameMode from sessions:", fallbackMode)
+      setGameMode(fallbackMode)
     } catch (error) {
       console.error("Error loading game mode:", error)
     } finally {
@@ -213,7 +197,7 @@ export default function DebriefPage() {
 
   return (
     <div className="debrief-page" style={{ minHeight: '100vh', backgroundColor: '#f8fafc', padding: '2rem' }}>
-      <div className="debrief-container" style={{ maxWidth: '1200px', margin: '0 auto' }}>
+      <div className="debrief-container" style={{ maxWidth: 'min(1640px, calc(100vw - 2rem))', margin: '0 auto' }}>
         {/* Header */}
         <div style={{ marginBottom: '2rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.5rem' }}>
@@ -292,8 +276,8 @@ export default function DebriefPage() {
             </TabsTrigger>
           </TabsList>
 
-          <TabsContent value="main">
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+          <TabsContent value="main" style={{ overflow: 'visible' }}>
+            <div className="debrief-main-tab-stack" style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', overflow: 'visible' }}>
               <MainLeaderboard gameMode={gameMode} sessionName={sessionName} />
               <OrderWinners gameMode={gameMode} sessionName={sessionName} />
               <MostPopularInvestments gameMode={gameMode} sessionName={sessionName} />
