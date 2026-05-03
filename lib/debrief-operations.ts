@@ -661,19 +661,14 @@ export async function getTrendsAnalysisData(
   })
 
   const makeTrend = (source: Map<number, Record<SustainabilityCategory, number>>): CategoryTrendPoint[] => {
-    const cumulative: Record<SustainabilityCategory, number> = createEmptyCategoryCounts()
-
     return rounds.map((round) => {
       const categoryCounts = source.get(round) || createEmptyCategoryCounts()
-      ;(["eco", "env", "soc", "balanced"] as SustainabilityCategory[]).forEach((category) => {
-        cumulative[category] += categoryCounts[category] || 0
-      })
       return {
         round,
-        eco: cumulative.eco,
-        env: cumulative.env,
-        soc: cumulative.soc,
-        balanced: cumulative.balanced,
+        eco: categoryCounts.eco || 0,
+        env: categoryCounts.env || 0,
+        soc: categoryCounts.soc || 0,
+        balanced: categoryCounts.balanced || 0,
       }
     })
   }

@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import random
 import sys
 import uuid
 from pathlib import Path
@@ -66,6 +67,17 @@ class SupabaseRest:
             raise RuntimeError(f"HTTP {err.code} {err.reason} on {method} {path}: {payload_body}") from err
 
 
+def has_strategy_profile_column(sb: SupabaseRest) -> bool:
+    try:
+        sb.request_json("GET", "/teams", {"select": "strategy_profile", "limit": "1"})
+        return True
+    except RuntimeError as err:
+        msg = str(err).lower()
+        if "strategy_profile" in msg and ("column" in msg or "schema cache" in msg):
+            return False
+        raise
+
+
 def universe_for_slot(index_zero: int, per_universe: int) -> str:
     return chr(65 + index_zero // per_universe)  # A, B, C, ...
 
@@ -97,6 +109,12 @@ def main() -> None:
         help="DELETE existing teams rows for this session_name+game_mode (cascades child rows)",
     )
     parser.add_argument(
+        "--seed",
+        type=int,
+        default=20260503,
+        help="Random seed for strategy profile assignment",
+    )
+    parser.add_argument(
         "--sync-game-state",
         action="store_true",
         help="PATCH the most recently updated game_state row to set session_name (optional dev shortcut)",
@@ -116,6 +134,7 @@ def main() -> None:
         sys.exit(1)
 
     sb = SupabaseRest(supabase_url, supabase_key)
+    supports_strategy_profile = has_strategy_profile_column(sb)
     session = args.session_name.strip()
     if not session:
         print("--session-name must be non-empty", file=sys.stderr)
@@ -142,11 +161,23 @@ def main() -> None:
         )
         print(f"Cleared team rows for session_name={session!r} game_mode={args.game_mode!r} (had {len(existing)} fetched)")
 
+    rng = random.Random(args.seed)
+    strategy_options = ["eco", "sust", "balanced"]
+    strategy_counts = {key: 0 for key in strategy_options}
+    base = args.count // 3
+    remainder = args.count % 3
+    strategy_pool = ["eco"] * base + ["sust"] * base + ["balanced"] * base
+    # Distribute any remainder while guaranteeing balanced gets at least a third for 30-team runs.
+    for extra in ["balanced", "eco", "sust"][:remainder]:
+        strategy_pool.append(extra)
+    rng.shuffle(strategy_pool)
     rows = []
     for i in range(1, args.count + 1):
         team_name = f"Team {i:02d}"
         uniq = uuid.uuid4().hex[:10]
         team_log_id = f"simprov-{uniq}-t{i:02d}"
+        strategy_profile = strategy_pool[i - 1]
+        strategy_counts[strategy_profile] += 1
         rows.append(
             {
                 "team_name": team_name,
@@ -163,6 +194,8 @@ def main() -> None:
                 "is_bankrupt": False,
             }
         )
+        if supports_strategy_profile:
+            rows[-1]["strategy_profile"] = strategy_profile
 
     sb.request_json(
         "POST",
@@ -172,6 +205,12 @@ def main() -> None:
         prefer="return=minimal",
     )
     print(f"Inserted {len(rows)} teams: {session!r} / {args.game_mode!r}")
+    if not supports_strategy_profile:
+        print("Strategy profile column not present on this database; persisted team profile writes were skipped.")
+    print(
+        "Strategy profile distribution: "
+        f"eco={strategy_counts['eco']}, sust={strategy_counts['sust']}, balanced={strategy_counts['balanced']}"
+    )
 
     if args.sync_game_state:
         game_state_rows = sb.request_json(

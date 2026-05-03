@@ -5,8 +5,6 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip } from "recharts"
 import {
   CategoryTrendPoint,
-  DebriefNumericalBriefing,
-  getDebriefNumericalBriefing,
   getTrendsAnalysisData,
 } from "@/lib/debrief-operations"
 import { getGameLength } from "@/lib/game-mode-utils"
@@ -145,7 +143,7 @@ function TrendsChart({
         </div>
         {isAllZeroSeries && (
           <p style={{ margin: "0.35rem 0 0", textAlign: "center", fontSize: "0.8rem", color: "#64748b", letterSpacing: "-0.02em" }}>
-            No cumulative records yet for this session.
+            No records yet for this session.
           </p>
         )}
         <div style={{ display: "flex", justifyContent: "center", paddingTop: "0.55rem", width: "100%" }}>
@@ -166,10 +164,6 @@ function TrendsChart({
   )
 }
 
-function dominanceDisplay(d: "eco" | "sust" | "balanced") {
-  return d === "eco" ? "ECO-dominant" : d === "sust" ? "SUST-dominant" : "Balanced"
-}
-
 export default function TrendsAnalysis({ gameMode, sessionName }: TrendsAnalysisProps) {
   const [investmentTrend, setInvestmentTrend] = useState<Record<TrendCategory, CategoryTrendPoint[]>>({
     eco: [],
@@ -182,7 +176,6 @@ export default function TrendsAnalysis({ gameMode, sessionName }: TrendsAnalysis
     balanced: [],
   })
   const [loading, setLoading] = useState(true)
-  const [briefing, setBriefing] = useState<DebriefNumericalBriefing | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [selectedInvestmentCategory, setSelectedInvestmentCategory] = useState<TrendCategory>("eco")
   const [selectedBidCategory, setSelectedBidCategory] = useState<TrendCategory>("eco")
@@ -194,20 +187,15 @@ export default function TrendsAnalysis({ gameMode, sessionName }: TrendsAnalysis
       setLoading(true)
       setLoadError(null)
       try {
-        const [trends, numBriefing] = await Promise.all([
-          getTrendsAnalysisData(gameMode, sessionName, gameLength),
-          getDebriefNumericalBriefing(gameMode, sessionName, gameLength),
-        ])
+        const trends = await getTrendsAnalysisData(gameMode, sessionName, gameLength)
         if (!mounted) return
         setInvestmentTrend(trends.investmentTrend)
         setBidTrend(trends.bidTrend)
-        setBriefing(numBriefing)
       } catch (error) {
         console.error("Failed to load trends analysis:", error)
         if (!mounted) return
         setInvestmentTrend({ eco: [], sust: [], balanced: [] })
         setBidTrend({ eco: [], sust: [], balanced: [] })
-        setBriefing(null)
         setLoadError("Unable to load trend data. Please refresh the page or check the session filters.")
       } finally {
         if (mounted) {
@@ -273,67 +261,17 @@ export default function TrendsAnalysis({ gameMode, sessionName }: TrendsAnalysis
       <TrendsChart
         title="Investment trend among teams"
         data={strategySeriesForCategory(investmentTrend, selectedInvestmentCategory)}
-        yAxisLabel="Cumulative investments"
+        yAxisLabel="Investments per round (all universes)"
         selectedCategory={selectedInvestmentCategory}
         onCategoryChange={setSelectedInvestmentCategory}
       />
       <TrendsChart
         title="Order trends among teams"
         data={strategySeriesForCategory(bidTrend, selectedBidCategory)}
-        yAxisLabel="Cumulative bids"
+        yAxisLabel="Bids per round (all universes)"
         selectedCategory={selectedBidCategory}
         onCategoryChange={setSelectedBidCategory}
       />
-      {briefing && (
-        <Card
-          className="trends-debrief-chart-card"
-          style={{
-            backgroundColor: "#ffffff",
-            borderRadius: "0.5rem",
-            boxShadow: "0 1px 3px 0 rgba(0, 0, 0, 0.1)",
-            border: "1px solid #e2e8f0",
-            width: "min(100%, 920px)",
-            margin: "0 auto",
-          }}
-        >
-          <CardHeader style={{ padding: "1rem 1.25rem 0.35rem 1.25rem" }}>
-            <CardTitle style={{ fontSize: "1rem", fontWeight: 600, color: "#0f172a", textAlign: "center" }}>
-              Session numerical summary
-            </CardTitle>
-            <p style={{ margin: "0.35rem 0 0", fontSize: "0.8rem", color: "#64748b", textAlign: "center", lineHeight: 1.5 }}>
-              End-of-session strategy labels match leaderboard points (ECO vs ENV+SOC vs balanced). Investments use inferred purchase round vs first bid timestamps. The order
-              trends chart plots cumulative bids; totals below refer to adjudicated wins in the closing rounds.
-            </p>
-          </CardHeader>
-          <CardContent style={{ padding: "0.85rem 1.25rem 1.25rem", fontSize: "0.85rem", color: "#334155", lineHeight: 1.55 }}>
-            <p style={{ margin: "0 0 0.65rem", fontWeight: 600 }}>
-              {briefing.lastRoundsLabel}: new investments counted ={" "}
-              <span style={{ color: "#0f172a" }}>{briefing.investmentsLastRounds}</span>
-              ; orders won (all teams) = <span style={{ color: "#0f172a" }}>{briefing.ordersWonLastRounds}</span>.
-            </p>
-            <p style={{ margin: "0 0 0.35rem", fontWeight: 600 }}>
-              Most investments: {briefing.bestByInvestments.team_name} ({dominanceDisplay(briefing.bestByInvestments.dominance)}
-              ; {briefing.bestByInvestments.universe != null ? `Universe ${briefing.bestByInvestments.universe}` : "No universe"}
-              ), {briefing.bestByInvestments.investments_total} purchase{briefing.bestByInvestments.investments_total === 1 ? "" : "s"}.
-            </p>
-            <p style={{ margin: "0 0 0.75rem", fontWeight: 600 }}>
-              Fewest investments: {briefing.worstByInvestments.team_name} ({dominanceDisplay(briefing.worstByInvestments.dominance)}
-              ; {briefing.worstByInvestments.universe != null ? `Universe ${briefing.worstByInvestments.universe}` : "No universe"}
-              ), {briefing.worstByInvestments.investments_total} purchase{briefing.worstByInvestments.investments_total === 1 ? "" : "s"}.
-            </p>
-            <p style={{ margin: "0 0 0.35rem", fontWeight: 600 }}>
-              Most orders won: {briefing.bestByOrders.team_name} ({dominanceDisplay(briefing.bestByOrders.dominance)}
-              ; {briefing.bestByOrders.universe != null ? `Universe ${briefing.bestByOrders.universe}` : "No universe"}
-              ), {briefing.bestByOrders.orders_won_total} win{briefing.bestByOrders.orders_won_total === 1 ? "" : "s"}.
-            </p>
-            <p style={{ margin: 0, fontWeight: 600 }}>
-              Fewest orders won: {briefing.worstByOrders.team_name} ({dominanceDisplay(briefing.worstByOrders.dominance)}
-              ; {briefing.worstByOrders.universe != null ? `Universe ${briefing.worstByOrders.universe}` : "No universe"}
-              ), {briefing.worstByOrders.orders_won_total} win{briefing.worstByOrders.orders_won_total === 1 ? "" : "s"}.
-            </p>
-          </CardContent>
-        </Card>
-      )}
       {loadError && (
         <p style={{ margin: 0, textAlign: "center", fontSize: "0.82rem", color: "#b91c1c", letterSpacing: "-0.02em", fontWeight: 600 }}>
           {loadError}

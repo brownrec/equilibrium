@@ -83,9 +83,6 @@ export default function MostPopularInvestments({ gameMode, sessionName }: { game
                       {" - "}
                       {investment.investment_name}
                     </span>
-                    <span style={{ fontSize: "0.72rem", fontWeight: 700, textTransform: "uppercase", color: INVESTMENT_TYPE_COLORS[investment.investment_type], letterSpacing: "-0.01em" }}>
-                      {investment.investment_type === "eco" ? "Eco" : investment.investment_type === "sust" ? "Sustainable" : "Balanced"}
-                    </span>
                   </div>
                   <Badge style={{ backgroundColor: '#fef3c7', color: '#edae49', padding: '0.375rem 0.75rem', fontSize: '0.875rem', fontWeight: '600', letterSpacing: '-0.02em', borderRadius: '9999px' }}>
                     {investment.teams_count} {investment.teams_count === 1 ? "Team" : "Teams"}
