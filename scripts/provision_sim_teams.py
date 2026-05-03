@@ -14,6 +14,7 @@ Then run the simulator with the same --session-name and --game-mode.
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 import uuid
 from pathlib import Path

@@ -1,15 +1,6 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
-import {
-  CartesianGrid,
-  Line,
-  LineChart,
-  ReferenceLine,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import {
@@ -41,6 +32,30 @@ type DisplayTrendPoint = {
 type TrendCategory = "eco" | "sust" | "balanced"
 
 const CHART_HEIGHT = 450
+
+function toPath(
+  data: DisplayTrendPoint[],
+  key: "eco" | "sust" | "balanced",
+  yMax: number,
+  width: number,
+  height: number
+) {
+  const left = 56
+  const right = 24
+  const top = 16
+  const bottom = 42
+  const plotW = Math.max(1, width - left - right)
+  const plotH = Math.max(1, height - top - bottom)
+  const n = Math.max(1, data.length - 1)
+  return data
+    .map((p, i) => {
+      const x = left + (i / n) * plotW
+      const yVal = Number(p[key] || 0)
+      const y = top + (1 - Math.min(1, yVal / Math.max(1, yMax))) * plotH
+      return `${i === 0 ? "M" : "L"}${x.toFixed(2)} ${y.toFixed(2)}`
+    })
+    .join(" ")
+}
 
 function TrendsChart({
   title,
@@ -129,62 +144,16 @@ function TrendsChart({
             overflowY: "visible",
           }}
         >
-          <LineChart
-            width={chartWidth}
-            height={CHART_HEIGHT}
-            data={selectedData}
-            margin={{ top: 20, right: 30, left: 60, bottom: 60 }}
-          >
-            <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-            <XAxis
-              dataKey="round"
-              tick={{ fontSize: 12, fill: "#64748b" }}
-              axisLine={{ stroke: "#94a3b8", strokeWidth: 1 }}
-              label={{ value: "Round", position: "insideBottom", offset: -5, style: { fontSize: "0.875rem", fill: "#64748b" } }}
-            />
-            <YAxis
-              allowDecimals={false}
-              domain={[0, yMax]}
-              tick={{ fontSize: 12, fill: "#64748b" }}
-              axisLine={{ stroke: "#94a3b8", strokeWidth: 1 }}
-              label={{ value: yAxisLabel, angle: -90, position: "insideLeft", style: { fontSize: "0.875rem", fill: "#64748b", textAnchor: "middle" } }}
-            />
-            <ReferenceLine y={0} stroke="#94a3b8" strokeDasharray="4 4" />
-            <Tooltip
-              contentStyle={{ backgroundColor: "white", border: "1px solid #e2e8f0", borderRadius: "6px", fontSize: "0.875rem" }}
-              cursor={{ stroke: "#94a3b8", strokeWidth: 1 }}
-            />
-            <Line
-              isAnimationActive={false}
-              type="monotone"
-              dataKey="eco"
-              name="ECO-dominant"
-              stroke={CATEGORY_COLORS.eco}
-              strokeWidth={3}
-              dot={{ r: isAllZeroSeries ? 5 : 4, fill: CATEGORY_COLORS.eco }}
-              activeDot={{ r: 6, fill: CATEGORY_COLORS.eco }}
-            />
-            <Line
-              isAnimationActive={false}
-              type="monotone"
-              dataKey="sust"
-              name="SUST-dominant"
-              stroke={CATEGORY_COLORS.sust}
-              strokeWidth={3}
-              dot={{ r: isAllZeroSeries ? 5 : 4, fill: CATEGORY_COLORS.sust }}
-              activeDot={{ r: 6, fill: CATEGORY_COLORS.sust }}
-            />
-            <Line
-              isAnimationActive={false}
-              type="monotone"
-              dataKey="balanced"
-              name="Balanced"
-              stroke={CATEGORY_COLORS.balanced}
-              strokeWidth={3}
-              dot={{ r: isAllZeroSeries ? 5 : 4, fill: CATEGORY_COLORS.balanced }}
-              activeDot={{ r: 6, fill: CATEGORY_COLORS.balanced }}
-            />
-          </LineChart>
+          <svg width={chartWidth} height={CHART_HEIGHT} role="img" aria-label={`${title} chart`}>
+            <rect x={0} y={0} width={chartWidth} height={CHART_HEIGHT} fill="#ffffff" />
+            <line x1={56} y1={408} x2={chartWidth - 24} y2={408} stroke="#94a3b8" strokeWidth="1" />
+            <line x1={56} y1={16} x2={56} y2={408} stroke="#94a3b8" strokeWidth="1" />
+            <path d={toPath(selectedData, "eco", yMax, chartWidth, CHART_HEIGHT)} fill="none" stroke={CATEGORY_COLORS.eco} strokeWidth="3" />
+            <path d={toPath(selectedData, "sust", yMax, chartWidth, CHART_HEIGHT)} fill="none" stroke={CATEGORY_COLORS.sust} strokeWidth="3" />
+            <path d={toPath(selectedData, "balanced", yMax, chartWidth, CHART_HEIGHT)} fill="none" stroke={CATEGORY_COLORS.balanced} strokeWidth="3" />
+            <text x={chartWidth / 2} y={438} textAnchor="middle" fontSize="12" fill="#64748b">Round</text>
+            <text x={18} y={220} textAnchor="middle" fontSize="12" fill="#64748b" transform="rotate(-90,18,220)">{yAxisLabel}</text>
+          </svg>
         </div>
         {isAllZeroSeries && (
           <p style={{ margin: "0.35rem 0 0", textAlign: "center", fontSize: "0.8rem", color: "#64748b", letterSpacing: "-0.02em" }}>

@@ -197,15 +197,10 @@ export default function MainLeaderboard({ gameMode, sessionName }: { gameMode: s
           <div
             className={`debrief-leaderboard-universes${teamsByUniverse.sortedUniverses.length > 1 ? " multi-universe" : ""}`}
             style={{
-              display: "flex",
-              flexDirection: "row",
-              flexWrap: "nowrap",
+              width: "100%",
               overflowX: "auto",
               overflowY: "hidden",
-              gap: "1rem",
-              justifyContent: "flex-start",
-              alignItems: "stretch",
-              width: "100%",
+              whiteSpace: "nowrap",
               paddingBottom: "0.25rem",
             }}
           >
@@ -214,11 +209,12 @@ export default function MainLeaderboard({ gameMode, sessionName }: { gameMode: s
                 key={universe}
                 className="debrief-leaderboard-universe-col debrief-leaderboard-universe-col--fixed"
                 style={{
-                  flex: isMultiUniverse ? "0 0 356px" : "1 1 auto",
+                  display: "inline-flex",
+                  verticalAlign: "top",
+                  marginRight: "1rem",
                   width: isMultiUniverse ? "356px" : "100%",
                   minWidth: isMultiUniverse ? "356px" : 0,
                   maxWidth: isMultiUniverse ? "356px" : "100%",
-                  display: "flex",
                   flexDirection: "column",
                   gap: "0.5rem",
                   border: "1px solid #e2e8f0",
