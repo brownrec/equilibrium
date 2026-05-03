@@ -889,9 +889,9 @@ export async function getInvestmentPopularity(
       investment_type: (() => {
         const investment = (investments as Array<any>).find((inv) => String(inv.id) === investment_id)
         const category = investment ? getInvestmentCategory(investment) : "balanced"
-        if (category === "eco") return "eco"
-        if (category === "balanced") return "balanced"
-        return "sust"
+        const mapped: "eco" | "sust" | "balanced" =
+          category === "eco" ? "eco" : category === "balanced" ? "balanced" : "sust"
+        return mapped
       })(),
     }))
     .sort((a, b) => b.teams_count - a.teams_count)
