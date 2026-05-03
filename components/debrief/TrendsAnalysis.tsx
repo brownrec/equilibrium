@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip } from "recharts"
+import { formatAxisTick, formatRoundTick } from "./chart-format"
 import {
   CategoryTrendPoint,
   getTrendsAnalysisData,
@@ -126,11 +127,19 @@ function TrendsChart({
         >
           <LineChart width={chartWidth} height={CHART_HEIGHT} data={data} margin={{ top: 18, right: 24, left: 48, bottom: 44 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-            <XAxis dataKey="round" tick={{ fontSize: 12, fill: "#64748b" }} label={{ value: "Round", position: "insideBottom", offset: -6, style: { fill: "#64748b", fontSize: 12 } }} />
+            <XAxis
+              dataKey="round"
+              tick={{ fontSize: 12, fill: "#64748b" }}
+              label={{ value: "Round", position: "insideBottom", offset: -6, style: { fill: "#64748b", fontSize: 12 } }}
+              tickFormatter={formatRoundTick}
+              allowDecimals={false}
+            />
             <YAxis
               tick={{ fontSize: 12, fill: "#64748b" }}
               domain={[0, yMax]}
               label={{ value: yAxisLabel, angle: -90, position: "insideLeft", style: { fill: "#64748b", fontSize: 12, textAnchor: "middle" } }}
+              tickFormatter={formatAxisTick}
+              allowDecimals={false}
             />
             <Tooltip
               contentStyle={{ backgroundColor: "white", border: "1px solid #e2e8f0", borderRadius: "6px", fontSize: "0.8rem" }}

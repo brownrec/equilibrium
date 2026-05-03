@@ -8,13 +8,8 @@ import { SCENARIO_DISPLAY_NAME, SCENARIO_QUESTION_TEXT } from "@/lib/scenario-co
 import { 
   getTeamsByNumbers, 
   getTeamsByNumbersAcrossUniverses,
-  getAveragedTeamsByNumbers,
   getAveragedTeamGroup,
-  getBadgePathTeams, 
-  getGreenwashingTeams,
-  getNonBadgePathTeams,
-  getBadgePathTeamsByGroup,
-  getBadgePathPenalizedTeams,
+  getScenario3StrategyCohorts,
   TeamRoundData
 } from "@/lib/debrief-operations"
 import { getAllTeams } from "@/lib/team-operations"
@@ -24,6 +19,10 @@ import BarChartComponent from "./BarChartComponent"
 import LineChartComponent from "./LineChartComponent"
 
 type Metric = "eco" | "env" | "soc"
+const PUBLIC_GOODS_PRESSURE_QUESTION = "Is there a pressure difference of facing any of the pressures?"
+const REWARD_POOLING_BENCHMARKING_QUESTION =
+  "What is the difference between active (Reward Pooling) vs passive (Mimetic) benchmarking?"
+const MIMETIC_PRESSURE_QUESTION = "Is there a pressure difference of facing coercive or mimetic pressure?"
 
 export default function ScenarioAnalysis({
   scenarioId,
@@ -46,6 +45,7 @@ export default function ScenarioAnalysis({
     type: "bar" | "line"; 
     title: string; 
     data: any[]; 
+    questionBoxText?: string;
     teamGroups?: { 
       control?: string[]; 
       affected?: string[]; 
@@ -135,11 +135,6 @@ export default function ScenarioAnalysis({
     return (roundStat.eco_points || 0) + (roundStat.env_points || 0) + (roundStat.soc_points || 0)
   }
 
-  const getAverageMetricValue = (stats: any[], rounds: number[]): number => {
-    const values = rounds.map(r => getMetricValue(stats, r)).filter(v => v > 0)
-    return values.length > 0 ? values.reduce((a, b) => a + b, 0) / values.length : 0
-  }
-
   const getTeamStrategyLetter = (team: TeamRoundData): "E" | "S" | "B" => {
     const latestStat = [...team.stats].sort((a, b) => b.round - a.round)[0]
     if (!latestStat) return "B"
@@ -222,6 +217,7 @@ export default function ScenarioAnalysis({
       type: "bar" | "line"; 
       title: string; 
       data: any[]; 
+      questionBoxText?: string;
       teamGroups?: { 
         control?: string[]; 
         affected?: string[]; 
@@ -654,6 +650,7 @@ export default function ScenarioAnalysis({
             type: "line", 
             title: "Coercive vs Mimetic vs Control", 
             data: lineData2,
+            questionBoxText: MIMETIC_PRESSURE_QUESTION,
             teamGroups: {
               control: controlKeys2,
               other: coerciveKeys,
@@ -760,37 +757,65 @@ export default function ScenarioAnalysis({
           })
         }
 
+        // Graph 2: All Groups moved from Reward Pooling analysis.
+        const coerciveTeams = [2, 7]
+        const mimeticTeams = [3, 8]
+        const rewardPoolingTeams = [5, 10]
+        const coerciveTeamsData = await getScenarioTeams(coerciveTeams, "Coercive Teams")
+        const mimeticTeamsData = await getScenarioTeams(mimeticTeams, "Mimetic Teams")
+        const rewardPoolingTeamsData = await getScenarioTeams(rewardPoolingTeams, "Reward Pooling Teams")
+        const lineDataAllGroups: any[] = []
+        for (let r = 1; r <= gameLength; r++) {
+          const roundData: any = { round: r }
+          if (isUniverseGame) {
+            applyUniverseStrategySeries(roundData, controlTeamsData, r, "Control Teams", false)
+            applyUniverseStrategySeries(roundData, coerciveTeamsData, r, "Coercive Teams", false)
+            applyUniverseStrategySeries(roundData, mimeticTeamsData, r, "Mimetic Teams", false)
+            applyUniverseStrategySeries(roundData, publicGoodsTeamsData, r, "Public Goods Teams", false)
+            applyUniverseStrategySeries(roundData, rewardPoolingTeamsData, r, "Reward Pooling Teams", false)
+          } else {
+            roundData["Control Teams"] = getAveragedMetricForGroup(controlTeamsData, r)
+            roundData["Coercive Teams"] = getAveragedMetricForGroup(coerciveTeamsData, r)
+            roundData["Mimetic Teams"] = getAveragedMetricForGroup(mimeticTeamsData, r)
+            roundData["Public Goods Teams"] = getAveragedMetricForGroup(publicGoodsTeamsData, r)
+            roundData["Reward Pooling Teams"] = getAveragedMetricForGroup(rewardPoolingTeamsData, r)
+          }
+          lineDataAllGroups.push(roundData)
+        }
+        if (lineDataAllGroups.length > 0) {
+          newCharts.push({
+            type: "line",
+            title: "All Groups: Control vs Coercive vs Mimetic vs Public Goods vs Reward Pooling",
+            data: lineDataAllGroups,
+            questionBoxText: PUBLIC_GOODS_PRESSURE_QUESTION,
+            teamGroups: {
+              control: ["Control Teams"],
+              other: ["Coercive Teams", "Mimetic Teams", "Public Goods Teams", "Reward Pooling Teams"],
+            },
+          })
+        }
+
       } else if (scenarioData.id === "2b") {
         // Scenario 2b: Reward Pooling
         const rewardPoolingTeams = Array.isArray(teamDist) ? teamDist : []
         const controlTeams = [1, 6]
-        const publicGoodsTeams = [4, 9]
-        const coerciveTeams = [2, 7]
         const mimeticTeams = [3, 8]
         
         // Use averaging for universe-based games
         let rewardPoolingTeamsData: TeamRoundData[]
         let controlTeamsData: TeamRoundData[]
-        let publicGoodsTeamsData: TeamRoundData[]
-        let coerciveTeamsData: TeamRoundData[]
         let mimeticTeamsData: TeamRoundData[]
         
         if (isUniverseGame && showUniverseSeparatedGroups) {
           const controlGroup = await getAveragedTeamGroup(gameMode, controlTeams, "Control Teams", sessionName || undefined)
           const rewardPoolingGroup = await getAveragedTeamGroup(gameMode, rewardPoolingTeams, "Reward Pooling Teams", sessionName || undefined)
-          const publicGoodsGroup = await getAveragedTeamGroup(gameMode, publicGoodsTeams, "Public Goods Teams", sessionName || undefined)
-          const coerciveGroup = await getAveragedTeamGroup(gameMode, coerciveTeams, "Coercive Teams", sessionName || undefined)
           const mimeticGroup = await getAveragedTeamGroup(gameMode, mimeticTeams, "Mimetic Teams", sessionName || undefined)
           controlTeamsData = controlGroup ? [controlGroup] : []
           rewardPoolingTeamsData = rewardPoolingGroup ? [rewardPoolingGroup] : []
-          publicGoodsTeamsData = publicGoodsGroup ? [publicGoodsGroup] : []
-          coerciveTeamsData = coerciveGroup ? [coerciveGroup] : []
           mimeticTeamsData = mimeticGroup ? [mimeticGroup] : []
         } else {
           rewardPoolingTeamsData = await getScenarioTeams(rewardPoolingTeams, "Reward Pooling Teams")
           controlTeamsData = await getScenarioTeams(controlTeams, "Control Teams")
-          publicGoodsTeamsData = await getScenarioTeams(publicGoodsTeams, "Public Goods Teams")
-          coerciveTeamsData = await getScenarioTeams(coerciveTeams, "Coercive Teams")
           mimeticTeamsData = await getScenarioTeams(mimeticTeams, "Mimetic Teams")
         }
 
@@ -873,7 +898,7 @@ export default function ScenarioAnalysis({
           })
         }
 
-        // Graph 2: Control vs Reward Pooling vs Public Goods
+        // Graph 2: Mimetic vs Reward Pooling vs Control
         const lineData2: any[] = []
         
         const controlTeamLabels5 = isUniverseGame
@@ -885,10 +910,10 @@ export default function ScenarioAnalysis({
               }
               return `Team ${num}`
             })
-        const publicGoodsTeamLabels = isUniverseGame
-          ? publicGoodsTeamsData.map((team) => team.team_name)
-          : publicGoodsTeams.map((num, idx) => {
-              const teamName = publicGoodsTeamsData[idx]?.team_name || currentTeamsMap.get(num)
+        const mimeticTeamLabels = isUniverseGame
+          ? mimeticTeamsData.map((team) => team.team_name)
+          : mimeticTeams.map((num, idx) => {
+              const teamName = mimeticTeamsData[idx]?.team_name || currentTeamsMap.get(num)
               if (teamName && teamName.trim() && teamName.trim().length > 0) {
                 return `${num}.${teamName.trim()}`
               }
@@ -908,7 +933,7 @@ export default function ScenarioAnalysis({
           const roundData: any = { round: r }
           if (isUniverseGame) {
             applyUniverseStrategySeries(roundData, controlTeamsData, r, "Control Teams", false)
-            applyUniverseStrategySeries(roundData, publicGoodsTeamsData, r, "Public Goods Teams", false)
+            applyUniverseStrategySeries(roundData, mimeticTeamsData, r, "Mimetic Teams", false)
             applyUniverseStrategySeries(roundData, rewardPoolingTeamsData, r, "Reward Pooling Teams", false)
           } else {
             controlTeamLabels5.forEach((teamLabel, idx) => {
@@ -918,12 +943,12 @@ export default function ScenarioAnalysis({
                 : controlTeamsData[idx]
               roundData[`${teamLabel} (Control)`] = teamData ? getMetricValue(teamData.stats, r) : 0
             })
-            publicGoodsTeamLabels.forEach((teamLabel, idx) => {
+            mimeticTeamLabels.forEach((teamLabel, idx) => {
               const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
               const teamData = teamName 
-                ? publicGoodsTeamsData.find(t => t.team_name === teamName)
-                : publicGoodsTeamsData[idx]
-              roundData[`${teamLabel} (Public Goods)`] = teamData ? getMetricValue(teamData.stats, r) : 0
+                ? mimeticTeamsData.find(t => t.team_name === teamName)
+                : mimeticTeamsData[idx]
+              roundData[`${teamLabel} (Mimetic)`] = teamData ? getMetricValue(teamData.stats, r) : 0
             })
             rewardPoolingTeamLabels2.forEach((teamLabel, idx) => {
               const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
@@ -937,7 +962,7 @@ export default function ScenarioAnalysis({
         }
         if (lineData2.length > 0) {
           const controlKeys5: string[] = []
-          const publicGoodsKeys: string[] = []
+          const mimeticKeys: string[] = []
           const rewardPoolingKeys2: string[] = []
           
           if (lineData2.length > 0) {
@@ -945,11 +970,11 @@ export default function ScenarioAnalysis({
               if (key !== 'round') {
                 if (isUniverseGame) {
                   if (key.startsWith("Control Teams (")) controlKeys5.push(key)
-                  else if (key.startsWith("Public Goods Teams (")) publicGoodsKeys.push(key)
+                  else if (key.startsWith("Mimetic Teams (")) mimeticKeys.push(key)
                   else if (key.startsWith("Reward Pooling Teams (")) rewardPoolingKeys2.push(key)
                 } else {
                   if (key.includes('(Control)')) controlKeys5.push(key)
-                  else if (key.includes('(Public Goods)')) publicGoodsKeys.push(key)
+                  else if (key.includes('(Mimetic)')) mimeticKeys.push(key)
                   else if (key.includes('(Reward Pooling)')) rewardPoolingKeys2.push(key)
                 }
               }
@@ -958,333 +983,121 @@ export default function ScenarioAnalysis({
           
           newCharts.push({ 
             type: "line", 
-            title: "Reward Pooling vs Public Goods vs Control", 
+            title: "Mimetic Teams vs Reward Pooling vs Control Teams", 
             data: lineData2,
+            questionBoxText: REWARD_POOLING_BENCHMARKING_QUESTION,
             teamGroups: {
               control: controlKeys5,
-              other: publicGoodsKeys,
+              other: mimeticKeys,
               affected: rewardPoolingKeys2
             }
           })
         }
 
-        // Graph 3: All 5 groups - Control, Coercive, Mimetic, Public Goods, Reward Pooling
-        const lineData3: any[] = []
-        
-        const controlTeamLabels6 = isUniverseGame
-          ? controlTeamsData.map((team) => team.team_name)
-          : controlTeams.map((num, idx) => {
-              const teamName = controlTeamsData[idx]?.team_name || currentTeamsMap.get(num)
-              if (teamName && teamName.trim() && teamName.trim().length > 0) {
-                return `${num}.${teamName.trim()}`
-              }
-              return `Team ${num}`
-            })
-        const coerciveTeamLabels = isUniverseGame
-          ? coerciveTeamsData.map((team) => team.team_name)
-          : coerciveTeams.map((num, idx) => {
-              const teamName = coerciveTeamsData[idx]?.team_name || currentTeamsMap.get(num)
-              if (teamName && teamName.trim() && teamName.trim().length > 0) {
-                return `${num}.${teamName.trim()}`
-              }
-              return `Team ${num}`
-            })
-        const mimeticTeamLabels = isUniverseGame
-          ? mimeticTeamsData.map((team) => team.team_name)
-          : mimeticTeams.map((num, idx) => {
-              const teamName = mimeticTeamsData[idx]?.team_name || currentTeamsMap.get(num)
-              if (teamName && teamName.trim() && teamName.trim().length > 0) {
-                return `${num}.${teamName.trim()}`
-              }
-              return `Team ${num}`
-            })
-        const publicGoodsTeamLabels2 = isUniverseGame
-          ? publicGoodsTeamsData.map((team) => team.team_name)
-          : publicGoodsTeams.map((num, idx) => {
-              const teamName = publicGoodsTeamsData[idx]?.team_name || currentTeamsMap.get(num)
-              if (teamName && teamName.trim() && teamName.trim().length > 0) {
-                return `${num}.${teamName.trim()}`
-              }
-              return `Team ${num}`
-            })
-        const rewardPoolingTeamLabels3 = isUniverseGame
-          ? rewardPoolingTeamsData.map((team) => team.team_name)
-          : rewardPoolingTeams.map((num, idx) => {
-              const teamName = rewardPoolingTeamsData[idx]?.team_name || currentTeamsMap.get(num)
-              if (teamName && teamName.trim() && teamName.trim().length > 0) {
-                return `${num}.${teamName.trim()}`
-              }
-              return `Team ${num}`
-            })
-        
-        for (let r = 1; r <= gameLength; r++) {
-          const roundData: any = { round: r }
-          if (isUniverseGame) {
-            applyUniverseStrategySeries(roundData, controlTeamsData, r, "Control Teams", false)
-            applyUniverseStrategySeries(roundData, coerciveTeamsData, r, "Coercive Teams", false)
-            applyUniverseStrategySeries(roundData, mimeticTeamsData, r, "Mimetic Teams", false)
-            applyUniverseStrategySeries(roundData, publicGoodsTeamsData, r, "Public Goods Teams", false)
-            applyUniverseStrategySeries(roundData, rewardPoolingTeamsData, r, "Reward Pooling Teams", false)
-          } else {
-            controlTeamLabels6.forEach((teamLabel, idx) => {
-              const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
-              const teamData = teamName 
-                ? controlTeamsData.find(t => t.team_name === teamName)
-                : controlTeamsData[idx]
-              roundData[`${teamLabel} (Control)`] = teamData ? getMetricValue(teamData.stats, r) : 0
-            })
-            coerciveTeamLabels.forEach((teamLabel, idx) => {
-              const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
-              const teamData = teamName 
-                ? coerciveTeamsData.find(t => t.team_name === teamName)
-                : coerciveTeamsData[idx]
-              roundData[`${teamLabel} (Coercive)`] = teamData ? getMetricValue(teamData.stats, r) : 0
-            })
-            mimeticTeamLabels.forEach((teamLabel, idx) => {
-              const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
-              const teamData = teamName 
-                ? mimeticTeamsData.find(t => t.team_name === teamName)
-                : mimeticTeamsData[idx]
-              roundData[`${teamLabel} (Mimetic)`] = teamData ? getMetricValue(teamData.stats, r) : 0
-            })
-            publicGoodsTeamLabels2.forEach((teamLabel, idx) => {
-              const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
-              const teamData = teamName 
-                ? publicGoodsTeamsData.find(t => t.team_name === teamName)
-                : publicGoodsTeamsData[idx]
-              roundData[`${teamLabel} (Public Goods)`] = teamData ? getMetricValue(teamData.stats, r) : 0
-            })
-            rewardPoolingTeamLabels3.forEach((teamLabel, idx) => {
-              const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
-              const teamData = teamName 
-                ? rewardPoolingTeamsData.find(t => t.team_name === teamName)
-                : rewardPoolingTeamsData[idx]
-              roundData[`${teamLabel} (Reward Pooling)`] = teamData ? getMetricValue(teamData.stats, r) : 0
-            })
-          }
-          lineData3.push(roundData)
-        }
-        if (lineData3.length > 0) {
-          const controlKeys6: string[] = []
-          const coerciveKeys: string[] = []
-          const mimeticKeys: string[] = []
-          const publicGoodsKeys2: string[] = []
-          const rewardPoolingKeys3: string[] = []
-          
-          if (lineData3.length > 0) {
-            Object.keys(lineData3[0]).forEach(key => {
-              if (key !== 'round') {
-                if (isUniverseGame) {
-                  if (key.startsWith("Control Teams (")) controlKeys6.push(key)
-                  else if (key.startsWith("Coercive Teams (")) coerciveKeys.push(key)
-                  else if (key.startsWith("Mimetic Teams (")) mimeticKeys.push(key)
-                  else if (key.startsWith("Public Goods Teams (")) publicGoodsKeys2.push(key)
-                  else if (key.startsWith("Reward Pooling Teams (")) rewardPoolingKeys3.push(key)
-                } else {
-                  if (key.includes('(Control)')) controlKeys6.push(key)
-                  else if (key.includes('(Coercive)')) coerciveKeys.push(key)
-                  else if (key.includes('(Mimetic)')) mimeticKeys.push(key)
-                  else if (key.includes('(Public Goods)')) publicGoodsKeys2.push(key)
-                  else if (key.includes('(Reward Pooling)')) rewardPoolingKeys3.push(key)
-                }
-              }
-            })
-          }
-          
-          newCharts.push({ 
-            type: "line", 
-            title: "All Groups: Control vs Coercive vs Mimetic vs Public Goods vs Reward Pooling", 
-            data: lineData3,
-            teamGroups: {
-              control: controlKeys6,
-              other: [...coerciveKeys, ...mimeticKeys, ...publicGoodsKeys2, ...rewardPoolingKeys3]
-            }
-          })
-        }
-
       } else if (scenarioData.id === "3") {
-        // Scenario 3: Media (Promise Checks)
-        // Part 1: Opt-in vs NOT
-        const badgePathTeams = await getBadgePathTeams(gameMode, sessionName || undefined)
-        const nonBadgePathTeams = await getNonBadgePathTeams(gameMode, sessionName || undefined)
-        
-        // Between teams: Opt-in vs NOT - Full game
+        // Scenario 3: strategy-based cohorts (ECO/SUST/BALANCED)
+        const cohorts = await getScenario3StrategyCohorts(gameMode, sessionName || undefined)
+        const avgForRound = (teamsData: TeamRoundData[], round: number): number =>
+          teamsData.length > 0
+            ? teamsData.reduce((sum, team) => sum + getMetricValue(team.stats, round), 0) / teamsData.length
+            : 0
+
         const lineData1: any[] = []
         for (let r = 1; r <= gameLength; r++) {
-          const roundData: any = { round: r }
-          
-          // Average for opt-in teams
-          const optInAvg = badgePathTeams.length > 0
-            ? badgePathTeams.reduce((sum, team) => sum + getMetricValue(team.stats, r), 0) / badgePathTeams.length
-            : 0
-          roundData["Opt-in Teams (Avg)"] = optInAvg
-          
-          // Average for non-opt-in teams
-          const nonOptInAvg = nonBadgePathTeams.length > 0
-            ? nonBadgePathTeams.reduce((sum, team) => sum + getMetricValue(team.stats, r), 0) / nonBadgePathTeams.length
-            : 0
-          roundData["Non Opt-in Teams (Avg)"] = nonOptInAvg
-          
-          lineData1.push(roundData)
-        }
-        if (lineData1.length > 0) {
-          newCharts.push({ 
-            type: "line", 
-            title: "Opting in", 
-            data: lineData1,
-            teamGroups: {
-              control: ["Opt-in Teams (Avg)"],
-              affected: ["Non Opt-in Teams (Avg)"]
-            }
+          lineData1.push({
+            round: r,
+            "ECO Teams (Avg)": avgForRound(cohorts.eco, r),
+            "SUST Teams (Avg)": avgForRound(cohorts.sust, r),
+            "BALANCED Teams (Avg)": avgForRound(cohorts.balanced, r),
           })
         }
+        newCharts.push({
+          type: "line",
+          title: "Opting in",
+          data: lineData1,
+          teamGroups: {
+            control: ["ECO Teams (Avg)"],
+            affected: ["SUST Teams (Avg)", "BALANCED Teams (Avg)"],
+          },
+        })
 
-        // Within team (Penalized): Rounds 1-5 VS 6-8 (short) or 6-11 (long)
-        const penalizedTeams = await getBadgePathPenalizedTeams(gameMode, sessionName || undefined)
-        const beforeRounds = [1, 2, 3, 4, 5]
-        const afterRounds = isLong ? [6, 7, 8, 9, 10, 11] : [6, 7, 8]
-        
-        const penalizedData = penalizedTeams.map((team, idx) => ({
-          name: team.team_name || `Team ${idx + 1}`,
-          "Before Penalty": getAverageMetricValue(team.stats, beforeRounds),
-          "After Penalty": getAverageMetricValue(team.stats, afterRounds),
-        }))
-        if (penalizedData.length > 0) {
-          newCharts.push({ 
-            type: "bar", 
-            title: "Penalties", 
-            data: penalizedData 
-          })
-        }
-
-        // Between teams incentivised: Penalised vs NOT
-        const nonPenalizedTeams = badgePathTeams.filter(team => 
-          !penalizedTeams.some(p => p.team_id === team.team_id)
-        )
         const lineData2: any[] = []
         for (let r = 1; r <= gameLength; r++) {
-          const roundData: any = { round: r }
-          
-          const penalizedAvg = penalizedTeams.length > 0
-            ? penalizedTeams.reduce((sum, team) => sum + getMetricValue(team.stats, r), 0) / penalizedTeams.length
-            : 0
-          roundData["Penalized Teams (Avg)"] = penalizedAvg
-          
-          const nonPenalizedAvg = nonPenalizedTeams.length > 0
-            ? nonPenalizedTeams.reduce((sum, team) => sum + getMetricValue(team.stats, r), 0) / nonPenalizedTeams.length
-            : 0
-          roundData["Non-Penalized Teams (Avg)"] = nonPenalizedAvg
-          
-          lineData2.push(roundData)
-        }
-        if (lineData2.length > 0) {
-          newCharts.push({ 
-            type: "line", 
-            title: "Penalties", 
-            data: lineData2,
-            teamGroups: {
-              control: ["Penalized Teams (Avg)"],
-              affected: ["Non-Penalized Teams (Avg)"]
-            }
+          lineData2.push({
+            round: r,
+            "Penalized SUST Teams (Avg)": avgForRound(cohorts.sustPenalized, r),
+            "Non-Penalized SUST Teams (Avg)": avgForRound(cohorts.sustNonPenalized, r),
+            "Penalized BALANCED Teams (Avg)": avgForRound(cohorts.balancedPenalized, r),
+            "Non-Penalized BALANCED Teams (Avg)": avgForRound(cohorts.balancedNonPenalized, r),
           })
         }
+        newCharts.push({
+          type: "line",
+          title: "Penalties",
+          data: lineData2,
+          teamGroups: {
+            affected: [
+              "Penalized SUST Teams (Avg)",
+              "Non-Penalized SUST Teams (Avg)",
+              "Penalized BALANCED Teams (Avg)",
+              "Non-Penalized BALANCED Teams (Avg)",
+            ],
+          },
+        })
 
-        // Part 2: Threatening vs Incentivizing
-        const threateningTeams = await getBadgePathTeamsByGroup(gameMode, "threatening", sessionName || undefined)
-        const incentivizingTeams = await getBadgePathTeamsByGroup(gameMode, "incentivizing", sessionName || undefined)
-        
-        // Within team (Threatened): Rounds 1-5 VS 6-8/6-11
-        const threatenedData = threateningTeams.map((team, idx) => ({
-          name: team.team_name || `Team ${idx + 1}`,
-          "Before Reminder": getAverageMetricValue(team.stats, beforeRounds),
-          "After Reminder": getAverageMetricValue(team.stats, afterRounds),
-        }))
-        if (threatenedData.length > 0) {
-          newCharts.push({ 
-            type: "bar", 
-            title: "Incentivisation", 
-            data: threatenedData 
-          })
-        }
-
-        // Within team (Incentivised): Rounds 1-5 VS 6-8/6-11
-        const incentivizedData = incentivizingTeams.map((team, idx) => ({
-          name: team.team_name || `Team ${idx + 1}`,
-          "Before Reminder": getAverageMetricValue(team.stats, beforeRounds),
-          "After Reminder": getAverageMetricValue(team.stats, afterRounds),
-        }))
-        if (incentivizedData.length > 0) {
-          newCharts.push({ 
-            type: "bar", 
-            title: "Incentivisation", 
-            data: incentivizedData 
-          })
-        }
-
-        // Between teams Opt-in: Threatened vs Incentivised
         const lineData3: any[] = []
         for (let r = 1; r <= gameLength; r++) {
-          const roundData: any = { round: r }
-          
-          const threatenedAvg = threateningTeams.length > 0
-            ? threateningTeams.reduce((sum, team) => sum + getMetricValue(team.stats, r), 0) / threateningTeams.length
-            : 0
-          roundData["Threatened Teams (Avg)"] = threatenedAvg
-          
-          const incentivizedAvg = incentivizingTeams.length > 0
-            ? incentivizingTeams.reduce((sum, team) => sum + getMetricValue(team.stats, r), 0) / incentivizingTeams.length
-            : 0
-          roundData["Incentivized Teams (Avg)"] = incentivizedAvg
-          
-          lineData3.push(roundData)
-        }
-        if (lineData3.length > 0) {
-          newCharts.push({ 
-            type: "line", 
-            title: "Threat vs Incentive", 
-            data: lineData3,
-            teamGroups: {
-              control: ["Threatened Teams (Avg)"],
-              affected: ["Incentivized Teams (Avg)"]
-            }
+          lineData3.push({
+            round: r,
+            "Threatened SUST Teams (Avg)": avgForRound(cohorts.sustThreatened, r),
+            "Incentivized SUST Teams (Avg)": avgForRound(cohorts.sustIncentivized, r),
+            "Threatened BALANCED Teams (Avg)": avgForRound(cohorts.balancedThreatened, r),
+            "Incentivized BALANCED Teams (Avg)": avgForRound(cohorts.balancedIncentivized, r),
           })
         }
+        newCharts.push({
+          type: "line",
+          title: "Threat vs Incentive",
+          data: lineData3,
+          teamGroups: {
+            affected: [
+              "Threatened SUST Teams (Avg)",
+              "Incentivized SUST Teams (Avg)",
+              "Threatened BALANCED Teams (Avg)",
+              "Incentivized BALANCED Teams (Avg)",
+            ],
+          },
+        })
 
-        // All teams: Opt-out penalised vs opt-in penalised vs opt-in threatened vs opt-in incentivised
         const lineData4: any[] = []
         for (let r = 1; r <= gameLength; r++) {
-          const roundData: any = { round: r }
-          
-          // Non-opt-in penalized (if any exist - this would need additional logic)
-          roundData["Opt-out (Avg)"] = nonBadgePathTeams.length > 0
-            ? nonBadgePathTeams.reduce((sum, team) => sum + getMetricValue(team.stats, r), 0) / nonBadgePathTeams.length
-            : 0
-          
-          roundData["Opt-in Penalized (Avg)"] = penalizedTeams.length > 0
-            ? penalizedTeams.reduce((sum, team) => sum + getMetricValue(team.stats, r), 0) / penalizedTeams.length
-            : 0
-          
-          roundData["Opt-in Threatened (Avg)"] = threateningTeams.length > 0
-            ? threateningTeams.reduce((sum, team) => sum + getMetricValue(team.stats, r), 0) / threateningTeams.length
-            : 0
-          
-          roundData["Opt-in Incentivized (Avg)"] = incentivizingTeams.length > 0
-            ? incentivizingTeams.reduce((sum, team) => sum + getMetricValue(team.stats, r), 0) / incentivizingTeams.length
-            : 0
-          
-          lineData4.push(roundData)
-        }
-        if (lineData4.length > 0) {
-          newCharts.push({ 
-            type: "line", 
-            title: "Altogether", 
-            data: lineData4,
-            teamGroups: {
-              control: ["Opt-out (Avg)"],
-              affected: ["Opt-in Penalized (Avg)", "Opt-in Threatened (Avg)", "Opt-in Incentivized (Avg)"]
-            }
+          lineData4.push({
+            round: r,
+            "ECO Teams (Avg)": avgForRound(cohorts.eco, r),
+            "SUST Penalized (Avg)": avgForRound(cohorts.sustPenalized, r),
+            "SUST Threatened (Avg)": avgForRound(cohorts.sustThreatened, r),
+            "SUST Incentivized (Avg)": avgForRound(cohorts.sustIncentivized, r),
+            "BALANCED Penalized (Avg)": avgForRound(cohorts.balancedPenalized, r),
+            "BALANCED Threatened (Avg)": avgForRound(cohorts.balancedThreatened, r),
+            "BALANCED Incentivized (Avg)": avgForRound(cohorts.balancedIncentivized, r),
           })
         }
+        newCharts.push({
+          type: "line",
+          title: "Altogether",
+          data: lineData4,
+          teamGroups: {
+            control: ["ECO Teams (Avg)"],
+            affected: [
+              "SUST Penalized (Avg)",
+              "SUST Threatened (Avg)",
+              "SUST Incentivized (Avg)",
+              "BALANCED Penalized (Avg)",
+              "BALANCED Threatened (Avg)",
+              "BALANCED Incentivized (Avg)",
+            ],
+          },
+        })
       }
 
       console.log("ScenarioAnalysis - Setting charts, count:", newCharts.length)
@@ -1326,6 +1139,7 @@ export default function ScenarioAnalysis({
           <div>1. How does a normative pressure (public goods, where every firm untransparently invests for a common purpose) impact of the ECO/ENV/SOC performance of a team?</div>
           <div>2. How does the performance of a team changes after facing such a public goods-like pressure?</div>
           <div>3. What is the performance difference between a team facing a public goods-like pressure and another one not facing?</div>
+          <div>4. Is there a pressure difference of facing any of the pressures?</div>
         </div>
       )
     } else if (scenarioId === "2b") {
@@ -1334,17 +1148,17 @@ export default function ScenarioAnalysis({
           <div>1. How does a normative pressure (reward pool, where every firm invests for a common purpose and returns proportionately) impact of the ECO/ENV/SOC performance of a team?</div>
           <div>2. How does the performance of a team changes after facing such a reward pool-like pressure?</div>
           <div>3. What is the performance difference between a team facing a reward pool-like pressure and another one not facing?</div>
-          <div>4. Is there a pressure difference of facing any of the pressures?</div>
+          <div>4. What is the difference between active (Reward Pooling) vs passive (Mimetic) benchmarking?</div>
         </div>
       )
     } else if (scenarioId === "3") {
       return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
           <div style={{ fontWeight: 600 }}>Threat/Incentive</div>
-          <div>1. If a team opts in to be more ethical at the beginning and sets a target, if they are publicly threatened or incentivised via media/social media, how does such a combination of coercive and mimetic pressures (by bringing the pressure of customers, competitors, customers and the sector via media news) impact of the ECO/ENV/SOC performance of a team?</div>
-          <div>2. How does the performance of well-intended team changes after facing threat via media pressure?</div>
-          <div>3. How does the performance of well-intended team changes after seeing an incentive via media?</div>
-          <div>4. What is the performance difference between a team opted-out, opted-in but penalised, opted-in but threatened, opted-in and incentivised?</div>
+          <div>1. If a team mentions sustainability-dominant strategy at the beginning...</div>
+          <div>2. How does the performance of a sustainability-dominant team changes after facing threat via media pressure?</div>
+          <div>3. How does the performance of sustainability-dominant team changes after seeing an incentive via media?</div>
+          <div>4. What is the performance difference between a economically-dominant, balanced, sustainability-dominant when penalised, threatened or incentivised?</div>
           <div style={{ fontWeight: 600, marginTop: '0.25rem' }}>Penality</div>
           <div>1. When a greenwashing penalty was publicised via media/social media, how does a combination of coercive and mimetic pressures (by bringing the pressure of customers, competitors, customers and the sector via media news) impact of the ECO/ENV/SOC performance of a team?</div>
           <div>2. How does the performance of a greenwashing team changes after facing a media pressure?</div>
@@ -1443,6 +1257,15 @@ export default function ScenarioAnalysis({
               {charts.map((chart, index) => (
                 <Card key={index} style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1)', border: '1px solid #e2e8f0' }}>
                   <CardContent style={{ padding: '1.5rem' }}>
+                    {chart.questionBoxText && (
+                      <div style={{ display: "flex", justifyContent: "center", marginBottom: "0.75rem" }}>
+                        <div style={{ backgroundColor: "#dde5b6", borderRadius: "0.375rem", padding: "0.65rem 0.9rem", width: "fit-content", maxWidth: "100%" }}>
+                          <p style={{ margin: 0, fontSize: "0.95rem", color: "#334155", letterSpacing: "-0.02em", lineHeight: 1.45, textAlign: "center" }}>
+                            {chart.questionBoxText}
+                          </p>
+                        </div>
+                      </div>
+                    )}
                     {chart.type === "bar" ? (
                       <BarChartComponent data={chart.data} metric={metric} title={chart.title} />
                     ) : (

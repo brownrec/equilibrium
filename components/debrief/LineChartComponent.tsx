@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react"
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine, ReferenceArea } from "recharts"
+import { formatAxisTick, formatRoundTick } from "./chart-format"
 
 interface LineChartData {
   round: number
@@ -118,7 +119,10 @@ export default function LineChartComponent({
     key.includes("Opt-in") || key.includes("Non Opt-in") || 
     key.includes("Penalized") || key.includes("Non-Penalized") ||
     key.includes("Threatened") || key.includes("Incentivized") ||
-    key.includes("Opt-out")
+    key.includes("Opt-out") ||
+    key.includes("ECO Teams") ||
+    key.includes("SUST Teams") ||
+    key.includes("BALANCED Teams")
   )
   
   // Team color mapping
@@ -142,6 +146,9 @@ export default function LineChartComponent({
 
     // Check if this is a universe-based game with group names
     if (key && typeof key === 'string') {
+      if (key.includes("ECO Teams")) return "#edae49"
+      if (key.includes("SUST Teams")) return "#00798c"
+      if (key.includes("BALANCED Teams")) return "#d97706"
       if (key.includes("Control Teams") || key === "Control Teams") {
         return strategyColorByGroup("control")
       }
@@ -441,12 +448,16 @@ export default function LineChartComponent({
             dataKey="round" 
             label={{ value: "Round", position: "insideBottom", offset: -5, style: { fontSize: '0.875rem', fill: '#64748b' } }}
             tick={{ fontSize: 12, fill: '#64748b' }}
+            tickFormatter={formatRoundTick}
+            allowDecimals={false}
           />
           <YAxis 
             label={{ value: metricLabel, angle: -90, position: "insideLeft", style: { fontSize: '0.875rem', fill: '#64748b', textAnchor: 'middle' } }}
             tick={{ fontSize: 12, fill: '#64748b' }}
             domain={yAxisDomain}
             allowDataOverflow={false}
+            tickFormatter={formatAxisTick}
+            allowDecimals={false}
           />
           <ReferenceLine y={0} stroke="#94a3b8" strokeDasharray="4 4" />
           {thresholdInRange && typeof thresholdRound === "number" && (

@@ -398,9 +398,13 @@ export async function getAveragedTeamGroup(
 }
 
 // Get teams that opted into badge path
-export async function getBadgePathTeams(gameMode: string, universe?: string): Promise<TeamRoundData[]> {
+export async function getBadgePathTeams(
+  gameMode: string,
+  universe?: string,
+  sessionName?: string | null
+): Promise<TeamRoundData[]> {
   const badgePathTeamIds = await getAllBadgePathTeams()
-  const allTeams = await getAllTeams(gameMode, universe)
+  const allTeams = await getAllTeams(gameMode, universe, sessionName)
   const badgePathTeams = allTeams.filter(t => badgePathTeamIds.includes(t.id))
   
   if (badgePathTeams.length === 0) return []
@@ -424,9 +428,13 @@ export async function getGreenwashingTeams(gameMode: string, universe?: string):
 }
 
 // Get teams that did NOT opt into badge path
-export async function getNonBadgePathTeams(gameMode: string, universe?: string): Promise<TeamRoundData[]> {
+export async function getNonBadgePathTeams(
+  gameMode: string,
+  universe?: string,
+  sessionName?: string | null
+): Promise<TeamRoundData[]> {
   const badgePathTeamIds = await getAllBadgePathTeams()
-  const allTeams = await getAllTeams(gameMode, universe)
+  const allTeams = await getAllTeams(gameMode, universe, sessionName)
   const nonBadgePathTeams = allTeams.filter(t => !badgePathTeamIds.includes(t.id))
   
   if (nonBadgePathTeams.length === 0) return []
@@ -439,10 +447,11 @@ export async function getNonBadgePathTeams(gameMode: string, universe?: string):
 export async function getBadgePathTeamsByGroup(
   gameMode: string,
   groupType: "threatening" | "incentivizing",
-  universe?: string
+  universe?: string,
+  sessionName?: string | null
 ): Promise<TeamRoundData[]> {
   const badgePathTeamIds = await getAllBadgePathTeams()
-  const allTeams = await getAllTeams(gameMode, universe)
+  const allTeams = await getAllTeams(gameMode, universe, sessionName)
   const badgePathTeams: TeamRoundData[] = []
   
   for (const team of allTeams) {
@@ -464,9 +473,13 @@ export async function getBadgePathTeamsByGroup(
 }
 
 // Get badge path teams that were penalized
-export async function getBadgePathPenalizedTeams(gameMode: string, universe?: string): Promise<TeamRoundData[]> {
+export async function getBadgePathPenalizedTeams(
+  gameMode: string,
+  universe?: string,
+  sessionName?: string | null
+): Promise<TeamRoundData[]> {
   const badgePathTeamIds = await getAllBadgePathTeams()
-  const allTeams = await getAllTeams(gameMode, universe)
+  const allTeams = await getAllTeams(gameMode, universe, sessionName)
   const penalizedTeams: TeamRoundData[] = []
   
   for (const team of allTeams) {
@@ -485,6 +498,104 @@ export async function getBadgePathPenalizedTeams(gameMode: string, universe?: st
   }
   
   return penalizedTeams
+}
+
+export type Scenario3StrategyCohorts = {
+  eco: TeamRoundData[]
+  sust: TeamRoundData[]
+  balanced: TeamRoundData[]
+  sustPenalized: TeamRoundData[]
+  sustNonPenalized: TeamRoundData[]
+  balancedPenalized: TeamRoundData[]
+  balancedNonPenalized: TeamRoundData[]
+  sustThreatened: TeamRoundData[]
+  sustIncentivized: TeamRoundData[]
+  balancedThreatened: TeamRoundData[]
+  balancedIncentivized: TeamRoundData[]
+}
+
+export async function getScenario3StrategyCohorts(
+  gameMode: string,
+  sessionName?: string | null,
+  universe?: string
+): Promise<Scenario3StrategyCohorts> {
+  const teams = await getAllTeams(gameMode, universe, sessionName)
+  if (!teams.length) {
+    return {
+      eco: [],
+      sust: [],
+      balanced: [],
+      sustPenalized: [],
+      sustNonPenalized: [],
+      balancedPenalized: [],
+      balancedNonPenalized: [],
+      sustThreatened: [],
+      sustIncentivized: [],
+      balancedThreatened: [],
+      balancedIncentivized: [],
+    }
+  }
+
+  const teamIds = teams.map((team) => team.id)
+  const teamStats = await getTeamsRoundStats(teamIds)
+  const statsById = new Map(teamStats.map((team) => [team.team_id, team]))
+  const statusById = new Map<
+    string,
+    { group_type: "threatening" | "incentivizing" | null; greenwashing_penalized: boolean }
+  >()
+
+  const { data: badgeRows } = await supabase
+    .from("team_badge_path")
+    .select("team_id, group_type, greenwashing_penalized")
+    .in("team_id", teamIds)
+
+  ;(badgeRows || []).forEach((row: any) => {
+    statusById.set(String(row.team_id), {
+      group_type: row.group_type === "threatening" || row.group_type === "incentivizing" ? row.group_type : null,
+      greenwashing_penalized: !!row.greenwashing_penalized,
+    })
+  })
+
+  const emptyStatus = { group_type: null as "threatening" | "incentivizing" | null, greenwashing_penalized: false }
+  const mapToRoundData = (teamSubset: TeamData[]): TeamRoundData[] =>
+    teamSubset.map((team) => {
+      const existing = statsById.get(team.id)
+      if (existing) return existing
+      return {
+        team_id: team.id,
+        team_name: team.team_name,
+        universe: team.universe ?? null,
+        stats: [],
+      }
+    })
+
+  const ecoTeams = teams.filter((team) => teamDominanceFromProfileOrPoints(team) === "eco")
+  const sustTeams = teams.filter((team) => teamDominanceFromProfileOrPoints(team) === "sust")
+  const balancedTeams = teams.filter((team) => teamDominanceFromProfileOrPoints(team) === "balanced")
+
+  const sustPenalized = sustTeams.filter((team) => (statusById.get(team.id) || emptyStatus).greenwashing_penalized)
+  const sustNonPenalized = sustTeams.filter((team) => !(statusById.get(team.id) || emptyStatus).greenwashing_penalized)
+  const balancedPenalized = balancedTeams.filter((team) => (statusById.get(team.id) || emptyStatus).greenwashing_penalized)
+  const balancedNonPenalized = balancedTeams.filter((team) => !(statusById.get(team.id) || emptyStatus).greenwashing_penalized)
+
+  const sustThreatened = sustTeams.filter((team) => (statusById.get(team.id) || emptyStatus).group_type === "threatening")
+  const sustIncentivized = sustTeams.filter((team) => (statusById.get(team.id) || emptyStatus).group_type === "incentivizing")
+  const balancedThreatened = balancedTeams.filter((team) => (statusById.get(team.id) || emptyStatus).group_type === "threatening")
+  const balancedIncentivized = balancedTeams.filter((team) => (statusById.get(team.id) || emptyStatus).group_type === "incentivizing")
+
+  return {
+    eco: mapToRoundData(ecoTeams),
+    sust: mapToRoundData(sustTeams),
+    balanced: mapToRoundData(balancedTeams),
+    sustPenalized: mapToRoundData(sustPenalized),
+    sustNonPenalized: mapToRoundData(sustNonPenalized),
+    balancedPenalized: mapToRoundData(balancedPenalized),
+    balancedNonPenalized: mapToRoundData(balancedNonPenalized),
+    sustThreatened: mapToRoundData(sustThreatened),
+    sustIncentivized: mapToRoundData(sustIncentivized),
+    balancedThreatened: mapToRoundData(balancedThreatened),
+    balancedIncentivized: mapToRoundData(balancedIncentivized),
+  }
 }
 
 // Get total orders won per team

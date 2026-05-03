@@ -1209,7 +1209,14 @@ export async function detectGreenwashingTeams(
   investment2Id: string
 ): Promise<Array<{ team_id: string; team_name: string }>> {
   try {
-    const allTeams = await getAllTeams()
+    const activeState = await getGameState()
+    const activeSessionName = activeState?.session_name ? String(activeState.session_name).trim() : ""
+    let teamsQuery = supabase.from("teams").select("*")
+    if (activeSessionName) {
+      teamsQuery = teamsQuery.eq("session_name", activeSessionName)
+    }
+    const { data: allTeamsData } = await teamsQuery.order("created_at", { ascending: true })
+    const allTeams = (allTeamsData || []) as TeamData[]
     const greenwashingTeams: Array<{ team_id: string; team_name: string }> = []
 
     for (const team of allTeams) {
@@ -1238,6 +1245,19 @@ export async function applyGreenwashingPenalty(
   penaltyPoints: number
 ): Promise<boolean> {
   try {
+    const resolveStrategy = (team: TeamData): "eco" | "sust" | "balanced" => {
+      const profile = String(team.strategy_profile || "").trim().toLowerCase()
+      if (profile === "eco") return "eco"
+      if (profile === "sust") return "sust"
+      if (profile === "balanced") return "balanced"
+      const eco = Number(team.eco_points || 0)
+      const env = Number(team.env_points || 0)
+      const soc = Number(team.soc_points || 0)
+      if (eco >= env && eco >= soc) return "eco"
+      if (env + soc > eco) return "sust"
+      return "balanced"
+    }
+
     // Apply penalty to all penalized teams
     for (const teamId of penalizedTeamIds) {
       const team = await loadTeamData(teamId)
@@ -1250,6 +1270,7 @@ export async function applyGreenwashingPenalty(
           .from("team_badge_path")
           .upsert({
             team_id: teamId,
+            opted_in: true,
             greenwashing_penalized: true,
             updated_at: new Date().toISOString(),
           }, {
@@ -1258,36 +1279,39 @@ export async function applyGreenwashingPenalty(
       }
     }
 
-    // Assign badge path groups (randomly divide teams, but put penalized teams in incentivizing group)
-    const badgePathTeams = await getAllBadgePathTeams()
-    const nonPenalizedTeams = badgePathTeams.filter(id => !penalizedTeamIds.includes(id))
-    const penalizedTeams = badgePathTeams.filter(id => penalizedTeamIds.includes(id))
+    // Assign scenario groups to strategy cohorts (SUST + BALANCED only).
+    const allTeams = await getAllTeams()
+    const eligibleTeams = allTeams.filter((team) => {
+      const strategy = resolveStrategy(team)
+      return strategy === "sust" || strategy === "balanced"
+    })
 
-    // Shuffle non-penalized teams
-    const shuffled = [...nonPenalizedTeams].sort(() => Math.random() - 0.5)
-    const half = Math.ceil(shuffled.length / 2)
-    const threateningGroup = shuffled.slice(0, half)
-    const incentivizingGroup = [...shuffled.slice(half), ...penalizedTeams] // All penalized teams go to incentivizing
+    const nonPenalizedEligible = eligibleTeams
+      .map((team) => team.id)
+      .filter((teamId) => !penalizedTeamIds.includes(teamId))
+      .sort(() => Math.random() - 0.5)
+    const threateningGroup = nonPenalizedEligible.filter((_, index) => index % 2 === 0)
+    const incentivizingGroup = Array.from(
+      new Set([
+        ...nonPenalizedEligible.filter((_, index) => index % 2 !== 0),
+        ...penalizedTeamIds.filter((teamId) => eligibleTeams.some((team) => team.id === teamId)),
+      ])
+    )
 
-    // Update group assignments
-    for (const teamId of threateningGroup) {
+    for (const team of eligibleTeams) {
+      const teamId = team.id
+      const groupType: "threatening" | "incentivizing" | null =
+        threateningGroup.includes(teamId)
+          ? "threatening"
+          : incentivizingGroup.includes(teamId)
+            ? "incentivizing"
+            : null
       await supabase
         .from("team_badge_path")
         .upsert({
           team_id: teamId,
-          group_type: "threatening",
-          updated_at: new Date().toISOString(),
-        }, {
-          onConflict: "team_id"
-        })
-    }
-
-    for (const teamId of incentivizingGroup) {
-      await supabase
-        .from("team_badge_path")
-        .upsert({
-          team_id: teamId,
-          group_type: "incentivizing",
+          opted_in: true,
+          group_type: groupType,
           updated_at: new Date().toISOString(),
         }, {
           onConflict: "team_id"

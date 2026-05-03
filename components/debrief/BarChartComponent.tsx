@@ -1,6 +1,7 @@
 "use client"
 
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from "recharts"
+import { formatAxisTick } from "./chart-format"
 
 interface BarChartData {
   name: string
@@ -59,6 +60,8 @@ export default function BarChartComponent({ data, metric, title, colors = ["#3b8
             <YAxis
               label={{ value: metricLabel, angle: -90, position: "insideLeft", style: { fontSize: '0.875rem', fill: '#64748b', textAnchor: 'middle' } }}
               tick={{ fontSize: 12, fill: '#64748b' }}
+              tickFormatter={formatAxisTick}
+              allowDecimals={false}
             />
             <Tooltip
               contentStyle={{ backgroundColor: "white", border: "1px solid #e2e8f0", borderRadius: "6px", fontSize: '0.875rem' }}

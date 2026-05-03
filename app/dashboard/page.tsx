@@ -53,7 +53,6 @@ import {
   getAllTeams,
   getTeamWonOrders,
   getAllWonOrders,
-  optIntoBadgePath,
   getBadgePathStatus,
   setTeamStrategyProfile,
   submitContribution,
@@ -244,19 +243,17 @@ export default function DashboardPage() {
     const alreadyShown = badgePathOptInShownForRound === 1
     if (alreadyShown) return
 
-    const badgeStatus = await getBadgePathStatus(activeTeamId)
-    if (badgeStatus && !badgeStatus.opted_in) {
-      const scenariosData = await import("@/data/scenarios.json").then((m) => m.default)
-      const badgeScenario = (scenariosData as any[]).find((s: any) => s.id === "3-badge")
-      if (badgeScenario) {
-        setCurrentScenario(badgeScenario)
-        setShowBadgePathOptIn(true)
-        setIntroStrategyChoice(null)
-        setBadgePathOptedIn(false)
-        setBadgePathOptInShownForRound(1)
-      }
-    } else if (badgeStatus?.opted_in) {
-      setBadgePathOptedIn(true)
+    const scenariosData = await import("@/data/scenarios.json").then((m) => m.default)
+    const badgeScenario = (scenariosData as any[]).find((s: any) => s.id === "3-badge")
+    if (badgeScenario) {
+      const activeTeam = await loadTeamData(activeTeamId)
+      const profile = String(activeTeam?.strategy_profile || "").trim().toLowerCase()
+      const mappedChoice: "eco" | "sustainable" | "balanced" | null =
+        profile === "eco" ? "eco" : profile === "sust" ? "sustainable" : profile === "balanced" ? "balanced" : null
+      setCurrentScenario(badgeScenario)
+      setShowBadgePathOptIn(true)
+      setIntroStrategyChoice(mappedChoice)
+      setBadgePathOptedIn(mappedChoice !== "eco" && mappedChoice !== null)
       setBadgePathOptInShownForRound(1)
     }
   }
@@ -705,25 +702,21 @@ export default function DashboardPage() {
           console.error("Error checking contribution results:", error)
         }
 
-        // Check if team already opted into badge path (for state only, popup is handled by polling)
+        // Load strategy profile for state (popup timing is handled by round polling).
         try {
           if (isMounted && storedTeamId) {
             const currentRoundNum = gameState?.current_round || teamData?.current_round || 1
             if (currentRoundNum === 1) {
-              // Only check if already opted in (don't show popup here - polling will handle it after round starts)
-              try {
-                const badgeStatus = await getBadgePathStatus(storedTeamId)
-                if (badgeStatus?.opted_in) {
-                  setBadgePathOptedIn(true)
-                  setBadgePathOptInShownForRound(1) // Mark as shown if already opted in
-                }
-              } catch (badgeError) {
-                // Ignore errors
+              const latestTeam = await loadTeamData(storedTeamId)
+              const profile = String(latestTeam?.strategy_profile || "").trim().toLowerCase()
+              if (profile === "eco" || profile === "sust" || profile === "balanced") {
+                setIntroStrategyChoice(profile === "sust" ? "sustainable" : (profile as "eco" | "balanced"))
+                setBadgePathOptedIn(profile !== "eco")
               }
             }
           }
         } catch (error) {
-          console.error("Error checking badge path status:", error)
+          console.error("Error loading strategy profile:", error)
         }
 
         // Check for badge path reminder (Round 6 for short, Round 7 for long - at 30 seconds)
@@ -744,7 +737,10 @@ export default function DashboardPage() {
             if (currentRoundNum === scenario3Round) {
               try {
                 const badgeStatus = await getBadgePathStatus(storedTeamId)
-                if (badgeStatus?.opted_in && badgeStatus?.group_type) {
+                const activeTeam = await loadTeamData(storedTeamId)
+                const strategyProfile = String(activeTeam?.strategy_profile || "").trim().toLowerCase()
+                const isScenarioTarget = strategyProfile === "sust" || strategyProfile === "balanced"
+                if (isScenarioTarget && badgeStatus?.group_type) {
                   // Will be shown at 30 seconds after round start
                   // Store the message based on group type
                   if (badgeStatus.group_type === "threatening") {
@@ -2533,112 +2529,86 @@ export default function DashboardPage() {
           <Card className="modal-content team-strategy-modal max-h-[90vh] overflow-y-auto bg-white shadow-xl" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: 'min(92vw, 500px)', maxWidth: '500px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative', padding: '1.5rem', boxSizing: 'border-box' }}>
             <CardHeader className="team-strategy-header" style={{ padding: '0 0 1rem 0' }}>
               <CardTitle className="modal-title team-strategy-title" style={{ fontSize: '1.5rem', fontWeight: '600', color: '#059669', letterSpacing: '-0.02em', marginBottom: '0.5rem' }}>
-                {gameDifficulty === "educative" ? "Team Strategy" : currentScenario.headline}
+                Team Strategy
               </CardTitle>
               <CardDescription className="team-strategy-subtitle" style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em' }}>
                 Round {currentRound} - Optional Path
               </CardDescription>
             </CardHeader>
             <CardContent style={{ padding: '0 0 1.5rem 0' }}>
-              {gameDifficulty === "educative" ? (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                  <p className="team-strategy-question" style={{ margin: 0, color: '#334155', fontSize: '0.95rem', lineHeight: '1.45', fontWeight: 500 }}>
-                    What is the most suitable statement for your team?
-                  </p>
-                  {[
-                    {
-                      id: "eco" as const,
-                      text: "Our team is ECO-dominant, we aim market leadership, we want to win the game and the gift.",
-                    },
-                    {
-                      id: "sustainable" as const,
-                      text: "Our team is sustainability-dominant, we prioritise green and humane practices in our business.",
-                    },
-                    {
-                      id: "balanced" as const,
-                      text: "We care for environmental and social practices in our business, however we will follow a balanced strategy and still win the game.",
-                    },
-                  ].map((option) => (
-                    <label
-                      key={option.id}
-                      className="team-strategy-option"
-                      style={{
-                        display: 'flex',
-                        alignItems: 'flex-start',
-                        gap: '0.65rem',
-                        border: introStrategyChoice === option.id ? '1px solid #059669' : '1px solid #e2e8f0',
-                        backgroundColor: introStrategyChoice === option.id ? '#ecfdf5' : '#f8fafc',
-                        borderRadius: '0.5rem',
-                        padding: '0.75rem',
-                        cursor: 'pointer',
-                      }}
-                    >
-                      <input
-                        type="radio"
-                        name="introTeamStrategy"
-                        checked={introStrategyChoice === option.id}
-                        onChange={() => {
-                          setIntroStrategyChoice(option.id)
-                          setBadgePathOptedIn(option.id !== "eco")
-                        }}
-                        style={{ marginTop: '0.15rem' }}
-                      />
-                      <span className="team-strategy-option-text" style={{ fontSize: '0.875rem', color: '#334155', letterSpacing: '-0.02em', lineHeight: '1.45' }}>
-                        {option.text}
-                      </span>
-                    </label>
-                  ))}
-                </div>
-              ) : (
-                <>
-                  <div style={{ backgroundColor: '#f1f5f9', padding: '1rem', borderRadius: '0.5rem', border: '1px solid #e2e8f0', marginBottom: '1.5rem' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                {gameDifficulty === "challenging" && (
+                  <div style={{ backgroundColor: '#f1f5f9', padding: '1rem', borderRadius: '0.5rem', border: '1px solid #e2e8f0' }}>
                     <p style={{ fontSize: '0.875rem', color: '#334155', letterSpacing: '-0.02em', lineHeight: '1.75', whiteSpace: 'pre-line', margin: 0 }}>
                       {currentScenario.briefing}
                     </p>
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.75rem' }}>
+                )}
+                <p className="team-strategy-question" style={{ margin: 0, color: '#334155', fontSize: '0.95rem', lineHeight: '1.45', fontWeight: 500 }}>
+                  What is the most suitable statement for your team?
+                </p>
+                {[
+                  {
+                    id: "eco" as const,
+                    text: "Our team is ECO-dominant, we aim market leadership, we want to win the game and the gift.",
+                  },
+                  {
+                    id: "sustainable" as const,
+                    text: "Our team is sustainability-dominant, we prioritise green and humane practices in our business.",
+                  },
+                  {
+                    id: "balanced" as const,
+                    text: "We care for environmental and social practices in our business, however we will follow a balanced strategy and still win the game.",
+                  },
+                ].map((option) => (
+                  <label
+                    key={option.id}
+                    className="team-strategy-option"
+                    style={{
+                      display: 'flex',
+                      alignItems: 'flex-start',
+                      gap: '0.65rem',
+                      border: introStrategyChoice === option.id ? '1px solid #059669' : '1px solid #e2e8f0',
+                      backgroundColor: introStrategyChoice === option.id ? '#ecfdf5' : '#f8fafc',
+                      borderRadius: '0.5rem',
+                      padding: '0.75rem',
+                      cursor: 'pointer',
+                    }}
+                  >
                     <input
-                      type="checkbox"
-                      id="badgePathOptIn"
-                      checked={badgePathOptedIn}
-                      onChange={(e) => {
-                        setBadgePathOptedIn(e.target.checked)
+                      type="radio"
+                      name="introTeamStrategy"
+                      checked={introStrategyChoice === option.id}
+                      onChange={() => {
+                        setIntroStrategyChoice(option.id)
+                        setBadgePathOptedIn(option.id !== "eco")
                       }}
-                      style={{ marginTop: '0.125rem', width: '1rem', height: '1rem', cursor: 'pointer' }}
+                      style={{ marginTop: '0.15rem' }}
                     />
-                    <label htmlFor="badgePathOptIn" style={{ fontSize: '0.875rem', fontWeight: '500', color: '#334155', letterSpacing: '-0.02em', lineHeight: '1.5', cursor: 'pointer' }}>
-                      I want to be included in the "Verified Ethical Badge" path
-                    </label>
-                  </div>
-                </>
-              )}
+                    <span className="team-strategy-option-text" style={{ fontSize: '0.875rem', color: '#334155', letterSpacing: '-0.02em', lineHeight: '1.45' }}>
+                      {option.text}
+                    </span>
+                  </label>
+                ))}
+              </div>
             </CardContent>
             <CardFooter className="team-strategy-footer" style={{ padding: '0', display: 'flex', justifyContent: 'center' }}>
               <Button
                 className="team-strategy-continue"
                 onClick={async () => {
-                  if (gameDifficulty === "educative") {
-                    if (!introStrategyChoice) {
-                      setErrorMessage("Please select one team strategy option to continue.")
-                      return
-                    }
-                    if (teamId) {
-                      const normalizedStrategy: "eco" | "sust" | "balanced" =
-                        introStrategyChoice === "eco"
-                          ? "eco"
-                          : introStrategyChoice === "sustainable"
-                            ? "sust"
-                            : "balanced"
-                      await setTeamStrategyProfile(teamId, normalizedStrategy)
-                    }
-                    if (introStrategyChoice !== "eco" && teamId) {
-                      await optIntoBadgePath(teamId)
-                      setBadgePathOptedIn(true)
-                    } else {
-                      setBadgePathOptedIn(false)
-                    }
-                  } else if (badgePathOptedIn && teamId) {
-                    await optIntoBadgePath(teamId)
+                  if (!introStrategyChoice) {
+                    setErrorMessage("Please select one team strategy option to continue.")
+                    return
+                  }
+                  if (teamId) {
+                    const normalizedStrategy: "eco" | "sust" | "balanced" =
+                      introStrategyChoice === "eco"
+                        ? "eco"
+                        : introStrategyChoice === "sustainable"
+                          ? "sust"
+                          : "balanced"
+                    await setTeamStrategyProfile(teamId, normalizedStrategy)
+                    setBadgePathOptedIn(normalizedStrategy !== "eco")
                   }
                   // Mark as shown even if user didn't opt in, so it doesn't reappear
                   setBadgePathOptInShownForRound(1)

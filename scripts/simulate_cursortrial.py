@@ -133,6 +133,23 @@ def choose_archetype() -> str:
     return "balanced"
 
 
+def strategy_profile_to_archetype(strategy_profile: str, rng: random.Random) -> str:
+    normalized = (strategy_profile or "").strip().lower()
+    if normalized == "eco":
+        return "eco_dominant"
+    if normalized == "sust":
+        return "env_dominant" if rng.random() < 0.5 else "soc_dominant"
+    return "balanced"
+
+
+def archetype_to_strategy_profile(archetype: str) -> str:
+    if archetype == "eco_dominant":
+        return "eco"
+    if archetype in {"env_dominant", "soc_dominant"}:
+        return "sust"
+    return "balanced"
+
+
 def stratified_three_way_archetypes(team_count: int, rng: random.Random) -> list[str]:
     """
     ~1/3 eco_dominant, ~1/3 balanced, ~1/3 SUST-ish (each team randomly env_dominant or soc_dominant).
@@ -231,6 +248,17 @@ class SupabaseRest:
             raise RuntimeError(f"HTTP {err.code} {err.reason} on {method} {path}: {payload}") from err
 
 
+def has_strategy_profile_column(sb: SupabaseRest) -> bool:
+    try:
+        sb.request_json("GET", "/teams", {"select": "strategy_profile", "limit": "1"})
+        return True
+    except RuntimeError as err:
+        msg = str(err).lower()
+        if "strategy_profile" in msg and ("column" in msg or "schema cache" in msg):
+            return False
+        raise
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run full-fidelity CursorTrial simulator")
     parser.add_argument("--difficulty", choices=["educative", "challenging"], default=DIFFICULTY)
@@ -267,17 +295,21 @@ def main() -> None:
         raise RuntimeError("Missing Supabase env in .env.local")
 
     sb = SupabaseRest(supabase_url, supabase_key)
+    supports_strategy_profile = has_strategy_profile_column(sb)
 
     investments = json.loads(Path("data/investments.json").read_text())
     orders = json.loads(Path("data/orders.json").read_text())
     investment_map = {inv["id"]: inv for inv in investments}
 
     # Load teams for requested session and mode
+    team_select = "id,team_name,universe,credits,eco_points,env_points,soc_points"
+    if supports_strategy_profile:
+        team_select += ",strategy_profile"
     team_rows = sb.request_json(
         "GET",
         "/teams",
         {
-            "select": "id,team_name,universe,credits,eco_points,env_points,soc_points",
+            "select": team_select,
             "session_name": f"eq.{session_name}",
             "game_mode": f"eq.{game_mode}",
             "order": "team_name.asc",
@@ -290,13 +322,18 @@ def main() -> None:
 
     assign_rng = random.Random(args.seed)
     sorted_team_rows = sorted(team_rows, key=lambda r: get_team_number(str(r.get("team_name") or "")))
-    if args.uniform_archetypes:
-        archetype_per_team = [(row["id"], choose_archetype()) for row in sorted_team_rows]
-    else:
-        arch_list = stratified_three_way_archetypes(len(sorted_team_rows), assign_rng)
-        archetype_per_team = [(sorted_team_rows[i]["id"], arch_list[i]) for i in range(len(sorted_team_rows))]
-
-    arche_by_id = {tid: arc for tid, arc in archetype_per_team}
+    fallback_archetypes = (
+        [choose_archetype() for _ in sorted_team_rows]
+        if args.uniform_archetypes
+        else stratified_three_way_archetypes(len(sorted_team_rows), assign_rng)
+    )
+    arche_by_id = {}
+    for index, row in enumerate(sorted_team_rows):
+        raw_profile = str(row.get("strategy_profile") or "").strip().lower()
+        if raw_profile in {"eco", "sust", "balanced"}:
+            arche_by_id[row["id"]] = strategy_profile_to_archetype(raw_profile, assign_rng)
+        else:
+            arche_by_id[row["id"]] = fallback_archetypes[index]
 
     teams: dict[str, TeamState] = {}
     for row in sorted_team_rows:
@@ -339,16 +376,30 @@ def main() -> None:
             "PATCH",
             "/teams",
             {"id": f"eq.{t.id}"},
-            {
-                "id": t.id,
-                "credits": starting_credits,
-                "eco_points": SIM_STARTING_POINTS,
-                "env_points": SIM_STARTING_POINTS,
-                "soc_points": SIM_STARTING_POINTS,
-                "current_round": 1,
-                "consecutive_rounds_without_progress": 0,
-                "is_bankrupt": False,
-            },
+            (
+                {
+                    "id": t.id,
+                    "strategy_profile": archetype_to_strategy_profile(t.archetype),
+                    "credits": starting_credits,
+                    "eco_points": SIM_STARTING_POINTS,
+                    "env_points": SIM_STARTING_POINTS,
+                    "soc_points": SIM_STARTING_POINTS,
+                    "current_round": 1,
+                    "consecutive_rounds_without_progress": 0,
+                    "is_bankrupt": False,
+                }
+                if supports_strategy_profile
+                else {
+                    "id": t.id,
+                    "credits": starting_credits,
+                    "eco_points": SIM_STARTING_POINTS,
+                    "env_points": SIM_STARTING_POINTS,
+                    "soc_points": SIM_STARTING_POINTS,
+                    "current_round": 1,
+                    "consecutive_rounds_without_progress": 0,
+                    "is_bankrupt": False,
+                }
+            ),
             prefer="return=minimal",
         )
         if t.opted_in:
@@ -877,6 +928,7 @@ def main() -> None:
     print(f"Session: {session_name}")
     print(f"Game mode: {game_mode}")
     print(f"Difficulty: {difficulty}")
+    print(f"Strategy profile persistence enabled: {'yes' if supports_strategy_profile else 'no'}")
     print(f"Rounds simulated: {total_rounds}")
     print(f"Teams: {len(teams)} (A/B/C universes)")
     print(f"Scenario timing check (expected {scenario_expected_rounds}):")
