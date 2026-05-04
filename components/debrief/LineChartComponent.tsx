@@ -532,13 +532,25 @@ export default function LineChartComponent({
               contentStyle={{ backgroundColor: "white", border: "1px solid #e2e8f0", borderRadius: "6px", fontSize: '0.875rem' }}
               cursor={{ stroke: "#94a3b8", strokeWidth: 1 }}
               content={() => (
-                <div style={{ backgroundColor: "white", border: "1px solid #e2e8f0", borderRadius: "6px", padding: "0.6rem", minWidth: "340px" }}>
+                <div
+                  style={{
+                    backgroundColor: "white",
+                    border: "1px solid #e2e8f0",
+                    borderRadius: "6px",
+                    padding: "0.55rem",
+                    width: showControlRoundsColumn ? "min(88vw, 560px)" : "min(82vw, 430px)",
+                    minWidth: showControlRoundsColumn ? "320px" : "280px",
+                    boxSizing: "border-box",
+                  }}
+                >
                   <div
                     style={{
                       display: "grid",
-                      gridTemplateColumns: showControlRoundsColumn ? "minmax(120px, 1fr) 1fr 1fr 1fr" : "minmax(120px, 1fr) 1fr 1fr",
+                      gridTemplateColumns: showControlRoundsColumn
+                        ? "minmax(108px, 1fr) minmax(64px, 0.72fr) minmax(64px, 0.72fr) minmax(64px, 0.72fr)"
+                        : "minmax(108px, 1fr) minmax(64px, 0.82fr) minmax(64px, 0.82fr)",
                       rowGap: "0.35rem",
-                      columnGap: "0.5rem",
+                      columnGap: "0.3rem",
                     }}
                   >
                     <div style={{ fontSize: "0.72rem", color: "#64748b" }}>Standardised Stats</div>
