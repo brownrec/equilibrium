@@ -309,14 +309,14 @@ export default function CumulativeScenarioAnalysis({
         }
         newCharts.push({
           type: "line",
-          title: "Opting in",
+          title: "Team strategies",
           data: lineData1,
           teamGroups: { control: ["ECO Teams (Avg)"], affected: ["SUST Teams (Avg)", "BALANCED Teams (Avg)"] },
         })
 
-        const lineData2: any[] = []
+        const lineDataPenalties: any[] = []
         for (let r = 1; r <= gameLength; r++) {
-          lineData2.push({
+          lineDataPenalties.push({
             round: r,
             "Penalized SUST Teams (Avg)": aggregateStats(allSustPenalized, r),
             "Non-Penalized SUST Teams (Avg)": aggregateStats(allSustNonPenalized, r),
@@ -324,19 +324,6 @@ export default function CumulativeScenarioAnalysis({
             "Non-Penalized BALANCED Teams (Avg)": aggregateStats(allBalancedNonPenalized, r),
           })
         }
-        newCharts.push({
-          type: "line",
-          title: "Penalties",
-          data: lineData2,
-          teamGroups: {
-            affected: [
-              "Penalized SUST Teams (Avg)",
-              "Non-Penalized SUST Teams (Avg)",
-              "Penalized BALANCED Teams (Avg)",
-              "Non-Penalized BALANCED Teams (Avg)",
-            ],
-          },
-        })
 
         const lineData3: any[] = []
         for (let r = 1; r <= gameLength; r++) {
@@ -358,6 +345,20 @@ export default function CumulativeScenarioAnalysis({
               "Incentivized SUST Teams (Avg)",
               "Threatened BALANCED Teams (Avg)",
               "Incentivized BALANCED Teams (Avg)",
+            ],
+          },
+        })
+
+        newCharts.push({
+          type: "line",
+          title: "Penalties",
+          data: lineDataPenalties,
+          teamGroups: {
+            affected: [
+              "Penalized SUST Teams (Avg)",
+              "Non-Penalized SUST Teams (Avg)",
+              "Penalized BALANCED Teams (Avg)",
+              "Non-Penalized BALANCED Teams (Avg)",
             ],
           },
         })

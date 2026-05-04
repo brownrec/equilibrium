@@ -127,6 +127,25 @@ export default function LineChartComponent({
   
   // Team color mapping
   const getTeamColor = (key: string, index?: number): string => {
+    const lowerKey = key.toLowerCase()
+
+    // Strategy-based scenario 3 palette
+    if (lowerKey.includes("eco teams")) return "#edae49"
+    if (lowerKey.includes("sust")) {
+      if (lowerKey.includes("penalized")) return "#0f766e"
+      if (lowerKey.includes("non-penalized")) return "#14b8a6"
+      if (lowerKey.includes("threatened")) return "#047857"
+      if (lowerKey.includes("incentivized")) return "#22c55e"
+      return "#00798c"
+    }
+    if (lowerKey.includes("balanced")) {
+      if (lowerKey.includes("penalized")) return "#b45309"
+      if (lowerKey.includes("non-penalized")) return "#d97706"
+      if (lowerKey.includes("threatened")) return "#ea580c"
+      if (lowerKey.includes("incentivized")) return "#dc2626"
+      return "#d97706"
+    }
+
     const strategyLetter = key.includes("(E)") ? "E" : key.includes("(S)") ? "S" : key.includes("(B)") ? "B" : null
     const strategyColorByGroup = (group: "control" | "coercive" | "mimetic" | "public" | "reward"): string => {
       if (group === "control") {
@@ -146,9 +165,6 @@ export default function LineChartComponent({
 
     // Check if this is a universe-based game with group names
     if (key && typeof key === 'string') {
-      if (key.includes("ECO Teams")) return "#edae49"
-      if (key.includes("SUST Teams")) return "#00798c"
-      if (key.includes("BALANCED Teams")) return "#d97706"
       if (key.includes("Control Teams") || key === "Control Teams") {
         return strategyColorByGroup("control")
       }
@@ -558,7 +574,8 @@ export default function LineChartComponent({
                   gridTemplateColumns: "minmax(120px, 140px) repeat(3, minmax(0, 1fr))",
                   gap: "0.45rem 0.9rem",
                   alignItems: "center",
-                  width: "100%",
+                  width: "fit-content",
+                  margin: "0 auto",
                 }}
               >
                 <div style={{ fontStyle: "italic", color: "#0f172a", fontWeight: 500, whiteSpace: "nowrap" }}>
@@ -602,25 +619,93 @@ export default function LineChartComponent({
 
             const order = ["Control Teams", "Coercive Teams", "Mimetic Teams", "Public Goods Teams", "Reward Pooling Teams", "Affected Teams", "Other"]
             const groups = order.filter((label) => byUniverseGroup[label]?.length)
+            const hasRepeatedGroupLabels = groups.every((label) => {
+              const keys = byUniverseGroup[label] || []
+              return keys.length === 1 && getDisplayName(keys[0]) === label
+            })
 
             return (
               <div style={{ display: "flex", justifyContent: "center", width: "100%" }}>
-                <div style={{ display: "flex", flexDirection: "column", gap: "0.45rem", width: "100%", maxWidth: "860px" }}>
-                  {groups.flatMap((label) => renderGroupRow(label, byUniverseGroup[label]))}
-                </div>
+                {hasRepeatedGroupLabels ? (
+                  <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "0.6rem 1.5rem", width: "100%", maxWidth: "860px" }}>
+                    {groups.map((label, idx) => {
+                      const key = byUniverseGroup[label][0]
+                      const color = getTeamColor(key, idx)
+                      return (
+                        <div key={`simple-${label}`} style={{ display: "flex", alignItems: "center", gap: "0.45rem", minWidth: 0 }}>
+                          <div style={{ width: "18px", height: "3px", backgroundColor: color, flexShrink: 0 }} />
+                          <span style={{ color, whiteSpace: "nowrap", lineHeight: 1.3 }} title={getDisplayName(key)}>
+                            {getDisplayName(key)}
+                          </span>
+                        </div>
+                      )
+                    })}
+                  </div>
+                ) : (
+                  <div style={{ display: "flex", flexDirection: "column", gap: "0.45rem", width: "100%", maxWidth: "860px" }}>
+                    {groups.flatMap((label) => renderGroupRow(label, byUniverseGroup[label]))}
+                  </div>
+                )}
               </div>
             )
           }
 
           if (isPromiseCheckScenario) {
-            const rows = []
-            for (let i = 0; i < renderedTeamKeys.length; i += 2) {
-              rows.push([renderedTeamKeys[i], renderedTeamKeys[i + 1]])
+            const ecoKeys = renderedTeamKeys.filter((key) => key.toLowerCase().includes("eco teams"))
+            const sustKeys = renderedTeamKeys.filter((key) => key.toLowerCase().includes("sust"))
+            const balancedKeys = renderedTeamKeys.filter((key) => key.toLowerCase().includes("balanced"))
+            const isTeamStrategiesLegend =
+              renderedTeamKeys.length === 3 &&
+              ecoKeys.length === 1 &&
+              sustKeys.length === 1 &&
+              balancedKeys.length === 1
+            const isAltogetherScenario =
+              renderedTeamKeys.length >= 7 &&
+              ecoKeys.length >= 1 &&
+              sustKeys.length >= 1 &&
+              balancedKeys.length >= 1
+
+            if (isAltogetherScenario) {
+              const renderSimpleRow = (keys: string[]) => (
+                <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "0.5rem 1.4rem", width: "100%" }}>
+                  {keys.map((key, idx) => {
+                    const color = getTeamColor(key, idx)
+                    return (
+                      <div key={`alt-${key}`} style={{ display: "flex", alignItems: "center", gap: "0.5rem", minWidth: 0 }}>
+                        <div style={{ width: "20px", height: "3px", backgroundColor: color, flexShrink: 0 }} />
+                        <span style={{ color, whiteSpace: "normal", overflowWrap: "anywhere", lineHeight: 1.35 }} title={getDisplayName(key)}>
+                          {getDisplayName(key)}
+                        </span>
+                      </div>
+                    )
+                  })}
+                </div>
+              )
+
+              return (
+                <div style={{ display: "flex", justifyContent: "center", width: "100%" }}>
+                  <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "0.55rem", width: "100%", maxWidth: "860px" }}>
+                    {renderSimpleRow(ecoKeys)}
+                    {renderSimpleRow(sustKeys)}
+                    {renderSimpleRow(balancedKeys)}
+                  </div>
+                </div>
+              )
             }
+
             return (
               <div style={{ display: "flex", justifyContent: "center", width: "100%" }}>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(170px, 1fr))", gap: "0.5rem 1.5rem", width: "100%", maxWidth: "520px" }}>
-                  {rows.flat().filter(Boolean).map((key, idx) => {
+                <div
+                  style={{
+                    display: "flex",
+                    flexWrap: isTeamStrategiesLegend ? "nowrap" : "wrap",
+                    justifyContent: "center",
+                    gap: "0.5rem 1.5rem",
+                    width: "100%",
+                    maxWidth: "860px",
+                  }}
+                >
+                  {renderedTeamKeys.map((key, idx) => {
                     const color = getTeamColor(key!, idx)
                     return (
                       <div key={key} style={{ display: "flex", alignItems: "center", gap: "0.5rem", minWidth: 0 }}>

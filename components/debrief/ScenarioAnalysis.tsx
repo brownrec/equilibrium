@@ -1013,7 +1013,7 @@ export default function ScenarioAnalysis({
         }
         newCharts.push({
           type: "line",
-          title: "Opting in",
+          title: "Team strategies",
           data: lineData1,
           teamGroups: {
             control: ["ECO Teams (Avg)"],
@@ -1021,9 +1021,9 @@ export default function ScenarioAnalysis({
           },
         })
 
-        const lineData2: any[] = []
+        const lineDataPenalties: any[] = []
         for (let r = 1; r <= gameLength; r++) {
-          lineData2.push({
+          lineDataPenalties.push({
             round: r,
             "Penalized SUST Teams (Avg)": avgForRound(cohorts.sustPenalized, r),
             "Non-Penalized SUST Teams (Avg)": avgForRound(cohorts.sustNonPenalized, r),
@@ -1031,19 +1031,6 @@ export default function ScenarioAnalysis({
             "Non-Penalized BALANCED Teams (Avg)": avgForRound(cohorts.balancedNonPenalized, r),
           })
         }
-        newCharts.push({
-          type: "line",
-          title: "Penalties",
-          data: lineData2,
-          teamGroups: {
-            affected: [
-              "Penalized SUST Teams (Avg)",
-              "Non-Penalized SUST Teams (Avg)",
-              "Penalized BALANCED Teams (Avg)",
-              "Non-Penalized BALANCED Teams (Avg)",
-            ],
-          },
-        })
 
         const lineData3: any[] = []
         for (let r = 1; r <= gameLength; r++) {
@@ -1065,6 +1052,20 @@ export default function ScenarioAnalysis({
               "Incentivized SUST Teams (Avg)",
               "Threatened BALANCED Teams (Avg)",
               "Incentivized BALANCED Teams (Avg)",
+            ],
+          },
+        })
+
+        newCharts.push({
+          type: "line",
+          title: "Penalties",
+          data: lineDataPenalties,
+          teamGroups: {
+            affected: [
+              "Penalized SUST Teams (Avg)",
+              "Non-Penalized SUST Teams (Avg)",
+              "Penalized BALANCED Teams (Avg)",
+              "Non-Penalized BALANCED Teams (Avg)",
             ],
           },
         })
