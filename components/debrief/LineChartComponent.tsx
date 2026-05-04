@@ -132,16 +132,16 @@ export default function LineChartComponent({
     // Strategy-based scenario 3 palette
     if (lowerKey.includes("eco teams")) return "#edae49"
     if (lowerKey.includes("sust")) {
-      if (lowerKey.includes("penalized")) return "#16a34a" // dark green
+      if (lowerKey.includes("penalized")) return "#065f46" // dark green
       if (lowerKey.includes("non-penalized")) return "#86efac"
-      if (lowerKey.includes("threatened")) return "#16a34a" // mid green
+      if (lowerKey.includes("threatened")) return "#065f46" // match penalized SUST
       if (lowerKey.includes("incentivized")) return "#86efac" // light green
       return "#00798c"
     }
     if (lowerKey.includes("balanced")) {
-      if (lowerKey.includes("penalized")) return "#ea580c" // dark orange
+      if (lowerKey.includes("penalized")) return "#9a3412" // dark red-brown
       if (lowerKey.includes("non-penalized")) return "#fb923c"
-      if (lowerKey.includes("threatened")) return "#ea580c" // mid orange
+      if (lowerKey.includes("threatened")) return "#9a3412" // match penalized BALANCED
       if (lowerKey.includes("incentivized")) return "#fb923c" // light orange
       return "#d97706"
     }

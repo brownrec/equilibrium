@@ -316,6 +316,129 @@ export async function getAveragedTeamsByNumbers(
   return averagedData
 }
 
+export type ScenarioRoleAssignments = {
+  control: number[]
+  coercive: number[]
+  mimetic: number[]
+  publicGoods: number[]
+  rewardPooling: number[]
+}
+
+const SCENARIO_ROLE_KEYS: Array<keyof ScenarioRoleAssignments> = [
+  "control",
+  "coercive",
+  "mimetic",
+  "publicGoods",
+  "rewardPooling",
+]
+
+function hashSeed(input: string): number {
+  let hash = 2166136261
+  for (let i = 0; i < input.length; i++) {
+    hash ^= input.charCodeAt(i)
+    hash = Math.imul(hash, 16777619)
+  }
+  return hash >>> 0
+}
+
+function createSeededRng(seedText: string): () => number {
+  let state = hashSeed(seedText) || 1
+  return () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0
+    return state / 0x100000000
+  }
+}
+
+function shuffleWithRng<T>(items: T[], random: () => number): T[] {
+  const copy = [...items]
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1))
+    const tmp = copy[i]
+    copy[i] = copy[j]
+    copy[j] = tmp
+  }
+  return copy
+}
+
+export async function getBalancedScenarioRoleAssignments(
+  gameMode: string,
+  sessionName?: string | null,
+  universe?: string
+): Promise<ScenarioRoleAssignments> {
+  const fallback: ScenarioRoleAssignments = {
+    control: [1, 6],
+    coercive: [2, 7],
+    mimetic: [3, 8],
+    publicGoods: [4, 9],
+    rewardPooling: [5, 10],
+  }
+
+  const allTeams = await getAllTeams(gameMode, universe, sessionName)
+  if (!allTeams.length) return fallback
+
+  const sortedTeams = [...allTeams].sort(
+    (a, b) => new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime()
+  )
+  const teamNumbers = sortedTeams.map((_, idx) => idx + 1)
+  const seed = `${gameMode}|${sessionName || "no-session"}|${universe || "all"}|${sortedTeams.map((t) => t.id).join(",")}`
+  const random = createSeededRng(seed)
+
+  const byStrategy: Record<"eco" | "sust" | "balanced", number[]> = {
+    eco: [],
+    sust: [],
+    balanced: [],
+  }
+  sortedTeams.forEach((team, idx) => {
+    const teamNumber = idx + 1
+    byStrategy[teamDominanceFromProfileOrPoints(team)].push(teamNumber)
+  })
+
+  const roleBuckets: ScenarioRoleAssignments = {
+    control: [],
+    coercive: [],
+    mimetic: [],
+    publicGoods: [],
+    rewardPooling: [],
+  }
+
+  ;(["eco", "sust", "balanced"] as const).forEach((strategy) => {
+    const shuffledTeamNums = shuffleWithRng(byStrategy[strategy], random)
+    const roleOrder = shuffleWithRng(SCENARIO_ROLE_KEYS, random)
+    shuffledTeamNums.forEach((teamNumber, index) => {
+      const role = roleOrder[index % roleOrder.length]
+      roleBuckets[role].push(teamNumber)
+    })
+  })
+
+  const idealMin = Math.floor(teamNumbers.length / SCENARIO_ROLE_KEYS.length)
+  const idealMax = Math.ceil(teamNumbers.length / SCENARIO_ROLE_KEYS.length)
+  const getMostLoadedRole = () =>
+    SCENARIO_ROLE_KEYS.reduce((maxRole, role) =>
+      roleBuckets[role].length > roleBuckets[maxRole].length ? role : maxRole
+    , SCENARIO_ROLE_KEYS[0])
+  const getLeastLoadedRole = () =>
+    SCENARIO_ROLE_KEYS.reduce((minRole, role) =>
+      roleBuckets[role].length < roleBuckets[minRole].length ? role : minRole
+    , SCENARIO_ROLE_KEYS[0])
+
+  let guard = 0
+  while (guard < 200) {
+    guard += 1
+    const mostLoaded = getMostLoadedRole()
+    const leastLoaded = getLeastLoadedRole()
+    if (roleBuckets[mostLoaded].length <= idealMax && roleBuckets[leastLoaded].length >= idealMin) break
+    const moved = roleBuckets[mostLoaded].pop()
+    if (moved === undefined) break
+    roleBuckets[leastLoaded].push(moved)
+  }
+
+  SCENARIO_ROLE_KEYS.forEach((role) => {
+    roleBuckets[role] = shuffleWithRng(roleBuckets[role], random)
+  })
+
+  return roleBuckets
+}
+
 // Get averaged team group across all universes (averages multiple team positions together)
 // For example, [1, 2] will average all teams at positions 1 and 2 from all universes
 export async function getAveragedTeamGroup(

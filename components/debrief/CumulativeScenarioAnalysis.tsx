@@ -4,7 +4,15 @@ import { useState, useEffect } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { getAllSessions, getAggregatedTeamRoundStats, SessionInfo, TeamRoundData, getScenario3StrategyCohorts } from "@/lib/debrief-operations"
+import {
+  getAllSessions,
+  getAggregatedTeamRoundStats,
+  SessionInfo,
+  TeamRoundData,
+  getScenario3StrategyCohorts,
+  getBalancedScenarioRoleAssignments,
+  ScenarioRoleAssignments,
+} from "@/lib/debrief-operations"
 import { getAllTeams } from "@/lib/team-operations"
 import { getGameLength, isLongGame } from "@/lib/game-mode-utils"
 import scenariosData from "@/data/scenarios.json"
@@ -17,6 +25,18 @@ const PRESSURE_DIFFERENCE_QUESTION = "4. Is there a pressure difference of facin
 const PUBLIC_GOODS_PRESSURE_QUESTION = "Is there a pressure difference of facing any of the pressures?"
 const REWARD_POOLING_BENCHMARKING_QUESTION =
   "What is the difference between active (Reward Pooling) vs passive (Mimetic) benchmarking?"
+
+function getScenarioRoleNumbers(
+  scenarioId: string,
+  assignments: ScenarioRoleAssignments,
+  fallback: number[]
+): number[] {
+  if (scenarioId === "1a") return assignments.coercive.length ? assignments.coercive : fallback
+  if (scenarioId === "1b") return assignments.mimetic.length ? assignments.mimetic : fallback
+  if (scenarioId === "2a") return assignments.publicGoods.length ? assignments.publicGoods : fallback
+  if (scenarioId === "2b") return assignments.rewardPooling.length ? assignments.rewardPooling : fallback
+  return fallback
+}
 
 export default function CumulativeScenarioAnalysis({
   selectedGameModes,
@@ -56,6 +76,9 @@ export default function CumulativeScenarioAnalysis({
       const isLong = isLongGame(gameMode)
       const gameLength = getGameLength(gameMode)
       const teamDist = isLong ? scenarioData.teamDistribution?.long : scenarioData.teamDistribution?.short
+      const fallbackTeamDist = Array.isArray(teamDist) ? teamDist : []
+      const assignmentSession = selectedSessions[0] || null
+      const roleAssignments = await getBalancedScenarioRoleAssignments(gameMode, assignmentSession)
 
       const getMetricValue = (stats: any[], round: number): number => {
         const roundStat = stats.find(s => s.round === round)
@@ -72,8 +95,8 @@ export default function CumulativeScenarioAnalysis({
 
       if (scenarioData.id === "1a") {
         // Coercive Pressure
-        const affectedTeams = Array.isArray(teamDist) ? teamDist : []
-        const controlTeams = [1, 6]
+        const affectedTeams = getScenarioRoleNumbers("1a", roleAssignments, fallbackTeamDist)
+        const controlTeams = roleAssignments.control.length ? roleAssignments.control : [1, 6]
         
         const controlGroup = await getAggregatedTeamRoundStats(controlTeams, selectedSessions, "Control Teams")
         const coerciveGroup = await getAggregatedTeamRoundStats(affectedTeams, selectedSessions, "Coercive Teams")
@@ -105,9 +128,9 @@ export default function CumulativeScenarioAnalysis({
         }
       } else if (scenarioData.id === "1b") {
         // Mimetic Pressure
-        const mimeticTeams = Array.isArray(teamDist) ? teamDist : []
-        const controlTeams = [1, 6]
-        const coerciveTeams = [2, 7]
+        const mimeticTeams = getScenarioRoleNumbers("1b", roleAssignments, fallbackTeamDist)
+        const controlTeams = roleAssignments.control.length ? roleAssignments.control : [1, 6]
+        const coerciveTeams = roleAssignments.coercive.length ? roleAssignments.coercive : [2, 7]
         
         const controlGroup = await getAggregatedTeamRoundStats(controlTeams, selectedSessions, "Control Teams")
         const mimeticGroup = await getAggregatedTeamRoundStats(mimeticTeams, selectedSessions, "Mimetic Teams")
@@ -157,11 +180,11 @@ export default function CumulativeScenarioAnalysis({
         }
       } else if (scenarioData.id === "2a") {
         // Public Goods
-        const publicGoodsTeams = Array.isArray(teamDist) ? teamDist : []
-        const controlTeams = [1, 6]
-        const coerciveTeams = [2, 7]
-        const mimeticTeams = [3, 8]
-        const rewardPoolingTeams = [5, 10]
+        const publicGoodsTeams = getScenarioRoleNumbers("2a", roleAssignments, fallbackTeamDist)
+        const controlTeams = roleAssignments.control.length ? roleAssignments.control : [1, 6]
+        const coerciveTeams = roleAssignments.coercive.length ? roleAssignments.coercive : [2, 7]
+        const mimeticTeams = roleAssignments.mimetic.length ? roleAssignments.mimetic : [3, 8]
+        const rewardPoolingTeams = roleAssignments.rewardPooling.length ? roleAssignments.rewardPooling : [5, 10]
         
         const controlGroup = await getAggregatedTeamRoundStats(controlTeams, selectedSessions, "Control Teams")
         const publicGoodsGroup = await getAggregatedTeamRoundStats(publicGoodsTeams, selectedSessions, "Public Goods Teams")
@@ -211,9 +234,9 @@ export default function CumulativeScenarioAnalysis({
         }
       } else if (scenarioData.id === "2b") {
         // Reward Pooling
-        const rewardPoolingTeams = Array.isArray(teamDist) ? teamDist : []
-        const controlTeams = [1, 6]
-        const mimeticTeams = [3, 8]
+        const rewardPoolingTeams = getScenarioRoleNumbers("2b", roleAssignments, fallbackTeamDist)
+        const controlTeams = roleAssignments.control.length ? roleAssignments.control : [1, 6]
+        const mimeticTeams = roleAssignments.mimetic.length ? roleAssignments.mimetic : [3, 8]
         
         const controlGroup = await getAggregatedTeamRoundStats(controlTeams, selectedSessions, "Control Teams")
         const rewardPoolingGroup = await getAggregatedTeamRoundStats(rewardPoolingTeams, selectedSessions, "Reward Pooling Teams")

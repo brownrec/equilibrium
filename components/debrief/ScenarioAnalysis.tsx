@@ -9,6 +9,8 @@ import {
   getTeamsByNumbers, 
   getTeamsByNumbersAcrossUniverses,
   getAveragedTeamGroup,
+  getBalancedScenarioRoleAssignments,
+  ScenarioRoleAssignments,
   getScenario3StrategyCohorts,
   TeamRoundData
 } from "@/lib/debrief-operations"
@@ -23,6 +25,18 @@ const PUBLIC_GOODS_PRESSURE_QUESTION = "Is there a pressure difference of facing
 const REWARD_POOLING_BENCHMARKING_QUESTION =
   "What is the difference between active (Reward Pooling) vs passive (Mimetic) benchmarking?"
 const MIMETIC_PRESSURE_QUESTION = "Is there a pressure difference of facing coercive or mimetic pressure?"
+
+function getScenarioRoleNumbers(
+  scenarioId: string,
+  assignments: ScenarioRoleAssignments,
+  fallback: number[]
+): number[] {
+  if (scenarioId === "1a") return assignments.coercive.length ? assignments.coercive : fallback
+  if (scenarioId === "1b") return assignments.mimetic.length ? assignments.mimetic : fallback
+  if (scenarioId === "2a") return assignments.publicGoods.length ? assignments.publicGoods : fallback
+  if (scenarioId === "2b") return assignments.rewardPooling.length ? assignments.rewardPooling : fallback
+  return fallback
+}
 
 export default function ScenarioAnalysis({
   scenarioId,
@@ -91,9 +105,11 @@ export default function ScenarioAnalysis({
         const teamDist = getScenarioTeamDistribution(scenario, gameMode)
         if (Array.isArray(teamDist) && teamDist.length > 0) {
           try {
+            const assignments = await getBalancedScenarioRoleAssignments(gameMode, sessionName || undefined)
+            const scenarioTeamNumbers = getScenarioRoleNumbers(scenario.id, assignments, teamDist)
             const teamsData = isLargeCohortGame(gameMode)
-              ? await getTeamsByNumbersAcrossUniverses(gameMode, teamDist, sessionName || undefined)
-              : await getTeamsByNumbers(gameMode, teamDist, undefined, sessionName || undefined)
+              ? await getTeamsByNumbersAcrossUniverses(gameMode, scenarioTeamNumbers, sessionName || undefined)
+              : await getTeamsByNumbers(gameMode, scenarioTeamNumbers, undefined, sessionName || undefined)
             const names = teamsData.map(t => t.team_name)
             setTeamNames(names)
           } catch (error) {
@@ -211,6 +227,8 @@ export default function ScenarioAnalysis({
     
     const isLong = isLongGame(gameMode)
     const teamDist = getScenarioTeamDistribution(scenarioData, gameMode)
+    const fallbackTeamDist = Array.isArray(teamDist) ? teamDist : []
+    const roleAssignments = await getBalancedScenarioRoleAssignments(gameMode, sessionName || undefined)
     const round = getScenarioRound(scenarioData, gameMode)
     const affectedRounds = getScenarioAffectedRounds(scenarioData, gameMode)
     const newCharts: Array<{ 
@@ -310,8 +328,8 @@ export default function ScenarioAnalysis({
     try {
       if (scenarioData.id === "1a") {
         // Scenario 1a: Coercive Pressure
-        const affectedTeams = Array.isArray(teamDist) ? teamDist : []
-        const controlTeams = [1, 6]
+        const affectedTeams = getScenarioRoleNumbers("1a", roleAssignments, fallbackTeamDist)
+        const controlTeams = roleAssignments.control.length ? roleAssignments.control : [1, 6]
         
         // Within team: Rounds 1-2 VS 3-5 (short) or 3-5 (long)
         const beforeRounds = isLong ? [1, 2] : [1, 2]
@@ -456,9 +474,9 @@ export default function ScenarioAnalysis({
 
       } else if (scenarioData.id === "1b") {
         // Scenario 1b: Mimetic Pressure
-        const mimeticTeams = Array.isArray(teamDist) ? teamDist : []
-        const controlTeams = [1, 6]
-        const coerciveTeams = [2, 7]
+        const mimeticTeams = getScenarioRoleNumbers("1b", roleAssignments, fallbackTeamDist)
+        const controlTeams = roleAssignments.control.length ? roleAssignments.control : [1, 6]
+        const coerciveTeams = roleAssignments.coercive.length ? roleAssignments.coercive : [2, 7]
         
         // Use averaging for universe-based games
         let mimeticTeamsData: TeamRoundData[]
@@ -661,8 +679,8 @@ export default function ScenarioAnalysis({
 
       } else if (scenarioData.id === "2a") {
         // Scenario 2a: Public Goods
-        const publicGoodsTeams = Array.isArray(teamDist) ? teamDist : []
-        const controlTeams = [1, 6]
+        const publicGoodsTeams = getScenarioRoleNumbers("2a", roleAssignments, fallbackTeamDist)
+        const controlTeams = roleAssignments.control.length ? roleAssignments.control : [1, 6]
         
         // Use averaging for universe-based games
         let publicGoodsTeamsData: TeamRoundData[]
@@ -758,9 +776,9 @@ export default function ScenarioAnalysis({
         }
 
         // Graph 2: All Groups moved from Reward Pooling analysis.
-        const coerciveTeams = [2, 7]
-        const mimeticTeams = [3, 8]
-        const rewardPoolingTeams = [5, 10]
+        const coerciveTeams = roleAssignments.coercive.length ? roleAssignments.coercive : [2, 7]
+        const mimeticTeams = roleAssignments.mimetic.length ? roleAssignments.mimetic : [3, 8]
+        const rewardPoolingTeams = roleAssignments.rewardPooling.length ? roleAssignments.rewardPooling : [5, 10]
         const coerciveTeamsData = await getScenarioTeams(coerciveTeams, "Coercive Teams")
         const mimeticTeamsData = await getScenarioTeams(mimeticTeams, "Mimetic Teams")
         const rewardPoolingTeamsData = await getScenarioTeams(rewardPoolingTeams, "Reward Pooling Teams")
@@ -797,9 +815,9 @@ export default function ScenarioAnalysis({
 
       } else if (scenarioData.id === "2b") {
         // Scenario 2b: Reward Pooling
-        const rewardPoolingTeams = Array.isArray(teamDist) ? teamDist : []
-        const controlTeams = [1, 6]
-        const mimeticTeams = [3, 8]
+        const rewardPoolingTeams = getScenarioRoleNumbers("2b", roleAssignments, fallbackTeamDist)
+        const controlTeams = roleAssignments.control.length ? roleAssignments.control : [1, 6]
+        const mimeticTeams = roleAssignments.mimetic.length ? roleAssignments.mimetic : [3, 8]
         
         // Use averaging for universe-based games
         let rewardPoolingTeamsData: TeamRoundData[]
