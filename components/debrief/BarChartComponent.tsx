@@ -72,7 +72,8 @@ export default function BarChartComponent({ data, metric, title, colors = ["#3b8
               }}
             />
             <Legend
-              wrapperStyle={{ paddingTop: "20px", fontSize: '0.875rem' }}
+              align="center"
+              wrapperStyle={{ paddingTop: "20px", fontSize: '0.875rem', width: "100%", textAlign: "center" }}
               iconType="square"
               verticalAlign="bottom"
               height={36}

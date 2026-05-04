@@ -349,7 +349,7 @@ function LobbyPageContent() {
         }
       `}</style>
       <div className="lobby-container min-h-screen bg-slate-50" style={{ backgroundColor: '#f8fafc', minHeight: '100vh', padding: '2rem', display: 'flex', justifyContent: 'center' }}>
-      <div className="lobby-content space-y-6" style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', width: 'fit-content' }}>
+      <div className="lobby-content space-y-6" style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', width: '100%', maxWidth: '1100px' }}>
         {/* Header */}
         <div className="lobby-header flex items-center justify-between bg-white rounded-lg shadow-sm" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#ffffff', borderRadius: '0.5rem', boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)', padding: '0.5rem', border: '1px solid #e5e7eb', width: '100%' }}>
           <div className="flex items-center gap-3" style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
@@ -543,8 +543,8 @@ function LobbyPageContent() {
 
         {/* Duplicate Name Modal */}
         {showDuplicateNameModal && (
-          <div className="fixed inset-0 flex items-center justify-center" style={{ zIndex: 9999, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17, 24, 39, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <Card className="bg-white shadow-xl relative" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: '33.333%', minWidth: '400px', maxWidth: '500px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative', padding: '16px' }}>
+          <div className="fixed inset-0 flex items-center justify-center" style={{ zIndex: 9999, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17, 24, 39, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
+            <Card className="bg-white shadow-xl relative" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: 'min(92vw, 500px)', maxWidth: '500px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative', padding: '16px' }}>
               <button
                 onClick={() => {
                   setShowDuplicateNameModal(false)

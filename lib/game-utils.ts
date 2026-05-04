@@ -113,7 +113,6 @@ export function isBidEligible(order: Order, bidAmount: number, teamStats: TeamSt
 // Calculate winner for an order based on bidding rules
 // Priority: 1) Lowest bid, 2) Highest requirement-category points, 3) Highest liquidity (credits)
 export function calculateOrderWinner(order: Order, bids: Bid[], prioritizationType?: "eco_points" | "env_points" | "soc_points"): Bid | null {
-  void prioritizationType;
   if (bids.length === 0) return null;
 
   // Filter eligible bids (meet requirements AND bid over minimum)
@@ -132,7 +131,18 @@ export function calculateOrderWinner(order: Order, bids: Bid[], prioritizationTy
     return lowestBids[0];
   }
 
-  // Step 2: If tie, highest stat in requirement category wins
+  // Step 2: Scenario-level tie-break (e.g. 1b environmental prioritization)
+  if (prioritizationType) {
+    const scoreKey = prioritizationType === "eco_points" ? "eco" : prioritizationType === "env_points" ? "env" : "soc";
+    const maxPriorityScore = Math.max(...lowestBids.map((b) => b.teamStats[scoreKey]));
+    const prioritizedBids = lowestBids.filter((b) => b.teamStats[scoreKey] === maxPriorityScore);
+    if (prioritizedBids.length === 1) {
+      return prioritizedBids[0];
+    }
+    lowestBids = prioritizedBids;
+  }
+
+  // Step 3: If tie, highest stat in requirement category wins
   let tiedBids = lowestBids;
 
   if (order.requirement_type === "eco_points") {
@@ -150,7 +160,7 @@ export function calculateOrderWinner(order: Order, bids: Bid[], prioritizationTy
     return tiedBids[0];
   }
 
-  // Step 3: If still tie, highest liquidity (credits) wins
+  // Step 4: If still tie, highest liquidity (credits) wins
   const maxLiquidity = Math.max(...tiedBids.map((b) => b.teamCredits ?? 0));
   tiedBids = tiedBids.filter((b) => (b.teamCredits ?? 0) === maxLiquidity);
 

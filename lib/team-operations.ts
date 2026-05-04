@@ -1266,11 +1266,12 @@ export async function applyGreenwashingPenalty(
         await updateTeamStats(teamId, { soc_points: newSocPoints })
 
         // Mark as penalized in badge path table
+        const existingBadgeStatus = await getBadgePathStatus(teamId)
         await supabase
           .from("team_badge_path")
           .upsert({
             team_id: teamId,
-            opted_in: true,
+            opted_in: existingBadgeStatus?.opted_in ?? false,
             greenwashing_penalized: true,
             updated_at: new Date().toISOString(),
           }, {
@@ -1306,11 +1307,12 @@ export async function applyGreenwashingPenalty(
           : incentivizingGroup.includes(teamId)
             ? "incentivizing"
             : null
+      const existingBadgeStatus = await getBadgePathStatus(teamId)
       await supabase
         .from("team_badge_path")
         .upsert({
           team_id: teamId,
-          opted_in: true,
+          opted_in: existingBadgeStatus?.opted_in ?? false,
           group_type: groupType,
           updated_at: new Date().toISOString(),
         }, {

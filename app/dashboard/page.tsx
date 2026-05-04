@@ -22,7 +22,7 @@ import {
   getRewardRound,
   isLargeCohortGame,
   getOrderScaleForTeamCount,
-  getCollectiveActionTargetCredits,
+  getScenarioCollectiveActionTargetCredits,
   getRewardPoolConfigForTeamCount,
 } from "@/lib/game-mode-utils"
 import {
@@ -188,6 +188,14 @@ export default function DashboardPage() {
   )
 
   const formatPointDelta = (value: number): string => (value > 0 ? `+${value}` : `${value}`)
+  const getScaledCollectiveTarget = (scenario: any): number => {
+    const scenarioTargetCredits = Number(scenario?.effects?.targetCredits)
+    const baseTarget = getScenarioCollectiveActionTargetCredits(
+      Number.isFinite(scenarioTargetCredits) ? scenarioTargetCredits : undefined,
+      teamCountInScope
+    )
+    return scaleCollectiveTarget(baseTarget, gameDifficulty)
+  }
 
   useEffect(() => {
     if (typeof window === "undefined" || !teamId) return
@@ -677,15 +685,16 @@ export default function DashboardPage() {
         try {
           const scenariosData = await import("@/data/scenarios.json").then(m => m.default)
           const previousRound = (gameState?.current_round || teamData?.current_round || 1) - 1
+          const gameMode = typeof window !== "undefined" ? (localStorage.getItem("gameMode") || "executive") : "executive"
           if (previousRound > 0 && isMounted) {
             const collectiveActionScenarios = (scenariosData as any[]).filter((s: any) => 
-              s.effects?.type === "collectiveAction" && s.affectedRounds?.includes(previousRound)
+              s.effects?.type === "collectiveAction" && getScenarioAffectedRounds(s, gameMode).includes(previousRound)
             )
             
             for (const scenario of collectiveActionScenarios) {
               const allContribs = await getAllContributions(scenario.id, previousRound)
               const total = allContribs.reduce((sum, c) => sum + c.contribution_amount, 0)
-              const targetReached = total >= scaleCollectiveTarget(getCollectiveActionTargetCredits(teamCountInScope), gameDifficulty)
+              const targetReached = total >= getScaledCollectiveTarget(scenario)
               
               // Check if bonus was awarded by checking current soc_points vs expected
               const currentTeamData = await loadTeamData(storedTeamId)
@@ -814,10 +823,17 @@ export default function DashboardPage() {
                 const teamRank = sortedTeams.findIndex(t => t.id === storedTeamId) + 1
                 
                 const dynamicRewardPool = getRewardPoolConfigForTeamCount(teamCountInScope)
-                const maxPaidRank = dynamicRewardPool.rewards.length
+                const scenarioRewards = Array.isArray(scenario.effects?.rewards) && scenario.effects.rewards.length > 0
+                  ? scenario.effects.rewards
+                  : dynamicRewardPool.rewards
+                const scaledRewards = scenarioRewards.map((reward: { rank: number; credits: number }) => ({
+                  rank: reward.rank,
+                  credits: scaleRewardCredits(reward.credits, gameDifficulty),
+                }))
+                const maxPaidRank = scaledRewards.length
                 // Check if team is in paid ranks and received a reward.
                 if (teamRank <= maxPaidRank) {
-                  const reward = dynamicRewardPool.rewards.find((r: any) => r.rank === teamRank)
+                  const reward = scaledRewards.find((r: any) => r.rank === teamRank)
                   if (reward) {
                     if (isMounted) {
                       setRewardPoolResult({
@@ -1648,11 +1664,11 @@ export default function DashboardPage() {
         const nextRound = currentRound + 1
         
         // Check for contribution results from previous round
-        if (activeCollectiveAction && currentRound === activeCollectiveAction.affectedRounds[0]) {
+        if (activeCollectiveAction && getScenarioAffectedRounds(activeCollectiveAction, gameMode).includes(currentRound)) {
           // Check if target was reached
           const allContribs = await getAllContributions(activeCollectiveAction.id, currentRound)
           const total = allContribs.reduce((sum, c) => sum + c.contribution_amount, 0)
-          const targetReached = total >= scaleCollectiveTarget(getCollectiveActionTargetCredits(teamCountInScope), gameDifficulty)
+          const targetReached = total >= getScaledCollectiveTarget(activeCollectiveAction)
           
           // Check if bonus was awarded (by checking if soc_points increased)
           const teamData = await loadTeamData(teamId)
@@ -2698,7 +2714,7 @@ export default function DashboardPage() {
                     {currentScenario.effects.requiredInvestment ? (
                       <>For the next {currentScenario.effects.duration} rounds, all {currentScenario.effects.orderTypes.join(" & ")} orders require the investment: <strong>{currentScenario.effects.requiredInvestment}</strong></>
                     ) : currentScenario.effects.type === "collectiveAction" ? (
-                      <>If all teams contribute a total of {scaleCollectiveTarget(getCollectiveActionTargetCredits(teamCountInScope), gameDifficulty)} credits, everyone receives +{scaleCollectiveBonusPoints(currentScenario.effects.bonusPoints, gameDifficulty)} {currentScenario.effects.bonusType === "soc_points" ? "Social" : currentScenario.effects.bonusType === "env_points" ? "Environmental" : "Economic"} Points. If the target is not met, all contributions are lost.</>
+                      <>If all teams contribute a total of {getScaledCollectiveTarget(currentScenario)} credits, everyone receives +{scaleCollectiveBonusPoints(currentScenario.effects.bonusPoints, gameDifficulty)} {currentScenario.effects.bonusType === "soc_points" ? "Social" : currentScenario.effects.bonusType === "env_points" ? "Environmental" : "Economic"} Points. If the target is not met, all contributions are lost.</>
                     ) : (
                       <>For the next {currentScenario.effects.duration} rounds, all {currentScenario.effects.orderTypes.join(" & ")} orders will prioritize teams with higher environmental efficiency scores.</>
                     )}
@@ -3072,7 +3088,7 @@ export default function DashboardPage() {
               {contributionResult.targetReached ? (
                 <div style={{ backgroundColor: '#ecfdf5', padding: '1rem', borderRadius: '0.5rem', border: '1px solid #86efac' }}>
                   <p style={{ color: '#166534', fontWeight: '600', marginBottom: '0.5rem', fontSize: '0.875rem', lineHeight: '1.5' }}>
-                    Congratulations! The collective target of {scaleCollectiveTarget(getCollectiveActionTargetCredits(teamCountInScope), gameDifficulty)} credits was reached.
+                    Congratulations! The collective target of {getScaledCollectiveTarget(currentScenario)} credits was reached.
                   </p>
                   <p style={{ color: '#15803d', fontSize: '0.875rem', lineHeight: '1.5', margin: 0 }}>
                     All teams have received +10 Social Points as a bonus.
@@ -3081,7 +3097,7 @@ export default function DashboardPage() {
               ) : (
                 <div style={{ backgroundColor: '#fef2f2', padding: '1rem', borderRadius: '0.5rem', border: '1px solid #fca5a5' }}>
                   <p style={{ color: '#991b1b', fontWeight: '600', marginBottom: '0.5rem', fontSize: '0.875rem', lineHeight: '1.5' }}>
-                    The collective target of {scaleCollectiveTarget(getCollectiveActionTargetCredits(teamCountInScope), gameDifficulty)} credits was not reached.
+                    The collective target of {getScaledCollectiveTarget(currentScenario)} credits was not reached.
                   </p>
                   <p style={{ color: '#b91c1c', fontSize: '0.875rem', lineHeight: '1.5', margin: 0 }}>
                     All contributed credits have been lost. No bonus points were awarded.
@@ -3951,7 +3967,7 @@ export default function DashboardPage() {
                 </p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 investment-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.5rem', width: '100%', maxWidth: '100%', boxSizing: 'border-box', justifyContent: 'center' }}>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 investment-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '1.5rem', width: '100%', maxWidth: '100%', boxSizing: 'border-box', justifyContent: 'center' }}>
                 {availableInvestments.map((investment) => {
                   const investmentDisabledMessage = getInvestmentDisabledMessage(investment)
                   const investmentActionBlocked =
@@ -4079,10 +4095,10 @@ export default function DashboardPage() {
                     style={{
                       display: 'grid',
                       gridTemplateColumns: isMobileLandscape
-                        ? `repeat(${Math.min(2, Math.max(1, ordersRow.length))}, minmax(240px, 1fr))`
+                        ? `repeat(${Math.min(2, Math.max(1, ordersRow.length))}, minmax(min(100%, 240px), 1fr))`
                         : rowIndex === 0
-                        ? 'repeat(3, minmax(240px, 1fr))'
-                        : `repeat(${ordersRow.length}, minmax(240px, 1fr))`,
+                        ? 'repeat(3, minmax(min(100%, 240px), 1fr))'
+                        : `repeat(${ordersRow.length}, minmax(min(100%, 240px), 1fr))`,
                       gap: '1.5rem',
                       width: '100%',
                       maxWidth: isMobileLandscape

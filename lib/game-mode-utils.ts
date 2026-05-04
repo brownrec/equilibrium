@@ -198,6 +198,18 @@ export function getCollectiveActionTargetCredits(teamCount: number): number {
   return Math.round(normalizedTeamCount * 4.5)
 }
 
+export function getScenarioCollectiveActionTargetCredits(
+  scenarioTargetCredits: number | undefined,
+  teamCount: number
+): number {
+  const normalizedTeamCount = Math.max(1, Math.floor(teamCount))
+  if (typeof scenarioTargetCredits === "number" && Number.isFinite(scenarioTargetCredits) && scenarioTargetCredits > 0) {
+    // Scenario copy is authored for a 10-team baseline; scale proportionally for other cohort sizes.
+    return Math.round((scenarioTargetCredits * normalizedTeamCount) / 10)
+  }
+  return getCollectiveActionTargetCredits(normalizedTeamCount)
+}
+
 export function getRewardPoolConfigForTeamCount(teamCount: number): {
   poolCredits: number
   rewards: Array<{ rank: number; credits: number }>

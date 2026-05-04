@@ -37,7 +37,7 @@
   }
 }
 
-/* Prevent zooming and horizontal scrolling on mobile */
+/* Prevent horizontal scrolling on mobile */
 html {
   overflow-x: hidden;
   width: 100%;
@@ -93,13 +93,6 @@ body {
     width: 100% !important;
     max-width: 100vw !important;
     position: relative !important;
-    touch-action: pan-y !important;
-  }
-  
-  /* Prevent pinch zoom on iOS */
-  * {
-    touch-action: pan-y !important;
-    -webkit-touch-callout: none;
   }
   
   /* Allow text selection for inputs and text areas */

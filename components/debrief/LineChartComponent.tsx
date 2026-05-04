@@ -132,15 +132,15 @@ export default function LineChartComponent({
     // Strategy-based scenario 3 palette
     if (lowerKey.includes("eco teams")) return "#edae49"
     if (lowerKey.includes("sust")) {
-      if (lowerKey.includes("penalized")) return "#16a34a" // match threatened sust
-      if (lowerKey.includes("non-penalized")) return "#86efac" // match incentivized sust
+      if (lowerKey.includes("penalized")) return "#16a34a" // dark green
+      if (lowerKey.includes("non-penalized")) return "#86efac"
       if (lowerKey.includes("threatened")) return "#16a34a" // mid green
       if (lowerKey.includes("incentivized")) return "#86efac" // light green
       return "#00798c"
     }
     if (lowerKey.includes("balanced")) {
-      if (lowerKey.includes("penalized")) return "#ea580c" // match threatened balanced
-      if (lowerKey.includes("non-penalized")) return "#fb923c" // match incentivized balanced
+      if (lowerKey.includes("penalized")) return "#ea580c" // dark orange
+      if (lowerKey.includes("non-penalized")) return "#fb923c"
       if (lowerKey.includes("threatened")) return "#ea580c" // mid orange
       if (lowerKey.includes("incentivized")) return "#fb923c" // light orange
       return "#d97706"
@@ -555,7 +555,7 @@ export default function LineChartComponent({
         </LineChart>
       </div>
       {/* Custom legend below chart - constrained within card */}
-      <div style={{ paddingTop: "0.5rem", width: "100%", maxWidth: "100%", overflow: "hidden" }}>
+      <div style={{ paddingTop: "0.5rem", width: "100%", maxWidth: "100%", overflow: "hidden", display: "flex", justifyContent: "center" }}>
         {(() => {
           const renderGroupRow = (label: string, keys: string[]) => {
             const slotsPerRow = 3
@@ -628,7 +628,7 @@ export default function LineChartComponent({
             return (
               <div style={{ display: "flex", justifyContent: "center", width: "100%" }}>
                 {hasRepeatedGroupLabels ? (
-                  <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "0.6rem 1.5rem", width: "100%", maxWidth: "860px" }}>
+                  <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "0.6rem 1.5rem", width: "100%", maxWidth: "860px", margin: "0 auto" }}>
                     {groups.map((label, idx) => {
                       const key = byUniverseGroup[label][0]
                       const color = getTeamColor(key, idx)
@@ -643,7 +643,7 @@ export default function LineChartComponent({
                     })}
                   </div>
                 ) : (
-                  <div style={{ display: "flex", flexDirection: "column", gap: "0.45rem", width: "100%", maxWidth: "860px" }}>
+                  <div style={{ display: "flex", flexDirection: "column", gap: "0.45rem", width: "100%", maxWidth: "860px", margin: "0 auto" }}>
                     {groups.flatMap((label) => renderGroupRow(label, byUniverseGroup[label]))}
                   </div>
                 )}
@@ -689,7 +689,7 @@ export default function LineChartComponent({
 
               return (
                 <div style={{ display: "flex", justifyContent: "center", width: "100%" }}>
-                  <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "0.55rem", width: "100%", maxWidth: "860px" }}>
+                  <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "0.55rem", width: "100%", maxWidth: "860px", margin: "0 auto" }}>
                     {renderSimpleRow(ecoKeys)}
                     {renderSimpleRow(sustKeys)}
                     {renderSimpleRow(balancedKeys)}
@@ -727,7 +727,7 @@ export default function LineChartComponent({
 
               return (
                 <div style={{ display: "flex", justifyContent: "center", width: "100%" }}>
-                  <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "0.55rem", width: "100%", maxWidth: "860px" }}>
+                  <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "0.55rem", width: "100%", maxWidth: "860px", margin: "0 auto" }}>
                     {renderSimpleRow(sustKeys)}
                     {renderSimpleRow(balancedKeys)}
                   </div>
@@ -744,6 +744,7 @@ export default function LineChartComponent({
                     gap: "0.5rem 1.5rem",
                     width: "100%",
                     maxWidth: "860px",
+                    margin: "0 auto",
                   }}
                 >
                   {renderedTeamKeys.map((key, idx) => {
@@ -775,7 +776,7 @@ export default function LineChartComponent({
 
           return (
             <div style={{ display: "flex", justifyContent: "center", width: "100%" }}>
-              <div style={{ display: "flex", flexDirection: "column", gap: "0.45rem", width: "100%", maxWidth: "860px" }}>
+              <div style={{ display: "flex", flexDirection: "column", gap: "0.45rem", width: "100%", maxWidth: "860px", margin: "0 auto" }}>
                 {groupsToRender.flatMap((group) => renderGroupRow(group, grouped[group]))}
               </div>
             </div>
