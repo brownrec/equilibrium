@@ -131,11 +131,11 @@ export default function LineChartComponent({
 
     // Altogether graph: keep every line clearly distinguishable.
     if (lowerKey.includes("eco teams (avg)")) return "#f59e0b"
-    if (lowerKey.includes("sust penalized (avg)")) return "#065f46"
-    if (lowerKey.includes("sust threatened (avg)")) return "#0f766e"
+    if (lowerKey.includes("sust penalized (avg)")) return "#000000"
+    if (lowerKey.includes("sust threatened (avg)")) return "#2563eb"
     if (lowerKey.includes("sust incentivized (avg)")) return "#86efac"
-    if (lowerKey.includes("balanced penalized (avg)")) return "#9a3412"
-    if (lowerKey.includes("balanced threatened (avg)")) return "#c2410c"
+    if (lowerKey.includes("balanced penalized (avg)")) return "#8b4513"
+    if (lowerKey.includes("balanced threatened (avg)")) return "#dc2626"
     if (lowerKey.includes("balanced incentivized (avg)")) return "#fb923c"
 
     // Strategy-based scenario 3 palette
