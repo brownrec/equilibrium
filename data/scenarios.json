@@ -93,14 +93,18 @@
       "short": "all",
       "long": "all"
     },
-    "briefing": "An independent media group is running a surprise audit on the apparel industry to expose greenwashing.\n\nA team is flagged as greenwashing only when it is SUST-dominant or BALANCED and has invested in both \"Aggressive Cost-Cutting Tactics (GW)\" (J1) and \"Fast-Fashion Mass Production (GW)\" (J2).\n\nFlagged teams receive a Social Score penalty and are blocked from bidding on \"Ethical Brands\" (D orders) in the next round.",
+    "briefing": "An independent media group is running a surprise audit on the apparel industry to expose sustainability performance and greenwashing.\n\nA team is flagged as greenwasher when it follows a sustainability-dominant or balanced strategy but also invests in either of \"Aggressive Cost-Cutting Tactics\" (J1) and \"Fast-Fashion Mass Production\" (J2).\n\nOnly half of greenwashing teams are penalized randomly. Penalized teams receive a Social Score deduction and are blocked from bidding on \"Ethical Brands\" (D orders) in the next round.",
     "effects": {
       "type": "greenwashingPenalty",
       "contradictoryInvestments": ["J1", "J2"],
       "penaltyPoints": -6,
       "penaltyType": "soc_points",
       "blockedOrderTypes": ["D"],
-      "duration": 1
+      "duration": 1,
+      "threatTargetScore": 55,
+      "threatFineCredits": 15,
+      "incentiveTargetSocScore": 65,
+      "incentiveBonusCredits": 30
     }
   },
   {

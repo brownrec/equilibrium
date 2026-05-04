@@ -30,7 +30,6 @@ import {
   getOrderPayoutCredits,
   getRoundIncomeForDifficulty,
   getStartingCreditsForDifficulty,
-  scaleBadgeTargetScore,
   scaleCollectiveBonusPoints,
   scaleCollectiveTarget,
   scaleInvestmentByDifficulty,
@@ -121,8 +120,6 @@ export default function DashboardPage() {
   const [showBadgePathOptIn, setShowBadgePathOptIn] = useState(false)
   const [introStrategyChoice, setIntroStrategyChoice] = useState<"eco" | "sustainable" | "balanced" | null>(null)
   const [showReadyConfirmModal, setShowReadyConfirmModal] = useState(false)
-  const [showBadgePathReminder, setShowBadgePathReminder] = useState(false)
-  const [badgePathReminderMessage, setBadgePathReminderMessage] = useState<string>("")
   const [showSessionStartingPopup, setShowSessionStartingPopup] = useState(false)
   const sessionStartingPopupTimeoutRef = useRef<number | null>(null)
   const [badgePathOptInShownForRound, setBadgePathOptInShownForRound] = useState<number | null>(null)
@@ -739,9 +736,6 @@ export default function DashboardPage() {
             const scenariosData = await import("@/data/scenarios.json").then(m => m.default)
             const scenario3 = (scenariosData as any[]).find((s: any) => s.id === "3")
             const badgeScenario = (scenariosData as any[]).find((s: any) => s.id === "3-badge")
-            const badgeTargetScore = scaleBadgeTargetScore(Number(badgeScenario?.effects?.targetScore ?? 55), normalizedDifficulty)
-            const badgeBonusCredits = scaleRewardCredits(Number(badgeScenario?.effects?.bonusCredits ?? 40), normalizedDifficulty)
-            const badgePenaltyCredits = -scaleRewardCredits(Math.abs(Number(badgeScenario?.effects?.penaltyCredits ?? -15)), normalizedDifficulty)
             const scenario3Round = scenario3 ? getScenarioRound(scenario3, gameMode) : 6
             
             if (currentRoundNum === scenario3Round) {
@@ -750,18 +744,9 @@ export default function DashboardPage() {
                 const activeTeam = await loadTeamData(storedTeamId)
                 const strategyProfile = String(activeTeam?.strategy_profile || "").trim().toLowerCase()
                 const isScenarioTarget = strategyProfile === "sust" || strategyProfile === "balanced"
-                if (isScenarioTarget && badgeStatus?.group_type) {
-                  // Will be shown at 30 seconds after round start
-                  // Store the message based on group type
-                  if (badgeStatus.group_type === "threatening") {
-                    setBadgePathReminderMessage(`Reminder for your "Verified Ethical Badge" path: If you cannot reach your target Social Score of ${badgeTargetScore} by the end of the game (Round ${gameLength}), your team will receive a ${badgePenaltyCredits} credit fine.`)
-                  } else if (badgeStatus.group_type === "incentivizing") {
-                    setBadgePathReminderMessage(`Reminder for your "Verified Ethical Badge" path: If you reach your target Social Score of ${badgeTargetScore} by the end of the game (Round ${gameLength}), your team will receive +${badgeBonusCredits} credits.`)
-                  }
-                }
                 
                 // Check if team was penalized for greenwashing (block D orders)
-                if (badgeStatus?.greenwashing_penalized) {
+                if (isScenarioTarget && badgeStatus?.greenwashing_penalized) {
                   setGreenwashingBlocked(true)
                 }
               } catch (badgeError) {
@@ -1007,17 +992,6 @@ export default function DashboardPage() {
             if (elapsed >= 30 && teamId && !scenariosShownRef.current.has(gameState.current_round)) {
               // Trigger scenario check after 30 seconds
               checkScenariosForRound(gameState.current_round, teamId)
-              
-              // Also check for badge path reminder in scenario 3 round (6 for short, 7 for long)
-              if (typeof window !== "undefined") {
-                const gameMode = localStorage.getItem("gameMode") || "executive"
-                const scenariosData = await import("@/data/scenarios.json").then(m => m.default)
-                const scenario3 = (scenariosData as any[]).find((s: any) => s.id === "3")
-                const scenario3Round = scenario3 ? getScenarioRound(scenario3, gameMode) : 6
-                if (gameState.current_round === scenario3Round && badgePathReminderMessage) {
-                  setShowBadgePathReminder(true)
-                }
-              }
             }
           }
         }
@@ -2646,37 +2620,6 @@ export default function DashboardPage() {
                 }}
               >
                 Continue
-              </Button>
-            </CardFooter>
-          </Card>
-        </div>
-      )}
-
-      {/* Badge Path Reminder Popup (Round 6 - 30 seconds) */}
-      {showBadgePathReminder && badgePathReminderMessage && (
-        <div className="fixed inset-0 flex items-center justify-center" style={{ zIndex: 9999, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17, 24, 39, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <Card className="max-h-[90vh] overflow-y-auto bg-white shadow-xl" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: '90%', maxWidth: '800px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative' }}>
-            <CardHeader>
-              <CardTitle className="text-2xl text-emerald-600">Verified Ethical Badge Path Reminder</CardTitle>
-              <CardDescription>Round {currentRound} - Important Update</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="bg-slate-50 p-4 rounded-lg border border-slate-200">
-                <p className="text-slate-700 whitespace-pre-line leading-relaxed">
-                  {badgePathReminderMessage}
-                </p>
-              </div>
-            </CardContent>
-            <CardFooter>
-              <Button
-                onClick={() => {
-                  setShowBadgePathReminder(false)
-                  setBadgePathReminderMessage("")
-                }}
-                className="w-full bg-emerald-600 hover:bg-emerald-700"
-                style={{ borderRadius: '0.375rem', padding: '0.5rem 1rem' }}
-              >
-                Understood
               </Button>
             </CardFooter>
           </Card>

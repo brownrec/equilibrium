@@ -7,7 +7,7 @@ import { Trophy, RefreshCw, Eye, EyeOff, Play, Clock, CheckCircle, Settings, Bar
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { getAllTeams, getGameState, updateGameState, getAllBidsForRound, areAllTeamsReady, getAllWonOrders, detectGreenwashingTeams, applyGreenwashingPenalty, checkBadgePathResults, getAllTeamsReadyStatus, resetSessionTeamsForRoundStart, getSurveyPreferences, markSurveySessionEnded, sortTeamsByEco } from "@/lib/team-operations"
+import { getAllTeams, getGameState, updateGameState, getAllBidsForRound, areAllTeamsReady, getAllWonOrders, getGreenwashingScenarioAssignments, applyGreenwashingPenalty, checkBadgePathResults, getAllTeamsReadyStatus, resetSessionTeamsForRoundStart, getSurveyPreferences, markSurveySessionEnded, sortTeamsByEco } from "@/lib/team-operations"
 import { TeamData } from "@/lib/team-operations"
 import { Order, getRequirementDisplay, calculateOrderWinner, Bid } from "@/lib/game-utils"
 import ordersData from "@/data/orders.json"
@@ -27,6 +27,7 @@ import {
 } from "@/lib/game-mode-utils"
 import {
   getOrderPayoutCredits,
+  scaleBadgeTargetScore,
   scaleCollectiveBonusPoints,
   scaleCollectiveTarget,
   scaleGreenwashingPenalty,
@@ -61,9 +62,14 @@ function AdminPageContent() {
   const [lastMinuteCountdown, setLastMinuteCountdown] = useState<number | null>(null)
   const [allWonOrders, setAllWonOrders] = useState<Set<string>>(new Set()) // Track all won orders across all teams (for premium orders)
   const [showGreenwashingPopup, setShowGreenwashingPopup] = useState(false)
-  const [greenwashingTeams, setGreenwashingTeams] = useState<Array<{ team_id: string; team_name: string }>>([])
+  const [greenwashingPenalizedTeams, setGreenwashingPenalizedTeams] = useState<Array<{ team_id: string; team_name: string }>>([])
+  const [greenwashingThreatenedTeams, setGreenwashingThreatenedTeams] = useState<Array<{ team_id: string; team_name: string }>>([])
+  const [greenwashingIncentivizedTeams, setGreenwashingIncentivizedTeams] = useState<Array<{ team_id: string; team_name: string }>>([])
   const [greenwashingPenaltyPoints, setGreenwashingPenaltyPoints] = useState(-10)
-  const [greenwashingContradictoryInvestments, setGreenwashingContradictoryInvestments] = useState<[string, string]>(["A3", "J1"])
+  const [greenwashingThreatTarget, setGreenwashingThreatTarget] = useState(55)
+  const [greenwashingThreatFineCredits, setGreenwashingThreatFineCredits] = useState(15)
+  const [greenwashingIncentiveTarget, setGreenwashingIncentiveTarget] = useState(65)
+  const [greenwashingIncentiveBonusCredits, setGreenwashingIncentiveBonusCredits] = useState(30)
   const [pendingNextRound, setPendingNextRound] = useState<number | null>(null) // Store next round number when showing popup
   const [showRoundNewsFlash, setShowRoundNewsFlash] = useState(false)
   const [pendingRoundNewsFlash, setPendingRoundNewsFlash] = useState<number | null>(null)
@@ -895,11 +901,20 @@ function AdminPageContent() {
           ? [String(contradictory[0]), String(contradictory[1])]
           : ["J1", "J2"]
         const scaledPenalty = scaleGreenwashingPenalty(Number(scenario3?.effects?.penaltyPoints ?? -10), adminDifficulty)
+        const scaledThreatTarget = scaleBadgeTargetScore(Number(scenario3?.effects?.threatTargetScore ?? 55), adminDifficulty)
+        const scaledThreatFine = scaleRewardCredits(Number(scenario3?.effects?.threatFineCredits ?? 15), adminDifficulty)
+        const scaledIncentiveTarget = scaleBadgeTargetScore(Number(scenario3?.effects?.incentiveTargetSocScore ?? 65), adminDifficulty)
+        const scaledIncentiveBonus = scaleRewardCredits(Number(scenario3?.effects?.incentiveBonusCredits ?? 30), adminDifficulty)
         setGreenwashingPenaltyPoints(scaledPenalty)
-        setGreenwashingContradictoryInvestments([investmentA, investmentB])
+        setGreenwashingThreatTarget(scaledThreatTarget)
+        setGreenwashingThreatFineCredits(scaledThreatFine)
+        setGreenwashingIncentiveTarget(scaledIncentiveTarget)
+        setGreenwashingIncentiveBonusCredits(scaledIncentiveBonus)
 
-        const penalizedTeams = await detectGreenwashingTeams(investmentA, investmentB)
-        setGreenwashingTeams(penalizedTeams)
+        const assignments = await getGreenwashingScenarioAssignments(investmentA, investmentB)
+        setGreenwashingPenalizedTeams(assignments.penalizedTeams)
+        setGreenwashingThreatenedTeams(assignments.threateningTeams)
+        setGreenwashingIncentivizedTeams(assignments.incentivizingTeams)
         setPendingNextRound(nextRound)
         setShowGreenwashingPopup(true)
         return // Don't advance yet, wait for admin to close popup
@@ -1139,16 +1154,20 @@ function AdminPageContent() {
       {/* Greenwashing Penalty Popup (Before Round 6) */}
       {showGreenwashingPopup && (
         <div className="fixed inset-0 flex items-center justify-center" style={{ zIndex: 9999, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17, 24, 39, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
-          <Card className="max-h-[90vh] overflow-y-auto bg-white shadow-xl relative" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: 'min(92vw, 500px)', maxWidth: '500px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative', padding: '16px' }}>
+          <Card className="max-h-[90vh] overflow-y-auto bg-white shadow-xl relative" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: 'min(95vw, 1200px)', maxWidth: '1200px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative', padding: '16px' }}>
             {/* Close Button */}
             <button
               onClick={async () => {
-                if (greenwashingTeams.length > 0) {
-                  const teamIds = greenwashingTeams.map(t => t.team_id)
-                  await applyGreenwashingPenalty(teamIds, greenwashingPenaltyPoints)
-                }
+                await applyGreenwashingPenalty(
+                  greenwashingPenalizedTeams.map((t) => t.team_id),
+                  greenwashingThreatenedTeams.map((t) => t.team_id),
+                  greenwashingIncentivizedTeams.map((t) => t.team_id),
+                  greenwashingPenaltyPoints
+                )
                 setShowGreenwashingPopup(false)
-                setGreenwashingTeams([])
+                setGreenwashingPenalizedTeams([])
+                setGreenwashingThreatenedTeams([])
+                setGreenwashingIncentivizedTeams([])
                 // Now actually advance to round 6
                 if (pendingNextRound) {
                   await actuallyAdvanceRound(pendingNextRound)
@@ -1160,52 +1179,85 @@ function AdminPageContent() {
             >
               <XCircle className="h-5 w-5 text-gray-500 hover:text-gray-700" style={{ width: '1.25rem', height: '1.25rem', color: '#6b7280' }} />
             </button>
-            <CardHeader style={{ padding: '0 0 12px 0', paddingRight: '2.5rem', textAlign: 'center' }}>
-              <div style={{ marginBottom: '0.5rem' }}>
-                <CardTitle className="text-2xl" style={{ fontWeight: '700', color: '#dc2626', fontSize: '1.5rem', marginBottom: '0.5rem', textAlign: 'center' }}>
-                  Flash News!
-                </CardTitle>
-                <CardTitle className="text-xl" style={{ fontWeight: '600', color: '#111827', fontSize: '1rem', textAlign: 'center' }}>
-                  Investigative Report Audits Supplier Sustainability Claims!
-                </CardTitle>
-              </div>
-            </CardHeader>
-            <div style={{ borderTop: '1px solid #e5e7eb', margin: '12px 0' }}></div>
             <CardContent className="space-y-4" style={{ padding: '0' }}>
-              <div className="bg-slate-50 p-4 rounded-lg border border-slate-200">
-                <p className="text-slate-700 whitespace-pre-line leading-relaxed mb-4" style={{ fontSize: '0.875rem', color: '#374151', lineHeight: '1.75' }}>
-                  An independent media group is running a surprise audit on the apparel industry, comparing suppliers' public sustainability investments with their operational practices to expose 'greenwashing'.
-                </p>
-                <p className="text-slate-700 whitespace-pre-line leading-relaxed font-semibold" style={{ fontSize: '0.875rem', color: '#374151', lineHeight: '1.75', fontWeight: '600' }}>
-                  As a result of the audits, following firms are suspected for 'greenwashing' due to their contradicting activities like investing in "{greenwashingContradictoryInvestments[0]}" while they also do "{greenwashingContradictoryInvestments[1]}". These firms are penalised with {greenwashingPenaltyPoints} Social Score and are blocked from bidding on orders from "Ethical Brands" (Ds) for the next round.
-                </p>
+              <div className="rounded-lg border" style={{ backgroundColor: '#ecfeff', borderColor: '#bae6fd', padding: '16px' }}>
+                <div style={{ textAlign: 'center', marginBottom: '12px' }}>
+                  <h2 style={{ fontSize: '1.25rem', fontWeight: 700, color: '#0c4a6e', letterSpacing: '0.04em', margin: 0 }}>NEWS FLASH</h2>
+                  <p style={{ marginTop: '0.5rem', color: '#0f172a', fontSize: '0.95rem', lineHeight: 1.6 }}>
+                    An independent media group is running a surprise audit on the apparel industry to expose sustainability performance and greenwashing.
+                  </p>
+                </div>
+
+                <div style={{ overflowX: 'auto' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(260px, 1fr))', gap: '12px', minWidth: '820px' }}>
+                    <div className="rounded-lg border p-3" style={{ backgroundColor: '#fef2f2', borderColor: '#fecaca' }}>
+                      <h3 style={{ margin: '0 0 0.5rem 0', color: '#991b1b', fontWeight: 700 }}>Penalty</h3>
+                      <p style={{ fontSize: '0.85rem', color: '#7f1d1d', lineHeight: 1.6, whiteSpace: 'pre-line' }}>
+                        {`A team is flagged as greenwasher when it follows a sustainability-dominant or balanced strategy but also invests in either of 'Aggressive Cost-Cutting Tactics' (J1) and 'Fast-Fashion Mass Production' (J2).
+Following teams are now receiving a Social Score penalty of ${Math.abs(greenwashingPenaltyPoints)} points and are blocked from bidding on 'Ethical Brands' (D orders) in the next round.`}
+                      </p>
+                      <p style={{ marginTop: '0.6rem', fontWeight: 600, fontSize: '0.82rem', color: '#991b1b' }}>List of the penalised teams:</p>
+                      {greenwashingPenalizedTeams.length > 0 ? (
+                        <ul style={{ marginTop: '0.35rem', paddingLeft: '1rem', fontSize: '0.82rem', color: '#7f1d1d', lineHeight: 1.5 }}>
+                          {greenwashingPenalizedTeams.map((team) => (
+                            <li key={team.team_id}>{team.team_name}</li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p style={{ marginTop: '0.35rem', fontSize: '0.82rem', color: '#7f1d1d' }}>No penalised teams this round.</p>
+                      )}
+                    </div>
+
+                    <div className="rounded-lg border p-3" style={{ backgroundColor: '#fff7ed', borderColor: '#fed7aa' }}>
+                      <h3 style={{ margin: '0 0 0.5rem 0', color: '#9a3412', fontWeight: 700 }}>Threat</h3>
+                      <p style={{ fontSize: '0.85rem', color: '#7c2d12', lineHeight: 1.6, whiteSpace: 'pre-line' }}>
+                        {`Teams following Sustainability-dominant or Balanced strategy paths are expected to meet at least ${greenwashingThreatTarget} Environmental or Social score by the end of the game. Following teams are warned to be more careful for their environmental and social investment, otherwise they will receive a credit fine of ${greenwashingThreatFineCredits} credits.`}
+                      </p>
+                      <p style={{ marginTop: '0.6rem', fontWeight: 600, fontSize: '0.82rem', color: '#9a3412' }}>List of threatened teams:</p>
+                      {greenwashingThreatenedTeams.length > 0 ? (
+                        <ul style={{ marginTop: '0.35rem', paddingLeft: '1rem', fontSize: '0.82rem', color: '#7c2d12', lineHeight: 1.5 }}>
+                          {greenwashingThreatenedTeams.map((team) => (
+                            <li key={team.team_id}>{team.team_name}</li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p style={{ marginTop: '0.35rem', fontSize: '0.82rem', color: '#7c2d12' }}>No threatened teams this round.</p>
+                      )}
+                    </div>
+
+                    <div className="rounded-lg border p-3" style={{ backgroundColor: '#f0fdf4', borderColor: '#bbf7d0' }}>
+                      <h3 style={{ margin: '0 0 0.5rem 0', color: '#166534', fontWeight: 700 }}>Incentive</h3>
+                      <p style={{ fontSize: '0.85rem', color: '#14532d', lineHeight: 1.6, whiteSpace: 'pre-line' }}>
+                        {`Following teams, on the other hand, are now offered a bonus! If they reach the target Social Score of ${greenwashingIncentiveTarget} by the end of the game, they will receive ${greenwashingIncentiveBonusCredits} credits.`}
+                      </p>
+                      <p style={{ marginTop: '0.6rem', fontWeight: 600, fontSize: '0.82rem', color: '#166534' }}>List of incentivised teams:</p>
+                      {greenwashingIncentivizedTeams.length > 0 ? (
+                        <ul style={{ marginTop: '0.35rem', paddingLeft: '1rem', fontSize: '0.82rem', color: '#14532d', lineHeight: 1.5 }}>
+                          {greenwashingIncentivizedTeams.map((team) => (
+                            <li key={team.team_id}>{team.team_name}</li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p style={{ marginTop: '0.35rem', fontSize: '0.82rem', color: '#14532d' }}>No incentivised teams this round.</p>
+                      )}
+                    </div>
+                  </div>
+                </div>
               </div>
-              {greenwashingTeams.length > 0 ? (
-                <div className="bg-red-50 p-4 rounded-lg border border-red-200">
-                  <h3 className="font-semibold text-red-800 mb-3" style={{ fontWeight: '600', color: '#991b1b', marginBottom: '0.75rem', fontSize: '0.875rem' }}>Penalized Teams:</h3>
-                  <ul className="space-y-2" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                    {greenwashingTeams.map((team) => (
-                      <li key={team.team_id} className="text-red-700" style={{ fontSize: '0.875rem', color: '#b91c1c' }}>
-                        • {team.team_name} ({greenwashingPenaltyPoints} Social Score, blocked from D orders)
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ) : (
-                <div className="bg-green-50 p-4 rounded-lg border border-green-200">
-                  <p className="text-green-700" style={{ fontSize: '0.875rem', color: '#15803d' }}>No teams were found with contradictory investments. No penalties will be applied.</p>
-                </div>
-              )}
             </CardContent>
             <CardFooter style={{ padding: '16px 0 0 0', display: 'flex', justifyContent: 'center', gap: '0.5rem' }}>
               <Button
                 onClick={async () => {
-                  if (greenwashingTeams.length > 0) {
-                    const teamIds = greenwashingTeams.map(t => t.team_id)
-                    await applyGreenwashingPenalty(teamIds, greenwashingPenaltyPoints)
-                  }
+                  await applyGreenwashingPenalty(
+                    greenwashingPenalizedTeams.map((t) => t.team_id),
+                    greenwashingThreatenedTeams.map((t) => t.team_id),
+                    greenwashingIncentivizedTeams.map((t) => t.team_id),
+                    greenwashingPenaltyPoints
+                  )
                   setShowGreenwashingPopup(false)
-                  setGreenwashingTeams([])
+                  setGreenwashingPenalizedTeams([])
+                  setGreenwashingThreatenedTeams([])
+                  setGreenwashingIncentivizedTeams([])
                   // Now actually advance to round 6
                   if (pendingNextRound) {
                     await actuallyAdvanceRound(pendingNextRound)
@@ -1215,7 +1267,7 @@ function AdminPageContent() {
                 className="bg-emerald-600 hover:bg-emerald-700"
                 style={{ backgroundColor: '#059669', color: '#ffffff', border: 'none', borderRadius: '0.5rem', padding: '0.5rem 1rem', fontSize: '0.875rem', fontWeight: '500', cursor: 'pointer' }}
               >
-                Apply Penalties & Start Round 6
+                Apply Scenario Effects & Start Next Round
               </Button>
             </CardFooter>
           </Card>
