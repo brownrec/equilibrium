@@ -101,7 +101,7 @@
       "penaltyType": "soc_points",
       "blockedOrderTypes": ["D"],
       "duration": 1,
-      "threatTargetScore": 55,
+      "threatTargetScore": 60,
       "threatFineCredits": 15,
       "incentiveTargetSocScore": 65,
       "incentiveBonusCredits": 30
