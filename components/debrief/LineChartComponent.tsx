@@ -129,20 +129,31 @@ export default function LineChartComponent({
   const getTeamColor = (key: string, index?: number): string => {
     const lowerKey = key.toLowerCase()
 
+    // Altogether graph: keep every line clearly distinguishable.
+    if (lowerKey.includes("eco teams (avg)")) return "#f59e0b"
+    if (lowerKey.includes("sust penalized (avg)")) return "#065f46"
+    if (lowerKey.includes("sust threatened (avg)")) return "#0f766e"
+    if (lowerKey.includes("sust incentivized (avg)")) return "#86efac"
+    if (lowerKey.includes("balanced penalized (avg)")) return "#9a3412"
+    if (lowerKey.includes("balanced threatened (avg)")) return "#c2410c"
+    if (lowerKey.includes("balanced incentivized (avg)")) return "#fb923c"
+
     // Strategy-based scenario 3 palette
     if (lowerKey.includes("eco teams")) return "#edae49"
     if (lowerKey.includes("sust")) {
-      if (lowerKey.includes("penalized")) return "#065f46" // dark green
+      // Check non-penalized first ("non-penalized" also contains "penalized").
       if (lowerKey.includes("non-penalized")) return "#86efac"
-      if (lowerKey.includes("threatened")) return "#065f46" // match penalized SUST
       if (lowerKey.includes("incentivized")) return "#86efac" // light green
+      if (lowerKey.includes("penalized")) return "#065f46" // dark green
+      if (lowerKey.includes("threatened")) return "#065f46" // match penalized SUST
       return "#00798c"
     }
     if (lowerKey.includes("balanced")) {
-      if (lowerKey.includes("penalized")) return "#9a3412" // dark red-brown
+      // Check non-penalized first ("non-penalized" also contains "penalized").
       if (lowerKey.includes("non-penalized")) return "#fb923c"
-      if (lowerKey.includes("threatened")) return "#9a3412" // match penalized BALANCED
       if (lowerKey.includes("incentivized")) return "#fb923c" // light orange
+      if (lowerKey.includes("penalized")) return "#9a3412" // dark red-brown
+      if (lowerKey.includes("threatened")) return "#9a3412" // match penalized BALANCED
       return "#d97706"
     }
 
