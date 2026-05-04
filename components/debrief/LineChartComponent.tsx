@@ -24,6 +24,10 @@ interface LineChartComponentProps {
     affectedLabel?: string
   }
   thresholdRound?: number
+  showThresholdGuides?: boolean
+  showTooltip?: boolean
+  controlThresholdRound?: number
+  showControlRoundsColumn?: boolean
 }
 
 export default function LineChartComponent({ 
@@ -33,7 +37,11 @@ export default function LineChartComponent({
   colors = ["#3b82f6", "#10b981", "#8b5cf6", "#f59e0b", "#ef4444", "#06b6d4", "#a855f7", "#ec4899", "#14b8a6", "#f97316", "#84cc16", "#6366f1"],
   maxRounds,
   teamGroups,
-  thresholdRound
+  thresholdRound,
+  showThresholdGuides = true,
+  showTooltip = true,
+  controlThresholdRound,
+  showControlRoundsColumn = false,
 }: LineChartComponentProps) {
   const metricKey = `${metric}_points`
   const metricLabel = metric === "eco" ? "ECO Points" : metric === "env" ? "ENV Points" : "SOC Points"
@@ -279,9 +287,15 @@ export default function LineChartComponent({
   const minDisplayedRound = displayedRounds.length > 0 ? Math.min(...displayedRounds) : 1
   const maxDisplayedRound = displayedRounds.length > 0 ? Math.max(...displayedRounds) : 1
   const thresholdInRange =
+    showThresholdGuides &&
     typeof thresholdRound === "number" &&
     thresholdRound >= minDisplayedRound &&
     thresholdRound <= maxDisplayedRound
+  const controlThresholdInRange =
+    showControlRoundsColumn &&
+    typeof controlThresholdRound === "number" &&
+    controlThresholdRound >= minDisplayedRound &&
+    controlThresholdRound <= maxDisplayedRound
 
   const getAverageIncreaseForWindow = (window: "before" | "after", key: string): number => {
     if (filteredData.length < 2 || typeof thresholdRound !== "number") return 0
@@ -317,7 +331,17 @@ export default function LineChartComponent({
 
   const getRoundsForWindow = (window: "before" | "after"): number[] => {
     if (typeof thresholdRound !== "number") return []
-    return displayedRounds.filter((round) => (window === "before" ? round <= thresholdRound : round > thresholdRound))
+    if (window === "before") {
+      if (showControlRoundsColumn && typeof controlThresholdRound === "number") {
+        return displayedRounds.filter((round) => round > controlThresholdRound && round <= thresholdRound)
+      }
+      return displayedRounds.filter((round) => round <= thresholdRound)
+    }
+    return displayedRounds.filter((round) => round > thresholdRound)
+  }
+  const getControlRounds = (): number[] => {
+    if (!(showControlRoundsColumn && typeof controlThresholdRound === "number")) return []
+    return displayedRounds.filter((round) => round <= controlThresholdRound)
   }
 
   const getWindowAverage = (key: string, rounds: number[]): number => {
@@ -366,14 +390,18 @@ export default function LineChartComponent({
 
   const beforeRounds = getRoundsForWindow("before")
   const afterRounds = getRoundsForWindow("after")
+  const controlRounds = getControlRounds()
 
   const standardizedRows = tooltipRows.map((row) => {
     const beforeAverage = getWindowAverage(row.key, beforeRounds)
     const afterAverage = getWindowAverage(row.key, afterRounds)
+    const controlAverage = getWindowAverage(row.key, controlRounds)
     const beforeTotalForKey = getWindowAverageTotalForKey(row.key, beforeRounds)
     const afterTotalForKey = getWindowAverageTotalForKey(row.key, afterRounds)
+    const controlTotalForKey = getWindowAverageTotalForKey(row.key, controlRounds)
     return {
       ...row,
+      controlRatio: controlTotalForKey > 0 ? controlAverage / controlTotalForKey : 0,
       beforeRatio: beforeTotalForKey > 0 ? beforeAverage / beforeTotalForKey : 0,
       afterRatio: afterTotalForKey > 0 ? afterAverage / afterTotalForKey : 0,
     }
@@ -487,63 +515,69 @@ export default function LineChartComponent({
             allowDecimals={false}
           />
           <ReferenceLine y={0} stroke="#94a3b8" strokeDasharray="4 4" />
+          {controlThresholdInRange && typeof controlThresholdRound === "number" && (
+            <>
+              <ReferenceArea x1={minDisplayedRound} x2={controlThresholdRound} fill="#dbeafe" fillOpacity={0.45} />
+              <ReferenceLine x={controlThresholdRound} stroke="#2563eb" strokeDasharray="5 4" strokeWidth={2} />
+            </>
+          )}
           {thresholdInRange && typeof thresholdRound === "number" && (
             <>
               <ReferenceArea x1={thresholdRound} x2={maxDisplayedRound} fill="#fdf2f8" fillOpacity={0.5} />
               <ReferenceLine x={thresholdRound} stroke="#be123c" strokeDasharray="5 4" strokeWidth={2} />
             </>
           )}
-          <Tooltip 
-            contentStyle={{ backgroundColor: "white", border: "1px solid #e2e8f0", borderRadius: "6px", fontSize: '0.875rem' }}
-            cursor={{ stroke: "#94a3b8", strokeWidth: 1 }}
-            content={() => (
-              <div style={{ backgroundColor: "white", border: "1px solid #e2e8f0", borderRadius: "6px", padding: "0.6rem", minWidth: "340px" }}>
-                <div style={{ fontSize: "0.75rem", color: "#64748b", marginBottom: "0.45rem", textTransform: "uppercase", letterSpacing: "0.04em" }}>
-                  {metric.toUpperCase()} Average Increase
-                </div>
-                <div style={{ display: "grid", gridTemplateColumns: "minmax(120px, 1fr) 1fr 1fr", rowGap: "0.35rem", columnGap: "0.5rem" }}>
-                  <div style={{ fontSize: "0.72rem", color: "#64748b" }}>Teams</div>
-                  <div style={{ fontSize: "0.72rem", color: "#64748b", textAlign: "center" }}>Before Scenario</div>
-                  <div style={{ fontSize: "0.72rem", color: "#64748b", textAlign: "center" }}>After Scenario</div>
-                  {tooltipRows.map((row) => (
-                    <React.Fragment key={`tooltip-${row.key}`}>
-                      <div style={{ display: "flex", alignItems: "center", gap: "0.4rem", minWidth: 0 }}>
-                        <span style={{ width: "12px", height: "2px", backgroundColor: row.color, flexShrink: 0 }} />
-                        <span style={{ color: row.color, fontSize: "0.78rem", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                          {row.label}
-                        </span>
-                      </div>
-                      <div style={{ fontWeight: 600, color: "#0f172a", fontSize: "0.82rem", textAlign: "center" }}>{row.before.toFixed(1)}</div>
-                      <div style={{ fontWeight: 600, color: "#0f172a", fontSize: "0.82rem", textAlign: "center" }}>{row.after.toFixed(1)}</div>
-                    </React.Fragment>
-                  ))}
-                </div>
-                <div style={{ marginTop: "0.55rem", display: "grid", gridTemplateColumns: "minmax(120px, 1fr) 1fr 1fr", rowGap: "0.35rem", columnGap: "0.5rem", borderTop: "1px solid #e2e8f0", paddingTop: "0.45rem" }}>
-                  <div style={{ fontSize: "0.72rem", color: "#64748b" }}>Standardised Stats</div>
-                  <div style={{ fontSize: "0.72rem", color: "#64748b", textAlign: "center" }}>Before Scenario</div>
-                  <div style={{ fontSize: "0.72rem", color: "#64748b", textAlign: "center" }}>After Scenario</div>
-                  {standardizedRows.map((row) => (
-                    <React.Fragment key={`std-${row.key}`}>
-                      <div style={{ color: row.color, fontSize: "0.78rem", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                        {row.label}
-                      </div>
-                      <div style={{ fontWeight: 600, color: "#0f172a", fontSize: "0.82rem", textAlign: "center" }}>
-                        {row.beforeRatio.toFixed(2)}
-                      </div>
-                      <div style={{ fontWeight: 600, color: "#0f172a", fontSize: "0.82rem", textAlign: "center" }}>
-                        {row.afterRatio.toFixed(2)}
-                      </div>
-                    </React.Fragment>
-                  ))}
-                </div>
-                {thresholdInRange && typeof thresholdRound === "number" && (
-                  <div style={{ marginTop: "0.4rem", fontSize: "0.72rem", color: "#64748b" }}>
-                    Scenario round: {thresholdRound}
+          {showTooltip && (
+            <Tooltip 
+              contentStyle={{ backgroundColor: "white", border: "1px solid #e2e8f0", borderRadius: "6px", fontSize: '0.875rem' }}
+              cursor={{ stroke: "#94a3b8", strokeWidth: 1 }}
+              content={() => (
+                <div style={{ backgroundColor: "white", border: "1px solid #e2e8f0", borderRadius: "6px", padding: "0.6rem", minWidth: "340px" }}>
+                  <div
+                    style={{
+                      display: "grid",
+                      gridTemplateColumns: showControlRoundsColumn ? "minmax(120px, 1fr) 1fr 1fr 1fr" : "minmax(120px, 1fr) 1fr 1fr",
+                      rowGap: "0.35rem",
+                      columnGap: "0.5rem",
+                    }}
+                  >
+                    <div style={{ fontSize: "0.72rem", color: "#64748b" }}>Standardised Stats</div>
+                    {showControlRoundsColumn && (
+                      <div style={{ fontSize: "0.72rem", color: "#64748b", textAlign: "center" }}>Control rounds</div>
+                    )}
+                    <div style={{ fontSize: "0.72rem", color: "#64748b", textAlign: "center" }}>Before Scenario</div>
+                    <div style={{ fontSize: "0.72rem", color: "#64748b", textAlign: "center" }}>After Scenario</div>
+                    {standardizedRows.map((row) => (
+                      <React.Fragment key={`std-${row.key}`}>
+                        <div style={{ display: "flex", alignItems: "center", gap: "0.4rem", minWidth: 0 }}>
+                          <span style={{ width: "12px", height: "2px", backgroundColor: row.color, flexShrink: 0 }} />
+                          <span style={{ color: row.color, fontSize: "0.78rem", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                            {row.label}
+                          </span>
+                        </div>
+                        {showControlRoundsColumn && (
+                          <div style={{ fontWeight: 600, color: "#0f172a", fontSize: "0.82rem", textAlign: "center" }}>
+                            {row.controlRatio.toFixed(2)}
+                          </div>
+                        )}
+                        <div style={{ fontWeight: 600, color: "#0f172a", fontSize: "0.82rem", textAlign: "center" }}>
+                          {row.beforeRatio.toFixed(2)}
+                        </div>
+                        <div style={{ fontWeight: 600, color: "#0f172a", fontSize: "0.82rem", textAlign: "center" }}>
+                          {row.afterRatio.toFixed(2)}
+                        </div>
+                      </React.Fragment>
+                    ))}
                   </div>
-                )}
-              </div>
-            )}
-          />
+                  {thresholdInRange && typeof thresholdRound === "number" && (
+                    <div style={{ marginTop: "0.4rem", fontSize: "0.72rem", color: "#64748b" }}>
+                      Scenario round: {thresholdRound}
+                    </div>
+                  )}
+                </div>
+              )}
+            />
+          )}
           {renderedTeamKeys.map((key, index) => {
             const color = getTeamColor(key, index)
             const hasData = filteredData.some(d => d[key] !== undefined && d[key] !== null)

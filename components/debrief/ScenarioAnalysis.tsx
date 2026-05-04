@@ -721,8 +721,8 @@ export default function ScenarioAnalysis({
         for (let r = 1; r <= gameLength; r++) {
           const roundData: any = { round: r }
           if (isUniverseGame) {
-            applyUniverseStrategySeries(roundData, controlTeamsData, r, "Control Teams", false)
-            applyUniverseStrategySeries(roundData, publicGoodsTeamsData, r, "Public Goods Teams", false)
+            applyUniverseStrategySeries(roundData, controlTeamsData, r, "Control Teams", true)
+            applyUniverseStrategySeries(roundData, publicGoodsTeamsData, r, "Public Goods Teams", true)
           } else {
             controlTeamLabels3.forEach((teamLabel, idx) => {
               const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
@@ -730,6 +730,7 @@ export default function ScenarioAnalysis({
                 ? controlTeamsData.find(t => t.team_name === teamName)
                 : controlTeamsData[idx]
               roundData[`${teamLabel} (Control)`] = teamData ? getMetricValue(teamData.stats, r) : 0
+              roundData[`${teamLabel} (Control)__total`] = teamData ? getTotalPointsValue(teamData.stats, r) : 0
             })
             publicGoodsTeamLabels3.forEach((teamLabel, idx) => {
               const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
@@ -737,6 +738,7 @@ export default function ScenarioAnalysis({
                 ? publicGoodsTeamsData.find(t => t.team_name === teamName)
                 : publicGoodsTeamsData[idx]
               roundData[`${teamLabel} (Public Goods)`] = teamData ? getMetricValue(teamData.stats, r) : 0
+              roundData[`${teamLabel} (Public Goods)__total`] = teamData ? getTotalPointsValue(teamData.stats, r) : 0
             })
           }
           lineData.push(roundData)
@@ -786,17 +788,22 @@ export default function ScenarioAnalysis({
         for (let r = 1; r <= gameLength; r++) {
           const roundData: any = { round: r }
           if (isUniverseGame) {
-            applyUniverseStrategySeries(roundData, controlTeamsData, r, "Control Teams", false)
-            applyUniverseStrategySeries(roundData, coerciveTeamsData, r, "Coercive Teams", false)
-            applyUniverseStrategySeries(roundData, mimeticTeamsData, r, "Mimetic Teams", false)
-            applyUniverseStrategySeries(roundData, publicGoodsTeamsData, r, "Public Goods Teams", false)
-            applyUniverseStrategySeries(roundData, rewardPoolingTeamsData, r, "Reward Pooling Teams", false)
+            applyUniverseStrategySeries(roundData, controlTeamsData, r, "Control Teams", true)
+            applyUniverseStrategySeries(roundData, coerciveTeamsData, r, "Coercive Teams", true)
+            applyUniverseStrategySeries(roundData, mimeticTeamsData, r, "Mimetic Teams", true)
+            applyUniverseStrategySeries(roundData, publicGoodsTeamsData, r, "Public Goods Teams", true)
+            applyUniverseStrategySeries(roundData, rewardPoolingTeamsData, r, "Reward Pooling Teams", true)
           } else {
             roundData["Control Teams"] = getAveragedMetricForGroup(controlTeamsData, r)
             roundData["Coercive Teams"] = getAveragedMetricForGroup(coerciveTeamsData, r)
             roundData["Mimetic Teams"] = getAveragedMetricForGroup(mimeticTeamsData, r)
             roundData["Public Goods Teams"] = getAveragedMetricForGroup(publicGoodsTeamsData, r)
             roundData["Reward Pooling Teams"] = getAveragedMetricForGroup(rewardPoolingTeamsData, r)
+            roundData["Control Teams__total"] = getAveragedTotalForGroup(controlTeamsData, r)
+            roundData["Coercive Teams__total"] = getAveragedTotalForGroup(coerciveTeamsData, r)
+            roundData["Mimetic Teams__total"] = getAveragedTotalForGroup(mimeticTeamsData, r)
+            roundData["Public Goods Teams__total"] = getAveragedTotalForGroup(publicGoodsTeamsData, r)
+            roundData["Reward Pooling Teams__total"] = getAveragedTotalForGroup(rewardPoolingTeamsData, r)
           }
           lineDataAllGroups.push(roundData)
         }
@@ -862,8 +869,8 @@ export default function ScenarioAnalysis({
         for (let r = 1; r <= gameLength; r++) {
           const roundData: any = { round: r }
           if (isUniverseGame) {
-            applyUniverseStrategySeries(roundData, controlTeamsData, r, "Control Teams", false)
-            applyUniverseStrategySeries(roundData, rewardPoolingTeamsData, r, "Reward Pooling Teams", false)
+            applyUniverseStrategySeries(roundData, controlTeamsData, r, "Control Teams", true)
+            applyUniverseStrategySeries(roundData, rewardPoolingTeamsData, r, "Reward Pooling Teams", true)
           } else {
             controlTeamLabels4.forEach((teamLabel, idx) => {
               const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
@@ -871,6 +878,7 @@ export default function ScenarioAnalysis({
                 ? controlTeamsData.find(t => t.team_name === teamName)
                 : controlTeamsData[idx]
               roundData[`${teamLabel} (Control)`] = teamData ? getMetricValue(teamData.stats, r) : 0
+              roundData[`${teamLabel} (Control)__total`] = teamData ? getTotalPointsValue(teamData.stats, r) : 0
             })
             rewardPoolingTeamLabels1.forEach((teamLabel, idx) => {
               const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
@@ -878,6 +886,7 @@ export default function ScenarioAnalysis({
                 ? rewardPoolingTeamsData.find(t => t.team_name === teamName)
                 : rewardPoolingTeamsData[idx]
               roundData[`${teamLabel} (Reward Pooling)`] = teamData ? getMetricValue(teamData.stats, r) : 0
+              roundData[`${teamLabel} (Reward Pooling)__total`] = teamData ? getTotalPointsValue(teamData.stats, r) : 0
             })
           }
           lineData1.push(roundData)
@@ -950,9 +959,9 @@ export default function ScenarioAnalysis({
         for (let r = 1; r <= gameLength; r++) {
           const roundData: any = { round: r }
           if (isUniverseGame) {
-            applyUniverseStrategySeries(roundData, controlTeamsData, r, "Control Teams", false)
-            applyUniverseStrategySeries(roundData, mimeticTeamsData, r, "Mimetic Teams", false)
-            applyUniverseStrategySeries(roundData, rewardPoolingTeamsData, r, "Reward Pooling Teams", false)
+            applyUniverseStrategySeries(roundData, controlTeamsData, r, "Control Teams", true)
+            applyUniverseStrategySeries(roundData, mimeticTeamsData, r, "Mimetic Teams", true)
+            applyUniverseStrategySeries(roundData, rewardPoolingTeamsData, r, "Reward Pooling Teams", true)
           } else {
             controlTeamLabels5.forEach((teamLabel, idx) => {
               const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
@@ -960,6 +969,7 @@ export default function ScenarioAnalysis({
                 ? controlTeamsData.find(t => t.team_name === teamName)
                 : controlTeamsData[idx]
               roundData[`${teamLabel} (Control)`] = teamData ? getMetricValue(teamData.stats, r) : 0
+              roundData[`${teamLabel} (Control)__total`] = teamData ? getTotalPointsValue(teamData.stats, r) : 0
             })
             mimeticTeamLabels.forEach((teamLabel, idx) => {
               const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
@@ -967,6 +977,7 @@ export default function ScenarioAnalysis({
                 ? mimeticTeamsData.find(t => t.team_name === teamName)
                 : mimeticTeamsData[idx]
               roundData[`${teamLabel} (Mimetic)`] = teamData ? getMetricValue(teamData.stats, r) : 0
+              roundData[`${teamLabel} (Mimetic)__total`] = teamData ? getTotalPointsValue(teamData.stats, r) : 0
             })
             rewardPoolingTeamLabels2.forEach((teamLabel, idx) => {
               const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
@@ -974,6 +985,7 @@ export default function ScenarioAnalysis({
                 ? rewardPoolingTeamsData.find(t => t.team_name === teamName)
                 : rewardPoolingTeamsData[idx]
               roundData[`${teamLabel} (Reward Pooling)`] = teamData ? getMetricValue(teamData.stats, r) : 0
+              roundData[`${teamLabel} (Reward Pooling)__total`] = teamData ? getTotalPointsValue(teamData.stats, r) : 0
             })
           }
           lineData2.push(roundData)
@@ -1019,6 +1031,10 @@ export default function ScenarioAnalysis({
           teamsData.length > 0
             ? teamsData.reduce((sum, team) => sum + getMetricValue(team.stats, round), 0) / teamsData.length
             : 0
+        const avgTotalForRound = (teamsData: TeamRoundData[], round: number): number =>
+          teamsData.length > 0
+            ? teamsData.reduce((sum, team) => sum + getTotalPointsValue(team.stats, round), 0) / teamsData.length
+            : 0
 
         const lineData1: any[] = []
         for (let r = 1; r <= gameLength; r++) {
@@ -1027,6 +1043,9 @@ export default function ScenarioAnalysis({
             "ECO Teams (Avg)": avgForRound(cohorts.eco, r),
             "SUST Teams (Avg)": avgForRound(cohorts.sust, r),
             "BALANCED Teams (Avg)": avgForRound(cohorts.balanced, r),
+            "ECO Teams (Avg)__total": avgTotalForRound(cohorts.eco, r),
+            "SUST Teams (Avg)__total": avgTotalForRound(cohorts.sust, r),
+            "BALANCED Teams (Avg)__total": avgTotalForRound(cohorts.balanced, r),
           })
         }
         newCharts.push({
@@ -1047,6 +1066,10 @@ export default function ScenarioAnalysis({
             "Non-Penalized SUST Teams (Avg)": avgForRound(cohorts.sustNonPenalized, r),
             "Penalized BALANCED Teams (Avg)": avgForRound(cohorts.balancedPenalized, r),
             "Non-Penalized BALANCED Teams (Avg)": avgForRound(cohorts.balancedNonPenalized, r),
+            "Penalized SUST Teams (Avg)__total": avgTotalForRound(cohorts.sustPenalized, r),
+            "Non-Penalized SUST Teams (Avg)__total": avgTotalForRound(cohorts.sustNonPenalized, r),
+            "Penalized BALANCED Teams (Avg)__total": avgTotalForRound(cohorts.balancedPenalized, r),
+            "Non-Penalized BALANCED Teams (Avg)__total": avgTotalForRound(cohorts.balancedNonPenalized, r),
           })
         }
 
@@ -1058,6 +1081,10 @@ export default function ScenarioAnalysis({
             "Incentivized SUST Teams (Avg)": avgForRound(cohorts.sustIncentivized, r),
             "Threatened BALANCED Teams (Avg)": avgForRound(cohorts.balancedThreatened, r),
             "Incentivized BALANCED Teams (Avg)": avgForRound(cohorts.balancedIncentivized, r),
+            "Threatened SUST Teams (Avg)__total": avgTotalForRound(cohorts.sustThreatened, r),
+            "Incentivized SUST Teams (Avg)__total": avgTotalForRound(cohorts.sustIncentivized, r),
+            "Threatened BALANCED Teams (Avg)__total": avgTotalForRound(cohorts.balancedThreatened, r),
+            "Incentivized BALANCED Teams (Avg)__total": avgTotalForRound(cohorts.balancedIncentivized, r),
           })
         }
         newCharts.push({
@@ -1099,6 +1126,13 @@ export default function ScenarioAnalysis({
             "BALANCED Penalized (Avg)": avgForRound(cohorts.balancedPenalized, r),
             "BALANCED Threatened (Avg)": avgForRound(cohorts.balancedThreatened, r),
             "BALANCED Incentivized (Avg)": avgForRound(cohorts.balancedIncentivized, r),
+            "ECO Teams (Avg)__total": avgTotalForRound(cohorts.eco, r),
+            "SUST Penalized (Avg)__total": avgTotalForRound(cohorts.sustPenalized, r),
+            "SUST Threatened (Avg)__total": avgTotalForRound(cohorts.sustThreatened, r),
+            "SUST Incentivized (Avg)__total": avgTotalForRound(cohorts.sustIncentivized, r),
+            "BALANCED Penalized (Avg)__total": avgTotalForRound(cohorts.balancedPenalized, r),
+            "BALANCED Threatened (Avg)__total": avgTotalForRound(cohorts.balancedThreatened, r),
+            "BALANCED Incentivized (Avg)__total": avgTotalForRound(cohorts.balancedIncentivized, r),
           })
         }
         newCharts.push({
@@ -1292,9 +1326,13 @@ export default function ScenarioAnalysis({
                         data={chart.data}
                         metric={metric}
                         title={chart.title}
-                        maxRounds={chart.title.includes("1-5") ? 5 : undefined}
+                        maxRounds={!isLong && scenario.id !== "3" ? 6 : undefined}
                         teamGroups={chart.teamGroups}
                         thresholdRound={round}
+                        showThresholdGuides={!(scenario.id === "3" && chart.title === "Team strategies")}
+                        showTooltip={!(scenario.id === "3" && chart.title === "Team strategies")}
+                        showControlRoundsColumn={scenario.id === "3" && chart.title !== "Team strategies"}
+                        controlThresholdRound={scenario.id === "3" && chart.title !== "Team strategies" ? 2 : undefined}
                       />
                     )}
                   </CardContent>

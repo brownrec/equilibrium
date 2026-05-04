@@ -218,6 +218,11 @@ export default function CumulativeScenarioAnalysis({
           roundData["Mimetic Teams"] = mimeticGroup ? getMetricValue(mimeticGroup.stats, r) : 0
           roundData["Public Goods Teams"] = publicGoodsGroup ? getMetricValue(publicGoodsGroup.stats, r) : 0
           roundData["Reward Pooling Teams"] = rewardPoolingGroup ? getMetricValue(rewardPoolingGroup.stats, r) : 0
+          roundData["Control Teams__total"] = controlGroup ? getTotalPointsValue(controlGroup.stats, r) : 0
+          roundData["Coercive Teams__total"] = coerciveGroup ? getTotalPointsValue(coerciveGroup.stats, r) : 0
+          roundData["Mimetic Teams__total"] = mimeticGroup ? getTotalPointsValue(mimeticGroup.stats, r) : 0
+          roundData["Public Goods Teams__total"] = publicGoodsGroup ? getTotalPointsValue(publicGoodsGroup.stats, r) : 0
+          roundData["Reward Pooling Teams__total"] = rewardPoolingGroup ? getTotalPointsValue(rewardPoolingGroup.stats, r) : 0
           allGroupsData.push(roundData)
         }
         if (allGroupsData.length > 0) {
@@ -268,6 +273,9 @@ export default function CumulativeScenarioAnalysis({
           roundData["Control Teams"] = controlGroup ? getMetricValue(controlGroup.stats, r) : 0
           roundData["Mimetic Teams"] = mimeticGroup ? getMetricValue(mimeticGroup.stats, r) : 0
           roundData["Reward Pooling Teams"] = rewardPoolingGroup ? getMetricValue(rewardPoolingGroup.stats, r) : 0
+          roundData["Control Teams__total"] = controlGroup ? getTotalPointsValue(controlGroup.stats, r) : 0
+          roundData["Mimetic Teams__total"] = mimeticGroup ? getTotalPointsValue(mimeticGroup.stats, r) : 0
+          roundData["Reward Pooling Teams__total"] = rewardPoolingGroup ? getTotalPointsValue(rewardPoolingGroup.stats, r) : 0
           lineData2.push(roundData)
         }
         if (lineData2.length > 0) {
@@ -320,6 +328,15 @@ export default function CumulativeScenarioAnalysis({
           }, 0)
           return total / teams.length
         }
+        const aggregateTotalPoints = (teams: TeamRoundData[], round: number): number => {
+          if (teams.length === 0) return 0
+          const total = teams.reduce((sum, team) => {
+            const roundStat = team.stats.find((s) => s.round === round)
+            if (!roundStat) return sum
+            return sum + ((roundStat.eco_points || 0) + (roundStat.env_points || 0) + (roundStat.soc_points || 0))
+          }, 0)
+          return total / teams.length
+        }
 
         const lineData1: any[] = []
         for (let r = 1; r <= gameLength; r++) {
@@ -328,6 +345,9 @@ export default function CumulativeScenarioAnalysis({
             "ECO Teams (Avg)": aggregateStats(allEcoTeams, r),
             "SUST Teams (Avg)": aggregateStats(allSustTeams, r),
             "BALANCED Teams (Avg)": aggregateStats(allBalancedTeams, r),
+            "ECO Teams (Avg)__total": aggregateTotalPoints(allEcoTeams, r),
+            "SUST Teams (Avg)__total": aggregateTotalPoints(allSustTeams, r),
+            "BALANCED Teams (Avg)__total": aggregateTotalPoints(allBalancedTeams, r),
           })
         }
         newCharts.push({
@@ -345,6 +365,10 @@ export default function CumulativeScenarioAnalysis({
             "Non-Penalized SUST Teams (Avg)": aggregateStats(allSustNonPenalized, r),
             "Penalized BALANCED Teams (Avg)": aggregateStats(allBalancedPenalized, r),
             "Non-Penalized BALANCED Teams (Avg)": aggregateStats(allBalancedNonPenalized, r),
+            "Penalized SUST Teams (Avg)__total": aggregateTotalPoints(allSustPenalized, r),
+            "Non-Penalized SUST Teams (Avg)__total": aggregateTotalPoints(allSustNonPenalized, r),
+            "Penalized BALANCED Teams (Avg)__total": aggregateTotalPoints(allBalancedPenalized, r),
+            "Non-Penalized BALANCED Teams (Avg)__total": aggregateTotalPoints(allBalancedNonPenalized, r),
           })
         }
 
@@ -356,6 +380,10 @@ export default function CumulativeScenarioAnalysis({
             "Incentivized SUST Teams (Avg)": aggregateStats(allSustIncentivized, r),
             "Threatened BALANCED Teams (Avg)": aggregateStats(allBalancedThreatened, r),
             "Incentivized BALANCED Teams (Avg)": aggregateStats(allBalancedIncentivized, r),
+            "Threatened SUST Teams (Avg)__total": aggregateTotalPoints(allSustThreatened, r),
+            "Incentivized SUST Teams (Avg)__total": aggregateTotalPoints(allSustIncentivized, r),
+            "Threatened BALANCED Teams (Avg)__total": aggregateTotalPoints(allBalancedThreatened, r),
+            "Incentivized BALANCED Teams (Avg)__total": aggregateTotalPoints(allBalancedIncentivized, r),
           })
         }
         newCharts.push({
@@ -397,6 +425,13 @@ export default function CumulativeScenarioAnalysis({
             "BALANCED Penalized (Avg)": aggregateStats(allBalancedPenalized, r),
             "BALANCED Threatened (Avg)": aggregateStats(allBalancedThreatened, r),
             "BALANCED Incentivized (Avg)": aggregateStats(allBalancedIncentivized, r),
+            "ECO Teams (Avg)__total": aggregateTotalPoints(allEcoTeams, r),
+            "SUST Penalized (Avg)__total": aggregateTotalPoints(allSustPenalized, r),
+            "SUST Threatened (Avg)__total": aggregateTotalPoints(allSustThreatened, r),
+            "SUST Incentivized (Avg)__total": aggregateTotalPoints(allSustIncentivized, r),
+            "BALANCED Penalized (Avg)__total": aggregateTotalPoints(allBalancedPenalized, r),
+            "BALANCED Threatened (Avg)__total": aggregateTotalPoints(allBalancedThreatened, r),
+            "BALANCED Incentivized (Avg)__total": aggregateTotalPoints(allBalancedIncentivized, r),
           })
         }
         newCharts.push({
@@ -675,12 +710,21 @@ export default function CumulativeScenarioAnalysis({
                             data={chart.data}
                             metric={selectedMetric}
                             title={chart.title}
+                            maxRounds={
+                              !isLongGame(selectedGameModes.length > 0 ? selectedGameModes[0] : "executive") && scenario.id !== "3"
+                                ? 6
+                                : undefined
+                            }
                             teamGroups={chart.teamGroups}
                             thresholdRound={
                               isLongGame(selectedGameModes.length > 0 ? selectedGameModes[0] : "executive")
                                 ? (scenario.roundLong || scenario.round)
                                 : scenario.round
                             }
+                            showThresholdGuides={!(scenario.id === "3" && chart.title === "Team strategies")}
+                            showTooltip={!(scenario.id === "3" && chart.title === "Team strategies")}
+                            showControlRoundsColumn={scenario.id === "3" && chart.title !== "Team strategies"}
+                            controlThresholdRound={scenario.id === "3" && chart.title !== "Team strategies" ? 2 : undefined}
                           />
                         ) : (
                           <BarChartComponent
