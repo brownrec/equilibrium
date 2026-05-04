@@ -1209,6 +1209,19 @@ export async function detectGreenwashingTeams(
   investment2Id: string
 ): Promise<Array<{ team_id: string; team_name: string }>> {
   try {
+    const resolveStrategy = (team: TeamData): "eco" | "sust" | "balanced" => {
+      const profile = String(team.strategy_profile || "").trim().toLowerCase()
+      if (profile === "eco") return "eco"
+      if (profile === "sust") return "sust"
+      if (profile === "balanced") return "balanced"
+      const eco = Number(team.eco_points || 0)
+      const env = Number(team.env_points || 0)
+      const soc = Number(team.soc_points || 0)
+      if (eco >= env && eco >= soc) return "eco"
+      if (env + soc > eco) return "sust"
+      return "balanced"
+    }
+
     const activeState = await getGameState()
     const activeSessionName = activeState?.session_name ? String(activeState.session_name).trim() : ""
     let teamsQuery = supabase.from("teams").select("*")
@@ -1220,6 +1233,9 @@ export async function detectGreenwashingTeams(
     const greenwashingTeams: Array<{ team_id: string; team_name: string }> = []
 
     for (const team of allTeams) {
+      const strategy = resolveStrategy(team)
+      if (strategy === "eco") continue
+
       const investments = await getPurchasedInvestments(team.id)
       const hasInvestment1 = investments.includes(investment1Id)
       const hasInvestment2 = investments.includes(investment2Id)
@@ -1280,24 +1296,19 @@ export async function applyGreenwashingPenalty(
       }
     }
 
-    // Assign scenario groups to strategy cohorts (SUST + BALANCED only).
+    // Assign scenario groups only within penalized SUST/BALANCED cohorts.
+    // Non-greenwashing teams should not receive threatening/incentivizing groups.
     const allTeams = await getAllTeams()
     const eligibleTeams = allTeams.filter((team) => {
       const strategy = resolveStrategy(team)
       return strategy === "sust" || strategy === "balanced"
     })
-
-    const nonPenalizedEligible = eligibleTeams
+    const penalizedEligible = eligibleTeams
       .map((team) => team.id)
-      .filter((teamId) => !penalizedTeamIds.includes(teamId))
+      .filter((teamId) => penalizedTeamIds.includes(teamId))
       .sort(() => Math.random() - 0.5)
-    const threateningGroup = nonPenalizedEligible.filter((_, index) => index % 2 === 0)
-    const incentivizingGroup = Array.from(
-      new Set([
-        ...nonPenalizedEligible.filter((_, index) => index % 2 !== 0),
-        ...penalizedTeamIds.filter((teamId) => eligibleTeams.some((team) => team.id === teamId)),
-      ])
-    )
+    const threateningGroup = penalizedEligible.filter((_, index) => index % 2 === 0)
+    const incentivizingGroup = penalizedEligible.filter((_, index) => index % 2 !== 0)
 
     for (const team of eligibleTeams) {
       const teamId = team.id
@@ -1314,6 +1325,7 @@ export async function applyGreenwashingPenalty(
           team_id: teamId,
           opted_in: existingBadgeStatus?.opted_in ?? false,
           group_type: groupType,
+          greenwashing_penalized: penalizedEligible.includes(teamId),
           updated_at: new Date().toISOString(),
         }, {
           onConflict: "team_id"

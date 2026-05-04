@@ -398,9 +398,10 @@ export default function DashboardPage() {
       
       // Get team names for contributions (filter by universe for large cohort games)
       const gameMode = typeof window !== "undefined" ? (localStorage.getItem("gameMode") || "executive") : "executive"
-      const universe = typeof window !== "undefined" ? parseInt(localStorage.getItem("universe") || "1") : 1
+      const universe = typeof window !== "undefined" ? (localStorage.getItem("universe") || "").trim() : ""
       const currentSessionName = getScopedSessionName() || null
-      const allTeams = await getAllTeams(gameMode, universe, currentSessionName)
+      const scopedUniverse = isLargeCohortGame(gameMode) ? (universe || undefined) : undefined
+      const allTeams = await getAllTeams(gameMode, scopedUniverse, currentSessionName)
       const progress = allContribs.map(c => {
         const team = allTeams.find(t => t.id === c.team_id)
         return {
@@ -2750,48 +2751,58 @@ export default function DashboardPage() {
                   )}
                 </div>
               )}
-              {currentScenario.effects?.showLeaderboard && environmentalLeaderboard.length > 0 && (
+              {currentScenario.effects?.showLeaderboard && (
                 <div className="bg-green-50 p-4 rounded-lg border border-green-200">
-                  <p className="text-sm font-semibold text-green-800 mb-3">Environmental Efficiency Leaderboard</p>
-                  <div className="space-y-2">
-                    {environmentalLeaderboard.map((team, index) => (
-                      <div
-                        key={team.id}
-                        className={`flex items-center justify-between p-3 rounded-lg ${
-                          team.id === teamId
-                            ? "bg-green-100 border-2 border-green-400"
-                            : "bg-white border border-green-200"
-                        }`}
-                      >
-                        <div className="flex items-center gap-3">
-                          <div className={`flex items-center justify-center w-8 h-8 rounded-full font-bold text-sm ${
-                            index === 0 ? "bg-yellow-400 text-yellow-900" :
-                            index === 1 ? "bg-gray-300 text-gray-700" :
-                            index === 2 ? "bg-amber-600 text-white" :
-                            "bg-slate-200 text-slate-700"
-                          }`}>
-                            {index + 1}
-                          </div>
-                          <div>
-                            <p className={`font-medium ${
-                              team.id === teamId ? "text-green-800 font-bold" : "text-slate-800"
+                  <p className="text-sm font-semibold text-green-800 mb-3">
+                    {isLargeCohortGame(gameMode)
+                      ? "Environmental Order (Your Universe)"
+                      : "Environmental Order"}
+                  </p>
+                  {environmentalLeaderboard.length > 0 ? (
+                    <div className="space-y-2">
+                      {environmentalLeaderboard.map((team, index) => (
+                        <div
+                          key={team.id}
+                          className={`flex items-center justify-between p-3 rounded-lg ${
+                            team.id === teamId
+                              ? "bg-green-100 border-2 border-green-400"
+                              : "bg-white border border-green-200"
+                          }`}
+                        >
+                          <div className="flex items-center gap-3">
+                            <div className={`flex items-center justify-center w-8 h-8 rounded-full font-bold text-sm ${
+                              index === 0 ? "bg-yellow-400 text-yellow-900" :
+                              index === 1 ? "bg-gray-300 text-gray-700" :
+                              index === 2 ? "bg-amber-600 text-white" :
+                              "bg-slate-200 text-slate-700"
                             }`}>
-                              {team.team_name}
-                              {team.id === teamId && " (You)"}
+                              {index + 1}
+                            </div>
+                            <div>
+                              <p className={`font-medium ${
+                                team.id === teamId ? "text-green-800 font-bold" : "text-slate-800"
+                              }`}>
+                                {team.team_name}
+                                {team.id === teamId && " (You)"}
+                              </p>
+                              <p className="text-xs text-slate-500">Environmental Points</p>
+                            </div>
+                          </div>
+                          <div className="text-right">
+                            <p className={`text-lg font-bold ${
+                              team.id === teamId ? "text-green-700" : "text-slate-700"
+                            }`}>
+                              {team.env_points || 0}
                             </p>
-                            <p className="text-xs text-slate-500">Environmental Points</p>
                           </div>
                         </div>
-                        <div className="text-right">
-                          <p className={`text-lg font-bold ${
-                            team.id === teamId ? "text-green-700" : "text-slate-700"
-                          }`}>
-                            {team.env_points || 0}
-                          </p>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-green-700">
+                      No environmental order is available yet for your current scope.
+                    </p>
+                  )}
                 </div>
               )}
             </CardContent>

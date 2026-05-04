@@ -890,10 +890,10 @@ function AdminPageContent() {
       try {
         const contradictory = Array.isArray(scenario3?.effects?.contradictoryInvestments)
           ? scenario3.effects.contradictoryInvestments
-          : ["A3", "J1"]
+          : ["J1", "J2"]
         const [investmentA, investmentB] = contradictory.length >= 2
           ? [String(contradictory[0]), String(contradictory[1])]
-          : ["A3", "J1"]
+          : ["J1", "J2"]
         const scaledPenalty = scaleGreenwashingPenalty(Number(scenario3?.effects?.penaltyPoints ?? -10), adminDifficulty)
         setGreenwashingPenaltyPoints(scaledPenalty)
         setGreenwashingContradictoryInvestments([investmentA, investmentB])
