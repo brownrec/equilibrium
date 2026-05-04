@@ -132,17 +132,17 @@ export default function LineChartComponent({
     // Strategy-based scenario 3 palette
     if (lowerKey.includes("eco teams")) return "#edae49"
     if (lowerKey.includes("sust")) {
-      if (lowerKey.includes("penalized")) return "#0f766e"
-      if (lowerKey.includes("non-penalized")) return "#14b8a6"
-      if (lowerKey.includes("threatened")) return "#047857"
-      if (lowerKey.includes("incentivized")) return "#22c55e"
+      if (lowerKey.includes("penalized")) return "#065f46" // dark green
+      if (lowerKey.includes("non-penalized")) return "#0f766e"
+      if (lowerKey.includes("threatened")) return "#16a34a" // mid green
+      if (lowerKey.includes("incentivized")) return "#86efac" // light green
       return "#00798c"
     }
     if (lowerKey.includes("balanced")) {
-      if (lowerKey.includes("penalized")) return "#b45309"
-      if (lowerKey.includes("non-penalized")) return "#d97706"
-      if (lowerKey.includes("threatened")) return "#ea580c"
-      if (lowerKey.includes("incentivized")) return "#dc2626"
+      if (lowerKey.includes("penalized")) return "#9a3412" // dark orange
+      if (lowerKey.includes("non-penalized")) return "#c2410c"
+      if (lowerKey.includes("threatened")) return "#ea580c" // mid orange
+      if (lowerKey.includes("incentivized")) return "#fb923c" // light orange
       return "#d97706"
     }
 
@@ -574,8 +574,8 @@ export default function LineChartComponent({
                   gridTemplateColumns: "minmax(120px, 140px) repeat(3, minmax(0, 1fr))",
                   gap: "0.45rem 0.9rem",
                   alignItems: "center",
-                  width: "fit-content",
-                  margin: "0 auto",
+                  width: "100%",
+                  maxWidth: "860px",
                 }}
               >
                 <div style={{ fontStyle: "italic", color: "#0f172a", fontWeight: 500, whiteSpace: "nowrap" }}>
@@ -664,6 +664,10 @@ export default function LineChartComponent({
               ecoKeys.length >= 1 &&
               sustKeys.length >= 1 &&
               balancedKeys.length >= 1
+            const isTwoTierStrategyLegend =
+              renderedTeamKeys.length === 4 &&
+              sustKeys.length === 2 &&
+              balancedKeys.length === 2
 
             if (isAltogetherScenario) {
               const renderSimpleRow = (keys: string[]) => (
@@ -686,6 +690,43 @@ export default function LineChartComponent({
                 <div style={{ display: "flex", justifyContent: "center", width: "100%" }}>
                   <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "0.55rem", width: "100%", maxWidth: "860px" }}>
                     {renderSimpleRow(ecoKeys)}
+                    {renderSimpleRow(sustKeys)}
+                    {renderSimpleRow(balancedKeys)}
+                  </div>
+                </div>
+              )
+            }
+
+            if (isTwoTierStrategyLegend) {
+              const renderSimpleRow = (keys: string[]) => (
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(2, minmax(240px, 1fr))",
+                    columnGap: "1.5rem",
+                    rowGap: "0.5rem",
+                    justifyContent: "center",
+                    width: "100%",
+                    maxWidth: "860px",
+                  }}
+                >
+                  {keys.map((key, idx) => {
+                    const color = getTeamColor(key, idx)
+                    return (
+                      <div key={`tier-${key}`} style={{ display: "flex", alignItems: "center", gap: "0.5rem", minWidth: 0 }}>
+                        <div style={{ width: "20px", height: "3px", backgroundColor: color, flexShrink: 0 }} />
+                        <span style={{ color, whiteSpace: "normal", overflowWrap: "anywhere", lineHeight: 1.35 }} title={getDisplayName(key)}>
+                          {getDisplayName(key)}
+                        </span>
+                      </div>
+                    )
+                  })}
+                </div>
+              )
+
+              return (
+                <div style={{ display: "flex", justifyContent: "center", width: "100%" }}>
+                  <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "0.55rem", width: "100%", maxWidth: "860px" }}>
                     {renderSimpleRow(sustKeys)}
                     {renderSimpleRow(balancedKeys)}
                   </div>
