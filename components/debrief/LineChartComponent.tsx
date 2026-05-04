@@ -576,6 +576,7 @@ export default function LineChartComponent({
                   alignItems: "center",
                   width: "100%",
                   maxWidth: "860px",
+                  margin: "0 auto",
                 }}
               >
                 <div style={{ fontStyle: "italic", color: "#0f172a", fontWeight: 500, whiteSpace: "nowrap" }}>
@@ -733,7 +734,6 @@ export default function LineChartComponent({
                 </div>
               )
             }
-
             return (
               <div style={{ display: "flex", justifyContent: "center", width: "100%" }}>
                 <div
