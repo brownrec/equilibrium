@@ -371,6 +371,8 @@ function AdminPageContent() {
             teamId: string
             bidAmount: number
           }> = []
+          const universeOrderCandidates = new Map<string, Bid[]>()
+          const universeOrderPrioritization = new Map<string, "env_points" | undefined>()
           
           for (const order of currentRoundOrders) {
             const orderBids = universeBids.filter(b => b.order_id === order.id)
@@ -399,6 +401,7 @@ function AdminPageContent() {
                 },
               }
             })
+            universeOrderCandidates.set(order.id, bidsWithStats)
 
             const orderType = order.id.slice(-1)
             let prioritizationType: "env_points" | undefined = undefined
@@ -415,6 +418,7 @@ function AdminPageContent() {
             if (activeScenario1b) {
               prioritizationType = activeScenario1b.effects.prioritizationType as "env_points"
             }
+            universeOrderPrioritization.set(order.id, prioritizationType)
 
             const winner = calculateOrderWinner(order, bidsWithStats, prioritizationType)
 
@@ -446,6 +450,34 @@ function AdminPageContent() {
             }
           }
 
+          // Re-allocate displaced order winners to next eligible teams (if available).
+          const selectedUniverseOrderIds = new Set(
+            Array.from(selectedUniverseWinnerByTeam.values()).map((selection) => selection.order.id)
+          )
+          const selectedUniverseTeamIds = new Set(selectedUniverseWinnerByTeam.keys())
+          for (const order of currentRoundOrders) {
+            if (selectedUniverseOrderIds.has(order.id)) continue
+            const orderCandidates = universeOrderCandidates.get(order.id) || []
+            if (orderCandidates.length === 0) continue
+            const remainingCandidates = orderCandidates.filter(
+              (candidate) => candidate.teamId && !selectedUniverseTeamIds.has(candidate.teamId)
+            )
+            if (remainingCandidates.length === 0) continue
+            const fallbackWinner = calculateOrderWinner(
+              order,
+              remainingCandidates,
+              universeOrderPrioritization.get(order.id)
+            )
+            if (fallbackWinner?.teamId) {
+              selectedUniverseWinnerByTeam.set(fallbackWinner.teamId, {
+                order,
+                bidAmount: fallbackWinner.bidAmount,
+              })
+              selectedUniverseTeamIds.add(fallbackWinner.teamId)
+              selectedUniverseOrderIds.add(order.id)
+            }
+          }
+
           for (const [teamId, selection] of selectedUniverseWinnerByTeam.entries()) {
             const winningTeam = universeTeams.find((team) => team.id === teamId)
             winners.push({
@@ -464,11 +496,11 @@ function AdminPageContent() {
             }
           }
 
-          const selectedUniverseOrderIds = new Set(
-            Array.from(selectedUniverseWinnerByTeam.values()).map((selection) => selection.order.id)
+          const initialUniverseCandidateOrderIds = new Set(
+            provisionalUniverseWinners.map((candidate) => candidate.order.id)
           )
           for (const candidate of provisionalUniverseWinners) {
-            if (!selectedUniverseOrderIds.has(candidate.order.id)) {
+            if (!selectedUniverseOrderIds.has(candidate.order.id) && initialUniverseCandidateOrderIds.has(candidate.order.id)) {
               winners.push({
                 orderId: candidate.order.id,
                 orderName: `${candidate.order.id}. ${candidate.order.name}`,
@@ -504,6 +536,8 @@ function AdminPageContent() {
           teamId: string
           bidAmount: number
         }> = []
+        const orderCandidatesById = new Map<string, Bid[]>()
+        const orderPrioritizationById = new Map<string, "env_points" | undefined>()
 
         for (const order of currentRoundOrders) {
           const orderBids = filteredBids.filter(b => b.order_id === order.id)
@@ -532,6 +566,7 @@ function AdminPageContent() {
               },
             }
           })
+          orderCandidatesById.set(order.id, bidsWithStats)
 
           // Check if scenario 1b (Mimetic Pressure) is active for this round
           // This prioritizes teams with higher env_points for C & D orders
@@ -551,6 +586,7 @@ function AdminPageContent() {
           if (activeScenario1b) {
             prioritizationType = activeScenario1b.effects.prioritizationType as "env_points"
           }
+          orderPrioritizationById.set(order.id, prioritizationType)
 
           // Calculate winner with prioritization if applicable
           const winner = calculateOrderWinner(order, bidsWithStats, prioritizationType)
@@ -582,6 +618,34 @@ function AdminPageContent() {
           }
         }
 
+        // Re-allocate displaced order winners to next eligible teams (if available).
+        const selectedOrderIds = new Set(
+          Array.from(selectedWinnerByTeam.values()).map((selection) => selection.order.id)
+        )
+        const selectedTeamIds = new Set(selectedWinnerByTeam.keys())
+        for (const order of currentRoundOrders) {
+          if (selectedOrderIds.has(order.id)) continue
+          const orderCandidates = orderCandidatesById.get(order.id) || []
+          if (orderCandidates.length === 0) continue
+          const remainingCandidates = orderCandidates.filter(
+            (candidate) => candidate.teamId && !selectedTeamIds.has(candidate.teamId)
+          )
+          if (remainingCandidates.length === 0) continue
+          const fallbackWinner = calculateOrderWinner(
+            order,
+            remainingCandidates,
+            orderPrioritizationById.get(order.id)
+          )
+          if (fallbackWinner?.teamId) {
+            selectedWinnerByTeam.set(fallbackWinner.teamId, {
+              order,
+              bidAmount: fallbackWinner.bidAmount,
+            })
+            selectedTeamIds.add(fallbackWinner.teamId)
+            selectedOrderIds.add(order.id)
+          }
+        }
+
         for (const [teamId, selection] of selectedWinnerByTeam.entries()) {
           const winningTeam = allTeams.find((team) => team.id === teamId)
           winners.push({
@@ -599,11 +663,11 @@ function AdminPageContent() {
           }
         }
 
-        const selectedOrderIds = new Set(
-          Array.from(selectedWinnerByTeam.values()).map((selection) => selection.order.id)
+        const initialCandidateOrderIds = new Set(
+          provisionalWinners.map((candidate) => candidate.order.id)
         )
         for (const candidate of provisionalWinners) {
-          if (!selectedOrderIds.has(candidate.order.id)) {
+          if (!selectedOrderIds.has(candidate.order.id) && initialCandidateOrderIds.has(candidate.order.id)) {
             winners.push({
               orderId: candidate.order.id,
               orderName: `${candidate.order.id}. ${candidate.order.name}`,

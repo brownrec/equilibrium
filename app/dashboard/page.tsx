@@ -1789,6 +1789,7 @@ export default function DashboardPage() {
       revenue: number
       minBid: number
     }> = []
+    const orderCandidatesById = new Map<string, Bid[]>()
 
     for (const order of currentRoundOrders) {
       // Get all bids for this order
@@ -1823,6 +1824,7 @@ export default function DashboardPage() {
           },
         }
       })
+      orderCandidatesById.set(order.id, bidsWithStats)
 
       // Calculate winner using the full protocol
       const winner = calculateOrderWinner(order, bidsWithStats)
@@ -1849,6 +1851,32 @@ export default function DashboardPage() {
           revenue: candidate.revenue,
           minBid: candidate.minBid,
         })
+      }
+    }
+
+    // Re-allocate displaced order winners to next eligible teams (if available).
+    const selectedOrderIds = new Set(
+      Array.from(selectedWinnerByTeam.values()).map((selection) => selection.orderId)
+    )
+    const selectedTeamIds = new Set(selectedWinnerByTeam.keys())
+    for (const order of currentRoundOrders) {
+      if (selectedOrderIds.has(order.id)) continue
+      const orderCandidates = orderCandidatesById.get(order.id) || []
+      if (orderCandidates.length === 0) continue
+      const remainingCandidates = orderCandidates.filter(
+        (candidate) => candidate.teamId && !selectedTeamIds.has(candidate.teamId)
+      )
+      if (remainingCandidates.length === 0) continue
+      const fallbackWinner = calculateOrderWinner(order, remainingCandidates)
+      if (fallbackWinner?.teamId) {
+        selectedWinnerByTeam.set(fallbackWinner.teamId, {
+          orderId: order.id,
+          bidAmount: fallbackWinner.bidAmount,
+          revenue: order.revenue,
+          minBid: order.min_bid,
+        })
+        selectedTeamIds.add(fallbackWinner.teamId)
+        selectedOrderIds.add(order.id)
       }
     }
     const selectedWinnerByOrder = new Map<string, { teamId: string; bidAmount: number; revenue: number; minBid: number }>()
