@@ -22,8 +22,12 @@ const getTeamDominance = (team: TeamData): "eco" | "sust" | "balanced" => {
   const eco = Number(team.eco_points || 0)
   const env = Number(team.env_points || 0)
   const soc = Number(team.soc_points || 0)
-  if (eco >= env && eco >= soc) return "eco"
-  if (env + soc > eco) return "sust"
+  const total = eco + env + soc
+  if (total <= 0) return "balanced"
+  const ecoShare = eco / total
+  const sustShare = (env + soc) / total
+  if (ecoShare >= 0.45) return "eco"
+  if (sustShare >= 0.55) return "sust"
   return "balanced"
 }
 

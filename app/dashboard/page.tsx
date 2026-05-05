@@ -159,12 +159,27 @@ export default function DashboardPage() {
   const [showInfoMode, setShowInfoMode] = useState(false)
   const [teamCountInScope, setTeamCountInScope] = useState(10)
   const [roundLive, setRoundLive] = useState(false)
+  const [lastMinuteCountdown, setLastMinuteCountdown] = useState<number | null>(null)
   const [isMobileLandscape, setIsMobileLandscape] = useState(false)
   const [surveyOptedIn, setSurveyOptedIn] = useState(false)
   const [showRoundZeroSurveyBox, setShowRoundZeroSurveyBox] = useState(true)
 
   const getRoundIncome = (nextRound: number, _mode: string, difficulty: "educative" | "challenging"): number =>
     getRoundIncomeForDifficulty(nextRound, difficulty)
+
+  const parseGamePhaseMeta = (rawPhase: string | null | undefined): { lastMinuteEndsAt: string | null } => {
+    if (!rawPhase || !rawPhase.trim().startsWith("{")) return { lastMinuteEndsAt: null }
+    try {
+      const parsed = JSON.parse(rawPhase)
+      const lastMinuteEndsAt =
+        typeof parsed?.lastMinuteEndsAt === "string" && parsed.lastMinuteEndsAt.trim().length > 0
+          ? parsed.lastMinuteEndsAt
+          : null
+      return { lastMinuteEndsAt }
+    } catch {
+      return { lastMinuteEndsAt: null }
+    }
+  }
 
   const getLoanTerms = (difficulty: "educative" | "challenging") => {
     const terms = getLoanTermsForDifficulty(difficulty)
@@ -650,6 +665,13 @@ export default function DashboardPage() {
             setCurrentRound(gameState.current_round)
             setRoundEnded(gameState.round_ended || false)
             setRoundLive(!!gameState.round_start_time && !gameState.round_ended)
+            const parsedPhase = parseGamePhaseMeta(gameState.game_phase)
+            if (!gameState.round_ended && parsedPhase.lastMinuteEndsAt) {
+              const remaining = Math.max(0, Math.ceil((new Date(parsedPhase.lastMinuteEndsAt).getTime() - Date.now()) / 1000))
+              setLastMinuteCountdown(remaining > 0 ? remaining : null)
+            } else {
+              setLastMinuteCountdown(null)
+            }
             const surveyPreferences = await getSurveyPreferences()
             setSurveyOptedIn(surveyPreferences.optedIn)
 
@@ -903,6 +925,13 @@ export default function DashboardPage() {
           setCurrentRound(gameState.current_round)
           setRoundEnded(gameState.round_ended || false)
           setRoundLive(!!gameState.round_start_time && !gameState.round_ended)
+          const parsedPhase = parseGamePhaseMeta(gameState.game_phase)
+          if (!gameState.round_ended && parsedPhase.lastMinuteEndsAt) {
+            const remaining = Math.max(0, Math.ceil((new Date(parsedPhase.lastMinuteEndsAt).getTime() - Date.now()) / 1000))
+            setLastMinuteCountdown(remaining > 0 ? remaining : null)
+          } else {
+            setLastMinuteCountdown(null)
+          }
 
           const mode = typeof window !== "undefined" ? (localStorage.getItem("gameMode") || "executive") : "executive"
           const activeUniverse = typeof window !== "undefined" ? localStorage.getItem("universe") : null
@@ -983,13 +1012,6 @@ export default function DashboardPage() {
 
             if (roundJustStarted && !alreadyShown && teamId) {
               try {
-                const roundOneStartingCredits = getStartingCreditsForDifficulty(gameDifficulty)
-                setCredits(roundOneStartingCredits)
-                setEcoPoints(0)
-                setEnvPoints(0)
-                setSocPoints(0)
-                setPurchasedInvestments(new Set())
-                setCancellableInvestmentIds(new Set())
                 setSubmittedBids({})
                 setBidInputs({})
                 setWonOrders(new Set())
@@ -1044,7 +1066,7 @@ export default function DashboardPage() {
           }
         }
       }
-    }, 2000) // Changed from 1000ms to 2000ms to reduce polling frequency
+    }, 1000)
 
     return () => clearInterval(interval)
   }, [teamId, currentRound, isDemoMode, sessionEndedForPlayer])
@@ -1059,6 +1081,8 @@ export default function DashboardPage() {
     }
 
     let isCancelled = false
+    let attempts = 0
+    const hasSubmittedBidsThisRound = Object.keys(submittedBids).length > 0
     const loadRoundWonOrders = async () => {
       try {
         const wonOrdersData = await getTeamWonOrders(teamId)
@@ -1070,16 +1094,32 @@ export default function DashboardPage() {
         if (!isCancelled) {
           setWonOrders(wonThisRound)
         }
+        attempts += 1
+        const shouldStopPolling =
+          !hasSubmittedBidsThisRound ||
+          wonThisRound.size > 0 ||
+          attempts >= 8
+        if (shouldStopPolling && pollTimer) {
+          window.clearInterval(pollTimer)
+          pollTimer = null
+        }
       } catch (error) {
         console.error("Error loading team won orders for round result:", error)
       }
     }
 
+    let pollTimer: number | null = null
     loadRoundWonOrders()
+    if (hasSubmittedBidsThisRound) {
+      pollTimer = window.setInterval(loadRoundWonOrders, 1200)
+    }
     return () => {
       isCancelled = true
+      if (pollTimer) {
+        window.clearInterval(pollTimer)
+      }
     }
-  }, [teamId, currentRound, roundEnded, isDemoMode])
+  }, [teamId, currentRound, roundEnded, isDemoMode, submittedBids])
 
   // Poll for contribution updates when collective action scenario is active
   useEffect(() => {
@@ -2130,6 +2170,36 @@ export default function DashboardPage() {
           white-space: nowrap;
         }
 
+        .scenario-env-table-scroll {
+          max-height: min(46vh, 320px);
+          overflow-y: auto;
+          overflow-x: hidden;
+          display: flex;
+          flex-direction: column;
+          gap: 0.5rem;
+          padding-right: 0.15rem;
+        }
+
+        .scenario-env-table-header {
+          position: sticky;
+          top: 0;
+          z-index: 5;
+        }
+
+        .team-portfolio-modal {
+          display: flex;
+          flex-direction: column;
+          max-height: 90vh;
+          min-height: 0;
+        }
+
+        .team-portfolio-body {
+          flex: 1 1 auto;
+          min-height: 0;
+          overflow-y: auto;
+          padding-right: 0.2rem;
+        }
+
         @media (max-width: 768px) {
           .pre-round-info-box {
             width: calc(100vw - 1rem) !important;
@@ -2143,6 +2213,10 @@ export default function DashboardPage() {
 
           .pre-round-info-text {
             white-space: normal !important;
+          }
+
+          .scenario-env-table-scroll {
+            max-height: min(44vh, 290px);
           }
 
           .how-to-play-modal-steps {
@@ -2800,53 +2874,55 @@ export default function DashboardPage() {
                       : "Environmental Order"}
                   </p>
                   {environmentalLeaderboard.length > 0 ? (
-                    <div className="space-y-2">
-                      <div
-                        className="grid items-center px-3 py-2 rounded-lg border border-green-300 bg-green-100"
-                        style={{ gridTemplateColumns: "56px minmax(0, 1fr) 90px" }}
-                      >
-                        <p className="text-xs font-bold text-green-900 text-center" style={{ margin: 0 }}>No.</p>
-                        <p className="text-xs font-bold text-green-900" style={{ margin: 0 }}>Team Name</p>
-                        <p className="text-xs font-bold text-green-900 text-right" style={{ margin: 0 }}>Env</p>
-                      </div>
-                      {environmentalLeaderboard.map((team, index) => (
+                    <div className="space-y-2 scenario-env-table">
+                      <div className="scenario-env-table-scroll">
                         <div
-                          key={team.id}
-                          className={`grid items-center p-3 rounded-lg ${
-                            team.id === teamId
-                              ? "bg-green-100 border-2 border-green-400"
-                              : "bg-white border border-green-200"
-                          }`}
+                          className="grid items-center px-3 py-2 rounded-lg border border-green-300 bg-green-100 scenario-env-table-header"
                           style={{ gridTemplateColumns: "56px minmax(0, 1fr) 90px" }}
                         >
-                          <p
-                            className={`text-sm font-bold text-center ${
-                              team.id === teamId ? "text-green-800" : "text-slate-700"
-                            }`}
-                            style={{ margin: 0 }}
-                          >
-                            {index + 1}
-                          </p>
-                          <p
-                            className={`text-sm font-medium ${
-                              team.id === teamId ? "text-green-800 font-bold" : "text-slate-800"
-                            }`}
-                            style={{ margin: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
-                            title={team.team_name}
-                          >
-                            {team.team_name}
-                            {team.id === teamId && " (You)"}
-                          </p>
-                          <p
-                            className={`text-sm font-bold text-right ${
-                              team.id === teamId ? "text-green-700" : "text-slate-700"
-                            }`}
-                            style={{ margin: 0 }}
-                          >
-                            {team.env_points || 0}
-                          </p>
+                          <p className="text-xs font-bold text-green-900 text-center" style={{ margin: 0 }}>No.</p>
+                          <p className="text-xs font-bold text-green-900" style={{ margin: 0 }}>Team Name</p>
+                          <p className="text-xs font-bold text-green-900 text-right" style={{ margin: 0 }}>Env</p>
                         </div>
-                      ))}
+                        {environmentalLeaderboard.map((team, index) => (
+                          <div
+                            key={team.id}
+                            className={`grid items-center p-3 rounded-lg ${
+                              team.id === teamId
+                                ? "bg-green-100 border-2 border-green-400"
+                                : "bg-white border border-green-200"
+                            }`}
+                            style={{ gridTemplateColumns: "56px minmax(0, 1fr) 90px" }}
+                          >
+                            <p
+                              className={`text-sm font-bold text-center ${
+                                team.id === teamId ? "text-green-800" : "text-slate-700"
+                              }`}
+                              style={{ margin: 0 }}
+                            >
+                              {index + 1}
+                            </p>
+                            <p
+                              className={`text-sm font-medium ${
+                                team.id === teamId ? "text-green-800 font-bold" : "text-slate-800"
+                              }`}
+                              style={{ margin: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+                              title={team.team_name}
+                            >
+                              {team.team_name}
+                              {team.id === teamId && " (You)"}
+                            </p>
+                            <p
+                              className={`text-sm font-bold text-right ${
+                                team.id === teamId ? "text-green-700" : "text-slate-700"
+                              }`}
+                              style={{ margin: 0 }}
+                            >
+                              {team.env_points || 0}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   ) : (
                     <p className="text-sm text-green-700">
@@ -3252,8 +3328,8 @@ export default function DashboardPage() {
 
       {/* Team Portfolio Popup */}
       {showPortfolio && (
-        <div className="fixed inset-0 flex items-center justify-center" style={{ zIndex: 9999, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17, 24, 39, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <Card className="max-h-[90vh] overflow-y-auto bg-white shadow-xl relative" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: 'min(92vw, 560px)', maxWidth: '560px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative', padding: '16px' }}>
+        <div className="fixed inset-0 flex items-center justify-center modal-overlay" style={{ zIndex: 9999, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17, 24, 39, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
+          <Card className="bg-white shadow-xl relative modal-content team-portfolio-modal" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: 'min(92vw, 560px)', maxWidth: '560px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative', padding: '16px' }}>
             {/* Close Button */}
             <button
               onClick={() => setShowPortfolio(false)}
@@ -3269,7 +3345,7 @@ export default function DashboardPage() {
               <CardDescription style={{ color: '#6b7280', fontSize: '0.875rem' }}>Your strategic investments and won orders</CardDescription>
             </CardHeader>
             <div style={{ borderTop: '1px solid #e5e7eb', margin: '12px 0' }}></div>
-            <CardContent className="space-y-6" style={{ padding: '0' }}>
+            <CardContent className="space-y-6 team-portfolio-body" style={{ padding: '0' }}>
               {/* Investments Section */}
               <div>
                 <h3 className="text-lg font-semibold text-slate-800 mb-3 flex items-center gap-2" style={{ fontWeight: '600', color: '#1e293b', fontSize: '0.875rem', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
@@ -3709,6 +3785,27 @@ export default function DashboardPage() {
                 Round Ended
               </Badge>
             )}
+            {lastMinuteCountdown !== null && !roundEnded && (
+              <Badge
+                className="px-4 py-2 text-sm font-semibold whitespace-nowrap flex-shrink-0"
+                style={{
+                  backgroundColor: '#dbeafe',
+                  color: '#1d4ed8',
+                  paddingLeft: '1rem',
+                  paddingRight: '1rem',
+                  paddingTop: '0.5rem',
+                  paddingBottom: '0.5rem',
+                  fontSize: '0.875rem',
+                  fontWeight: '600',
+                  whiteSpace: 'nowrap',
+                  flexShrink: 0,
+                  borderRadius: '0.375rem',
+                  border: '1px solid #93c5fd',
+                }}
+              >
+                Last 1 minute: {`${Math.floor(lastMinuteCountdown / 60)}:${(lastMinuteCountdown % 60).toString().padStart(2, "0")}`}
+              </Badge>
+            )}
             <Button
               onClick={handleToggleInfoMode}
               className="dashboard-info-button"
@@ -3762,6 +3859,24 @@ export default function DashboardPage() {
                 letterSpacing: '-0.01em'
               }}>
                 You are ready. Waiting for the other teams to complete this round.
+              </div>
+            </div>
+          )}
+          {lastMinuteCountdown !== null && !roundEnded && (
+            <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '0.75rem' }}>
+              <div
+                style={{
+                  backgroundColor: '#dbeafe',
+                  border: '1px solid #93c5fd',
+                  color: '#1e3a8a',
+                  borderRadius: '0.5rem',
+                  padding: '0.5rem 0.85rem',
+                  fontSize: '0.82rem',
+                  fontWeight: '600',
+                  letterSpacing: '-0.01em'
+                }}
+              >
+                Final countdown is running. Round ends automatically at {`${Math.floor(lastMinuteCountdown / 60)}:${(lastMinuteCountdown % 60).toString().padStart(2, "0")}`}.
               </div>
             </div>
           )}

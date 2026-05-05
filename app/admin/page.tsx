@@ -1,6 +1,6 @@
 "use client"
 
-import { Suspense, useState, useEffect, useMemo } from "react"
+import { Suspense, useState, useEffect, useMemo, useRef } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import Image from "next/image"
 import { Trophy, RefreshCw, Eye, EyeOff, Play, Clock, CheckCircle, Settings, BarChart3, X, XCircle, AlertCircle, Gamepad2, ArrowLeft, Menu, Mail } from "lucide-react"
@@ -94,6 +94,7 @@ function AdminPageContent() {
   const [adminDifficulty, setAdminDifficulty] = useState<"educative" | "challenging">("educative")
   const [surveyOptIn, setSurveyOptIn] = useState(false)
   const [surveyEmail, setSurveyEmail] = useState("")
+  const endingRoundRef = useRef(false)
 
   // Get current round orders (including premium orders P1, P2, and P3 for long games, but exclude if already won)
   // Note: Admin page manages all game modes, so we need to get game mode from teams or make it configurable
@@ -173,6 +174,37 @@ function AdminPageContent() {
       }
     }
     return null
+  }
+
+  const parseGamePhaseMeta = (rawPhase: string | null | undefined): { phase: string; meta: Record<string, any>; lastMinuteEndsAt: string | null } => {
+    const fallbackPhase = rawPhase && rawPhase.trim().length > 0 ? rawPhase : "lobby"
+    if (!rawPhase || !rawPhase.trim().startsWith("{")) {
+      return { phase: fallbackPhase, meta: { phase: fallbackPhase }, lastMinuteEndsAt: null }
+    }
+    try {
+      const parsed = JSON.parse(rawPhase)
+      if (!parsed || typeof parsed !== "object") {
+        return { phase: fallbackPhase, meta: { phase: fallbackPhase }, lastMinuteEndsAt: null }
+      }
+      const phase = typeof parsed.phase === "string" && parsed.phase.trim().length > 0 ? parsed.phase : "lobby"
+      const lastMinuteEndsAt =
+        typeof parsed.lastMinuteEndsAt === "string" && parsed.lastMinuteEndsAt.trim().length > 0
+          ? parsed.lastMinuteEndsAt
+          : null
+      return { phase, meta: { ...parsed, phase }, lastMinuteEndsAt }
+    } catch {
+      return { phase: fallbackPhase, meta: { phase: fallbackPhase }, lastMinuteEndsAt: null }
+    }
+  }
+
+  const buildGamePhaseWithLastMinute = (rawPhase: string | null | undefined, lastMinuteEndsAt: string | null): string => {
+    const parsed = parseGamePhaseMeta(rawPhase)
+    const nextMeta = {
+      ...parsed.meta,
+      phase: parsed.phase,
+      lastMinuteEndsAt,
+    }
+    return JSON.stringify(nextMeta)
   }
 
   useEffect(() => {
@@ -304,6 +336,13 @@ function AdminPageContent() {
         } else {
           setRoundStarted(false)
         }
+        const parsedPhase = parseGamePhaseMeta(gameState.game_phase)
+        if (!gameState.round_ended && parsedPhase.lastMinuteEndsAt) {
+          const remaining = Math.max(0, Math.ceil((new Date(parsedPhase.lastMinuteEndsAt).getTime() - Date.now()) / 1000))
+          setLastMinuteCountdown(remaining > 0 ? remaining : null)
+        } else {
+          setLastMinuteCountdown(null)
+        }
       }
     } catch (error) {
       console.error("Error loading admin data:", error)
@@ -315,7 +354,7 @@ function AdminPageContent() {
   // Start round
   const handleStartRound = async () => {
     // For official Round 1 start, wipe any pre-round sandbox actions.
-    if (currentRound === 1 && sessionName) {
+    if (currentRound === 1 && sessionName && !hasRoundOneStarted) {
       try {
         const resetSuccess = await resetSessionTeamsForRoundStart(adminGameMode, sessionName, adminDifficulty)
         if (!resetSuccess) {
@@ -326,10 +365,12 @@ function AdminPageContent() {
       }
     }
 
+    const latestState = await getGameState(sessionName || scopedSessionFromUrl || undefined)
     const now = new Date().toISOString()
     await updateGameState({
       round_start_time: now,
       round_ended: false,
+      game_phase: buildGamePhaseWithLastMinute(latestState?.game_phase, null),
     }, sessionName || scopedSessionFromUrl || undefined)
     setRoundStarted(true)
     setRoundEnded(false)
@@ -341,6 +382,11 @@ function AdminPageContent() {
 
   // Calculate winners and update leaderboard
   const handleCalculateWinners = async () => {
+    const activeSession = sessionName || scopedSessionFromUrl || undefined
+    const gameStateBeforeCalc = await getGameState(activeSession)
+    if (!gameStateBeforeCalc || !gameStateBeforeCalc.round_ended || Number(gameStateBeforeCalc.current_round) !== Number(currentRound)) {
+      return
+    }
     setCalculatingWinners(true)
     const winners: Array<{ orderId: string; orderName: string; winnerTeam: string; bidAmount: number; universe?: string | null }> = []
     
@@ -771,7 +817,11 @@ function AdminPageContent() {
       }
 
       // Mark round as ended
-      await updateGameState({ round_ended: true }, sessionName || scopedSessionFromUrl || undefined)
+      const gameStateAfterCalc = await getGameState(activeSession)
+      if (!gameStateAfterCalc || !gameStateAfterCalc.round_ended || Number(gameStateAfterCalc.current_round) !== Number(currentRound)) {
+        return
+      }
+      await updateGameState({ round_ended: true }, activeSession)
       setRoundEnded(true)
       setRoundStarted(false)
 
@@ -847,10 +897,32 @@ function AdminPageContent() {
 
   // Automatically calculate winners when round ends
   useEffect(() => {
-    if (roundEnded && !calculatingWinners && sessionName && winnersCalculatedForRound !== currentRound) {
+    const activeSessionName = sessionName || scopedSessionFromUrl
+    if (roundEnded && hasRoundOneStarted && !calculatingWinners && activeSessionName && winnersCalculatedForRound !== currentRound) {
       handleCalculateWinners()
     }
-  }, [roundEnded, calculatingWinners, sessionName, winnersCalculatedForRound, currentRound])
+  }, [roundEnded, hasRoundOneStarted, calculatingWinners, sessionName, scopedSessionFromUrl, winnersCalculatedForRound, currentRound])
+
+  const endRoundNow = async () => {
+    if (endingRoundRef.current) return
+    endingRoundRef.current = true
+    try {
+      const activeSession = sessionName || scopedSessionFromUrl || undefined
+      const latestState = await getGameState(activeSession)
+      await updateGameState(
+        {
+          round_ended: true,
+          game_phase: buildGamePhaseWithLastMinute(latestState?.game_phase, null),
+        },
+        activeSession
+      )
+      setRoundEnded(true)
+      setRoundStarted(false)
+      setLastMinuteCountdown(null)
+    } finally {
+      endingRoundRef.current = false
+    }
+  }
 
   // Manually end the round early
   const handleEndRoundEarly = () => {
@@ -859,15 +931,23 @@ function AdminPageContent() {
       message: "Are you sure you want to end the round early? This will calculate winners for all orders in this round.",
       middleActionLabel: "Last 1 minute!",
       onMiddleAction: () => {
+        void (async () => {
+          const activeSession = sessionName || scopedSessionFromUrl || undefined
+          const latestState = await getGameState(activeSession)
+          const endsAt = new Date(Date.now() + 60 * 1000).toISOString()
+          await updateGameState(
+            {
+              game_phase: buildGamePhaseWithLastMinute(latestState?.game_phase, endsAt),
+            },
+            activeSession
+          )
+        })()
         setShowConfirmModal(false)
         setConfirmModalConfig(null)
         setLastMinuteCountdown(60)
       },
       onConfirm: async () => {
-        await updateGameState({ round_ended: true }, sessionName || scopedSessionFromUrl || undefined)
-        setRoundEnded(true)
-        setRoundStarted(false)
-        setLastMinuteCountdown(null)
+        await endRoundNow()
         setShowConfirmModal(false)
         setConfirmModalConfig(null)
       }
@@ -880,14 +960,17 @@ function AdminPageContent() {
       title: "End Practice Round",
       message: "Are you sure you want to end the practice round? This will calculate and show practice winners.",
       onConfirm: async () => {
+        const activeSession = sessionName || scopedSessionFromUrl || undefined
+        const latestState = await getGameState(activeSession)
         await updateGameState(
           {
             current_round: 1,
             round_ended: true,
             // Clear stale practice start marker so "Start Session" always starts official Round 1.
             round_start_time: null,
+            game_phase: buildGamePhaseWithLastMinute(latestState?.game_phase, null),
           },
-          sessionName || scopedSessionFromUrl || undefined
+          activeSession
         )
         setRoundEnded(true)
         setRoundStarted(false)
@@ -1051,6 +1134,7 @@ function AdminPageContent() {
         current_round: nextRound,
         round_ended: false,
         round_start_time: now,
+        game_phase: buildGamePhaseWithLastMinute((await getGameState(sessionName || scopedSessionFromUrl || undefined))?.game_phase, null),
       }, sessionName || scopedSessionFromUrl || undefined)
         
       if (success) {
@@ -1149,7 +1233,10 @@ function AdminPageContent() {
     const timer = setInterval(() => {
       setLastMinuteCountdown((prev) => {
         if (prev === null) return null
-        if (prev <= 1) return null
+        if (prev <= 1) {
+          void endRoundNow()
+          return null
+        }
         return prev - 1
       })
     }, 1000)

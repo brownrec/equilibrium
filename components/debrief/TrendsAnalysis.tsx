@@ -7,18 +7,13 @@ import { formatAxisTick, formatRoundTick } from "./chart-format"
 import {
   CategoryTrendPoint,
   getTrendsAnalysisData,
+  STRATEGY_COLORS,
 } from "@/lib/debrief-operations"
 import { getGameLength } from "@/lib/game-mode-utils"
 
 type TrendsAnalysisProps = {
   gameMode: string
   sessionName?: string | null
-}
-
-const CATEGORY_COLORS = {
-  eco: "#edae49",
-  sust: "#00798c",
-  balanced: "#d1495b",
 }
 
 type DisplayTrendPoint = {
@@ -145,9 +140,9 @@ function TrendsChart({
               contentStyle={{ backgroundColor: "white", border: "1px solid #e2e8f0", borderRadius: "6px", fontSize: "0.8rem" }}
               formatter={(value: any, name: any) => [Number(value || 0), name]}
             />
-            <Line type="monotone" dataKey="eco" name="ECO-dominant" stroke={CATEGORY_COLORS.eco} strokeWidth={3} dot={{ r: 4, fill: CATEGORY_COLORS.eco }} />
-            <Line type="monotone" dataKey="sust" name="SUST-dominant" stroke={CATEGORY_COLORS.sust} strokeWidth={3} dot={{ r: 4, fill: CATEGORY_COLORS.sust }} />
-            <Line type="monotone" dataKey="balanced" name="Balanced" stroke={CATEGORY_COLORS.balanced} strokeWidth={3} dot={{ r: 4, fill: CATEGORY_COLORS.balanced }} />
+            <Line type="monotone" dataKey="eco" name="ECO-dominant" stroke={STRATEGY_COLORS.eco} strokeWidth={3} dot={{ r: 4, fill: STRATEGY_COLORS.eco }} />
+            <Line type="monotone" dataKey="sust" name="SUST-dominant" stroke={STRATEGY_COLORS.sust} strokeWidth={3} dot={{ r: 4, fill: STRATEGY_COLORS.sust }} />
+            <Line type="monotone" dataKey="balanced" name="Balanced" stroke={STRATEGY_COLORS.balanced} strokeWidth={3} dot={{ r: 4, fill: STRATEGY_COLORS.balanced }} />
           </LineChart>
         </div>
         {isAllZeroSeries && (
@@ -161,7 +156,7 @@ function TrendsChart({
             <div style={{ display: "flex", flexWrap: "wrap", gap: "0.65rem 1.2rem", justifyContent: "center" }}>
               {legendItems.map((item) => (
                 <div key={`legend-${item.key}`} style={{ display: "flex", alignItems: "center", gap: "0.4rem" }}>
-                  <span style={{ width: "16px", height: "3px", backgroundColor: CATEGORY_COLORS[item.key], borderRadius: "999px" }} />
+                  <span style={{ width: "16px", height: "3px", backgroundColor: STRATEGY_COLORS[item.key], borderRadius: "999px" }} />
                   <span style={{ color: "#334155", fontSize: "0.82rem", whiteSpace: "nowrap" }}>{item.label}</span>
                 </div>
               ))}

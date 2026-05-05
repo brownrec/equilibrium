@@ -40,6 +40,12 @@ export type TrendsAnalysisData = {
   bidTrend: Record<"eco" | "sust" | "balanced", CategoryTrendPoint[]>
 }
 
+export const STRATEGY_COLORS = {
+  eco: "#edae49",
+  sust: "#16a34a",
+  balanced: "#f97316",
+} as const
+
 type TrendStrategy = "eco" | "env" | "soc" | "balanced"
 
 function resolveTrendStrategy(team: TeamData): TrendStrategy {
@@ -48,11 +54,9 @@ function resolveTrendStrategy(team: TeamData): TrendStrategy {
   if (persisted === "sust") return "env"
   if (persisted === "balanced") return "balanced"
 
-  const eco = Number(team.eco_points || 0)
-  const env = Number(team.env_points || 0)
-  const soc = Number(team.soc_points || 0)
-  if (eco >= env && eco >= soc) return "eco"
-  if (env + soc > eco) return "env"
+  const dominance = teamDominanceFromPoints(team)
+  if (dominance === "eco") return "eco"
+  if (dominance === "sust") return "env"
   return "balanced"
 }
 
@@ -944,8 +948,12 @@ export function teamDominanceFromPoints(team: TeamData): "eco" | "sust" | "balan
   const eco = Number(team.eco_points || 0)
   const env = Number(team.env_points || 0)
   const soc = Number(team.soc_points || 0)
-  if (eco >= env && eco >= soc) return "eco"
-  if (env + soc > eco) return "sust"
+  const total = eco + env + soc
+  if (total <= 0) return "balanced"
+  const ecoShare = eco / total
+  const sustShare = (env + soc) / total
+  if (ecoShare >= 0.45) return "eco"
+  if (sustShare >= 0.55) return "sust"
   return "balanced"
 }
 
