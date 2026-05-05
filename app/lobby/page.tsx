@@ -37,6 +37,7 @@ function LobbyPageContent() {
   const [joining, setJoining] = useState(false)
   const [showDuplicateNameModal, setShowDuplicateNameModal] = useState(false)
   const [duplicateNameError, setDuplicateNameError] = useState<string | null>(null)
+  const [pendingResumeTeam, setPendingResumeTeam] = useState<any | null>(null)
 
   const getStartingCredits = (): number => {
     return getStartingCreditsForDifficulty(gameDifficulty)
@@ -143,21 +144,8 @@ function LobbyPageContent() {
       
       const teamToResume = existingTeamFromList || existingTeam || null
       if (nameTaken || teamToResume) {
-        if (teamToResume) {
-          localStorage.setItem("teamId", teamToResume.id)
-          localStorage.setItem("teamName", teamToResume.team_name)
-          localStorage.setItem("gameMode", teamToResume.game_mode || gameMode)
-          localStorage.setItem("gameDifficulty", gameDifficulty)
-          localStorage.setItem("sessionName", teamToResume.session_name || sessionName)
-          if (teamToResume.universe) {
-            localStorage.setItem("universe", teamToResume.universe.toString())
-          } else {
-            localStorage.removeItem("universe")
-          }
-          router.push("/dashboard")
-          return
-        }
-        setDuplicateNameError(DUPLICATE_TEAM_NAME_MESSAGE)
+        setPendingResumeTeam(teamToResume)
+        setDuplicateNameError(null)
         setShowDuplicateNameModal(true)
         return
       }
@@ -224,6 +212,7 @@ function LobbyPageContent() {
         
         // Check if it's a duplicate name error from database constraint
         if (insertError?.code === "23505" || insertError?.message?.includes("duplicate") || insertError?.message?.includes("unique")) {
+          setPendingResumeTeam(null)
           setDuplicateNameError(DUPLICATE_TEAM_NAME_MESSAGE)
           setShowDuplicateNameModal(true)
           setJoining(false)
@@ -568,6 +557,7 @@ function LobbyPageContent() {
                 onClick={() => {
                   setShowDuplicateNameModal(false)
                   setDuplicateNameError(null)
+                  setPendingResumeTeam(null)
                 }}
                 className="absolute top-3 right-3 p-1 hover:bg-gray-100 rounded-full transition-colors"
                 style={{ position: 'absolute', top: '0.75rem', right: '0.75rem', padding: '0.25rem', borderRadius: '9999px', border: 'none', background: 'transparent', cursor: 'pointer' }}
@@ -575,24 +565,73 @@ function LobbyPageContent() {
                 <XCircle className="h-5 w-5 text-gray-500 hover:text-gray-700" style={{ width: '1.25rem', height: '1.25rem', color: '#6b7280' }} />
               </button>
               <CardHeader style={{ padding: '0 0 8px 0', paddingRight: '2.5rem' }}>
-                <CardTitle className="text-xl" style={{ fontWeight: '600', color: '#111827', fontSize: '1.25rem', marginBottom: '4px', letterSpacing: '-0.02em' }}>Team Name Already Taken</CardTitle>
+                <CardTitle className="text-xl" style={{ fontWeight: '600', color: '#111827', fontSize: '1.25rem', marginBottom: '4px', letterSpacing: '-0.02em' }}>
+                  {pendingResumeTeam ? "Rejoin Existing Team?" : "Team Name Already Taken"}
+                </CardTitle>
               </CardHeader>
               <div style={{ borderTop: '1px solid #e5e7eb', margin: '12px 0' }}></div>
               <CardContent style={{ padding: '0' }}>
-                <p style={{ fontSize: '0.875rem', color: '#475569', margin: 0, letterSpacing: '-0.02em' }}>
-                  {duplicateNameError || DUPLICATE_TEAM_NAME_MESSAGE}
-                </p>
+                {pendingResumeTeam ? (
+                  <p style={{ fontSize: '0.875rem', color: '#475569', margin: 0, letterSpacing: '-0.02em' }}>
+                    A team named <strong>{pendingResumeTeam.team_name}</strong> already exists in this session.
+                    <br />
+                    Did your team log out and are you trying to rejoin this same team?
+                  </p>
+                ) : (
+                  <p style={{ fontSize: '0.875rem', color: '#475569', margin: 0, letterSpacing: '-0.02em' }}>
+                    {duplicateNameError || DUPLICATE_TEAM_NAME_MESSAGE}
+                  </p>
+                )}
               </CardContent>
               <CardFooter className="flex gap-2 justify-center" style={{ padding: '16px 0 0 0', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '0.5rem' }}>
-                <Button
-                  onClick={() => {
-                    setShowDuplicateNameModal(false)
-                    setDuplicateNameError(null)
-                  }}
-                  style={{ borderRadius: '0.375rem', padding: '0.5rem 1rem', backgroundColor: '#1e293b', color: '#ffffff', border: 'none' }}
-                >
-                  OK
-                </Button>
+                {pendingResumeTeam ? (
+                  <>
+                    <Button
+                      onClick={() => {
+                        setPendingResumeTeam(null)
+                        setDuplicateNameError(DUPLICATE_TEAM_NAME_MESSAGE)
+                        setShowDuplicateNameModal(true)
+                      }}
+                      style={{ borderRadius: '0.375rem', padding: '0.5rem 1rem', backgroundColor: '#e2e8f0', color: '#0f172a', border: 'none' }}
+                    >
+                      No
+                    </Button>
+                    <Button
+                      onClick={() => {
+                        const teamToResume = pendingResumeTeam
+                        if (!teamToResume) return
+                        localStorage.setItem("teamId", teamToResume.id)
+                        localStorage.setItem("teamName", teamToResume.team_name)
+                        localStorage.setItem("gameMode", teamToResume.game_mode || gameMode)
+                        localStorage.setItem("gameDifficulty", gameDifficulty)
+                        localStorage.setItem("sessionName", teamToResume.session_name || sessionName)
+                        if (teamToResume.universe) {
+                          localStorage.setItem("universe", teamToResume.universe.toString())
+                        } else {
+                          localStorage.removeItem("universe")
+                        }
+                        setShowDuplicateNameModal(false)
+                        setDuplicateNameError(null)
+                        setPendingResumeTeam(null)
+                        router.push("/dashboard")
+                      }}
+                      style={{ borderRadius: '0.375rem', padding: '0.5rem 1rem', backgroundColor: '#0f766e', color: '#ffffff', border: 'none' }}
+                    >
+                      Yes, rejoin
+                    </Button>
+                  </>
+                ) : (
+                  <Button
+                    onClick={() => {
+                      setShowDuplicateNameModal(false)
+                      setDuplicateNameError(null)
+                      setPendingResumeTeam(null)
+                    }}
+                    style={{ borderRadius: '0.375rem', padding: '0.5rem 1rem', backgroundColor: '#1e293b', color: '#ffffff', border: 'none' }}
+                  >
+                    OK
+                  </Button>
+                )}
               </CardFooter>
             </Card>
           </div>
