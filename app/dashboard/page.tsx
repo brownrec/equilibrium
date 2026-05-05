@@ -1579,6 +1579,23 @@ export default function DashboardPage() {
 
     // Save to Supabase (skip in demo mode)
     if (!isDemoMode && !isRoundZeroSandbox) {
+      // Keep DB stats aligned with local state before bid submission so
+      // winner eligibility uses the same points players see on screen.
+      const synced = await updateTeamStats(teamId, {
+        credits,
+        eco_points: ecoPoints,
+        env_points: envPoints,
+        soc_points: socPoints,
+      })
+      if (!synced) {
+        setErrorMessage("Error syncing team stats before bid. Please try again.")
+        setShowBidConfirm(false)
+        setPendingBidOrder(null)
+        setPendingBidAmount(null)
+        setPendingMinBid(0)
+        return
+      }
+
       const success = await submitBid(teamId, orderId, currentRound, bidAmount)
       if (!success) {
           setErrorMessage("Error submitting bid. Please try again.")
