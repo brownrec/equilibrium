@@ -7,7 +7,7 @@ import { Trophy, RefreshCw, Eye, EyeOff, Play, Clock, CheckCircle, Settings, Bar
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { getAllTeams, getGameState, updateGameState, getAllBidsForRound, areAllTeamsReady, getAllWonOrders, getGreenwashingScenarioAssignments, applyGreenwashingPenalty, checkBadgePathResults, getAllTeamsReadyStatus, resetSessionTeamsForRoundStart, getSurveyPreferences, markSurveySessionEnded, sortTeamsByEco } from "@/lib/team-operations"
+import { getAllTeams, getGameState, updateGameState, getAllBidsForRound, areAllTeamsReady, getAllWonOrders, getGreenwashingScenarioAssignments, applyGreenwashingPenalty, checkBadgePathResults, getAllTeamsReadyStatus, resetSessionTeamsForRoundStart, getSurveyPreferences, getSurveySessionRegistration, markSurveySessionEnded, sortTeamsByEco } from "@/lib/team-operations"
 import { TeamData } from "@/lib/team-operations"
 import { Order, getRequirementDisplay, calculateOrderWinner, Bid } from "@/lib/game-utils"
 import ordersData from "@/data/orders.json"
@@ -215,8 +215,11 @@ function AdminPageContent() {
     setLoading(true)
     try {
       const surveyPreferences = await getSurveyPreferences(scopedSessionFromUrl || undefined)
-      setSurveyOptIn(surveyPreferences.optedIn)
-      setSurveyEmail(surveyPreferences.email)
+      const sessionSurveyRegistration = scopedSessionFromUrl
+        ? await getSurveySessionRegistration(scopedSessionFromUrl)
+        : { optedIn: false, email: "" }
+      setSurveyOptIn(surveyPreferences.optedIn || sessionSurveyRegistration.optedIn)
+      setSurveyEmail((surveyPreferences.email || sessionSurveyRegistration.email).trim())
 
       // Get current ACTIVE session name from game state (has name and hasn't ended)
       const gameState = await getGameState(scopedSessionFromUrl || undefined)
@@ -913,9 +916,12 @@ function AdminPageContent() {
       message: `Are you sure you want to end the session "${currentSessionName}"?\n\nThis will mark the session as ended. Teams from this session will no longer appear in the leaderboard. You can start a new session from the admin lobby.`,
       onConfirm: async () => {
         try {
+          const sessionSurveyRegistration = await getSurveySessionRegistration(currentSessionName)
+          const finalSurveyOptIn = surveyOptIn || sessionSurveyRegistration.optedIn
+          const finalSurveyEmail = (surveyEmail.trim() || sessionSurveyRegistration.email || "").trim()
           await markSurveySessionEnded(currentSessionName, {
-            optedIn: surveyOptIn,
-            email: surveyEmail.trim(),
+            optedIn: finalSurveyOptIn,
+            email: finalSurveyEmail,
           })
 
           // Mark session as ended by setting session_end_time
@@ -926,10 +932,10 @@ function AdminPageContent() {
 
           const queryParams = new URLSearchParams()
           queryParams.set("session", currentSessionName)
-          if (surveyOptIn) {
+          if (finalSurveyOptIn) {
             queryParams.set("survey", "1")
-            if (surveyEmail.trim()) {
-              queryParams.set("email", surveyEmail.trim())
+            if (finalSurveyEmail) {
+              queryParams.set("email", finalSurveyEmail)
             }
           }
           const nextUrl = queryParams.toString()
