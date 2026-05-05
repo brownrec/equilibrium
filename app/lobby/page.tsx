@@ -118,9 +118,11 @@ function LobbyPageContent() {
     }
 
     // Check if team name already exists in this game mode (case-insensitive)
+    const normalizedTeamName = teamName.toLowerCase().trim()
     const nameTaken = teams.some(t => 
-      t.team_name.toLowerCase().trim() === teamName.toLowerCase().trim()
+      t.team_name.toLowerCase().trim() === normalizedTeamName
     )
+    const existingTeamFromList = teams.find((team) => team.team_name.toLowerCase().trim() === normalizedTeamName) || null
     
     // Also check in database (in case teams list is not up to date)
     try {
@@ -131,13 +133,30 @@ function LobbyPageContent() {
 
       const { data: existingTeam } = await supabase
         .from("teams")
-        .select("team_name")
+        .select("*")
         .eq("game_mode", gameMode)
         .eq("session_name", sessionName)
         .ilike("team_name", teamName.trim())
-        .single()
+        .order("created_at", { ascending: true })
+        .limit(1)
+        .maybeSingle()
       
-      if (nameTaken || existingTeam) {
+      const teamToResume = existingTeamFromList || existingTeam || null
+      if (nameTaken || teamToResume) {
+        if (teamToResume) {
+          localStorage.setItem("teamId", teamToResume.id)
+          localStorage.setItem("teamName", teamToResume.team_name)
+          localStorage.setItem("gameMode", teamToResume.game_mode || gameMode)
+          localStorage.setItem("gameDifficulty", gameDifficulty)
+          localStorage.setItem("sessionName", teamToResume.session_name || sessionName)
+          if (teamToResume.universe) {
+            localStorage.setItem("universe", teamToResume.universe.toString())
+          } else {
+            localStorage.removeItem("universe")
+          }
+          router.push("/dashboard")
+          return
+        }
         setDuplicateNameError(DUPLICATE_TEAM_NAME_MESSAGE)
         setShowDuplicateNameModal(true)
         return

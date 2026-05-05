@@ -27,6 +27,7 @@ import {
 } from "@/lib/game-mode-utils"
 import {
   getOrderPayoutCredits,
+  getRoundIncomeForDifficulty,
   scaleBadgeTargetScore,
   scaleCollectiveBonusPoints,
   scaleCollectiveTarget,
@@ -274,7 +275,12 @@ function AdminPageContent() {
       if (gameState) {
         setCurrentRound(gameState.current_round)
         setRoundEnded(gameState.round_ended || false)
-        setHasRoundOneStarted(Boolean(gameState.round_start_time))
+        const roundOneStarted =
+          Number(gameState.current_round || 1) > 1 ||
+          (Number(gameState.current_round || 1) === 1 &&
+            Boolean(gameState.round_start_time) &&
+            !Boolean(gameState.round_ended))
+        setHasRoundOneStarted(roundOneStarted)
         
         // Only set session name if session is active (has name and hasn't ended)
         const loadedSessionName = (gameState.session_name && !gameState.session_end_time) 
@@ -807,9 +813,18 @@ function AdminPageContent() {
       title: "End Practice Round",
       message: "Are you sure you want to end the practice round? This will calculate and show practice winners.",
       onConfirm: async () => {
-        await updateGameState({ round_ended: true }, sessionName || scopedSessionFromUrl || undefined)
+        await updateGameState(
+          {
+            current_round: 1,
+            round_ended: true,
+            // Clear stale practice start marker so "Start Session" always starts official Round 1.
+            round_start_time: null,
+          },
+          sessionName || scopedSessionFromUrl || undefined
+        )
         setRoundEnded(true)
         setRoundStarted(false)
+        setHasRoundOneStarted(false)
         setShowConfirmModal(false)
         setConfirmModalConfig(null)
       }
@@ -968,6 +983,25 @@ function AdminPageContent() {
       }, sessionName || scopedSessionFromUrl || undefined)
         
       if (success) {
+        try {
+          const activeSessionName = sessionName || scopedSessionFromUrl
+          if (activeSessionName) {
+            const roundIncome = getRoundIncomeForDifficulty(nextRound, adminDifficulty)
+            const teamsForSession = await getAllTeams(undefined, undefined, activeSessionName)
+            for (const team of teamsForSession) {
+              const teamCurrentRound = Number(team.current_round || 1)
+              if (teamCurrentRound >= nextRound) continue
+              const updatedCredits = Number(team.credits || 0) + roundIncome
+              await updateTeamStats(team.id, {
+                credits: updatedCredits,
+                current_round: nextRound,
+              })
+            }
+          }
+        } catch (incomeError) {
+          console.error("Error applying round income:", incomeError)
+        }
+
         // Update local state immediately
         setCurrentRound(nextRound)
         setRoundEnded(false)

@@ -614,7 +614,7 @@ export async function getAllTeams(
   // If sessionName is provided, verify it's an active session
   if (sessionName) {
     try {
-      const gameState = await getGameState()
+      const gameState = await getGameState(sessionName)
       const sessionNameMatches = gameState?.session_name && String(gameState.session_name).trim() === String(sessionName).trim()
       
       // Session is ended only if session_end_time exists AND has a value

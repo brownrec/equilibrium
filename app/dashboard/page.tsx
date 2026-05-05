@@ -296,9 +296,7 @@ export default function DashboardPage() {
     localStorage.removeItem("teamId")
     localStorage.removeItem("teamName")
     localStorage.removeItem("universe")
-    localStorage.removeItem("gameMode")
-    localStorage.removeItem("gameDifficulty")
-    // Keep sessionName for clearer context in join/lobby flows.
+    // Keep game/session context for rejoin flows.
   }
 
   const disconnectForEndedSession = () => {
@@ -422,9 +420,10 @@ export default function DashboardPage() {
     try {
       // Get all teams for this game mode to determine team number
       const gameMode = typeof window !== "undefined" ? (localStorage.getItem("gameMode") || "executive") : "executive"
-      const universe = typeof window !== "undefined" ? parseInt(localStorage.getItem("universe") || "1") : 1
+      const universe = typeof window !== "undefined" ? (localStorage.getItem("universe") || "").trim() : ""
       const currentSessionName = getScopedSessionName() || null
-      const allTeams = await getAllTeams(gameMode, universe, currentSessionName)
+      const scopedUniverse = isLargeCohortGame(gameMode) ? (universe || undefined) : undefined
+      const allTeams = await getAllTeams(gameMode, scopedUniverse, currentSessionName)
       const gameModeTeams = allTeams
         .sort((a, b) => new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime())
       
@@ -538,7 +537,15 @@ export default function DashboardPage() {
         
         if (!storedTeamId) {
           console.log("No teamId found, redirecting to lobby")
-          router.push("/lobby")
+          const params = new URLSearchParams()
+          const mode = (localStorage.getItem("gameMode") || "").trim()
+          const session = (localStorage.getItem("sessionName") || "").trim()
+          const difficulty = (localStorage.getItem("gameDifficulty") || "").trim()
+          if (mode) params.set("gameMode", mode)
+          if (session) params.set("session", session)
+          if (difficulty) params.set("difficulty", difficulty)
+          const query = params.toString()
+          router.push(query ? `/lobby?${query}` : "/lobby")
           if (isMounted) {
             setLoading(false)
             loadingCompleted = true
@@ -905,6 +912,19 @@ export default function DashboardPage() {
             setShowScenario(false)
             setCurrentScenario(null)
             setIsReady(false) // Reset ready status when round changes
+            setWonOrders(new Set())
+            setBidInputs({})
+            try {
+              const nextRoundBids = await getTeamBids(teamId, gameState.current_round)
+              const nextRoundBidMap: Record<string, number> = {}
+              nextRoundBids.forEach((bid) => {
+                nextRoundBidMap[bid.order_id] = bid.bid_amount
+              })
+              setSubmittedBids(nextRoundBidMap)
+            } catch (roundBidError) {
+              console.error("Error loading bids for new round:", roundBidError)
+              setSubmittedBids({})
+            }
           }
           
           // Check for badge path opt-in when Round 1 starts.
@@ -1016,7 +1036,7 @@ export default function DashboardPage() {
         const wonOrdersData = await getTeamWonOrders(teamId)
         const wonThisRound = new Set(
           wonOrdersData
-            .filter((won) => won.round === currentRound)
+            .filter((won) => Number(won.round) === Number(currentRound))
             .map((won) => won.order_id)
         )
         if (!isCancelled) {
@@ -1737,7 +1757,7 @@ export default function DashboardPage() {
 
     // Get all bids for this round from all teams (filter by universe)
     const gameMode = typeof window !== "undefined" ? (localStorage.getItem("gameMode") || "executive") : "executive"
-    const universe = typeof window !== "undefined" ? parseInt(localStorage.getItem("universe") || "1") : 1
+    const universe = typeof window !== "undefined" ? (localStorage.getItem("universe") || "").trim() : ""
     let currentSessionName: string | null = null
     try {
       const gameState = await getGameState(getScopedSessionName() || undefined)
@@ -1745,7 +1765,8 @@ export default function DashboardPage() {
     } catch (error) {
       console.error("Error getting game state for winners:", error)
     }
-    const allTeams = await getAllTeams(gameMode, universe, currentSessionName)
+    const scopedUniverse = isLargeCohortGame(gameMode) ? (universe || undefined) : undefined
+    const allTeams = await getAllTeams(gameMode, scopedUniverse, currentSessionName)
     const teamIds = allTeams.map(t => t.id)
     const allBids = await getAllBidsForRound(currentRound, teamIds.length > 0 ? teamIds : undefined)
 
