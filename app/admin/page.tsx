@@ -360,7 +360,7 @@ function AdminPageContent() {
       setBidderCountsByOrder(bidderCounts)
 
       // For large cohort games, calculate winners per universe
-      if (isLargeCohortGame(adminGameMode) && selectedUniverse === "all") {
+      if (isLargeCohortGame(adminGameMode) && selectedUniverse === "all" && availableUniverses.length > 0) {
         // Calculate winners for each universe separately
         for (const universeLetter of availableUniverses) {
           const universeTeams = await getAllTeams(adminGameMode, universeLetter, sessionName)
