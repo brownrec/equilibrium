@@ -2775,48 +2775,57 @@ export default function DashboardPage() {
               )}
               {currentScenario.effects?.showLeaderboard && (
                 <div className="bg-green-50 p-4 rounded-lg border border-green-200">
-                  <p className="text-sm font-semibold text-green-800 mb-3">
+                  <p className="text-sm font-bold text-green-900 mb-3 text-center">
                     {isLargeCohortGame(gameMode)
                       ? "Environmental Order (Your Universe)"
                       : "Environmental Order"}
                   </p>
                   {environmentalLeaderboard.length > 0 ? (
                     <div className="space-y-2">
+                      <div
+                        className="grid items-center px-3 py-2 rounded-lg border border-green-300 bg-green-100"
+                        style={{ gridTemplateColumns: "56px minmax(0, 1fr) 90px" }}
+                      >
+                        <p className="text-xs font-bold text-green-900 text-center" style={{ margin: 0 }}>No.</p>
+                        <p className="text-xs font-bold text-green-900" style={{ margin: 0 }}>Team Name</p>
+                        <p className="text-xs font-bold text-green-900 text-right" style={{ margin: 0 }}>Env</p>
+                      </div>
                       {environmentalLeaderboard.map((team, index) => (
                         <div
                           key={team.id}
-                          className={`flex items-center justify-between p-3 rounded-lg ${
+                          className={`grid items-center p-3 rounded-lg ${
                             team.id === teamId
                               ? "bg-green-100 border-2 border-green-400"
                               : "bg-white border border-green-200"
                           }`}
+                          style={{ gridTemplateColumns: "56px minmax(0, 1fr) 90px" }}
                         >
-                          <div className="flex items-center gap-3">
-                            <div className={`flex items-center justify-center w-8 h-8 rounded-full font-bold text-sm ${
-                              index === 0 ? "bg-yellow-400 text-yellow-900" :
-                              index === 1 ? "bg-gray-300 text-gray-700" :
-                              index === 2 ? "bg-amber-600 text-white" :
-                              "bg-slate-200 text-slate-700"
-                            }`}>
-                              {index + 1}
-                            </div>
-                            <div>
-                              <p className={`font-medium ${
-                                team.id === teamId ? "text-green-800 font-bold" : "text-slate-800"
-                              }`}>
-                                {team.team_name}
-                                {team.id === teamId && " (You)"}
-                              </p>
-                              <p className="text-xs text-slate-500">Environmental Points</p>
-                            </div>
-                          </div>
-                          <div className="text-right">
-                            <p className={`text-lg font-bold ${
+                          <p
+                            className={`text-sm font-bold text-center ${
+                              team.id === teamId ? "text-green-800" : "text-slate-700"
+                            }`}
+                            style={{ margin: 0 }}
+                          >
+                            {index + 1}
+                          </p>
+                          <p
+                            className={`text-sm font-medium ${
+                              team.id === teamId ? "text-green-800 font-bold" : "text-slate-800"
+                            }`}
+                            style={{ margin: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+                            title={team.team_name}
+                          >
+                            {team.team_name}
+                            {team.id === teamId && " (You)"}
+                          </p>
+                          <p
+                            className={`text-sm font-bold text-right ${
                               team.id === teamId ? "text-green-700" : "text-slate-700"
-                            }`}>
-                              {team.env_points || 0}
-                            </p>
-                          </div>
+                            }`}
+                            style={{ margin: 0 }}
+                          >
+                            {team.env_points || 0}
+                          </p>
                         </div>
                       ))}
                     </div>
