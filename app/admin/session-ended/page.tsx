@@ -1,21 +1,46 @@
 "use client"
 
 import { Suspense } from "react"
+import { useEffect, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import Image from "next/image"
 import { QRCodeSVG } from "qrcode.react"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Mail } from "lucide-react"
+import { getSurveyPreferences } from "@/lib/team-operations"
 
 const POST_SURVEY_LINK =
-  "https://forms.cloud.microsoft/Pages/ResponsePage.aspx?id=DJWFoCVM1USUWrhS-kSiId024nW1dVNNtn2lJthRDE1UQ1dDS0dBUUxIWjkzT0o5UUhVME1TR0EwMS4u"
+  "https://forms.office.com/Pages/ResponsePage.aspx?id=DJWFoCVM1USUWrhS-kSiId024nW1dVNNtn2lJthRDE1UQ1dDS0dBUUxIWjkzT0o5UUhVME1TR0EwMS4u"
 
 function SessionEndedContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const surveyEnabled = searchParams.get("survey") === "1"
-  const surveyEmail = (searchParams.get("email") || "").trim()
+  const surveyFromQuery = searchParams.get("survey") === "1"
+  const surveyEmailFromQuery = (searchParams.get("email") || "").trim()
+  const [surveyEnabledFromPrefs, setSurveyEnabledFromPrefs] = useState(false)
+  const [surveyEmailFromPrefs, setSurveyEmailFromPrefs] = useState("")
+
+  useEffect(() => {
+    let isMounted = true
+    const loadSurveyPrefs = async () => {
+      try {
+        const prefs = await getSurveyPreferences()
+        if (!isMounted) return
+        setSurveyEnabledFromPrefs(prefs.optedIn)
+        setSurveyEmailFromPrefs(prefs.email.trim())
+      } catch (error) {
+        console.error("Error loading survey preferences on session-ended page:", error)
+      }
+    }
+    loadSurveyPrefs()
+    return () => {
+      isMounted = false
+    }
+  }, [])
+
+  const surveyEnabled = surveyFromQuery || surveyEnabledFromPrefs
+  const surveyEmail = surveyEmailFromQuery || surveyEmailFromPrefs
 
   return (
     <div style={{ minHeight: "100vh", backgroundColor: "#f8fafc" }}>
@@ -43,6 +68,14 @@ function SessionEndedContent() {
                 <div style={{ backgroundColor: "#ffffff", border: "1px solid #e2e8f0", borderRadius: "0.65rem", padding: "0.7rem" }}>
                   <QRCodeSVG value={POST_SURVEY_LINK} size={190} level="H" includeMargin={true} />
                 </div>
+                <a
+                  href={POST_SURVEY_LINK}
+                  target="_blank"
+                  rel="noreferrer"
+                  style={{ color: "#1d4ed8", fontSize: "0.82rem", textDecoration: "underline" }}
+                >
+                  Open survey link
+                </a>
                 {surveyEmail && (
                   <p style={{ margin: 0, color: "#475569", fontSize: "0.84rem", textAlign: "center", lineHeight: 1.5 }}>
                     Survey data will be sent to: <strong>{surveyEmail}</strong>
