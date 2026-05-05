@@ -1207,7 +1207,9 @@ export default function DashboardPage() {
 
     return rows
   })()
-  const isRoundZeroSandbox = currentRound === 1 && !roundLive
+  // Practice sandbox exists only before official Round 1 starts.
+  // Once Round 1 is ended, this must stay false so players see Round 1 results/state.
+  const isRoundZeroSandbox = currentRound === 1 && !roundLive && !roundEnded
 
   useEffect(() => {
     if (!isRoundZeroSandbox) {
