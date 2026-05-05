@@ -448,6 +448,7 @@ export default function DashboardPage() {
       const scenariosDataModule = await import("@/data/scenarios.json")
       const scenariosData = scenariosDataModule.default
       const scenariosForRound = (scenariosData as any[]).filter((scenario: any) => {
+        if (scenario.id === "3-badge") return false
         const scenarioRound = getScenarioRound(scenario, gameMode)
         return scenarioRound === round
       })
@@ -487,6 +488,7 @@ export default function DashboardPage() {
       // Update active scenarios based on affected rounds (always update, even if no popup)
       const scenariosDataForActive = await import("@/data/scenarios.json")
       const active = (scenariosDataForActive.default as any[]).filter((scenario: any) => {
+        if (scenario.id === "3-badge") return false
         const affectedRounds = getScenarioAffectedRounds(scenario, gameMode)
         if (affectedRounds && affectedRounds.includes(round)) {
           return isScenarioAssignedToTeam(scenario)
@@ -2686,12 +2688,14 @@ export default function DashboardPage() {
                 <div className="bg-amber-50 p-4 rounded-lg border border-amber-200">
                   <p className="text-sm font-semibold text-amber-800 mb-2">Game Effect:</p>
                   <p className="text-sm text-amber-700">
-                    {currentScenario.effects.requiredInvestment ? (
+                    {currentScenario.effects.requiredInvestment && Array.isArray(currentScenario.effects.orderTypes) ? (
                       <>For the next {currentScenario.effects.duration} rounds, all {currentScenario.effects.orderTypes.join(" & ")} orders require the investment: <strong>{currentScenario.effects.requiredInvestment}</strong></>
                     ) : currentScenario.effects.type === "collectiveAction" ? (
                       <>If all teams contribute a total of {getScaledCollectiveTarget(currentScenario)} credits, everyone receives +{scaleCollectiveBonusPoints(currentScenario.effects.bonusPoints, gameDifficulty)} {currentScenario.effects.bonusType === "soc_points" ? "Social" : currentScenario.effects.bonusType === "env_points" ? "Environmental" : "Economic"} Points. If the target is not met, all contributions are lost.</>
-                    ) : (
+                    ) : currentScenario.effects.prioritizationType === "env_points" && Array.isArray(currentScenario.effects.orderTypes) ? (
                       <>For the next {currentScenario.effects.duration} rounds, all {currentScenario.effects.orderTypes.join(" & ")} orders will prioritize teams with higher environmental efficiency scores.</>
+                    ) : (
+                      <>Scenario effects are now active for this round.</>
                     )}
                   </p>
                 </div>
