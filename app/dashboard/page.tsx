@@ -9,6 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
+import { getBalancedScenarioRoleAssignments } from "@/lib/debrief-operations"
 import { Order, Investment, Bid, calculateOrderWinner, getBidEligibilityFailureReason, getRequirementDisplay, isBidEligible } from "@/lib/game-utils"
 import ordersData from "@/data/orders.json"
 import investmentsData from "@/data/investments.json"
@@ -431,6 +432,17 @@ export default function DashboardPage() {
       if (!currentTeam) return
       
       const teamNumber = gameModeTeams.indexOf(currentTeam) + 1
+      const roleAssignments = await getBalancedScenarioRoleAssignments(gameMode, currentSessionName, scopedUniverse)
+
+      const isScenarioAssignedToTeam = (scenario: any): boolean => {
+        if (!scenario) return false
+        if (scenario.id === "1a") return roleAssignments.coercive.includes(teamNumber)
+        if (scenario.id === "1b") return roleAssignments.mimetic.includes(teamNumber)
+        if (scenario.id === "2a") return roleAssignments.publicGoods.includes(teamNumber)
+        if (scenario.id === "2b") return roleAssignments.rewardPooling.includes(teamNumber)
+        const affectedTeams = getScenarioTeamDistribution(scenario, gameMode)
+        return affectedTeams === "all" || (Array.isArray(affectedTeams) && affectedTeams.includes(teamNumber))
+      }
       
       // Check for scenarios that should trigger this round (using game mode utilities)
       const scenariosDataModule = await import("@/data/scenarios.json")
@@ -442,8 +454,7 @@ export default function DashboardPage() {
       
       // Check if this team should see any scenario
       for (const scenario of scenariosForRound) {
-        const affectedTeams = getScenarioTeamDistribution(scenario, gameMode)
-        if (affectedTeams === "all" || (Array.isArray(affectedTeams) && affectedTeams.includes(teamNumber))) {
+        if (isScenarioAssignedToTeam(scenario)) {
           setCurrentScenario(scenario)
           setShowScenario(true)
           // Mark scenario as shown for this round (update both state and ref)
@@ -478,8 +489,7 @@ export default function DashboardPage() {
       const active = (scenariosDataForActive.default as any[]).filter((scenario: any) => {
         const affectedRounds = getScenarioAffectedRounds(scenario, gameMode)
         if (affectedRounds && affectedRounds.includes(round)) {
-          const affectedTeams = getScenarioTeamDistribution(scenario, gameMode)
-          return affectedTeams === "all" || (Array.isArray(affectedTeams) && affectedTeams.includes(teamNumber))
+          return isScenarioAssignedToTeam(scenario)
         }
         return false
       })

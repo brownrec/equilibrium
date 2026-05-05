@@ -68,10 +68,10 @@
     "roundLong": 9,
     "affectedRoundsLong": [9],
     "rewardRoundLong": 10,
-    "briefing": "A Carbon Bonus Pool is available for teams that improve their Environmental Score.\n\nShort games: rewards are paid at the end of Round 5.\nLong games: rewards are paid at the end of Round 10.\n\nThe top 3 Env teams receive rewards (base split: 1st 25, 2nd 20, 3rd 15 credits). In challenging games, reward values are scaled by difficulty.\n\nTo compete for this pool, focus on improving your Env points.",
+    "briefing": "A Carbon Bonus Pool is available for teams that improve their Environmental Score.\n\nShort games: rewards are paid at the end of Round 3.\nLong games: rewards are paid at the end of Round 10.\n\nThe top 3 Env teams receive rewards (base split: 1st 25, 2nd 20, 3rd 15 credits). In challenging games, reward values are scaled by difficulty.\n\nTo compete for this pool, focus on improving your Env points.",
     "effects": {
       "type": "rewardPool",
-      "rewardRound": 5,
+      "rewardRound": 3,
       "poolCredits": 60,
       "rewards": [
         { "rank": 1, "credits": 25 },

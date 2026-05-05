@@ -164,7 +164,9 @@ export function getScenarioTeamDistribution(
 export function getRewardRound(scenario: any, gameMode: string): number {
   if (scenario.id === "2b") {
     const isLong = isLongGame(gameMode)
-    return isLong ? (scenario.rewardRoundLong || scenario.effects.rewardRound) : scenario.effects.rewardRound
+    return isLong
+      ? (scenario.rewardRoundLong || scenario.effects.rewardRound)
+      : getScenarioRound(scenario, gameMode)
   }
   return scenario.effects?.rewardRound || 5
 }
