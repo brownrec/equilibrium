@@ -16,6 +16,7 @@ const POST_SURVEY_LINK =
 function SessionEndedContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
+  const sessionFromQuery = (searchParams.get("session") || "").trim()
   const surveyFromQuery = searchParams.get("survey") === "1"
   const surveyEmailFromQuery = (searchParams.get("email") || "").trim()
   const [surveyEnabledFromPrefs, setSurveyEnabledFromPrefs] = useState(false)
@@ -25,7 +26,7 @@ function SessionEndedContent() {
     let isMounted = true
     const loadSurveyPrefs = async () => {
       try {
-        const prefs = await getSurveyPreferences()
+        const prefs = await getSurveyPreferences(sessionFromQuery || undefined)
         if (!isMounted) return
         setSurveyEnabledFromPrefs(prefs.optedIn)
         setSurveyEmailFromPrefs(prefs.email.trim())
@@ -37,7 +38,7 @@ function SessionEndedContent() {
     return () => {
       isMounted = false
     }
-  }, [])
+  }, [sessionFromQuery])
 
   const surveyEnabled = surveyFromQuery || surveyEnabledFromPrefs
   const surveyEmail = surveyEmailFromQuery || surveyEmailFromPrefs

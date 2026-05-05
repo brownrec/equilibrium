@@ -214,7 +214,7 @@ function AdminPageContent() {
   const loadData = async () => {
     setLoading(true)
     try {
-      const surveyPreferences = await getSurveyPreferences()
+      const surveyPreferences = await getSurveyPreferences(scopedSessionFromUrl || undefined)
       setSurveyOptIn(surveyPreferences.optedIn)
       setSurveyEmail(surveyPreferences.email)
 
@@ -861,6 +861,7 @@ function AdminPageContent() {
           }, sessionName || scopedSessionFromUrl || undefined)
 
           const queryParams = new URLSearchParams()
+          queryParams.set("session", currentSessionName)
           if (surveyOptIn) {
             queryParams.set("survey", "1")
             if (surveyEmail.trim()) {

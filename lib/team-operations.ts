@@ -520,8 +520,8 @@ export async function updateGameState(updates: {
   }
 }
 
-export async function getSurveyPreferences(): Promise<SurveyPreferences> {
-  const gameState = await getGameState()
+export async function getSurveyPreferences(sessionName?: string | null): Promise<SurveyPreferences> {
+  const gameState = await getGameState(sessionName)
   const parsed = parsePhaseWithSurveyMeta(gameState?.game_phase)
   return parsed.survey
 }
