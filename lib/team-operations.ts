@@ -583,6 +583,31 @@ export async function markSurveySessionEnded(
   return true
 }
 
+export async function getSurveySessionRegistration(sessionName: string): Promise<SurveyPreferences> {
+  const normalizedSession = (sessionName || "").trim()
+  if (!normalizedSession) return { optedIn: false, email: "" }
+  try {
+    const { data, error } = await supabase
+      .from("survey_session_regs")
+      .select("survey_opt_in, survey_email")
+      .eq("session_name", normalizedSession)
+      .order("updated_at", { ascending: false })
+      .limit(1)
+      .maybeSingle()
+
+    if (error || !data) {
+      return { optedIn: false, email: "" }
+    }
+
+    return {
+      optedIn: data.survey_opt_in === true,
+      email: String(data.survey_email || "").trim(),
+    }
+  } catch {
+    return { optedIn: false, email: "" }
+  }
+}
+
 export async function createContactRegistration(input: {
   fullName: string
   email: string

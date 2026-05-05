@@ -1054,8 +1054,6 @@ function AdminPageContent() {
             const roundIncome = getRoundIncomeForDifficulty(nextRound, adminDifficulty)
             const teamsForSession = await getAllTeams(undefined, undefined, activeSessionName)
             for (const team of teamsForSession) {
-              const teamCurrentRound = Number(team.current_round || 1)
-              if (teamCurrentRound >= nextRound) continue
               const updatedCredits = Number(team.credits || 0) + roundIncome
               await updateTeamStats(team.id, {
                 credits: updatedCredits,

@@ -8,7 +8,7 @@ import { QRCodeSVG } from "qrcode.react"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Mail } from "lucide-react"
-import { getSurveyPreferences } from "@/lib/team-operations"
+import { getSurveyPreferences, getSurveySessionRegistration } from "@/lib/team-operations"
 
 const POST_SURVEY_LINK =
   "https://forms.office.com/Pages/ResponsePage.aspx?id=DJWFoCVM1USUWrhS-kSiId024nW1dVNNtn2lJthRDE1UQ1dDS0dBUUxIWjkzT0o5UUhVME1TR0EwMS4u"
@@ -27,9 +27,12 @@ function SessionEndedContent() {
     const loadSurveyPrefs = async () => {
       try {
         const prefs = await getSurveyPreferences(sessionFromQuery || undefined)
+        const sessionRegPrefs = sessionFromQuery
+          ? await getSurveySessionRegistration(sessionFromQuery)
+          : { optedIn: false, email: "" }
         if (!isMounted) return
-        setSurveyEnabledFromPrefs(prefs.optedIn)
-        setSurveyEmailFromPrefs(prefs.email.trim())
+        setSurveyEnabledFromPrefs(prefs.optedIn || sessionRegPrefs.optedIn)
+        setSurveyEmailFromPrefs((prefs.email || sessionRegPrefs.email).trim())
       } catch (error) {
         console.error("Error loading survey preferences on session-ended page:", error)
       }

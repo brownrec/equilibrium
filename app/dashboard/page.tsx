@@ -927,6 +927,17 @@ export default function DashboardPage() {
             setWonOrders(new Set())
             setBidInputs({})
             try {
+              const latestTeamData = await loadTeamData(teamId)
+              if (latestTeamData) {
+                setCredits(Number(latestTeamData.credits || 0))
+                setEcoPoints(Number(latestTeamData.eco_points || 0))
+                setEnvPoints(Number(latestTeamData.env_points || 0))
+                setSocPoints(Number(latestTeamData.soc_points || 0))
+              }
+            } catch (teamRefreshError) {
+              console.error("Error refreshing team state for new round:", teamRefreshError)
+            }
+            try {
               const nextRoundBids = await getTeamBids(teamId, gameState.current_round)
               const nextRoundBidMap: Record<string, number> = {}
               nextRoundBids.forEach((bid) => {
@@ -936,6 +947,11 @@ export default function DashboardPage() {
             } catch (roundBidError) {
               console.error("Error loading bids for new round:", roundBidError)
               setSubmittedBids({})
+            }
+
+            // Round 3 scenarios should appear immediately at round start (not delayed).
+            if (gameState.current_round === 3 && !!gameState.round_start_time && !gameState.round_ended && teamId) {
+              checkScenariosForRound(gameState.current_round, teamId)
             }
           }
           
