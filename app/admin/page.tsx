@@ -397,7 +397,7 @@ function AdminPageContent() {
       const scopedTeamsForBidCount = await getAllTeams(
         adminGameMode,
         selectedUniverse !== "all" ? selectedUniverse : undefined,
-        sessionName
+        activeSession
       )
       const scopedTeamIds = new Set(scopedTeamsForBidCount.map((team) => team.id))
       const bidderCounts: Record<string, number> = {}
@@ -415,7 +415,7 @@ function AdminPageContent() {
       if (isLargeCohortGame(adminGameMode) && selectedUniverse === "all" && availableUniverses.length > 0) {
         // Calculate winners for each universe separately
         for (const universeLetter of availableUniverses) {
-          const universeTeams = await getAllTeams(adminGameMode, universeLetter, sessionName)
+          const universeTeams = await getAllTeams(adminGameMode, universeLetter, activeSession)
           const universeTeamById = new Map(universeTeams.map((team) => [team.id, team]))
           const getUniverseTeam = async (teamId: string) => {
             const cached = universeTeamById.get(teamId)
@@ -429,7 +429,7 @@ function AdminPageContent() {
           const sortedUniverseTeams = [...universeTeams].sort(
             (a, b) => new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime()
           )
-          const roleAssignments = await getBalancedScenarioRoleAssignments(adminGameMode, sessionName, universeLetter)
+          const roleAssignments = await getBalancedScenarioRoleAssignments(adminGameMode, activeSession, universeLetter)
           const coerciveAssignedNumbers = new Set(roleAssignments.coercive)
           const activeScenario1a = (scenariosData as any[]).find((scenario: any) => {
             const affectedRounds = getScenarioAffectedRounds(scenario, adminGameMode)
@@ -626,7 +626,7 @@ function AdminPageContent() {
         // Single universe or small cohort game - calculate normally
         const universeFilter = selectedUniverse !== "all" ? selectedUniverse : undefined
         const allBids = await getAllBidsForRound(currentRound)
-        const allTeams = await getAllTeams(adminGameMode, universeFilter, sessionName)
+        const allTeams = await getAllTeams(adminGameMode, universeFilter, activeSession)
         const teamById = new Map(allTeams.map((team) => [team.id, team]))
         const getTeam = async (teamId: string) => {
           const cached = teamById.get(teamId)
@@ -640,7 +640,7 @@ function AdminPageContent() {
         const sortedTeams = [...allTeams].sort(
           (a, b) => new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime()
         )
-        const roleAssignments = await getBalancedScenarioRoleAssignments(adminGameMode, sessionName, universeFilter)
+        const roleAssignments = await getBalancedScenarioRoleAssignments(adminGameMode, activeSession, universeFilter)
         const coerciveAssignedNumbers = new Set(roleAssignments.coercive)
         const activeScenario1a = (scenariosData as any[]).find((scenario: any) => {
           const affectedRounds = getScenarioAffectedRounds(scenario, adminGameMode)
@@ -846,7 +846,7 @@ function AdminPageContent() {
 
       for (const scenario of workplaceSafetyScenarios) {
         const scopedUniverse = selectedUniverse !== "all" ? selectedUniverse : undefined
-        const scopedTeams = await getAllTeams(adminGameMode, scopedUniverse, sessionName)
+        const scopedTeams = await getAllTeams(adminGameMode, scopedUniverse, activeSession)
         const sortedTeams = [...scopedTeams].sort(
           (a, b) => new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime()
         )
@@ -888,7 +888,7 @@ function AdminPageContent() {
         const scopedTeams = await getAllTeams(
           adminGameMode,
           selectedUniverse !== "all" ? selectedUniverse : undefined,
-          sessionName
+          activeSession
         )
         const applyRewardPoolForTeams = async (teamsForPool: TeamData[]) => {
           if (!teamsForPool.length) return
@@ -949,7 +949,7 @@ function AdminPageContent() {
       await loadData()
       
       // Refresh won orders to ensure premium orders disappear if won
-      const wonOrdersData = await getAllWonOrders(sessionName)
+      const wonOrdersData = await getAllWonOrders(activeSession)
       const wonOrderIds = new Set(wonOrdersData.map(w => w.order_id))
       setAllWonOrders(wonOrderIds)
     } catch (error) {

@@ -350,6 +350,12 @@ export default function DashboardPage() {
     }
   }
 
+  useEffect(() => {
+    if (roundEnded && showInfoMode) {
+      setShowInfoMode(false)
+    }
+  }, [roundEnded, showInfoMode])
+
   const openPortfolio = async () => {
     if (showInfoMode || !teamId) return
     setShowPortfolio(true)
@@ -1149,7 +1155,8 @@ export default function DashboardPage() {
   })()
   // Practice sandbox exists only before official Round 1 starts.
   // Once Round 1 is ended, this must stay false so players see Round 1 results/state.
-  const isRoundZeroSandbox = currentRound === 1 && !roundLive && !roundEnded
+  const isPracticeRound = currentRound === 1 && !roundLive
+  const isRoundZeroSandbox = isPracticeRound && !roundEnded
 
   useEffect(() => {
     if (!isRoundZeroSandbox) {
@@ -2697,7 +2704,7 @@ export default function DashboardPage() {
                             <tr className="scenario-env-table-header">
                               <th style={{ width: "12%", textAlign: "center", padding: "8px 4px", color: "#14532d", fontSize: "0.75rem", fontWeight: 700 }}>No.</th>
                               <th style={{ width: "28%", textAlign: "left", padding: "8px 4px", color: "#14532d", fontSize: "0.75rem", fontWeight: 700 }}>Team</th>
-                              <th style={{ width: "10%", textAlign: "right", padding: "8px 4px", color: "#14532d", fontSize: "0.75rem", fontWeight: 700 }}>Env</th>
+                              <th style={{ width: "10%", textAlign: "right", padding: "8px 4px", color: "#14532d", fontSize: "0.75rem", fontWeight: 700, borderRight: "1px solid #bbf7d0" }}>Env</th>
                               <th style={{ width: "12%", textAlign: "center", padding: "8px 4px", color: "#14532d", fontSize: "0.75rem", fontWeight: 700 }}>No.</th>
                               <th style={{ width: "28%", textAlign: "left", padding: "8px 4px", color: "#14532d", fontSize: "0.75rem", fontWeight: 700 }}>Team</th>
                               <th style={{ width: "10%", textAlign: "right", padding: "8px 4px", color: "#14532d", fontSize: "0.75rem", fontWeight: 700 }}>Env</th>
@@ -2727,7 +2734,7 @@ export default function DashboardPage() {
                                   >
                                     {leftTeam ? `${leftTeam.team_name}${leftTeam.id === teamId ? " (You)" : ""}` : "-"}
                                   </td>
-                                  <td style={{ textAlign: "right", padding: "10px 4px", fontSize: "0.875rem", fontWeight: 700, color: leftTeam?.id === teamId ? "#15803d" : "#334155" }}>
+                                  <td style={{ textAlign: "right", padding: "10px 4px", fontSize: "0.875rem", fontWeight: 700, color: leftTeam?.id === teamId ? "#15803d" : "#334155", borderRight: "1px solid #d1fae5" }}>
                                     {leftTeam ? leftTeam.env_points || 0 : "-"}
                                   </td>
                                   <td style={{ textAlign: "center", padding: "10px 4px", fontSize: "0.875rem", fontWeight: 700, color: "#334155" }}>
@@ -3392,8 +3399,8 @@ export default function DashboardPage() {
             {/* Round Info */}
             <div className="px-4 py-2 bg-gray-100 rounded-md whitespace-nowrap flex-shrink-0" style={{ paddingLeft: '1rem', paddingRight: '1rem', paddingTop: '0.5rem', paddingBottom: '0.5rem', backgroundColor: '#f3f4f6', borderRadius: '0.375rem', whiteSpace: 'nowrap', flexShrink: 0 }}>
               <span className="text-sm font-medium text-gray-700" style={{ fontSize: '0.875rem', fontWeight: '500', color: '#374151' }}>
-                {isRoundZeroSandbox
-                  ? "Round 0 (Practice)"
+                {isPracticeRound
+                  ? "Practice round"
                   : `Round ${currentRound} of ${getGameLength(gameMode)}`}
               </span>
             </div>
@@ -3420,39 +3427,41 @@ export default function DashboardPage() {
                 Round Ended
               </Badge>
             )}
-            <Button
-              onClick={handleToggleInfoMode}
-              className="dashboard-info-button"
-              variant="outline"
-              title={showInfoMode ? "Close game info" : "Open game info"}
-              style={{
-                backgroundColor: '#2f95df',
-                color: '#ffffff',
-                border: 'none',
-                borderRadius: '9999px',
-                padding: 0,
-                minWidth: '2.55rem',
-                width: '2.55rem',
-                height: '2.55rem',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0,
-                boxShadow: showInfoMode ? '0 0 0 3px rgba(47, 149, 223, 0.35)' : '0 1px 3px rgba(15, 23, 42, 0.22)'
-              }}
-            >
-              <span
+            {!roundEnded && (
+              <Button
+                onClick={handleToggleInfoMode}
+                className="dashboard-info-button"
+                variant="outline"
+                title={showInfoMode ? "Close game info" : "Open game info"}
                 style={{
-                  fontSize: '1.7rem',
-                  fontWeight: 800,
-                  lineHeight: 1,
-                  marginTop: '-0.05rem',
-                  color: '#ffffff'
+                  backgroundColor: '#2f95df',
+                  color: '#ffffff',
+                  border: 'none',
+                  borderRadius: '9999px',
+                  padding: 0,
+                  minWidth: '2.55rem',
+                  width: '2.55rem',
+                  height: '2.55rem',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                  boxShadow: showInfoMode ? '0 0 0 3px rgba(47, 149, 223, 0.35)' : '0 1px 3px rgba(15, 23, 42, 0.22)'
                 }}
               >
-                i
-              </span>
-            </Button>
+                <span
+                  style={{
+                    fontSize: '1.7rem',
+                    fontWeight: 800,
+                    lineHeight: 1,
+                    marginTop: '-0.05rem',
+                    color: '#ffffff'
+                  }}
+                >
+                  i
+                </span>
+              </Button>
+            )}
           </div>
         </div>
       </header>
@@ -3734,7 +3743,7 @@ export default function DashboardPage() {
                     margin: 0,
                     lineHeight: '1.5'
                   }}>
-                    You have submitted a bid for this round. You can only bid on one order per round. Click on 'I'm Ready!' button and wait for the admin to end the round.
+                    You have submitted bids for this round. In this game mode you can submit up to {MAX_BIDS_PER_ROUND} bids, but you can win only one order. Click on 'I'm Ready!' and wait for the admin to end the round.
                   </p>
                 )}
               </div>
