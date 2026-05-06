@@ -1232,7 +1232,7 @@ const resolveTeamStrategy = (team: TeamData): "eco" | "sust" | "balanced" => {
   const profile = String(team.strategy_profile || "").trim().toLowerCase()
   if (profile === "sust" || profile.includes("sust") || profile.includes("sustain")) return "sust"
   if (profile === "balanced" || profile.includes("balanc") || profile === "bal") return "balanced"
-  if (profile === "eco" || profile.includes("eco") || profile.includes("econom")) return "eco"
+  if (profile === "eco" || profile.includes("eco") || profile.includes("econom") || profile.includes("environmentalist")) return "eco"
   const eco = Number(team.eco_points || 0)
   const env = Number(team.env_points || 0)
   const soc = Number(team.soc_points || 0)

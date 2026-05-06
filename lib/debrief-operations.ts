@@ -58,7 +58,7 @@ export function normalizeStrategyProfile(rawProfile: unknown): "eco" | "sust" | 
   if (profile === "balanced" || profile.includes("balanc") || profile === "bal") {
     return "balanced"
   }
-  if (profile === "eco" || profile.includes("eco") || profile.includes("econom")) {
+  if (profile === "eco" || profile.includes("eco") || profile.includes("econom") || profile.includes("environmentalist")) {
     return "eco"
   }
   return null

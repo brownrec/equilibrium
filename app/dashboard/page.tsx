@@ -144,6 +144,7 @@ export default function DashboardPage() {
   const [showInfoMode, setShowInfoMode] = useState(false)
   const [teamCountInScope, setTeamCountInScope] = useState(10)
   const [roundLive, setRoundLive] = useState(false)
+  const [roundStartTime, setRoundStartTime] = useState<string | null>(null)
   const [lastMinuteCountdown, setLastMinuteCountdown] = useState<number | null>(null)
   const [isMobileLandscape, setIsMobileLandscape] = useState(false)
   const [surveyOptedIn, setSurveyOptedIn] = useState(false)
@@ -612,6 +613,7 @@ export default function DashboardPage() {
             setCurrentRound(gameState.current_round)
             setRoundEnded(gameState.round_ended || false)
             setRoundLive(!!gameState.round_start_time && !gameState.round_ended)
+            setRoundStartTime(typeof gameState.round_start_time === "string" ? gameState.round_start_time : null)
             const parsedPhase = parseGamePhaseMeta(gameState.game_phase)
             if (!gameState.round_ended && parsedPhase.lastMinuteRemainingSeconds !== null) {
               const remaining = parsedPhase.lastMinuteRemainingSeconds
@@ -842,6 +844,7 @@ export default function DashboardPage() {
           setCurrentRound(gameState.current_round)
           setRoundEnded(gameState.round_ended || false)
           setRoundLive(!!gameState.round_start_time && !gameState.round_ended)
+          setRoundStartTime(typeof gameState.round_start_time === "string" ? gameState.round_start_time : null)
           const parsedPhase = parseGamePhaseMeta(gameState.game_phase)
           if (!gameState.round_ended && parsedPhase.lastMinuteRemainingSeconds !== null) {
             const remaining = parsedPhase.lastMinuteRemainingSeconds
@@ -1156,7 +1159,8 @@ export default function DashboardPage() {
   // Practice sandbox exists only before official Round 1 starts.
   // Once Round 1 is ended, this must stay false so players see Round 1 results/state.
   const isPracticeRound = currentRound === 1 && !roundLive && !roundEnded
-  const isRoundZeroSandbox = isPracticeRound && !roundEnded
+  const isPracticeRoundEnded = currentRound === 1 && roundEnded && !roundStartTime
+  const isRoundZeroSandbox = isPracticeRound
 
   useEffect(() => {
     if (!isRoundZeroSandbox) {
@@ -1526,10 +1530,9 @@ export default function DashboardPage() {
     const orderId = pendingBidOrder.id
     const bidAmount = pendingBidAmount
 
-    // Save to Supabase (skip in demo mode)
+    // Keep DB stats aligned in official rounds so winner eligibility uses
+    // the same points players see on screen.
     if (!isDemoMode && !isRoundZeroSandbox) {
-      // Keep DB stats aligned with local state before bid submission so
-      // winner eligibility uses the same points players see on screen.
       const synced = await updateTeamStats(teamId, {
         credits,
         eco_points: ecoPoints,
@@ -1545,9 +1548,14 @@ export default function DashboardPage() {
         return
       }
 
+    }
+
+    // Persist bids for both practice and official rounds so admin-side
+    // winner calculations can resolve practice outcomes too.
+    if (!isDemoMode) {
       const success = await submitBid(teamId, orderId, currentRound, bidAmount)
       if (!success) {
-          setErrorMessage("Error submitting bid. Please try again.")
+        setErrorMessage("Error submitting bid. Please try again.")
         setShowBidConfirm(false)
         setPendingBidOrder(null)
         setPendingBidAmount(null)
@@ -2645,7 +2653,11 @@ export default function DashboardPage() {
                         : introStrategyChoice === "sustainable"
                           ? "sust"
                           : "balanced"
-                    await setTeamStrategyProfile(teamId, normalizedStrategy)
+                    const strategySaved = await setTeamStrategyProfile(teamId, normalizedStrategy)
+                    if (!strategySaved) {
+                      setErrorMessage("We couldn't save your strategy selection. Please try again.")
+                      return
+                    }
                     setBadgePathOptedIn(normalizedStrategy !== "eco")
                   }
                   // Mark as shown even if user didn't opt in, so it doesn't reappear
@@ -3409,6 +3421,8 @@ export default function DashboardPage() {
               <span className="text-sm font-medium text-gray-700" style={{ fontSize: '0.875rem', fontWeight: '500', color: '#374151' }}>
                 {isPracticeRound
                   ? "Practice round"
+                  : isPracticeRoundEnded
+                    ? "Practice round ended"
                   : `Round ${currentRound} of ${getGameLength(gameMode)}`}
               </span>
             </div>
@@ -3432,7 +3446,7 @@ export default function DashboardPage() {
             )}
             {roundEnded && (
               <Badge className="bg-red-100 text-red-700 px-4 py-2 text-sm font-medium whitespace-nowrap flex-shrink-0" style={{ backgroundColor: '#fee2e2', color: '#b91c1c', paddingLeft: '1rem', paddingRight: '1rem', paddingTop: '0.5rem', paddingBottom: '0.5rem', fontSize: '0.875rem', fontWeight: '500', whiteSpace: 'nowrap', flexShrink: 0, borderRadius: '0.375rem' }}>
-                Round Ended
+                {isPracticeRoundEnded ? "Practice Ended" : "Round Ended"}
               </Badge>
             )}
             {!roundEnded && (
