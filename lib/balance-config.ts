@@ -27,7 +27,7 @@ type BalanceProfile = {
 const BALANCE_BY_DIFFICULTY: Record<GameDifficulty, BalanceProfile> = {
   educative: {
     startingCredits: 50,
-    roundIncomeByStage: { stage1: 24, stage2: 20, stage3: 16 },
+    roundIncomeByStage: { stage1: 18, stage2: 12, stage3: 12 },
     loanCredits: 40,
     loanRepayment: 50,
     loanPenaltyType: "eco_points",
@@ -148,9 +148,7 @@ export const getOrderPayoutCredits = (
   bidAmount: number,
   difficulty: GameDifficulty
 ): number => {
-  const profile = getBalanceProfile(difficulty)
-  const bidBasedPayout = bidAmount * profile.orderPayoutBidMultiplier
-  return Math.max(1, Math.min(order.revenue, roundToInt(bidBasedPayout)))
+  return Math.max(1, roundToInt(bidAmount))
 }
 
 export const scaleCollectiveTarget = (baseTarget: number, difficulty: GameDifficulty): number =>
