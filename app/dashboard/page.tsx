@@ -167,17 +167,19 @@ export default function DashboardPage() {
   const getRoundIncome = (nextRound: number, _mode: string, difficulty: "educative" | "challenging"): number =>
     getRoundIncomeForDifficulty(nextRound, difficulty)
 
-  const parseGamePhaseMeta = (rawPhase: string | null | undefined): { lastMinuteEndsAt: string | null } => {
-    if (!rawPhase || !rawPhase.trim().startsWith("{")) return { lastMinuteEndsAt: null }
+  const parseGamePhaseMeta = (rawPhase: string | null | undefined): { lastMinuteEndsAt: string | null; lastMinuteRemainingSeconds: number | null } => {
+    if (!rawPhase || !rawPhase.trim().startsWith("{")) return { lastMinuteEndsAt: null, lastMinuteRemainingSeconds: null }
     try {
       const parsed = JSON.parse(rawPhase)
       const lastMinuteEndsAt =
         typeof parsed?.lastMinuteEndsAt === "string" && parsed.lastMinuteEndsAt.trim().length > 0
           ? parsed.lastMinuteEndsAt
           : null
-      return { lastMinuteEndsAt }
+      const remainingRaw = Number(parsed?.lastMinuteRemainingSeconds)
+      const lastMinuteRemainingSeconds = Number.isFinite(remainingRaw) ? Math.max(0, Math.floor(remainingRaw)) : null
+      return { lastMinuteEndsAt, lastMinuteRemainingSeconds }
     } catch {
-      return { lastMinuteEndsAt: null }
+      return { lastMinuteEndsAt: null, lastMinuteRemainingSeconds: null }
     }
   }
 
@@ -666,8 +668,8 @@ export default function DashboardPage() {
             setRoundEnded(gameState.round_ended || false)
             setRoundLive(!!gameState.round_start_time && !gameState.round_ended)
             const parsedPhase = parseGamePhaseMeta(gameState.game_phase)
-            if (!gameState.round_ended && parsedPhase.lastMinuteEndsAt) {
-              const remaining = Math.max(0, Math.ceil((new Date(parsedPhase.lastMinuteEndsAt).getTime() - Date.now()) / 1000))
+            if (!gameState.round_ended && parsedPhase.lastMinuteRemainingSeconds !== null) {
+              const remaining = parsedPhase.lastMinuteRemainingSeconds
               setLastMinuteCountdown(remaining > 0 ? remaining : null)
             } else {
               setLastMinuteCountdown(null)
@@ -926,8 +928,8 @@ export default function DashboardPage() {
           setRoundEnded(gameState.round_ended || false)
           setRoundLive(!!gameState.round_start_time && !gameState.round_ended)
           const parsedPhase = parseGamePhaseMeta(gameState.game_phase)
-          if (!gameState.round_ended && parsedPhase.lastMinuteEndsAt) {
-            const remaining = Math.max(0, Math.ceil((new Date(parsedPhase.lastMinuteEndsAt).getTime() - Date.now()) / 1000))
+          if (!gameState.round_ended && parsedPhase.lastMinuteRemainingSeconds !== null) {
+            const remaining = parsedPhase.lastMinuteRemainingSeconds
             setLastMinuteCountdown(remaining > 0 ? remaining : null)
           } else {
             setLastMinuteCountdown(null)
@@ -3780,27 +3782,6 @@ export default function DashboardPage() {
                 Round Ended
               </Badge>
             )}
-            {lastMinuteCountdown !== null && !roundEnded && (
-              <Badge
-                className="px-4 py-2 text-sm font-semibold whitespace-nowrap flex-shrink-0"
-                style={{
-                  backgroundColor: '#dbeafe',
-                  color: '#1d4ed8',
-                  paddingLeft: '1rem',
-                  paddingRight: '1rem',
-                  paddingTop: '0.5rem',
-                  paddingBottom: '0.5rem',
-                  fontSize: '0.875rem',
-                  fontWeight: '600',
-                  whiteSpace: 'nowrap',
-                  flexShrink: 0,
-                  borderRadius: '0.375rem',
-                  border: '1px solid #93c5fd',
-                }}
-              >
-                Last 1 minute: {`${Math.floor(lastMinuteCountdown / 60)}:${(lastMinuteCountdown % 60).toString().padStart(2, "0")}`}
-              </Badge>
-            )}
             <Button
               onClick={handleToggleInfoMode}
               className="dashboard-info-button"
@@ -3861,14 +3842,17 @@ export default function DashboardPage() {
             <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '0.75rem' }}>
               <div
                 style={{
-                  backgroundColor: '#dbeafe',
-                  border: '1px solid #93c5fd',
-                  color: '#1e3a8a',
+                  backgroundColor: '#fee2e2',
+                  border: '1px solid #fca5a5',
+                  color: '#991b1b',
                   borderRadius: '0.5rem',
-                  padding: '0.5rem 0.85rem',
-                  fontSize: '0.82rem',
+                  padding: '0.55rem 0.95rem',
+                  fontSize: '0.86rem',
                   fontWeight: '600',
-                  letterSpacing: '-0.01em'
+                  letterSpacing: '-0.01em',
+                  width: 'min(92vw, 620px)',
+                  textAlign: 'center',
+                  lineHeight: 1.35
                 }}
               >
                 Final countdown is running. Round ends automatically at {`${Math.floor(lastMinuteCountdown / 60)}:${(lastMinuteCountdown % 60).toString().padStart(2, "0")}`}.

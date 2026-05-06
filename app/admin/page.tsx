@@ -176,33 +176,40 @@ function AdminPageContent() {
     return null
   }
 
-  const parseGamePhaseMeta = (rawPhase: string | null | undefined): { phase: string; meta: Record<string, any>; lastMinuteEndsAt: string | null } => {
+  const parseGamePhaseMeta = (rawPhase: string | null | undefined): { phase: string; meta: Record<string, any>; lastMinuteEndsAt: string | null; lastMinuteRemainingSeconds: number | null } => {
     const fallbackPhase = rawPhase && rawPhase.trim().length > 0 ? rawPhase : "lobby"
     if (!rawPhase || !rawPhase.trim().startsWith("{")) {
-      return { phase: fallbackPhase, meta: { phase: fallbackPhase }, lastMinuteEndsAt: null }
+      return { phase: fallbackPhase, meta: { phase: fallbackPhase }, lastMinuteEndsAt: null, lastMinuteRemainingSeconds: null }
     }
     try {
       const parsed = JSON.parse(rawPhase)
       if (!parsed || typeof parsed !== "object") {
-        return { phase: fallbackPhase, meta: { phase: fallbackPhase }, lastMinuteEndsAt: null }
+        return { phase: fallbackPhase, meta: { phase: fallbackPhase }, lastMinuteEndsAt: null, lastMinuteRemainingSeconds: null }
       }
       const phase = typeof parsed.phase === "string" && parsed.phase.trim().length > 0 ? parsed.phase : "lobby"
       const lastMinuteEndsAt =
         typeof parsed.lastMinuteEndsAt === "string" && parsed.lastMinuteEndsAt.trim().length > 0
           ? parsed.lastMinuteEndsAt
           : null
-      return { phase, meta: { ...parsed, phase }, lastMinuteEndsAt }
+      const remainingRaw = Number(parsed.lastMinuteRemainingSeconds)
+      const lastMinuteRemainingSeconds = Number.isFinite(remainingRaw) ? Math.max(0, Math.floor(remainingRaw)) : null
+      return { phase, meta: { ...parsed, phase }, lastMinuteEndsAt, lastMinuteRemainingSeconds }
     } catch {
-      return { phase: fallbackPhase, meta: { phase: fallbackPhase }, lastMinuteEndsAt: null }
+      return { phase: fallbackPhase, meta: { phase: fallbackPhase }, lastMinuteEndsAt: null, lastMinuteRemainingSeconds: null }
     }
   }
 
-  const buildGamePhaseWithLastMinute = (rawPhase: string | null | undefined, lastMinuteEndsAt: string | null): string => {
+  const buildGamePhaseWithLastMinute = (
+    rawPhase: string | null | undefined,
+    lastMinuteEndsAt: string | null,
+    lastMinuteRemainingSeconds: number | null
+  ): string => {
     const parsed = parseGamePhaseMeta(rawPhase)
     const nextMeta = {
       ...parsed.meta,
       phase: parsed.phase,
       lastMinuteEndsAt,
+      lastMinuteRemainingSeconds,
     }
     return JSON.stringify(nextMeta)
   }
@@ -336,9 +343,8 @@ function AdminPageContent() {
           setRoundStarted(false)
         }
         const parsedPhase = parseGamePhaseMeta(gameState.game_phase)
-        if (!gameState.round_ended && parsedPhase.lastMinuteEndsAt) {
-          const remaining = Math.max(0, Math.ceil((new Date(parsedPhase.lastMinuteEndsAt).getTime() - Date.now()) / 1000))
-          setLastMinuteCountdown(remaining > 0 ? remaining : null)
+        if (!gameState.round_ended && parsedPhase.lastMinuteRemainingSeconds !== null) {
+          setLastMinuteCountdown(parsedPhase.lastMinuteRemainingSeconds > 0 ? parsedPhase.lastMinuteRemainingSeconds : null)
         } else {
           setLastMinuteCountdown(null)
         }
@@ -369,7 +375,7 @@ function AdminPageContent() {
     await updateGameState({
       round_start_time: now,
       round_ended: false,
-      game_phase: buildGamePhaseWithLastMinute(latestState?.game_phase, null),
+      game_phase: buildGamePhaseWithLastMinute(latestState?.game_phase, null, null),
     }, sessionName || scopedSessionFromUrl || undefined)
     setRoundStarted(true)
     setRoundEnded(false)
@@ -911,7 +917,7 @@ function AdminPageContent() {
       await updateGameState(
         {
           round_ended: true,
-          game_phase: buildGamePhaseWithLastMinute(latestState?.game_phase, null),
+          game_phase: buildGamePhaseWithLastMinute(latestState?.game_phase, null, null),
         },
         activeSession
       )
@@ -936,7 +942,7 @@ function AdminPageContent() {
           const endsAt = new Date(Date.now() + 60 * 1000).toISOString()
           await updateGameState(
             {
-              game_phase: buildGamePhaseWithLastMinute(latestState?.game_phase, endsAt),
+              game_phase: buildGamePhaseWithLastMinute(latestState?.game_phase, endsAt, 60),
             },
             activeSession
           )
@@ -967,7 +973,7 @@ function AdminPageContent() {
             round_ended: true,
             // Clear stale practice start marker so "Start Session" always starts official Round 1.
             round_start_time: null,
-            game_phase: buildGamePhaseWithLastMinute(latestState?.game_phase, null),
+            game_phase: buildGamePhaseWithLastMinute(latestState?.game_phase, null, null),
           },
           activeSession
         )
@@ -1133,7 +1139,7 @@ function AdminPageContent() {
         current_round: nextRound,
         round_ended: false,
         round_start_time: now,
-        game_phase: buildGamePhaseWithLastMinute((await getGameState(sessionName || scopedSessionFromUrl || undefined))?.game_phase, null),
+        game_phase: buildGamePhaseWithLastMinute((await getGameState(sessionName || scopedSessionFromUrl || undefined))?.game_phase, null, null),
       }, sessionName || scopedSessionFromUrl || undefined)
         
       if (success) {
@@ -1221,7 +1227,7 @@ function AdminPageContent() {
     return () => clearInterval(interval)
   }, [roundStarted, roundEnded, currentRound, allTeamsReady, adminGameMode, sessionName])
 
-  // Optional final-minute countdown shown only when manually triggered from End Round modal.
+  // Final-minute countdown stays admin-authoritative and persists remaining seconds in game_state.
   useEffect(() => {
     if (!roundStarted || roundEnded) {
       setLastMinuteCountdown(null)
@@ -1229,19 +1235,37 @@ function AdminPageContent() {
     }
     if (lastMinuteCountdown === null || lastMinuteCountdown <= 0) return
 
-    const timer = setInterval(() => {
-      setLastMinuteCountdown((prev) => {
-        if (prev === null) return null
-        if (prev <= 1) {
-          void endRoundNow()
-          return null
-        }
-        return prev - 1
-      })
+    const timer = setInterval(async () => {
+      const activeSession = sessionName || scopedSessionFromUrl || undefined
+      const latestState = await getGameState(activeSession)
+      const currentRemaining = Number(parseGamePhaseMeta(latestState?.game_phase).lastMinuteRemainingSeconds ?? lastMinuteCountdown)
+      const nextRemaining = currentRemaining - 1
+      if (nextRemaining <= 0) {
+        await updateGameState(
+          {
+            game_phase: buildGamePhaseWithLastMinute(latestState?.game_phase, null, null),
+          },
+          activeSession
+        )
+        setLastMinuteCountdown(null)
+        void endRoundNow()
+        return
+      }
+      await updateGameState(
+        {
+          game_phase: buildGamePhaseWithLastMinute(
+            latestState?.game_phase,
+            parseGamePhaseMeta(latestState?.game_phase).lastMinuteEndsAt,
+            nextRemaining
+          ),
+        },
+        activeSession
+      )
+      setLastMinuteCountdown(nextRemaining)
     }, 1000)
 
     return () => clearInterval(timer)
-  }, [lastMinuteCountdown, roundStarted, roundEnded])
+  }, [lastMinuteCountdown, roundStarted, roundEnded, sessionName, scopedSessionFromUrl])
 
   if (loading) {
     return (
