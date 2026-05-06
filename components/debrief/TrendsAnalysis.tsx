@@ -192,6 +192,9 @@ export default function TrendsAnalysis({ gameMode, sessionName }: TrendsAnalysis
       setLoadError(null)
       try {
         const trends = await getTrendsAnalysisData(gameMode, sessionName, gameLength)
+        // #region agent log
+        fetch('http://127.0.0.1:7779/ingest/c7fbb12b-1d53-4f22-bc6b-e6e558b4ff8f',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'ff01fd'},body:JSON.stringify({sessionId:'ff01fd',runId:'initial-debug',hypothesisId:'H5',location:'components/debrief/TrendsAnalysis.tsx:load:success',message:'Client received trends payload',data:{gameMode,sessionName:sessionName||null,investmentEcoRows:trends.investmentTrend.eco.length,investmentSustRows:trends.investmentTrend.sust.length,investmentBalancedRows:trends.investmentTrend.balanced.length,bidEcoRows:trends.bidTrend.eco.length,bidSustRows:trends.bidTrend.sust.length,bidBalancedRows:trends.bidTrend.balanced.length},timestamp:Date.now()})}).catch(()=>{});
+        // #endregion
         if (!mounted) return
         setInvestmentTrend(trends.investmentTrend)
         setBidTrend(trends.bidTrend)

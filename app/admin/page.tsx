@@ -7,7 +7,7 @@ import { Trophy, RefreshCw, Eye, EyeOff, Play, Clock, CheckCircle, Settings, Bar
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { getAllTeams, getGameState, updateGameState, getAllBidsForRound, areAllTeamsReady, getAllWonOrders, getGreenwashingScenarioAssignments, applyGreenwashingPenalty, checkBadgePathResults, getAllTeamsReadyStatus, resetSessionTeamsForRoundStart, getSurveyPreferences, getSurveySessionRegistration, markSurveySessionEnded, sortTeamsByEco, loadTeamData } from "@/lib/team-operations"
+import { getAllTeams, getGameState, updateGameState, getAllBidsForRound, areAllTeamsReady, getAllWonOrders, getGreenwashingScenarioAssignments, applyGreenwashingPenalty, checkBadgePathResults, getAllTeamsReadyStatus, resetSessionTeamsForRoundStart, getSurveyPreferences, getSurveySessionRegistration, markSurveySessionEnded, sortTeamsByEco, loadTeamData, getTeamStrategyProfile } from "@/lib/team-operations"
 import { TeamData } from "@/lib/team-operations"
 import { Order, getRequirementDisplay, calculateOrderWinner, Bid } from "@/lib/game-utils"
 import ordersData from "@/data/orders.json"
@@ -92,6 +92,12 @@ function AdminPageContent() {
   const [surveyOptIn, setSurveyOptIn] = useState(false)
   const [surveyEmail, setSurveyEmail] = useState("")
   const endingRoundRef = useRef(false)
+
+  useEffect(() => {
+    // #region agent log
+    fetch('http://127.0.0.1:7779/ingest/c7fbb12b-1d53-4f22-bc6b-e6e558b4ff8f',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'ff01fd'},body:JSON.stringify({sessionId:'ff01fd',runId:'initial-debug',hypothesisId:'H0',location:'app/admin/page.tsx:AdminPageContent:mount',message:'Admin page mounted for debug session',data:{timestampIso:new Date().toISOString()},timestamp:Date.now()})}).catch(()=>{});
+    // #endregion
+  }, [])
 
   // Get current round orders (including premium orders P1, P2, and P3 for long games, but exclude if already won)
   // Note: Admin page manages all game modes, so we need to get game mode from teams or make it configurable
@@ -999,13 +1005,16 @@ function AdminPageContent() {
             team_name: team.team_name,
             is_ready: isReady,
             universe: team.universe || null,
-            strategy_profile: team.strategy_profile || null,
+            strategy_profile: getTeamStrategyProfile(team),
           }
         })
       
       // Debug logging
       console.log("Ready status for round", currentRound, ":", readyStatus)
       console.log("Teams with status:", teamsWithStatus.map(t => ({ name: t.team_name, ready: t.is_ready })))
+      // #region agent log
+      fetch('http://127.0.0.1:7779/ingest/c7fbb12b-1d53-4f22-bc6b-e6e558b4ff8f',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'ff01fd'},body:JSON.stringify({sessionId:'ff01fd',runId:'initial-debug',hypothesisId:'H2',location:'app/admin/page.tsx:loadTeamsReadyStatus',message:'Loaded team status strategies for admin table',data:{sessionName,currentRound,totalTeams:teamsWithStatus.length,withStrategy:teamsWithStatus.filter(t=>Boolean(t.strategy_profile)).length,strategies:teamsWithStatus.map(t=>({team:t.team_name,strategy:t.strategy_profile||null}))},timestamp:Date.now()})}).catch(()=>{});
+      // #endregion
       
       setTeamsReadyStatus(teamsWithStatus)
     } catch (error) {

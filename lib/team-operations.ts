@@ -16,6 +16,7 @@ export type TeamData = {
   id: string
   team_name: string
   strategy_profile?: "eco" | "sust" | "balanced" | null
+  session_notes?: string | null
   credits: number
   eco_points: number
   env_points: number
@@ -29,10 +30,60 @@ export type TeamData = {
   created_at?: string
 }
 
+type StrategyProfile = "eco" | "sust" | "balanced"
+
+const normalizeTeamStrategyInput = (raw: unknown): StrategyProfile | null => {
+  const profile = String(raw || "").trim().toLowerCase()
+  if (!profile) return null
+  if (profile === "sust" || profile.includes("sust") || profile.includes("sustain")) return "sust"
+  if (profile === "balanced" || profile.includes("balanc") || profile === "bal") return "balanced"
+  if (profile === "eco" || profile.includes("eco") || profile.includes("econom") || profile.includes("environmentalist")) return "eco"
+  return null
+}
+
+const extractStrategyFromSessionNotes = (sessionNotes: unknown): StrategyProfile | null => {
+  const notes = String(sessionNotes || "").trim()
+  if (!notes) return null
+
+  if (notes.startsWith("{")) {
+    try {
+      const parsed = JSON.parse(notes)
+      const fromJson = normalizeTeamStrategyInput(parsed?.strategy_profile || parsed?.strategy || parsed?.dominance)
+      if (fromJson) return fromJson
+    } catch {
+      // continue to regex fallback
+    }
+  }
+
+  const lowerNotes = notes.toLowerCase()
+  const markerMatch = lowerNotes.match(/strategy(?:_profile)?\s*[:=]\s*(eco|sust|sustainable|balanced|bal)/)
+  if (!markerMatch) return null
+  return normalizeTeamStrategyInput(markerMatch[1])
+}
+
+const mergeStrategyIntoSessionNotes = (sessionNotes: unknown, strategyProfile: StrategyProfile): string => {
+  const notes = String(sessionNotes || "").trim()
+  const marker = `strategy_profile=${strategyProfile}`
+  if (!notes) return marker
+  if (/strategy(?:_profile)?\s*[:=]\s*/i.test(notes)) {
+    return notes.replace(/strategy(?:_profile)?\s*[:=]\s*(eco|sust|sustainable|balanced|bal)/i, marker)
+  }
+  return `${notes} | ${marker}`
+}
+
+export function getTeamStrategyProfile(team: Pick<TeamData, "strategy_profile" | "session_notes">): StrategyProfile | null {
+  const persisted = normalizeTeamStrategyInput(team.strategy_profile)
+  if (persisted) return persisted
+  return extractStrategyFromSessionNotes(team.session_notes)
+}
+
 export async function setTeamStrategyProfile(
   teamId: string,
-  strategyProfile: "eco" | "sust" | "balanced"
+  strategyProfile: StrategyProfile
 ): Promise<boolean> {
+  // #region agent log
+  fetch('http://127.0.0.1:7779/ingest/c7fbb12b-1d53-4f22-bc6b-e6e558b4ff8f',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'ff01fd'},body:JSON.stringify({sessionId:'ff01fd',runId:'initial-debug',hypothesisId:'H1',location:'lib/team-operations.ts:setTeamStrategyProfile:start',message:'Attempting strategy_profile save',data:{teamId,strategyProfile},timestamp:Date.now()})}).catch(()=>{});
+  // #endregion
   const withTimestamp = await supabase
     .from("teams")
     .update({
@@ -49,8 +100,67 @@ export async function setTeamStrategyProfile(
   const missingUpdatedAtColumn =
     withTimestamp.error?.code === "42703" ||
     details.includes("updated_at") && (details.includes("column") || details.includes("schema cache"))
+  const missingStrategyProfileColumn =
+    withTimestamp.error?.code === "42703" &&
+    details.includes("strategy_profile") &&
+    (details.includes("column") || details.includes("schema cache"))
+
+  if (missingStrategyProfileColumn) {
+    const existing = await supabase
+      .from("teams")
+      .select("session_notes")
+      .eq("id", teamId)
+      .single()
+
+    if (existing.error) {
+      // #region agent log
+      fetch('http://127.0.0.1:7779/ingest/c7fbb12b-1d53-4f22-bc6b-e6e558b4ff8f',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'ff01fd'},body:JSON.stringify({sessionId:'ff01fd',runId:'initial-debug',hypothesisId:'H1',location:'lib/team-operations.ts:setTeamStrategyProfile:session-notes-read-error',message:'Could not read session_notes for strategy fallback',data:{teamId,code:existing.error?.code||null,message:existing.error?.message||null,details:existing.error?.details||null},timestamp:Date.now()})}).catch(()=>{});
+      // #endregion
+      console.error("Error reading team session notes for strategy fallback:", existing.error)
+      return false
+    }
+
+    const mergedSessionNotes = mergeStrategyIntoSessionNotes(existing.data?.session_notes, strategyProfile)
+    const withUpdatedAt = await supabase
+      .from("teams")
+      .update({
+        session_notes: mergedSessionNotes,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", teamId)
+
+    if (!withUpdatedAt.error) {
+      // #region agent log
+      fetch('http://127.0.0.1:7779/ingest/c7fbb12b-1d53-4f22-bc6b-e6e558b4ff8f',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'ff01fd'},body:JSON.stringify({sessionId:'ff01fd',runId:'initial-debug',hypothesisId:'H1',location:'lib/team-operations.ts:setTeamStrategyProfile:session-notes-success',message:'Stored strategy in session_notes fallback',data:{teamId,strategyProfile},timestamp:Date.now()})}).catch(()=>{});
+      // #endregion
+      return true
+    }
+
+    const retryWithoutUpdatedAt = await supabase
+      .from("teams")
+      .update({
+        session_notes: mergedSessionNotes,
+      })
+      .eq("id", teamId)
+
+    if (retryWithoutUpdatedAt.error) {
+      // #region agent log
+      fetch('http://127.0.0.1:7779/ingest/c7fbb12b-1d53-4f22-bc6b-e6e558b4ff8f',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'ff01fd'},body:JSON.stringify({sessionId:'ff01fd',runId:'initial-debug',hypothesisId:'H1',location:'lib/team-operations.ts:setTeamStrategyProfile:session-notes-write-error',message:'Failed writing strategy fallback to session_notes',data:{teamId,code:retryWithoutUpdatedAt.error?.code||null,message:retryWithoutUpdatedAt.error?.message||null,details:retryWithoutUpdatedAt.error?.details||null},timestamp:Date.now()})}).catch(()=>{});
+      // #endregion
+      console.error("Error writing team session notes for strategy fallback:", retryWithoutUpdatedAt.error)
+      return false
+    }
+
+    // #region agent log
+    fetch('http://127.0.0.1:7779/ingest/c7fbb12b-1d53-4f22-bc6b-e6e558b4ff8f',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'ff01fd'},body:JSON.stringify({sessionId:'ff01fd',runId:'initial-debug',hypothesisId:'H1',location:'lib/team-operations.ts:setTeamStrategyProfile:session-notes-success-no-updated-at',message:'Stored strategy in session_notes fallback without updated_at',data:{teamId,strategyProfile},timestamp:Date.now()})}).catch(()=>{});
+    // #endregion
+    return true
+  }
 
   if (!missingUpdatedAtColumn) {
+    // #region agent log
+    fetch('http://127.0.0.1:7779/ingest/c7fbb12b-1d53-4f22-bc6b-e6e558b4ff8f',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'ff01fd'},body:JSON.stringify({sessionId:'ff01fd',runId:'initial-debug',hypothesisId:'H1',location:'lib/team-operations.ts:setTeamStrategyProfile:primary-error',message:'Primary strategy_profile update failed with non-updated_at error',data:{teamId,code:withTimestamp.error?.code||null,message:withTimestamp.error?.message||null,details:withTimestamp.error?.details||null},timestamp:Date.now()})}).catch(()=>{});
+    // #endregion
     console.error("Error updating team strategy profile:", withTimestamp.error)
     return false
   }
@@ -63,10 +173,16 @@ export async function setTeamStrategyProfile(
     .eq("id", teamId)
 
   if (fallback.error) {
+    // #region agent log
+    fetch('http://127.0.0.1:7779/ingest/c7fbb12b-1d53-4f22-bc6b-e6e558b4ff8f',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'ff01fd'},body:JSON.stringify({sessionId:'ff01fd',runId:'initial-debug',hypothesisId:'H1',location:'lib/team-operations.ts:setTeamStrategyProfile:fallback-error',message:'Fallback strategy_profile update also failed',data:{teamId,code:fallback.error?.code||null,message:fallback.error?.message||null,details:fallback.error?.details||null},timestamp:Date.now()})}).catch(()=>{});
+    // #endregion
     console.error("Error updating team strategy profile:", fallback.error)
     return false
   }
 
+  // #region agent log
+  fetch('http://127.0.0.1:7779/ingest/c7fbb12b-1d53-4f22-bc6b-e6e558b4ff8f',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'ff01fd'},body:JSON.stringify({sessionId:'ff01fd',runId:'initial-debug',hypothesisId:'H1',location:'lib/team-operations.ts:setTeamStrategyProfile:fallback-success',message:'Fallback strategy_profile update succeeded',data:{teamId,strategyProfile},timestamp:Date.now()})}).catch(()=>{});
+  // #endregion
   return true
 }
 
@@ -1271,10 +1387,8 @@ export async function getAllBadgePathTeams(): Promise<string[]> {
 }
 
 const resolveTeamStrategy = (team: TeamData): "eco" | "sust" | "balanced" => {
-  const profile = String(team.strategy_profile || "").trim().toLowerCase()
-  if (profile === "sust" || profile.includes("sust") || profile.includes("sustain")) return "sust"
-  if (profile === "balanced" || profile.includes("balanc") || profile === "bal") return "balanced"
-  if (profile === "eco" || profile.includes("eco") || profile.includes("econom") || profile.includes("environmentalist")) return "eco"
+  const profile = getTeamStrategyProfile(team)
+  if (profile) return profile
   const eco = Number(team.eco_points || 0)
   const env = Number(team.env_points || 0)
   const soc = Number(team.soc_points || 0)

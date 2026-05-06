@@ -1,7 +1,7 @@
 // Debrief operations for fetching historical data
 
 import { supabase } from "./supabase"
-import { getAllTeams, getTeamWonOrders, getBadgePathStatus, getAllBadgePathTeams, detectGreenwashingTeams, TeamData } from "./team-operations"
+import { getAllTeams, getTeamWonOrders, getBadgePathStatus, getAllBadgePathTeams, detectGreenwashingTeams, TeamData, getTeamStrategyProfile } from "./team-operations"
 import investmentsData from "@/data/investments.json"
 import ordersData from "@/data/orders.json"
 import {
@@ -65,7 +65,7 @@ export function normalizeStrategyProfile(rawProfile: unknown): "eco" | "sust" | 
 }
 
 function resolveTrendStrategy(team: TeamData): TrendStrategy | null {
-  const persisted = normalizeStrategyProfile(team.strategy_profile)
+  const persisted = getTeamStrategyProfile(team)
   if (persisted === "eco") return "eco"
   if (persisted === "sust") return "env"
   if (persisted === "balanced") return "balanced"
@@ -762,7 +762,7 @@ export async function getOrderWinnersCount(
   
   for (const team of allTeams) {
     const wonOrders = await getTeamWonOrders(team.id)
-    const strategy = normalizeStrategyProfile(team.strategy_profile)
+    const strategy = getTeamStrategyProfile(team)
     results.push({
       team_name: team.team_name,
       orders_won: wonOrders.length,
@@ -794,6 +794,9 @@ export async function getTrendsAnalysisData(
       console.error("getTrendsAnalysisData - failed to load teams:", error)
       return []
     }
+    // #region agent log
+    fetch('http://127.0.0.1:7779/ingest/c7fbb12b-1d53-4f22-bc6b-e6e558b4ff8f',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'ff01fd'},body:JSON.stringify({sessionId:'ff01fd',runId:'initial-debug',hypothesisId:'H3',location:'lib/debrief-operations.ts:getTrendsAnalysisData:teams-query',message:'Trends team scope result',data:{gameMode,sessionName:scopedSession||null,teamCount:data.length,sample:data.slice(0,8).map((t:any)=>({id:t.id,team_name:t.team_name,game_mode:t.game_mode||null,session_name:t.session_name||null,strategy_profile:t.strategy_profile||null}))},timestamp:Date.now()})}).catch(()=>{});
+    // #endregion
     return data as TeamData[]
   }
 
@@ -888,13 +891,18 @@ export async function getTrendsAnalysisData(
     balanced: createRoundMap(),
   }
 
+  let skippedInvestmentsNoStrategy = 0
+  let countedInvestments = 0
   ;(investmentsRows || []).forEach((row: any) => {
     const teamId = String(row.team_id)
     if (!teamIdSet.has(teamId)) return
     const category = investmentCategoryById.get(String(row.investment_id)) || "balanced"
     const round = inferPurchaseRound(row.purchased_at)
     const strategy = teamStrategyById.get(teamId)
-    if (!strategy) return
+    if (!strategy) {
+      skippedInvestmentsNoStrategy += 1
+      return
+    }
     if (category === "eco") {
       investmentBySelectedCategory.eco.get(round)![strategy] += 1
     } else if (category === "balanced") {
@@ -902,7 +910,11 @@ export async function getTrendsAnalysisData(
     } else {
       investmentBySelectedCategory.sust.get(round)![strategy] += 1
     }
+    countedInvestments += 1
   })
+  // #region agent log
+  fetch('http://127.0.0.1:7779/ingest/c7fbb12b-1d53-4f22-bc6b-e6e558b4ff8f',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'ff01fd'},body:JSON.stringify({sessionId:'ff01fd',runId:'initial-debug',hypothesisId:'H4',location:'lib/debrief-operations.ts:getTrendsAnalysisData:investment-aggregation',message:'Trends investment aggregation summary',data:{teamCount:teamIds.length,investmentRows:(investmentsRows||[]).length,countedInvestments,skippedInvestmentsNoStrategy,knownRoundsCount:knownRounds.length},timestamp:Date.now()})}).catch(()=>{});
+  // #endregion
 
   const bidBySelectedCategory: Record<"eco" | "sust" | "balanced", Map<number, Record<SustainabilityCategory, number>>> = {
     eco: createRoundMap(),
@@ -987,7 +999,7 @@ export function teamDominanceFromPoints(team: TeamData): "eco" | "sust" | "balan
 }
 
 export function teamDominanceFromProfileOrPoints(team: TeamData): "eco" | "sust" | "balanced" {
-  const profile = normalizeStrategyProfile(team.strategy_profile)
+  const profile = getTeamStrategyProfile(team)
   if (profile) return profile
   return teamDominanceFromPoints(team)
 }

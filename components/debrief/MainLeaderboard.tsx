@@ -3,11 +3,11 @@
 import { useState, useEffect, useMemo } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { getAllTeams } from "@/lib/team-operations"
+import { getAllTeams, getTeamStrategyProfile } from "@/lib/team-operations"
 import { TeamData } from "@/lib/team-operations"
 import { TrendingUp } from "lucide-react"
 import { isLargeCohortGame, getUniverseDisplay } from "@/lib/game-mode-utils"
-import { normalizeStrategyProfile, STRATEGY_COLORS } from "@/lib/debrief-operations"
+import { STRATEGY_COLORS } from "@/lib/debrief-operations"
 
 const DOMINANCE_COLORS = {
   eco: STRATEGY_COLORS.eco,
@@ -125,7 +125,7 @@ export default function MainLeaderboard({ gameMode, sessionName }: { gameMode: s
         <tbody>
           {tableTeams.map((team, index) => {
             const isBankruptFlag = team.credits < 0 || team.is_bankrupt === true
-            const dominance = normalizeStrategyProfile(team.strategy_profile) || "unknown"
+            const dominance = getTeamStrategyProfile(team) || "unknown"
             return (
             <tr key={team.id} style={{ backgroundColor: isBankruptFlag ? "#fef2f2" : (index % 2 === 0 ? "#ffffff" : "#f8fafc") }}>
               <td style={{ padding: "0.55rem 0.45rem", fontWeight: 700, color: "#0f172a" }}>{index + 1}</td>
