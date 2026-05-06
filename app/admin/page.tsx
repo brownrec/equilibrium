@@ -1037,6 +1037,7 @@ function AdminPageContent() {
       await updateGameState(
         {
           round_ended: true,
+          round_start_time: currentRound === 1 && !hasRoundOneStarted ? null : latestState?.round_start_time || null,
           game_phase: buildGamePhaseWithLastMinute(latestState?.game_phase, null, null),
         },
         activeSession

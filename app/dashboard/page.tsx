@@ -1400,7 +1400,7 @@ export default function DashboardPage() {
     }
 
     // Purchase the investment
-    if (!isDemoMode && !isRoundZeroSandbox) {
+    if (!isDemoMode) {
       const success = await purchaseInvestment(teamId, investment.id)
       if (!success) {
           setErrorMessage("Error purchasing investment. Please try again.")
@@ -1425,7 +1425,7 @@ export default function DashboardPage() {
     setInvestmentsPurchasedThisRound(prev => prev + 1) // Track investments this round
 
     // Update team stats in Supabase - reset consecutive rounds without progress since they made progress
-    if (!isDemoMode && !isRoundZeroSandbox) {
+    if (!isDemoMode) {
       await updateTeamStats(teamId, {
         credits: newCredits,
         eco_points: newEco,

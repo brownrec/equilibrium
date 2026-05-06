@@ -33,7 +33,7 @@ export async function setTeamStrategyProfile(
   teamId: string,
   strategyProfile: "eco" | "sust" | "balanced"
 ): Promise<boolean> {
-  const { error } = await supabase
+  const withTimestamp = await supabase
     .from("teams")
     .update({
       strategy_profile: strategyProfile,
@@ -41,8 +41,29 @@ export async function setTeamStrategyProfile(
     })
     .eq("id", teamId)
 
-  if (error) {
-    console.error("Error updating team strategy profile:", error)
+  if (!withTimestamp.error) {
+    return true
+  }
+
+  const details = `${withTimestamp.error?.code || ""} ${withTimestamp.error?.message || ""} ${withTimestamp.error?.details || ""}`.toLowerCase()
+  const missingUpdatedAtColumn =
+    withTimestamp.error?.code === "42703" ||
+    details.includes("updated_at") && (details.includes("column") || details.includes("schema cache"))
+
+  if (!missingUpdatedAtColumn) {
+    console.error("Error updating team strategy profile:", withTimestamp.error)
+    return false
+  }
+
+  const fallback = await supabase
+    .from("teams")
+    .update({
+      strategy_profile: strategyProfile,
+    })
+    .eq("id", teamId)
+
+  if (fallback.error) {
+    console.error("Error updating team strategy profile:", fallback.error)
     return false
   }
 
