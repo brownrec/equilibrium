@@ -182,7 +182,7 @@ export async function updateTeamStats(
   teamId: string,
   updates: Partial<TeamData>
 ): Promise<boolean> {
-  const { error } = await supabase
+  const withTimestamp = await supabase
     .from("teams")
     .update({
       ...updates,
@@ -190,8 +190,29 @@ export async function updateTeamStats(
     })
     .eq("id", teamId)
 
-  if (error) {
-    console.error("Error updating team:", error)
+  if (!withTimestamp.error) {
+    return true
+  }
+
+  const details = `${withTimestamp.error?.code || ""} ${withTimestamp.error?.message || ""} ${withTimestamp.error?.details || ""}`.toLowerCase()
+  const missingUpdatedAtColumn =
+    withTimestamp.error?.code === "42703" ||
+    (details.includes("updated_at") && (details.includes("column") || details.includes("schema cache")))
+
+  if (!missingUpdatedAtColumn) {
+    console.error("Error updating team:", withTimestamp.error)
+    return false
+  }
+
+  const fallback = await supabase
+    .from("teams")
+    .update({
+      ...updates,
+    })
+    .eq("id", teamId)
+
+  if (fallback.error) {
+    console.error("Error updating team:", fallback.error)
     return false
   }
 

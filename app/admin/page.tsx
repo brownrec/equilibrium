@@ -155,6 +155,11 @@ function AdminPageContent() {
   const footerPadding = compactLayout ? "0.65rem 1.5rem" : "1rem 2rem"
   const isRoundOneStartAction = currentRound === 1 && !roundStarted && !roundEnded
   const isPracticeRoundEnded = currentRound === 1 && roundEnded && !hasRoundOneStarted
+  const adminRoundLabel = isPracticeRoundEnded
+    ? "Practice round ended"
+    : isRoundOneStartAction
+      ? "Practice round"
+      : `Round ${currentRound} of ${getGameLength(adminGameMode)}`
 
   const getRoundNewsFlashConfig = (nextRound: number) => {
     if (nextRound === 3) {
@@ -1648,7 +1653,7 @@ Following teams are now receiving a Social Score penalty of ${Math.abs(greenwash
               color: '#374151',
               letterSpacing: '-0.02em'
             }}>
-              Round {currentRound} of {getGameLength(adminGameMode)}
+              {adminRoundLabel}
             </div>
             {lastMinuteCountdown !== null && (
               <div style={{

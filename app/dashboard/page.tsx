@@ -2574,12 +2574,9 @@ export default function DashboardPage() {
         <div className="modal-overlay fixed inset-0 flex items-center justify-center" style={{ zIndex: 9999, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17, 24, 39, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <Card className="modal-content team-strategy-modal max-h-[90vh] overflow-y-auto bg-white shadow-xl" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: 'min(92vw, 500px)', maxWidth: '500px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative', padding: '1.5rem', boxSizing: 'border-box' }}>
             <CardHeader className="team-strategy-header" style={{ padding: '0 0 1rem 0' }}>
-              <CardTitle className="modal-title team-strategy-title" style={{ fontSize: '1.5rem', fontWeight: '600', color: '#059669', letterSpacing: '-0.02em', marginBottom: '0.5rem' }}>
+              <CardTitle className="modal-title team-strategy-title" style={{ fontSize: '1.5rem', fontWeight: '600', color: '#059669', letterSpacing: '-0.02em', marginBottom: 0, textAlign: 'center' }}>
                 Team Strategy
               </CardTitle>
-              <CardDescription className="team-strategy-subtitle" style={{ fontSize: '0.875rem', color: '#64748b', letterSpacing: '-0.02em' }}>
-                Round {currentRound} - Optional Path
-              </CardDescription>
             </CardHeader>
             <CardContent style={{ padding: '0 0 1.5rem 0' }}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
