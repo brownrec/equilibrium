@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import {
@@ -610,9 +610,6 @@ export default function CumulativeScenarioAnalysis({
             <CardTitle style={{ fontSize: '1.5rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', marginBottom: '0.75rem' }}>
               {scenario.name}
             </CardTitle>
-            <CardDescription style={{ fontSize: '1rem', color: '#64748b', letterSpacing: '-0.02em', margin: 0, fontStyle: 'italic' }}>
-              {scenario.headline}
-            </CardDescription>
           </CardHeader>
           <CardContent style={{ padding: '0 1.5rem 1.5rem 1.5rem' }}>
             {loading ? (

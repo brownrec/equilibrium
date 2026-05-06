@@ -2670,7 +2670,7 @@ export default function DashboardPage() {
             >
               <XCircle className="h-5 w-5 text-gray-500 hover:text-gray-700" style={{ width: '1.25rem', height: '1.25rem', color: '#6b7280' }} />
             </button>
-            <CardHeader style={{ padding: '0 0 12px 0', paddingRight: '2.5rem' }}>
+            <CardHeader style={{ padding: '0 0 12px 0', paddingRight: '2.5rem', textAlign: 'center' }}>
               <CardTitle className="text-2xl" style={{ fontWeight: '600', color: '#111827', fontSize: '1.25rem', marginBottom: '4px' }}>
                 {currentScenario.headline}
               </CardTitle>
@@ -2692,55 +2692,70 @@ export default function DashboardPage() {
                   {environmentalLeaderboard.length > 0 ? (
                     <div className="scenario-env-table">
                       <div className="scenario-env-table-scroll">
-                        <div
-                          className="grid items-center px-3 py-2 rounded-lg border border-green-300 bg-green-100 scenario-env-table-header"
-                          style={{ gridTemplateColumns: "44px minmax(0, 1fr) 56px 44px minmax(0, 1fr) 56px", columnGap: "8px" }}
-                        >
-                          <p className="text-xs font-bold text-green-900 text-center" style={{ margin: 0 }}>No.</p>
-                          <p className="text-xs font-bold text-green-900" style={{ margin: 0 }}>Team</p>
-                          <p className="text-xs font-bold text-green-900 text-right" style={{ margin: 0 }}>Env</p>
-                          <p className="text-xs font-bold text-green-900 text-center" style={{ margin: 0 }}>No.</p>
-                          <p className="text-xs font-bold text-green-900" style={{ margin: 0 }}>Team</p>
-                          <p className="text-xs font-bold text-green-900 text-right" style={{ margin: 0 }}>Env</p>
-                        </div>
-                        {Array.from({ length: 5 }).map((_, rowIndex) => {
-                          const leftTeam = environmentalLeaderboard[rowIndex]
-                          const rightTeam = environmentalLeaderboard[rowIndex + 5]
-                          return (
-                            <div
-                              key={`env-row-${rowIndex}`}
-                              className="grid items-center p-3 rounded-lg bg-white border border-green-200"
-                              style={{ gridTemplateColumns: "44px minmax(0, 1fr) 56px 44px minmax(0, 1fr) 56px", columnGap: "8px" }}
-                            >
-                              <p className="text-sm font-bold text-center text-slate-700" style={{ margin: 0 }}>
-                                {leftTeam ? rowIndex + 1 : "-"}
-                              </p>
-                              <p
-                                className={`text-sm ${leftTeam?.id === teamId ? "font-bold text-green-800" : "font-medium text-slate-800"}`}
-                                style={{ margin: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
-                                title={leftTeam?.team_name || ""}
-                              >
-                                {leftTeam ? `${leftTeam.team_name}${leftTeam.id === teamId ? " (You)" : ""}` : "-"}
-                              </p>
-                              <p className={`text-sm font-bold text-right ${leftTeam?.id === teamId ? "text-green-700" : "text-slate-700"}`} style={{ margin: 0 }}>
-                                {leftTeam ? leftTeam.env_points || 0 : "-"}
-                              </p>
-                              <p className="text-sm font-bold text-center text-slate-700" style={{ margin: 0 }}>
-                                {rightTeam ? rowIndex + 6 : "-"}
-                              </p>
-                              <p
-                                className={`text-sm ${rightTeam?.id === teamId ? "font-bold text-green-800" : "font-medium text-slate-800"}`}
-                                style={{ margin: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
-                                title={rightTeam?.team_name || ""}
-                              >
-                                {rightTeam ? `${rightTeam.team_name}${rightTeam.id === teamId ? " (You)" : ""}` : "-"}
-                              </p>
-                              <p className={`text-sm font-bold text-right ${rightTeam?.id === teamId ? "text-green-700" : "text-slate-700"}`} style={{ margin: 0 }}>
-                                {rightTeam ? rightTeam.env_points || 0 : "-"}
-                              </p>
-                            </div>
-                          )
-                        })}
+                        <table style={{ width: "100%", borderCollapse: "separate", borderSpacing: "0 8px", tableLayout: "fixed" }}>
+                          <thead>
+                            <tr className="scenario-env-table-header">
+                              <th style={{ width: "12%", textAlign: "center", padding: "8px 4px", color: "#14532d", fontSize: "0.75rem", fontWeight: 700 }}>No.</th>
+                              <th style={{ width: "28%", textAlign: "left", padding: "8px 4px", color: "#14532d", fontSize: "0.75rem", fontWeight: 700 }}>Team</th>
+                              <th style={{ width: "10%", textAlign: "right", padding: "8px 4px", color: "#14532d", fontSize: "0.75rem", fontWeight: 700 }}>Env</th>
+                              <th style={{ width: "12%", textAlign: "center", padding: "8px 4px", color: "#14532d", fontSize: "0.75rem", fontWeight: 700 }}>No.</th>
+                              <th style={{ width: "28%", textAlign: "left", padding: "8px 4px", color: "#14532d", fontSize: "0.75rem", fontWeight: 700 }}>Team</th>
+                              <th style={{ width: "10%", textAlign: "right", padding: "8px 4px", color: "#14532d", fontSize: "0.75rem", fontWeight: 700 }}>Env</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {Array.from({ length: 5 }).map((_, rowIndex) => {
+                              const leftTeam = environmentalLeaderboard[rowIndex]
+                              const rightTeam = environmentalLeaderboard[rowIndex + 5]
+                              return (
+                                <tr key={`env-row-${rowIndex}`} style={{ backgroundColor: "#ffffff" }}>
+                                  <td style={{ textAlign: "center", padding: "10px 4px", fontSize: "0.875rem", fontWeight: 700, color: "#334155" }}>
+                                    {leftTeam ? rowIndex + 1 : "-"}
+                                  </td>
+                                  <td
+                                    style={{
+                                      textAlign: "left",
+                                      padding: "10px 4px",
+                                      fontSize: "0.875rem",
+                                      color: leftTeam?.id === teamId ? "#166534" : "#1f2937",
+                                      fontWeight: leftTeam?.id === teamId ? 700 : 500,
+                                      overflow: "hidden",
+                                      textOverflow: "ellipsis",
+                                      whiteSpace: "nowrap",
+                                    }}
+                                    title={leftTeam?.team_name || ""}
+                                  >
+                                    {leftTeam ? `${leftTeam.team_name}${leftTeam.id === teamId ? " (You)" : ""}` : "-"}
+                                  </td>
+                                  <td style={{ textAlign: "right", padding: "10px 4px", fontSize: "0.875rem", fontWeight: 700, color: leftTeam?.id === teamId ? "#15803d" : "#334155" }}>
+                                    {leftTeam ? leftTeam.env_points || 0 : "-"}
+                                  </td>
+                                  <td style={{ textAlign: "center", padding: "10px 4px", fontSize: "0.875rem", fontWeight: 700, color: "#334155" }}>
+                                    {rightTeam ? rowIndex + 6 : "-"}
+                                  </td>
+                                  <td
+                                    style={{
+                                      textAlign: "left",
+                                      padding: "10px 4px",
+                                      fontSize: "0.875rem",
+                                      color: rightTeam?.id === teamId ? "#166534" : "#1f2937",
+                                      fontWeight: rightTeam?.id === teamId ? 700 : 500,
+                                      overflow: "hidden",
+                                      textOverflow: "ellipsis",
+                                      whiteSpace: "nowrap",
+                                    }}
+                                    title={rightTeam?.team_name || ""}
+                                  >
+                                    {rightTeam ? `${rightTeam.team_name}${rightTeam.id === teamId ? " (You)" : ""}` : "-"}
+                                  </td>
+                                  <td style={{ textAlign: "right", padding: "10px 4px", fontSize: "0.875rem", fontWeight: 700, color: rightTeam?.id === teamId ? "#15803d" : "#334155" }}>
+                                    {rightTeam ? rightTeam.env_points || 0 : "-"}
+                                  </td>
+                                </tr>
+                              )
+                            })}
+                          </tbody>
+                        </table>
                       </div>
                     </div>
                   ) : (

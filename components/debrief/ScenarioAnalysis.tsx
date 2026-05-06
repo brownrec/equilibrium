@@ -1,10 +1,10 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import scenariosData from "@/data/scenarios.json"
-import { SCENARIO_DISPLAY_NAME, SCENARIO_QUESTION_TEXT } from "@/lib/scenario-copy"
+import { SCENARIO_QUESTION_TEXT } from "@/lib/scenario-copy"
 import { 
   getTeamsByNumbers, 
   getTeamsByNumbersAcrossUniverses,
@@ -1233,7 +1233,6 @@ export default function ScenarioAnalysis({
   const round = getScenarioRound(scenario, gameMode)
   const affectedRounds = getScenarioAffectedRounds(scenario, gameMode)
   const scenarioTitle = SCENARIO_QUESTION_TEXT[scenario.id] || scenario.headline
-  const scenarioSubtitle = SCENARIO_DISPLAY_NAME[scenario.id] || scenario.name
 
   return (
     <div className="space-y-6 scenario-analysis-root" style={{ maxWidth: '62rem', margin: '0 auto' }}>
@@ -1242,9 +1241,6 @@ export default function ScenarioAnalysis({
           <CardTitle style={{ fontSize: '1.5rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', marginBottom: '0.75rem' }}>
             {scenarioTitle}
           </CardTitle>
-          <CardDescription style={{ fontSize: '1rem', color: '#64748b', letterSpacing: '-0.02em', margin: 0, fontStyle: 'italic' }}>
-            {scenarioSubtitle}
-          </CardDescription>
         </CardHeader>
         <CardContent style={{ padding: '0 1.5rem 1.5rem 1.5rem' }}>
           <div style={{ marginBottom: '1.25rem', fontSize: '0.875rem', color: '#475569', letterSpacing: '-0.02em', textAlign: 'center' }}>
