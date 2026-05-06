@@ -907,7 +907,7 @@ function AdminPageContent() {
       // Check badge path results at end of final round
       const gameLength = getGameLength(adminGameMode)
       if (currentRound === gameLength) {
-        await checkBadgePathResults(adminDifficulty)
+        await checkBadgePathResults(adminDifficulty, adminGameMode, sessionName)
       }
 
       // Mark round as ended
@@ -1174,7 +1174,7 @@ function AdminPageContent() {
         setGreenwashingIncentiveTarget(scaledIncentiveTarget)
         setGreenwashingIncentiveBonusCredits(scaledIncentiveBonus)
 
-        const assignments = await getGreenwashingScenarioAssignments(investmentA, investmentB)
+        const assignments = await getGreenwashingScenarioAssignments(investmentA, investmentB, adminGameMode, sessionName)
         setGreenwashingPenalizedTeams(assignments.penalizedTeams)
         setGreenwashingThreatenedTeams(assignments.threateningTeams)
         setGreenwashingIncentivizedTeams(assignments.incentivizingTeams)
@@ -1210,7 +1210,7 @@ function AdminPageContent() {
       await advanceWithPreChecks(nextRound)
     } else {
       // Round 8 - check badge path results before ending
-      await checkBadgePathResults(adminDifficulty)
+      await checkBadgePathResults(adminDifficulty, adminGameMode, sessionName)
       setAlertModalConfig({
         title: "Game Complete",
         message: "Game complete! All 8 rounds finished. Badge path results have been processed."
@@ -1464,7 +1464,9 @@ function AdminPageContent() {
                   greenwashingPenalizedTeams.map((t) => t.team_id),
                   greenwashingThreatenedTeams.map((t) => t.team_id),
                   greenwashingIncentivizedTeams.map((t) => t.team_id),
-                  greenwashingPenaltyPoints
+                  greenwashingPenaltyPoints,
+                  adminGameMode,
+                  sessionName
                 )
                 setShowGreenwashingPopup(false)
                 setGreenwashingPenalizedTeams([])
@@ -1554,7 +1556,9 @@ Following teams are now receiving a Social Score penalty of ${Math.abs(greenwash
                     greenwashingPenalizedTeams.map((t) => t.team_id),
                     greenwashingThreatenedTeams.map((t) => t.team_id),
                     greenwashingIncentivizedTeams.map((t) => t.team_id),
-                    greenwashingPenaltyPoints
+                    greenwashingPenaltyPoints,
+                    adminGameMode,
+                    sessionName
                   )
                   setShowGreenwashingPopup(false)
                   setGreenwashingPenalizedTeams([])

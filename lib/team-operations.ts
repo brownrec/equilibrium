@@ -1263,7 +1263,9 @@ const shuffleTeamIds = (teamIds: string[]): string[] => {
 
 export async function getGreenwashingScenarioAssignments(
   investment1Id: string,
-  investment2Id: string
+  investment2Id: string,
+  gameMode?: string,
+  sessionName?: string | null
 ): Promise<GreenwashingScenarioAssignments> {
   const emptyAssignments: GreenwashingScenarioAssignments = {
     greenwashingTeams: [],
@@ -1273,7 +1275,7 @@ export async function getGreenwashingScenarioAssignments(
   }
 
   try {
-    const allTeams = await getAllTeams()
+    const allTeams = await getAllTeams(gameMode, "all", sessionName)
     if (allTeams.length === 0) return emptyAssignments
 
     const eligibleTeams = allTeams.filter((team) => {
@@ -1332,10 +1334,12 @@ export async function getGreenwashingScenarioAssignments(
 // Detect teams with greenwashing (SUST/BALANCED teams with either contradictory investment)
 export async function detectGreenwashingTeams(
   investment1Id: string,
-  investment2Id: string
+  investment2Id: string,
+  gameMode?: string,
+  sessionName?: string | null
 ): Promise<Array<{ team_id: string; team_name: string }>> {
   try {
-    const assignments = await getGreenwashingScenarioAssignments(investment1Id, investment2Id)
+    const assignments = await getGreenwashingScenarioAssignments(investment1Id, investment2Id, gameMode, sessionName)
     return assignments.greenwashingTeams
   } catch (error) {
     console.error("Error detecting greenwashing teams:", error)
@@ -1348,7 +1352,9 @@ export async function applyGreenwashingPenalty(
   penalizedTeamIds: string[],
   threateningTeamIds: string[],
   incentivizingTeamIds: string[],
-  penaltyPoints: number
+  penaltyPoints: number,
+  gameMode?: string,
+  sessionName?: string | null
 ): Promise<boolean> {
   try {
     const penalizedSet = new Set(penalizedTeamIds)
@@ -1378,7 +1384,7 @@ export async function applyGreenwashingPenalty(
     }
 
     // Assign threat/incentive groups to SUST/BALANCED cohorts across all universes.
-    const allTeams = await getAllTeams()
+    const allTeams = await getAllTeams(gameMode, "all", sessionName)
     const eligibleTeams = allTeams.filter((team) => {
       const strategy = resolveTeamStrategy(team)
       return strategy === "sust" || strategy === "balanced"
@@ -1414,7 +1420,11 @@ export async function applyGreenwashingPenalty(
 }
 
 // Check badge path results at end of game (round 8)
-export async function checkBadgePathResults(difficulty: GameDifficulty = "educative"): Promise<void> {
+export async function checkBadgePathResults(
+  difficulty: GameDifficulty = "educative",
+  gameMode?: string,
+  sessionName?: string | null
+): Promise<void> {
   try {
     const scenariosData = await import("@/data/scenarios.json")
     const scenario3 = (scenariosData.default as any[]).find((scenario: any) => scenario.id === "3")
@@ -1424,7 +1434,7 @@ export async function checkBadgePathResults(difficulty: GameDifficulty = "educat
     const incentivizingTarget = scaleBadgeTargetScore(Number(scenario3Effects.incentiveTargetSocScore ?? 65), difficulty)
     const incentivizingBonusCredits = scaleRewardCredits(Number(scenario3Effects.incentiveBonusCredits ?? 30), difficulty)
 
-    const allTeams = await getAllTeams()
+    const allTeams = await getAllTeams(gameMode, "all", sessionName)
     for (const team of allTeams) {
       const teamId = team.id
       const badgeStatus = await getBadgePathStatus(teamId)
