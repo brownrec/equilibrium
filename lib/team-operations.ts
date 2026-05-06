@@ -101,9 +101,9 @@ export async function setTeamStrategyProfile(
     withTimestamp.error?.code === "42703" ||
     details.includes("updated_at") && (details.includes("column") || details.includes("schema cache"))
   const missingStrategyProfileColumn =
-    withTimestamp.error?.code === "42703" &&
+    (withTimestamp.error?.code === "42703" || withTimestamp.error?.code === "PGRST204") &&
     details.includes("strategy_profile") &&
-    (details.includes("column") || details.includes("schema cache"))
+    (details.includes("column") || details.includes("schema cache") || details.includes("could not find"))
 
   if (missingStrategyProfileColumn) {
     const existing = await supabase
