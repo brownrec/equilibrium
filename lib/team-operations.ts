@@ -81,9 +81,6 @@ export async function setTeamStrategyProfile(
   teamId: string,
   strategyProfile: StrategyProfile
 ): Promise<boolean> {
-  // #region agent log
-  fetch('http://127.0.0.1:7779/ingest/c7fbb12b-1d53-4f22-bc6b-e6e558b4ff8f',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'ff01fd'},body:JSON.stringify({sessionId:'ff01fd',runId:'initial-debug',hypothesisId:'H1',location:'lib/team-operations.ts:setTeamStrategyProfile:start',message:'Attempting strategy_profile save',data:{teamId,strategyProfile},timestamp:Date.now()})}).catch(()=>{});
-  // #endregion
   const withTimestamp = await supabase
     .from("teams")
     .update({
@@ -113,9 +110,6 @@ export async function setTeamStrategyProfile(
       .single()
 
     if (existing.error) {
-      // #region agent log
-      fetch('http://127.0.0.1:7779/ingest/c7fbb12b-1d53-4f22-bc6b-e6e558b4ff8f',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'ff01fd'},body:JSON.stringify({sessionId:'ff01fd',runId:'initial-debug',hypothesisId:'H1',location:'lib/team-operations.ts:setTeamStrategyProfile:session-notes-read-error',message:'Could not read session_notes for strategy fallback',data:{teamId,code:existing.error?.code||null,message:existing.error?.message||null,details:existing.error?.details||null},timestamp:Date.now()})}).catch(()=>{});
-      // #endregion
       console.error("Error reading team session notes for strategy fallback:", existing.error)
       return false
     }
@@ -130,9 +124,6 @@ export async function setTeamStrategyProfile(
       .eq("id", teamId)
 
     if (!withUpdatedAt.error) {
-      // #region agent log
-      fetch('http://127.0.0.1:7779/ingest/c7fbb12b-1d53-4f22-bc6b-e6e558b4ff8f',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'ff01fd'},body:JSON.stringify({sessionId:'ff01fd',runId:'initial-debug',hypothesisId:'H1',location:'lib/team-operations.ts:setTeamStrategyProfile:session-notes-success',message:'Stored strategy in session_notes fallback',data:{teamId,strategyProfile},timestamp:Date.now()})}).catch(()=>{});
-      // #endregion
       return true
     }
 
@@ -144,23 +135,14 @@ export async function setTeamStrategyProfile(
       .eq("id", teamId)
 
     if (retryWithoutUpdatedAt.error) {
-      // #region agent log
-      fetch('http://127.0.0.1:7779/ingest/c7fbb12b-1d53-4f22-bc6b-e6e558b4ff8f',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'ff01fd'},body:JSON.stringify({sessionId:'ff01fd',runId:'initial-debug',hypothesisId:'H1',location:'lib/team-operations.ts:setTeamStrategyProfile:session-notes-write-error',message:'Failed writing strategy fallback to session_notes',data:{teamId,code:retryWithoutUpdatedAt.error?.code||null,message:retryWithoutUpdatedAt.error?.message||null,details:retryWithoutUpdatedAt.error?.details||null},timestamp:Date.now()})}).catch(()=>{});
-      // #endregion
       console.error("Error writing team session notes for strategy fallback:", retryWithoutUpdatedAt.error)
       return false
     }
 
-    // #region agent log
-    fetch('http://127.0.0.1:7779/ingest/c7fbb12b-1d53-4f22-bc6b-e6e558b4ff8f',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'ff01fd'},body:JSON.stringify({sessionId:'ff01fd',runId:'initial-debug',hypothesisId:'H1',location:'lib/team-operations.ts:setTeamStrategyProfile:session-notes-success-no-updated-at',message:'Stored strategy in session_notes fallback without updated_at',data:{teamId,strategyProfile},timestamp:Date.now()})}).catch(()=>{});
-    // #endregion
     return true
   }
 
   if (!missingUpdatedAtColumn) {
-    // #region agent log
-    fetch('http://127.0.0.1:7779/ingest/c7fbb12b-1d53-4f22-bc6b-e6e558b4ff8f',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'ff01fd'},body:JSON.stringify({sessionId:'ff01fd',runId:'initial-debug',hypothesisId:'H1',location:'lib/team-operations.ts:setTeamStrategyProfile:primary-error',message:'Primary strategy_profile update failed with non-updated_at error',data:{teamId,code:withTimestamp.error?.code||null,message:withTimestamp.error?.message||null,details:withTimestamp.error?.details||null},timestamp:Date.now()})}).catch(()=>{});
-    // #endregion
     console.error("Error updating team strategy profile:", withTimestamp.error)
     return false
   }
@@ -173,16 +155,9 @@ export async function setTeamStrategyProfile(
     .eq("id", teamId)
 
   if (fallback.error) {
-    // #region agent log
-    fetch('http://127.0.0.1:7779/ingest/c7fbb12b-1d53-4f22-bc6b-e6e558b4ff8f',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'ff01fd'},body:JSON.stringify({sessionId:'ff01fd',runId:'initial-debug',hypothesisId:'H1',location:'lib/team-operations.ts:setTeamStrategyProfile:fallback-error',message:'Fallback strategy_profile update also failed',data:{teamId,code:fallback.error?.code||null,message:fallback.error?.message||null,details:fallback.error?.details||null},timestamp:Date.now()})}).catch(()=>{});
-    // #endregion
     console.error("Error updating team strategy profile:", fallback.error)
     return false
   }
-
-  // #region agent log
-  fetch('http://127.0.0.1:7779/ingest/c7fbb12b-1d53-4f22-bc6b-e6e558b4ff8f',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'ff01fd'},body:JSON.stringify({sessionId:'ff01fd',runId:'initial-debug',hypothesisId:'H1',location:'lib/team-operations.ts:setTeamStrategyProfile:fallback-success',message:'Fallback strategy_profile update succeeded',data:{teamId,strategyProfile},timestamp:Date.now()})}).catch(()=>{});
-  // #endregion
   return true
 }
 

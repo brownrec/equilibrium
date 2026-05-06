@@ -794,9 +794,6 @@ export async function getTrendsAnalysisData(
       console.error("getTrendsAnalysisData - failed to load teams:", error)
       return []
     }
-    // #region agent log
-    fetch('http://127.0.0.1:7779/ingest/c7fbb12b-1d53-4f22-bc6b-e6e558b4ff8f',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'ff01fd'},body:JSON.stringify({sessionId:'ff01fd',runId:'initial-debug',hypothesisId:'H3',location:'lib/debrief-operations.ts:getTrendsAnalysisData:teams-query',message:'Trends team scope result',data:{gameMode,sessionName:scopedSession||null,teamCount:data.length,sample:data.slice(0,8).map((t:any)=>({id:t.id,team_name:t.team_name,game_mode:t.game_mode||null,session_name:t.session_name||null,strategy_profile:t.strategy_profile||null}))},timestamp:Date.now()})}).catch(()=>{});
-    // #endregion
     return data as TeamData[]
   }
 
@@ -912,10 +909,6 @@ export async function getTrendsAnalysisData(
     }
     countedInvestments += 1
   })
-  // #region agent log
-  fetch('http://127.0.0.1:7779/ingest/c7fbb12b-1d53-4f22-bc6b-e6e558b4ff8f',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'ff01fd'},body:JSON.stringify({sessionId:'ff01fd',runId:'initial-debug',hypothesisId:'H4',location:'lib/debrief-operations.ts:getTrendsAnalysisData:investment-aggregation',message:'Trends investment aggregation summary',data:{teamCount:teamIds.length,investmentRows:(investmentsRows||[]).length,countedInvestments,skippedInvestmentsNoStrategy,knownRoundsCount:knownRounds.length},timestamp:Date.now()})}).catch(()=>{});
-  // #endregion
-
   const bidBySelectedCategory: Record<"eco" | "sust" | "balanced", Map<number, Record<SustainabilityCategory, number>>> = {
     eco: createRoundMap(),
     sust: createRoundMap(),

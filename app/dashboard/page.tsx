@@ -2652,8 +2652,8 @@ export default function DashboardPage() {
                           : "balanced"
                     const strategySaved = await setTeamStrategyProfile(teamId, normalizedStrategy)
                     if (!strategySaved) {
-                      // Do not block gameplay flow if strategy persistence fails in a legacy schema.
-                      console.warn("Strategy profile could not be persisted for team:", teamId)
+                      setErrorMessage("We couldn't save your strategy selection. Please try again.")
+                      return
                     }
                     setBadgePathOptedIn(normalizedStrategy !== "eco")
                   }
