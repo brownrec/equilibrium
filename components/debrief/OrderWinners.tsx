@@ -5,15 +5,17 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { getOrderWinnersCount } from "@/lib/debrief-operations"
 import { Trophy } from "lucide-react"
+import { STRATEGY_COLORS } from "@/lib/debrief-operations"
 
 const DOMINANCE_COLORS = {
-  eco: "#edae49",
-  sust: "#16a34a",
-  balanced: "#f97316",
+  eco: STRATEGY_COLORS.eco,
+  sust: STRATEGY_COLORS.sust,
+  balanced: STRATEGY_COLORS.balanced,
+  unknown: "#64748b",
 } as const
 
 export default function OrderWinners({ gameMode, sessionName }: { gameMode: string; sessionName?: string | null }) {
-  const [winners, setWinners] = useState<Array<{ team_name: string; orders_won: number; dominance: "eco" | "sust" | "balanced" }>>([])
+  const [winners, setWinners] = useState<Array<{ team_name: string; orders_won: number; dominance: "eco" | "sust" | "balanced" | "unknown" }>>([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {

@@ -7,12 +7,13 @@ import { getAllTeams } from "@/lib/team-operations"
 import { TeamData } from "@/lib/team-operations"
 import { TrendingUp } from "lucide-react"
 import { isLargeCohortGame, getUniverseDisplay } from "@/lib/game-mode-utils"
-import { teamDominanceFromProfileOrPoints } from "@/lib/debrief-operations"
+import { normalizeStrategyProfile, STRATEGY_COLORS } from "@/lib/debrief-operations"
 
 const DOMINANCE_COLORS = {
-  eco: "#edae49",
-  sust: "#16a34a",
-  balanced: "#f97316",
+  eco: STRATEGY_COLORS.eco,
+  sust: STRATEGY_COLORS.sust,
+  balanced: STRATEGY_COLORS.balanced,
+  unknown: "#64748b",
 } as const
 
 export default function MainLeaderboard({ gameMode, sessionName }: { gameMode: string; sessionName?: string | null }) {
@@ -124,7 +125,7 @@ export default function MainLeaderboard({ gameMode, sessionName }: { gameMode: s
         <tbody>
           {tableTeams.map((team, index) => {
             const isBankruptFlag = team.credits < 0 || team.is_bankrupt === true
-            const dominance = teamDominanceFromProfileOrPoints(team)
+            const dominance = normalizeStrategyProfile(team.strategy_profile) || "unknown"
             return (
             <tr key={team.id} style={{ backgroundColor: isBankruptFlag ? "#fef2f2" : (index % 2 === 0 ? "#ffffff" : "#f8fafc") }}>
               <td style={{ padding: "0.55rem 0.45rem", fontWeight: 700, color: "#0f172a" }}>{index + 1}</td>

@@ -34,7 +34,7 @@ import {
 } from "@/lib/balance-config"
 import { getUniversesForGameMode } from "@/lib/team-operations"
 import { recordWonOrder, updateTeamStats, getTeamWonOrders, processRewardPool, getPurchasedInvestments } from "@/lib/team-operations"
-import { recordRoundStats, getBalancedScenarioRoleAssignments } from "@/lib/debrief-operations"
+import { recordRoundStats, getBalancedScenarioRoleAssignments, normalizeStrategyProfile, STRATEGY_COLORS } from "@/lib/debrief-operations"
 import MainLeaderboard from "@/components/debrief/MainLeaderboard"
 
 function AdminPageContent() {
@@ -73,7 +73,7 @@ function AdminPageContent() {
   const [pendingRoundNewsFlash, setPendingRoundNewsFlash] = useState<number | null>(null)
   const [roundNewsFlashConfig, setRoundNewsFlashConfig] = useState<{ title: string; message: string; iconType: "warning" | "flash" } | null>(null)
   const [sessionName, setSessionName] = useState<string | null>(null)
-  const [teamsReadyStatus, setTeamsReadyStatus] = useState<Array<{ team_id: string; team_name: string; is_ready: boolean; universe?: string | null }>>([])
+  const [teamsReadyStatus, setTeamsReadyStatus] = useState<Array<{ team_id: string; team_name: string; is_ready: boolean; universe?: string | null; strategy_profile?: string | null }>>([])
   const [winnersCalculatedForRound, setWinnersCalculatedForRound] = useState<number | null>(null)
   const [bidderCountsByOrder, setBidderCountsByOrder] = useState<Record<string, number>>({})
   const [hasRoundOneStarted, setHasRoundOneStarted] = useState(false)
@@ -138,6 +138,14 @@ function AdminPageContent() {
   }, [currentRound, allWonOrders, adminGameMode, teams, selectedUniverse, balancedOrders])
 
   const compactLayout = !isLargeCohortGame(adminGameMode)
+
+  const getStrategyNameColor = (strategyProfile: unknown): string => {
+    const strategy = normalizeStrategyProfile(strategyProfile)
+    if (strategy === "eco") return STRATEGY_COLORS.eco
+    if (strategy === "sust") return STRATEGY_COLORS.sust
+    if (strategy === "balanced") return STRATEGY_COLORS.balanced
+    return "#64748b"
+  }
   const headerPadding = compactLayout ? "0.75rem 1.5rem" : "1rem 2rem"
   const mainPadding = compactLayout ? "1rem 1.25rem" : "2rem"
   const orderCardHeight = compactLayout ? (roundEnded ? "352px" : "320px") : (roundEnded ? "410px" : "380px")
@@ -985,7 +993,8 @@ function AdminPageContent() {
             team_id: team.id,
             team_name: team.team_name,
             is_ready: isReady,
-            universe: team.universe || null
+            universe: team.universe || null,
+            strategy_profile: team.strategy_profile || null,
           }
         })
       
@@ -2041,12 +2050,11 @@ Following teams are now receiving a Social Score penalty of ${Math.abs(greenwash
                                   >
                                     {(() => {
                                       const wonOrderCodes = winnerOrdersByUniverseTeam.get(`${universe}|${team.team_name}`) || []
-                                      const isWinnerTeam = wonOrderCodes.length > 0
                                       return (
                                         <>
                                     <span style={{
-                                          color: isWinnerTeam ? '#b7791f' : (team.is_ready ? '#16a34a' : '#6b7280'),
-                                          fontWeight: isWinnerTeam ? '800' : (team.is_ready ? '700' : '400'),
+                                          color: getStrategyNameColor(team.strategy_profile),
+                                          fontWeight: 700,
                                           textAlign: 'center'
                                     }}>
                                       {index + 1}. {team.team_name}
@@ -2107,8 +2115,8 @@ Following teams are now receiving a Social Score penalty of ${Math.abs(greenwash
                             {teamsReadyStatus.slice(0, Math.ceil(teamsReadyStatus.length / 2)).map((team, index) => (
                               <div key={team.team_id} style={{ fontSize: '0.875rem', letterSpacing: '-0.02em', textAlign: 'center', width: '100%' }}>
                                 <span style={{
-                                  color: team.is_ready ? '#16a34a' : '#6b7280',
-                                  fontWeight: team.is_ready ? '700' : '400'
+                                  color: getStrategyNameColor(team.strategy_profile),
+                                  fontWeight: 700
                                 }}>
                                   {index + 1}. {team.team_name}
                                 </span>
@@ -2120,8 +2128,8 @@ Following teams are now receiving a Social Score penalty of ${Math.abs(greenwash
                             {teamsReadyStatus.slice(Math.ceil(teamsReadyStatus.length / 2)).map((team, index) => (
                               <div key={team.team_id} style={{ fontSize: '0.875rem', letterSpacing: '-0.02em', textAlign: 'center', width: '100%' }}>
                                 <span style={{
-                                  color: team.is_ready ? '#16a34a' : '#6b7280',
-                                  fontWeight: team.is_ready ? '700' : '400'
+                                  color: getStrategyNameColor(team.strategy_profile),
+                                  fontWeight: 700
                                 }}>
                                   {Math.ceil(teamsReadyStatus.length / 2) + index + 1}. {team.team_name}
                                 </span>

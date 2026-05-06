@@ -48,7 +48,7 @@ export const STRATEGY_COLORS = {
 
 type TrendStrategy = "eco" | "env" | "soc" | "balanced"
 
-function normalizeStrategyProfile(rawProfile: unknown): "eco" | "sust" | "balanced" | null {
+export function normalizeStrategyProfile(rawProfile: unknown): "eco" | "sust" | "balanced" | null {
   const profile = String(rawProfile || "").trim().toLowerCase()
   if (!profile) return null
 
@@ -64,16 +64,12 @@ function normalizeStrategyProfile(rawProfile: unknown): "eco" | "sust" | "balanc
   return null
 }
 
-function resolveTrendStrategy(team: TeamData): TrendStrategy {
+function resolveTrendStrategy(team: TeamData): TrendStrategy | null {
   const persisted = normalizeStrategyProfile(team.strategy_profile)
   if (persisted === "eco") return "eco"
   if (persisted === "sust") return "env"
   if (persisted === "balanced") return "balanced"
-
-  const dominance = teamDominanceFromPoints(team)
-  if (dominance === "eco") return "eco"
-  if (dominance === "sust") return "env"
-  return "balanced"
+  return null
 }
 
 // Record team stats for a round (should be called after each round ends)
@@ -760,16 +756,17 @@ export async function getOrderWinnersCount(
   gameMode: string,
   universe?: string,
   sessionName?: string | null
-): Promise<Array<{ team_name: string; orders_won: number; dominance: "eco" | "sust" | "balanced" }>> {
+): Promise<Array<{ team_name: string; orders_won: number; dominance: "eco" | "sust" | "balanced" | "unknown" }>> {
   const allTeams = await getAllTeams(gameMode, universe, sessionName)
-  const results: Array<{ team_name: string; orders_won: number; dominance: "eco" | "sust" | "balanced" }> = []
+  const results: Array<{ team_name: string; orders_won: number; dominance: "eco" | "sust" | "balanced" | "unknown" }> = []
   
   for (const team of allTeams) {
     const wonOrders = await getTeamWonOrders(team.id)
+    const strategy = normalizeStrategyProfile(team.strategy_profile)
     results.push({
       team_name: team.team_name,
       orders_won: wonOrders.length,
-      dominance: teamDominanceFromProfileOrPoints(team),
+      dominance: strategy || "unknown",
     })
   }
   
@@ -824,7 +821,7 @@ export async function getTrendsAnalysisData(
   }
 
   const teamIdSet = new Set(teamIds)
-  const teamStrategyById = new Map<string, TrendStrategy>()
+  const teamStrategyById = new Map<string, TrendStrategy | null>()
   teams.forEach((team) => {
     teamStrategyById.set(team.id, resolveTrendStrategy(team))
   })
@@ -896,7 +893,8 @@ export async function getTrendsAnalysisData(
     if (!teamIdSet.has(teamId)) return
     const category = investmentCategoryById.get(String(row.investment_id)) || "balanced"
     const round = inferPurchaseRound(row.purchased_at)
-    const strategy = teamStrategyById.get(teamId) || "balanced"
+    const strategy = teamStrategyById.get(teamId)
+    if (!strategy) return
     if (category === "eco") {
       investmentBySelectedCategory.eco.get(round)![strategy] += 1
     } else if (category === "balanced") {
@@ -918,7 +916,8 @@ export async function getTrendsAnalysisData(
     const teamId = String(bid.team_id)
     if (!teamIdSet.has(teamId)) return
     const category = orderCategoryById.get(String(bid.order_id)) || "balanced"
-    const strategy = teamStrategyById.get(teamId) || "balanced"
+    const strategy = teamStrategyById.get(teamId)
+    if (!strategy) return
     if (category === "eco") {
       bidBySelectedCategory.eco.get(round)![strategy] += 1
     } else if (category === "balanced") {
