@@ -1674,11 +1674,6 @@ export default function DashboardPage() {
     if (showInfoMode) return
     if (!teamId) return
 
-    if (isRoundZeroSandbox) {
-      setErrorMessage("Round 1 has not started yet. This is the practice stage (Round 0).")
-      return
-    }
-    
     if (isBankrupt) {
       setErrorMessage("You cannot mark ready while bankrupt.")
       return
@@ -3025,8 +3020,8 @@ export default function DashboardPage() {
 
       {/* Investment Confirmation Modal */}
       {showInvestmentConfirm && pendingInvestment && (
-        <div className="fixed inset-0 flex items-center justify-center" style={{ zIndex: 9999, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17, 24, 39, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <Card className="bg-white shadow-xl relative" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: 'min(92vw, 500px)', maxWidth: '500px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative', padding: '16px', boxSizing: 'border-box' }}>
+        <div className="fixed inset-0 flex items-center justify-center" style={{ zIndex: 10001, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17, 24, 39, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <Card className="bg-white shadow-xl relative" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: 'min(92vw, 500px)', maxWidth: '500px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10002, position: 'relative', padding: '16px', boxSizing: 'border-box' }}>
             {/* Close Button */}
             <button
               onClick={() => {

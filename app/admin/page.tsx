@@ -313,8 +313,7 @@ function AdminPageContent() {
         const roundOneStarted =
           Number(gameState.current_round || 1) > 1 ||
           (Number(gameState.current_round || 1) === 1 &&
-            Boolean(gameState.round_start_time) &&
-            !Boolean(gameState.round_ended))
+            Boolean(gameState.round_start_time))
         setHasRoundOneStarted(roundOneStarted)
         
         // Only set session name if session is active (has name and hasn't ended)
@@ -898,10 +897,10 @@ function AdminPageContent() {
   // Automatically calculate winners when round ends
   useEffect(() => {
     const activeSessionName = sessionName || scopedSessionFromUrl
-    if (roundEnded && hasRoundOneStarted && !calculatingWinners && activeSessionName && winnersCalculatedForRound !== currentRound) {
+    if (roundEnded && !calculatingWinners && activeSessionName && winnersCalculatedForRound !== currentRound) {
       handleCalculateWinners()
     }
-  }, [roundEnded, hasRoundOneStarted, calculatingWinners, sessionName, scopedSessionFromUrl, winnersCalculatedForRound, currentRound])
+  }, [roundEnded, calculatingWinners, sessionName, scopedSessionFromUrl, winnersCalculatedForRound, currentRound])
 
   const endRoundNow = async () => {
     if (endingRoundRef.current) return
