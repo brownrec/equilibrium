@@ -7,7 +7,7 @@ import { Trophy, RefreshCw, Eye, EyeOff, Play, Clock, CheckCircle, Settings, Bar
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { getAllTeams, getGameState, updateGameState, getAllBidsForRound, areAllTeamsReady, getAllWonOrders, getGreenwashingScenarioAssignments, applyGreenwashingPenalty, checkBadgePathResults, getAllTeamsReadyStatus, resetSessionTeamsForRoundStart, getSurveyPreferences, getSurveySessionRegistration, markSurveySessionEnded, sortTeamsByEco } from "@/lib/team-operations"
+import { getAllTeams, getGameState, updateGameState, getAllBidsForRound, areAllTeamsReady, getAllWonOrders, getGreenwashingScenarioAssignments, applyGreenwashingPenalty, checkBadgePathResults, getAllTeamsReadyStatus, resetSessionTeamsForRoundStart, getSurveyPreferences, getSurveySessionRegistration, markSurveySessionEnded, sortTeamsByEco, loadTeamData } from "@/lib/team-operations"
 import { TeamData } from "@/lib/team-operations"
 import { Order, getRequirementDisplay, calculateOrderWinner, Bid } from "@/lib/game-utils"
 import ordersData from "@/data/orders.json"
@@ -416,6 +416,16 @@ function AdminPageContent() {
         // Calculate winners for each universe separately
         for (const universeLetter of availableUniverses) {
           const universeTeams = await getAllTeams(adminGameMode, universeLetter, sessionName)
+          const universeTeamById = new Map(universeTeams.map((team) => [team.id, team]))
+          const getUniverseTeam = async (teamId: string) => {
+            const cached = universeTeamById.get(teamId)
+            if (cached) return cached
+            const loaded = await loadTeamData(teamId)
+            if (loaded) {
+              universeTeamById.set(teamId, loaded)
+            }
+            return loaded
+          }
           const sortedUniverseTeams = [...universeTeams].sort(
             (a, b) => new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime()
           )
@@ -477,9 +487,10 @@ function AdminPageContent() {
               continue
             }
 
-            const bidsWithStats: Bid[] = eligibleOrderBids.map(bid => {
-              const team = universeTeams.find(t => t.id === bid.team_id)
-              return {
+            const bidsWithStats: Bid[] = []
+            for (const bid of eligibleOrderBids) {
+              const team = await getUniverseTeam(bid.team_id)
+              bidsWithStats.push({
                 orderId: bid.order_id,
                 bidAmount: bid.bid_amount,
                 teamId: bid.team_id,
@@ -489,8 +500,8 @@ function AdminPageContent() {
                   env: team?.env_points || 0,
                   soc: team?.soc_points || 0,
                 },
-              }
-            })
+              })
+            }
             universeOrderCandidates.set(order.id, bidsWithStats)
 
             let prioritizationType: "env_points" | undefined = undefined
@@ -566,7 +577,7 @@ function AdminPageContent() {
           }
 
           for (const [teamId, selection] of selectedUniverseWinnerByTeam.entries()) {
-            const winningTeam = universeTeams.find((team) => team.id === teamId)
+            const winningTeam = await getUniverseTeam(teamId)
             winners.push({
               orderId: selection.order.id,
               orderName: `${selection.order.id}. ${selection.order.name}`,
@@ -616,6 +627,16 @@ function AdminPageContent() {
         const universeFilter = selectedUniverse !== "all" ? selectedUniverse : undefined
         const allBids = await getAllBidsForRound(currentRound)
         const allTeams = await getAllTeams(adminGameMode, universeFilter, sessionName)
+        const teamById = new Map(allTeams.map((team) => [team.id, team]))
+        const getTeam = async (teamId: string) => {
+          const cached = teamById.get(teamId)
+          if (cached) return cached
+          const loaded = await loadTeamData(teamId)
+          if (loaded) {
+            teamById.set(teamId, loaded)
+          }
+          return loaded
+        }
         const sortedTeams = [...allTeams].sort(
           (a, b) => new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime()
         )
@@ -676,9 +697,10 @@ function AdminPageContent() {
           }
 
           // Get team stats for each bidder
-          const bidsWithStats: Bid[] = eligibleOrderBids.map(bid => {
-            const team = allTeams.find(t => t.id === bid.team_id)
-            return {
+          const bidsWithStats: Bid[] = []
+          for (const bid of eligibleOrderBids) {
+            const team = await getTeam(bid.team_id)
+            bidsWithStats.push({
               orderId: bid.order_id,
               bidAmount: bid.bid_amount,
               teamId: bid.team_id,
@@ -688,8 +710,8 @@ function AdminPageContent() {
                 env: team?.env_points || 0,
                 soc: team?.soc_points || 0,
               },
-            }
-          })
+            })
+          }
           orderCandidatesById.set(order.id, bidsWithStats)
 
           // Check if scenario 1b (Mimetic Pressure) is active for this round
@@ -768,7 +790,7 @@ function AdminPageContent() {
         }
 
         for (const [teamId, selection] of selectedWinnerByTeam.entries()) {
-          const winningTeam = allTeams.find((team) => team.id === teamId)
+          const winningTeam = await getTeam(teamId)
           winners.push({
             orderId: selection.order.id,
             orderName: `${selection.order.id}. ${selection.order.name}`,

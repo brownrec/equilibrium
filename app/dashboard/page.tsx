@@ -2684,7 +2684,7 @@ export default function DashboardPage() {
               </div>
               {currentScenario.effects?.showLeaderboard && (
                 <div className="bg-green-50 p-4 rounded-lg border border-green-200">
-                  <p className="text-sm font-bold text-green-900 mb-3 text-center">
+                  <p className="text-sm font-bold text-green-900 mb-3 text-center" style={{ textAlign: "center", width: "100%" }}>
                     {isLargeCohortGame(gameMode)
                       ? "Environmental Order (Your Universe)"
                       : "Environmental Order"}
@@ -2692,7 +2692,7 @@ export default function DashboardPage() {
                   {environmentalLeaderboard.length > 0 ? (
                     <div className="scenario-env-table">
                       <div className="scenario-env-table-scroll">
-                        <table style={{ width: "100%", borderCollapse: "separate", borderSpacing: "0 8px", tableLayout: "fixed" }}>
+                        <table style={{ width: "100%", borderCollapse: "separate", borderSpacing: "0 8px", tableLayout: "fixed", backgroundColor: "#ecfdf5", borderRadius: "0.5rem", padding: "0.25rem" }}>
                           <thead>
                             <tr className="scenario-env-table-header">
                               <th style={{ width: "12%", textAlign: "center", padding: "8px 4px", color: "#14532d", fontSize: "0.75rem", fontWeight: 700 }}>No.</th>
@@ -3199,7 +3199,7 @@ export default function DashboardPage() {
         <div className="fixed inset-0 flex items-center justify-center" style={{ zIndex: 9999, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17, 24, 39, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)' }}>
           <Card className="max-h-[90vh] overflow-y-auto bg-white shadow-xl" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: '70%', maxWidth: '700px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative' }}>
             <CardHeader>
-              <CardTitle className="text-2xl">Round {currentRound} Results</CardTitle>
+              <CardTitle className="text-2xl">Round {currentRound === 1 && !roundLive ? 0 : currentRound} Results</CardTitle>
               <CardDescription>Here are the results of your bids</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">

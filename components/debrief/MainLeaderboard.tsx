@@ -16,9 +16,9 @@ const DOMINANCE_COLORS = {
 
 const getTeamDominance = (team: TeamData): "eco" | "sust" | "balanced" => {
   const profile = String(team.strategy_profile || "").trim().toLowerCase()
-  if (profile === "eco") return "eco"
-  if (profile === "sust") return "sust"
-  if (profile === "balanced") return "balanced"
+  if (["eco", "ecological", "environmentalist", "environmental"].includes(profile)) return "eco"
+  if (["sust", "sustainable", "sustainability"].includes(profile)) return "sust"
+  if (["balanced", "balance", "bal"].includes(profile)) return "balanced"
   const eco = Number(team.eco_points || 0)
   const env = Number(team.env_points || 0)
   const soc = Number(team.soc_points || 0)
