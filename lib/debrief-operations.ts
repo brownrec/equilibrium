@@ -48,8 +48,24 @@ export const STRATEGY_COLORS = {
 
 type TrendStrategy = "eco" | "env" | "soc" | "balanced"
 
+function normalizeStrategyProfile(rawProfile: unknown): "eco" | "sust" | "balanced" | null {
+  const profile = String(rawProfile || "").trim().toLowerCase()
+  if (!profile) return null
+
+  if (profile === "eco" || profile.includes("eco") || profile.includes("environmentalist") || profile.includes("environmental")) {
+    return "eco"
+  }
+  if (profile === "sust" || profile.includes("sust") || profile.includes("sustain")) {
+    return "sust"
+  }
+  if (profile === "balanced" || profile.includes("balanc") || profile === "bal") {
+    return "balanced"
+  }
+  return null
+}
+
 function resolveTrendStrategy(team: TeamData): TrendStrategy {
-  const persisted = String(team.strategy_profile || "").trim().toLowerCase()
+  const persisted = normalizeStrategyProfile(team.strategy_profile)
   if (persisted === "eco") return "eco"
   if (persisted === "sust") return "env"
   if (persisted === "balanced") return "balanced"
@@ -972,10 +988,8 @@ export function teamDominanceFromPoints(team: TeamData): "eco" | "sust" | "balan
 }
 
 export function teamDominanceFromProfileOrPoints(team: TeamData): "eco" | "sust" | "balanced" {
-  const profile = String(team.strategy_profile || "").trim().toLowerCase()
-  if (profile === "eco") return "eco"
-  if (profile === "sust") return "sust"
-  if (profile === "balanced") return "balanced"
+  const profile = normalizeStrategyProfile(team.strategy_profile)
+  if (profile) return profile
   return teamDominanceFromPoints(team)
 }
 

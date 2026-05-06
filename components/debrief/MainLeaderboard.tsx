@@ -7,29 +7,13 @@ import { getAllTeams } from "@/lib/team-operations"
 import { TeamData } from "@/lib/team-operations"
 import { TrendingUp } from "lucide-react"
 import { isLargeCohortGame, getUniverseDisplay } from "@/lib/game-mode-utils"
+import { teamDominanceFromProfileOrPoints } from "@/lib/debrief-operations"
 
 const DOMINANCE_COLORS = {
   eco: "#edae49",
   sust: "#16a34a",
   balanced: "#f97316",
 } as const
-
-const getTeamDominance = (team: TeamData): "eco" | "sust" | "balanced" => {
-  const profile = String(team.strategy_profile || "").trim().toLowerCase()
-  if (["eco", "ecological", "environmentalist", "environmental"].includes(profile)) return "eco"
-  if (["sust", "sustainable", "sustainability"].includes(profile)) return "sust"
-  if (["balanced", "balance", "bal"].includes(profile)) return "balanced"
-  const eco = Number(team.eco_points || 0)
-  const env = Number(team.env_points || 0)
-  const soc = Number(team.soc_points || 0)
-  const total = eco + env + soc
-  if (total <= 0) return "balanced"
-  const ecoShare = eco / total
-  const sustShare = (env + soc) / total
-  if (ecoShare >= 0.45) return "eco"
-  if (sustShare >= 0.55) return "sust"
-  return "balanced"
-}
 
 export default function MainLeaderboard({ gameMode, sessionName }: { gameMode: string; sessionName?: string | null }) {
   const [teams, setTeams] = useState<TeamData[]>([])
@@ -140,7 +124,7 @@ export default function MainLeaderboard({ gameMode, sessionName }: { gameMode: s
         <tbody>
           {tableTeams.map((team, index) => {
             const isBankruptFlag = team.credits < 0 || team.is_bankrupt === true
-            const dominance = getTeamDominance(team)
+            const dominance = teamDominanceFromProfileOrPoints(team)
             return (
             <tr key={team.id} style={{ backgroundColor: isBankruptFlag ? "#fef2f2" : (index % 2 === 0 ? "#ffffff" : "#f8fafc") }}>
               <td style={{ padding: "0.55rem 0.45rem", fontWeight: 700, color: "#0f172a" }}>{index + 1}</td>
