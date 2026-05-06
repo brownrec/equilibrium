@@ -21,7 +21,6 @@ import {
   isLargeCohortGame,
   getUniverseDisplay,
   getOrderScaleForTeamCount,
-  getScenarioCollectiveActionTargetCredits,
   getRewardPoolConfigForTeamCount,
   isLongGame,
 } from "@/lib/game-mode-utils"
@@ -29,15 +28,13 @@ import {
   getOrderPayoutCredits,
   getRoundIncomeForDifficulty,
   scaleBadgeTargetScore,
-  scaleCollectiveBonusPoints,
-  scaleCollectiveTarget,
   scaleGreenwashingPenalty,
   scaleOrderByDifficulty,
   scaleRewardCredits,
 } from "@/lib/balance-config"
 import { getUniversesForGameMode } from "@/lib/team-operations"
-import { recordWonOrder, updateTeamStats, getTeamWonOrders, processCollectiveAction, processRewardPool } from "@/lib/team-operations"
-import { recordRoundStats } from "@/lib/debrief-operations"
+import { recordWonOrder, updateTeamStats, getTeamWonOrders, processRewardPool, getPurchasedInvestments } from "@/lib/team-operations"
+import { recordRoundStats, getBalancedScenarioRoleAssignments } from "@/lib/debrief-operations"
 import MainLeaderboard from "@/components/debrief/MainLeaderboard"
 
 function AdminPageContent() {
@@ -412,12 +409,36 @@ function AdminPageContent() {
         bidderCounts[bid.order_id] = (bidderCounts[bid.order_id] || 0) + 1
       })
       setBidderCountsByOrder(bidderCounts)
+      const scenariosData = await import("@/data/scenarios.json").then(m => m.default)
 
       // For large cohort games, calculate winners per universe
       if (isLargeCohortGame(adminGameMode) && selectedUniverse === "all" && availableUniverses.length > 0) {
         // Calculate winners for each universe separately
         for (const universeLetter of availableUniverses) {
           const universeTeams = await getAllTeams(adminGameMode, universeLetter, sessionName)
+          const sortedUniverseTeams = [...universeTeams].sort(
+            (a, b) => new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime()
+          )
+          const roleAssignments = await getBalancedScenarioRoleAssignments(adminGameMode, sessionName, universeLetter)
+          const coerciveAssignedNumbers = new Set(roleAssignments.coercive)
+          const activeScenario1a = (scenariosData as any[]).find((scenario: any) => {
+            const affectedRounds = getScenarioAffectedRounds(scenario, adminGameMode)
+            return scenario.id === "1a" && affectedRounds?.includes(currentRound)
+          })
+          const scenario1aOrderTypes = new Set<string>(activeScenario1a?.effects?.orderTypes || [])
+          const scenario1aRequiredInvestment = String(activeScenario1a?.effects?.requiredInvestment || "C1")
+          const scenario1aBlockedTeamIds = new Set<string>()
+          if (activeScenario1a) {
+            for (let index = 0; index < sortedUniverseTeams.length; index += 1) {
+              const team = sortedUniverseTeams[index]
+              const teamNumber = index + 1
+              if (!coerciveAssignedNumbers.has(teamNumber)) continue
+              const investments = await getPurchasedInvestments(team.id)
+              if (!investments.includes(scenario1aRequiredInvestment)) {
+                scenario1aBlockedTeamIds.add(team.id)
+              }
+            }
+          }
           const teamIds = universeTeams.map(t => t.id)
           const universeBids = await getAllBidsForRound(currentRound, teamIds)
           const provisionalUniverseWinners: Array<{
@@ -440,8 +461,23 @@ function AdminPageContent() {
               })
               continue
             }
+            const orderType = order.id.slice(-1)
+            const eligibleOrderBids =
+              activeScenario1a && scenario1aOrderTypes.has(orderType)
+                ? orderBids.filter((bid) => !scenario1aBlockedTeamIds.has(bid.team_id))
+                : orderBids
+            if (eligibleOrderBids.length === 0) {
+              winners.push({
+                orderId: order.id,
+                orderName: `${order.id}. ${order.name}`,
+                winnerTeam: "No eligible winner",
+                bidAmount: 0,
+                universe: universeLetter,
+              })
+              continue
+            }
 
-            const bidsWithStats: Bid[] = orderBids.map(bid => {
+            const bidsWithStats: Bid[] = eligibleOrderBids.map(bid => {
               const team = universeTeams.find(t => t.id === bid.team_id)
               return {
                 orderId: bid.order_id,
@@ -457,10 +493,7 @@ function AdminPageContent() {
             })
             universeOrderCandidates.set(order.id, bidsWithStats)
 
-            const orderType = order.id.slice(-1)
             let prioritizationType: "env_points" | undefined = undefined
-            
-            const scenariosData = await import("@/data/scenarios.json").then(m => m.default)
             const activeScenario1b = (scenariosData as any[]).find((scenario: any) => {
               const affectedRounds = getScenarioAffectedRounds(scenario, adminGameMode)
               return scenario.id === "1b" && 
@@ -583,6 +616,29 @@ function AdminPageContent() {
         const universeFilter = selectedUniverse !== "all" ? selectedUniverse : undefined
         const allBids = await getAllBidsForRound(currentRound)
         const allTeams = await getAllTeams(adminGameMode, universeFilter, sessionName)
+        const sortedTeams = [...allTeams].sort(
+          (a, b) => new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime()
+        )
+        const roleAssignments = await getBalancedScenarioRoleAssignments(adminGameMode, sessionName, universeFilter)
+        const coerciveAssignedNumbers = new Set(roleAssignments.coercive)
+        const activeScenario1a = (scenariosData as any[]).find((scenario: any) => {
+          const affectedRounds = getScenarioAffectedRounds(scenario, adminGameMode)
+          return scenario.id === "1a" && affectedRounds?.includes(currentRound)
+        })
+        const scenario1aOrderTypes = new Set<string>(activeScenario1a?.effects?.orderTypes || [])
+        const scenario1aRequiredInvestment = String(activeScenario1a?.effects?.requiredInvestment || "C1")
+        const scenario1aBlockedTeamIds = new Set<string>()
+        if (activeScenario1a) {
+          for (let index = 0; index < sortedTeams.length; index += 1) {
+            const team = sortedTeams[index]
+            const teamNumber = index + 1
+            if (!coerciveAssignedNumbers.has(teamNumber)) continue
+            const investments = await getPurchasedInvestments(team.id)
+            if (!investments.includes(scenario1aRequiredInvestment)) {
+              scenario1aBlockedTeamIds.add(team.id)
+            }
+          }
+        }
         const teamIds = allTeams.map(t => t.id)
         const filteredBids = teamIds.length > 0 ? allBids.filter(b => teamIds.includes(b.team_id)) : allBids
         const provisionalWinners: Array<{
@@ -604,9 +660,23 @@ function AdminPageContent() {
             })
             continue
           }
+          const orderType = order.id.slice(-1)
+          const eligibleOrderBids =
+            activeScenario1a && scenario1aOrderTypes.has(orderType)
+              ? orderBids.filter((bid) => !scenario1aBlockedTeamIds.has(bid.team_id))
+              : orderBids
+          if (eligibleOrderBids.length === 0) {
+            winners.push({
+              orderId: order.id,
+              orderName: `${order.id}. ${order.name}`,
+              winnerTeam: "No eligible winner",
+              bidAmount: 0,
+            })
+            continue
+          }
 
           // Get team stats for each bidder
-          const bidsWithStats: Bid[] = orderBids.map(bid => {
+          const bidsWithStats: Bid[] = eligibleOrderBids.map(bid => {
             const team = allTeams.find(t => t.id === bid.team_id)
             return {
               orderId: bid.order_id,
@@ -624,11 +694,8 @@ function AdminPageContent() {
 
           // Check if scenario 1b (Mimetic Pressure) is active for this round
           // This prioritizes teams with higher env_points for C & D orders
-          const orderType = order.id.slice(-1) // Get last character (C, D, etc.)
           let prioritizationType: "env_points" | undefined = undefined
           
-          // Import scenarios data
-          const scenariosData = await import("@/data/scenarios.json").then(m => m.default)
           const activeScenario1b = (scenariosData as any[]).find((scenario: any) => {
             const affectedRounds = getScenarioAffectedRounds(scenario, adminGameMode)
             return scenario.id === "1b" && 
@@ -748,38 +815,42 @@ function AdminPageContent() {
         }
       }
 
-      // Process collective action scenarios (e.g., Scenario 2a)
-      const scenariosData = await import("@/data/scenarios.json").then(m => m.default)
-      const activeCollectiveActions = (scenariosData as any[]).filter((scenario: any) => {
-        if (scenario.effects?.type === "collectiveAction") {
-          const affectedRounds = getScenarioAffectedRounds(scenario, adminGameMode)
-          return affectedRounds.includes(currentRound)
-        }
-        return false
+      // Process workplace safety fund scenarios (Scenario 2a)
+      const workplaceSafetyScenarios = (scenariosData as any[]).filter((scenario: any) => {
+        if (scenario.effects?.type !== "workplaceSafetyFund") return false
+        const checkRound = Number(scenario.effects?.checkRound || 4)
+        return checkRound === currentRound
       })
-      
-      for (const scenario of activeCollectiveActions) {
-        const scopedTeams = await getAllTeams(
-          adminGameMode,
-          selectedUniverse !== "all" ? selectedUniverse : undefined,
-          sessionName
+
+      for (const scenario of workplaceSafetyScenarios) {
+        const scopedUniverse = selectedUniverse !== "all" ? selectedUniverse : undefined
+        const scopedTeams = await getAllTeams(adminGameMode, scopedUniverse, sessionName)
+        const sortedTeams = [...scopedTeams].sort(
+          (a, b) => new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime()
         )
-        const teamCountForScenario = Math.max(1, scopedTeams.length)
-        const scenarioTargetCredits = Number(scenario.effects?.targetCredits)
-        const effectiveTarget = getScenarioCollectiveActionTargetCredits(
-          Number.isFinite(scenarioTargetCredits) ? scenarioTargetCredits : undefined,
-          teamCountForScenario
-        )
-        const scaledTarget = scaleCollectiveTarget(effectiveTarget, adminDifficulty)
-        const scaledBonusPoints = scaleCollectiveBonusPoints(scenario.effects.bonusPoints, adminDifficulty)
-        await processCollectiveAction(
-          scenario.id,
-          currentRound,
-          scaledTarget,
-          scaledBonusPoints,
-          scenario.effects.bonusType,
-          scopedTeams.map((team) => team.id)
-        )
+        if (!sortedTeams.length) continue
+
+        const roleAssignments = await getBalancedScenarioRoleAssignments(adminGameMode, sessionName, scopedUniverse)
+        const assignedNumbers = new Set(roleAssignments.publicGoods)
+        const assignedTeams = sortedTeams.filter((_, index) => assignedNumbers.has(index + 1))
+        const requiredInvestment = String(scenario.effects?.targetInvestment || "A1")
+        const targetTeams = Number(scenario.effects?.targetTeams || 6)
+        const bonusPoints = Number(scenario.effects?.bonusPoints || 6)
+
+        const matchedTeams: TeamData[] = []
+        for (const team of assignedTeams) {
+          const investments = await getPurchasedInvestments(team.id)
+          if (investments.includes(requiredInvestment)) {
+            matchedTeams.push(team)
+          }
+        }
+
+        if (matchedTeams.length >= targetTeams) {
+          for (const team of matchedTeams) {
+            const nextSocPoints = Number(team.soc_points || 0) + bonusPoints
+            await updateTeamStats(team.id, { soc_points: nextSocPoints })
+          }
+        }
       }
 
       // Process reward pooling scenarios (check if this is the reward round)
@@ -797,22 +868,40 @@ function AdminPageContent() {
           selectedUniverse !== "all" ? selectedUniverse : undefined,
           sessionName
         )
-        const teamCountForScenario = Math.max(1, scopedTeams.length)
-        const defaultRewardPoolConfig = getRewardPoolConfigForTeamCount(teamCountForScenario)
-        const scenarioRewards = Array.isArray(scenario.effects?.rewards) ? scenario.effects.rewards : []
-        const baseRewards = scenarioRewards.length > 0 ? scenarioRewards : defaultRewardPoolConfig.rewards
-        const scaledRewards = baseRewards.map((reward: { rank: number; credits: number }) => ({
-          ...reward,
-          credits: scaleRewardCredits(reward.credits, adminDifficulty),
-        }))
-        const results = await processRewardPool(
-          scenario.id,
-          currentRound,
-          scenario.effects.scoreType,
-          scaledRewards,
-          scopedTeams.map((team) => team.id)
-        )
-        console.log(`Reward Pool ${scenario.id} processed:`, results)
+        const applyRewardPoolForTeams = async (teamsForPool: TeamData[]) => {
+          if (!teamsForPool.length) return
+          const teamCountForScenario = Math.max(1, teamsForPool.length)
+          const defaultRewardPoolConfig = getRewardPoolConfigForTeamCount(teamCountForScenario)
+          const scenarioRewards = Array.isArray(scenario.effects?.rewards) ? scenario.effects.rewards : []
+          const baseRewards = scenarioRewards.length > 0 ? scenarioRewards : defaultRewardPoolConfig.rewards
+          const scaledRewards = baseRewards.map((reward: { rank: number; credits: number }) => ({
+            ...reward,
+            credits: scaleRewardCredits(reward.credits, adminDifficulty),
+          }))
+          const results = await processRewardPool(
+            scenario.id,
+            currentRound,
+            scenario.effects.scoreType,
+            scaledRewards,
+            teamsForPool.map((team) => team.id)
+          )
+          console.log(`Reward Pool ${scenario.id} processed:`, results)
+        }
+
+        if (isLargeCohortGame(adminGameMode) && selectedUniverse === "all") {
+          const teamsByUniverse = new Map<string, TeamData[]>()
+          for (const team of scopedTeams) {
+            const universeKey = String(team.universe || "A")
+            const group = teamsByUniverse.get(universeKey) || []
+            group.push(team)
+            teamsByUniverse.set(universeKey, group)
+          }
+          for (const teamsForUniverse of teamsByUniverse.values()) {
+            await applyRewardPoolForTeams(teamsForUniverse)
+          }
+        } else {
+          await applyRewardPoolForTeams(scopedTeams)
+        }
       }
 
       // Check badge path results at end of final round

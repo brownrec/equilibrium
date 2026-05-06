@@ -23,7 +23,6 @@ import {
   getRewardRound,
   isLargeCohortGame,
   getOrderScaleForTeamCount,
-  getScenarioCollectiveActionTargetCredits,
   getRewardPoolConfigForTeamCount,
 } from "@/lib/game-mode-utils"
 import {
@@ -31,8 +30,6 @@ import {
   getOrderPayoutCredits,
   getRoundIncomeForDifficulty,
   getStartingCreditsForDifficulty,
-  scaleCollectiveBonusPoints,
-  scaleCollectiveTarget,
   scaleInvestmentByDifficulty,
   scaleOrderByDifficulty,
   scaleRewardCredits,
@@ -55,10 +52,6 @@ import {
   getAllWonOrders,
   getBadgePathStatus,
   setTeamStrategyProfile,
-  submitContribution,
-  getTeamContribution,
-  getAllContributions,
-  processCollectiveAction,
   markTeamReady,
   getTeamReadyStatus,
   TeamData,
@@ -101,19 +94,11 @@ export default function DashboardPage() {
   const [scenariosShownForRound, setScenariosShownForRound] = useState<Set<number>>(new Set())
   const [environmentalLeaderboard, setEnvironmentalLeaderboard] = useState<TeamData[]>([])
   const scenariosShownRef = useRef<Set<number>>(new Set())
-  const [contributionAmount, setContributionAmount] = useState<string>("")
-  const [myContribution, setMyContribution] = useState<number | null>(null)
-  const [totalContributions, setTotalContributions] = useState<number>(0)
-  const [contributionProgress, setContributionProgress] = useState<Array<{ team_name: string; amount: number }>>([])
-  const [showContributionModal, setShowContributionModal] = useState(false)
-  const [showContributionResult, setShowContributionResult] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [infoMessage, setInfoMessage] = useState<string | null>(null)
   const [hoverHintMessage, setHoverHintMessage] = useState<string | null>(null)
   const [temporaryActionMessage, setTemporaryActionMessage] = useState<string | null>(null)
   const temporaryActionTimeoutRef = useRef<number | null>(null)
-  const [contributionResult, setContributionResult] = useState<{ targetReached: boolean; bonusAwarded: boolean } | null>(null)
-  const [showContributionPrompt, setShowContributionPrompt] = useState(false)
   const [showRewardPoolResult, setShowRewardPoolResult] = useState(false)
   const [rewardPoolResult, setRewardPoolResult] = useState<{ rank: number; credits: number; score: number } | null>(null)
   const [isReady, setIsReady] = useState(false)
@@ -203,14 +188,6 @@ export default function DashboardPage() {
   )
 
   const formatPointDelta = (value: number): string => (value > 0 ? `+${value}` : `${value}`)
-  const getScaledCollectiveTarget = (scenario: any): number => {
-    const scenarioTargetCredits = Number(scenario?.effects?.targetCredits)
-    const baseTarget = getScenarioCollectiveActionTargetCredits(
-      Number.isFinite(scenarioTargetCredits) ? scenarioTargetCredits : undefined,
-      teamCountInScope
-    )
-    return scaleCollectiveTarget(baseTarget, gameDifficulty)
-  }
 
   useEffect(() => {
     if (typeof window === "undefined" || !teamId) return
@@ -395,39 +372,6 @@ export default function DashboardPage() {
     setPortfolioWonOrders(wonOrdersWithDetails)
   }
 
-  // Load contribution data for collective action scenarios
-  const loadContributionData = async () => {
-    if (!teamId || !currentScenario || currentScenario.effects?.type !== "collectiveAction") return
-    
-    try {
-      // Load my contribution
-      const myContrib = await getTeamContribution(teamId, currentScenario.id, currentRound)
-      setMyContribution(myContrib)
-      
-      // Load all contributions
-      const allContribs = await getAllContributions(currentScenario.id, currentRound)
-      const total = allContribs.reduce((sum, c) => sum + c.contribution_amount, 0)
-      setTotalContributions(total)
-      
-      // Get team names for contributions (filter by universe for large cohort games)
-      const gameMode = typeof window !== "undefined" ? (localStorage.getItem("gameMode") || "executive") : "executive"
-      const universe = typeof window !== "undefined" ? (localStorage.getItem("universe") || "").trim() : ""
-      const currentSessionName = getScopedSessionName() || null
-      const scopedUniverse = isLargeCohortGame(gameMode) ? (universe || undefined) : undefined
-      const allTeams = await getAllTeams(gameMode, scopedUniverse, currentSessionName)
-      const progress = allContribs.map(c => {
-        const team = allTeams.find(t => t.id === c.team_id)
-        return {
-          team_name: team?.team_name || "Unknown",
-          amount: c.contribution_amount
-        }
-      })
-      setContributionProgress(progress)
-    } catch (error) {
-      console.error("Error loading contribution data:", error)
-    }
-  }
-
   // Function to check scenarios for a specific round (called 30 seconds after round start)
   const checkScenariosForRound = async (round: number, teamIdToCheck: string) => {
     if (!teamIdToCheck) return
@@ -491,11 +435,6 @@ export default function DashboardPage() {
             const gameModeTeamsForLeaderboard = [...gameModeTeams]
               .sort((a, b) => (b.env_points || 0) - (a.env_points || 0))
             setEnvironmentalLeaderboard(gameModeTeamsForLeaderboard)
-          }
-          
-          // Load contribution data if collective action scenario
-          if (scenario.effects?.type === "collectiveAction") {
-            await loadContributionData()
           }
           
           break
@@ -720,36 +659,6 @@ export default function DashboardPage() {
           }
         } catch (error) {
           console.error("Error loading bid:", error)
-        }
-
-        // Check for contribution results from previous round
-        try {
-          const scenariosData = await import("@/data/scenarios.json").then(m => m.default)
-          const previousRound = (gameState?.current_round || teamData?.current_round || 1) - 1
-          const gameMode = typeof window !== "undefined" ? (localStorage.getItem("gameMode") || "executive") : "executive"
-          if (previousRound > 0 && isMounted) {
-            const collectiveActionScenarios = (scenariosData as any[]).filter((s: any) => 
-              s.effects?.type === "collectiveAction" && getScenarioAffectedRounds(s, gameMode).includes(previousRound)
-            )
-            
-            for (const scenario of collectiveActionScenarios) {
-              const allContribs = await getAllContributions(scenario.id, previousRound)
-              const total = allContribs.reduce((sum, c) => sum + c.contribution_amount, 0)
-              const targetReached = total >= getScaledCollectiveTarget(scenario)
-              
-              // Check if bonus was awarded by checking current soc_points vs expected
-              const currentTeamData = await loadTeamData(storedTeamId)
-              const bonusAwarded = targetReached // Simplified check
-              
-              if (isMounted) {
-                setContributionResult({ targetReached, bonusAwarded })
-                setShowContributionResult(true)
-              }
-              break // Only show one result
-            }
-          }
-        } catch (error) {
-          console.error("Error checking contribution results:", error)
         }
 
         // Load strategy profile for state (popup timing is handled by round polling).
@@ -1122,17 +1031,6 @@ export default function DashboardPage() {
       }
     }
   }, [teamId, currentRound, roundEnded, isDemoMode, submittedBids])
-
-  // Poll for contribution updates when collective action scenario is active
-  useEffect(() => {
-    if (!teamId || !currentScenario || currentScenario.effects?.type !== "collectiveAction") return
-    
-    const interval = setInterval(() => {
-      loadContributionData()
-    }, 3000) // Update every 3 seconds
-    
-    return () => clearInterval(interval)
-  }, [teamId, currentScenario, currentRound])
 
   // Get current round orders (limit to 5, including premium orders P1, P2, and P3 for long games)
   // Apply scenario effects to orders
@@ -1681,15 +1579,6 @@ export default function DashboardPage() {
       return
     }
 
-    // Check for collective action scenario - must contribute first
-    const activeCollectiveAction = activeScenarios.find(s => s.effects?.type === "collectiveAction")
-    if (activeCollectiveAction && myContribution === null) {
-      setErrorMessage("Please add your contribution to the Fund Farmer Training before marking ready.")
-      setShowContributionPrompt(true)
-      setCurrentScenario(activeCollectiveAction)
-      return
-    }
-
     // Check if team has done any investments or bidding this round
     const hasInvestments = purchasedInvestments.size > 0
     const hasBids = Object.keys(submittedBids).length > 0
@@ -1728,41 +1617,17 @@ export default function DashboardPage() {
     if (!teamId) return
 
     if (roundEnded) {
-      // Check if there's an active collective action scenario and team hasn't contributed
-      const activeCollectiveAction = activeScenarios.find(s => s.effects?.type === "collectiveAction")
-      if (activeCollectiveAction && myContribution === null) {
-        setShowContributionPrompt(true)
-        setCurrentScenario(activeCollectiveAction)
-        return // Don't advance until contribution is made
-      }
-
       // Advance to next round
       const gameMode = typeof window !== "undefined" ? (localStorage.getItem("gameMode") || "executive") : "executive"
       const gameLength = getGameLength(gameMode)
       if (currentRound < gameLength) {
         const nextRound = currentRound + 1
-        
-        // Check for contribution results from previous round
-        if (activeCollectiveAction && getScenarioAffectedRounds(activeCollectiveAction, gameMode).includes(currentRound)) {
-          // Check if target was reached
-          const allContribs = await getAllContributions(activeCollectiveAction.id, currentRound)
-          const total = allContribs.reduce((sum, c) => sum + c.contribution_amount, 0)
-          const targetReached = total >= getScaledCollectiveTarget(activeCollectiveAction)
-          
-          // Check if bonus was awarded (by checking if soc_points increased)
-          const teamData = await loadTeamData(teamId)
-          const bonusAwarded = targetReached // Simplified - in reality, check if points increased
-          
-          setContributionResult({ targetReached, bonusAwarded })
-          setShowContributionResult(true)
-        }
-        
+
         setCurrentRound(nextRound)
         setRoundEnded(false)
         setSubmittedBids({})
         setBidInputs({})
         setShowScenario(false) // Will be shown by scenario check
-        setMyContribution(null) // Reset for next round
         
         const roundIncome = getRoundIncome(nextRound, gameMode, gameDifficulty)
         const newCredits = credits + roundIncome
@@ -2809,7 +2674,6 @@ export default function DashboardPage() {
               <CardTitle className="text-2xl" style={{ fontWeight: '600', color: '#111827', fontSize: '1.25rem', marginBottom: '4px' }}>
                 {currentScenario.headline}
               </CardTitle>
-              <CardDescription style={{ color: '#6b7280', fontSize: '0.875rem' }}>Round {currentRound} Scenario</CardDescription>
             </CardHeader>
             <div style={{ borderTop: '1px solid #e5e7eb', margin: '12px 0' }}></div>
             <CardContent className="space-y-4" style={{ padding: '0' }}>
@@ -2818,51 +2682,6 @@ export default function DashboardPage() {
                   {currentScenario.briefing}
                 </p>
               </div>
-              {currentScenario.effects && (
-                <div className="bg-amber-50 p-4 rounded-lg border border-amber-200">
-                  <p className="text-sm font-semibold text-amber-800 mb-2">Game Effect:</p>
-                  <p className="text-sm text-amber-700">
-                    {currentScenario.effects.requiredInvestment && Array.isArray(currentScenario.effects.orderTypes) ? (
-                      <>For the next {currentScenario.effects.duration} rounds, all {currentScenario.effects.orderTypes.join(" & ")} orders require the investment: <strong>{currentScenario.effects.requiredInvestment}</strong></>
-                    ) : currentScenario.effects.type === "collectiveAction" ? (
-                      <>If all teams contribute a total of {getScaledCollectiveTarget(currentScenario)} credits, everyone receives +{scaleCollectiveBonusPoints(currentScenario.effects.bonusPoints, gameDifficulty)} {currentScenario.effects.bonusType === "soc_points" ? "Social" : currentScenario.effects.bonusType === "env_points" ? "Environmental" : "Economic"} Points. If the target is not met, all contributions are lost.</>
-                    ) : currentScenario.effects.prioritizationType === "env_points" && Array.isArray(currentScenario.effects.orderTypes) ? (
-                      <>For the next {currentScenario.effects.duration} rounds, all {currentScenario.effects.orderTypes.join(" & ")} orders will prioritize teams with higher environmental efficiency scores.</>
-                    ) : (
-                      <>Scenario effects are now active for this round.</>
-                    )}
-                  </p>
-                </div>
-              )}
-              {currentScenario.effects?.type === "collectiveAction" && (
-                <div className="bg-blue-50 p-4 rounded-lg border border-blue-200">
-                  <p className="text-sm font-semibold text-blue-800 mb-3">Fund Farmer Training - Contribution</p>
-                  
-                  {/* Contribution Button */}
-                  {myContribution === null ? (
-                    <Button
-                      onClick={() => setShowContributionModal(true)}
-                      className="w-full bg-blue-600 hover:bg-blue-700"
-                    >
-                      Add Contribution
-                    </Button>
-                  ) : (
-                    <div className="bg-green-50 p-3 rounded-lg border border-green-300">
-                      <p className="text-sm text-green-800 font-semibold">
-                        ✓ You have contributed {myContribution} credits
-                      </p>
-                      <Button
-                        onClick={() => setShowContributionModal(true)}
-                        variant="outline"
-                        size="sm"
-                        className="mt-2"
-                      >
-                        Change Contribution
-                      </Button>
-                    </div>
-                  )}
-                </div>
-              )}
               {currentScenario.effects?.showLeaderboard && (
                 <div className="bg-green-50 p-4 rounded-lg border border-green-200">
                   <p className="text-sm font-bold text-green-900 mb-3 text-center">
@@ -2871,54 +2690,57 @@ export default function DashboardPage() {
                       : "Environmental Order"}
                   </p>
                   {environmentalLeaderboard.length > 0 ? (
-                    <div className="space-y-2 scenario-env-table">
+                    <div className="scenario-env-table">
                       <div className="scenario-env-table-scroll">
                         <div
                           className="grid items-center px-3 py-2 rounded-lg border border-green-300 bg-green-100 scenario-env-table-header"
-                          style={{ gridTemplateColumns: "56px minmax(0, 1fr) 90px" }}
+                          style={{ gridTemplateColumns: "44px minmax(0, 1fr) 56px 44px minmax(0, 1fr) 56px", columnGap: "8px" }}
                         >
                           <p className="text-xs font-bold text-green-900 text-center" style={{ margin: 0 }}>No.</p>
-                          <p className="text-xs font-bold text-green-900" style={{ margin: 0 }}>Team Name</p>
+                          <p className="text-xs font-bold text-green-900" style={{ margin: 0 }}>Team</p>
+                          <p className="text-xs font-bold text-green-900 text-right" style={{ margin: 0 }}>Env</p>
+                          <p className="text-xs font-bold text-green-900 text-center" style={{ margin: 0 }}>No.</p>
+                          <p className="text-xs font-bold text-green-900" style={{ margin: 0 }}>Team</p>
                           <p className="text-xs font-bold text-green-900 text-right" style={{ margin: 0 }}>Env</p>
                         </div>
-                        {environmentalLeaderboard.map((team, index) => (
-                          <div
-                            key={team.id}
-                            className={`grid items-center p-3 rounded-lg ${
-                              team.id === teamId
-                                ? "bg-green-100 border-2 border-green-400"
-                                : "bg-white border border-green-200"
-                            }`}
-                            style={{ gridTemplateColumns: "56px minmax(0, 1fr) 90px" }}
-                          >
-                            <p
-                              className={`text-sm font-bold text-center ${
-                                team.id === teamId ? "text-green-800" : "text-slate-700"
-                              }`}
-                              style={{ margin: 0 }}
+                        {Array.from({ length: 5 }).map((_, rowIndex) => {
+                          const leftTeam = environmentalLeaderboard[rowIndex]
+                          const rightTeam = environmentalLeaderboard[rowIndex + 5]
+                          return (
+                            <div
+                              key={`env-row-${rowIndex}`}
+                              className="grid items-center p-3 rounded-lg bg-white border border-green-200"
+                              style={{ gridTemplateColumns: "44px minmax(0, 1fr) 56px 44px minmax(0, 1fr) 56px", columnGap: "8px" }}
                             >
-                              {index + 1}
-                            </p>
-                            <p
-                              className={`text-sm font-medium ${
-                                team.id === teamId ? "text-green-800 font-bold" : "text-slate-800"
-                              }`}
-                              style={{ margin: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
-                              title={team.team_name}
-                            >
-                              {team.team_name}
-                              {team.id === teamId && " (You)"}
-                            </p>
-                            <p
-                              className={`text-sm font-bold text-right ${
-                                team.id === teamId ? "text-green-700" : "text-slate-700"
-                              }`}
-                              style={{ margin: 0 }}
-                            >
-                              {team.env_points || 0}
-                            </p>
-                          </div>
-                        ))}
+                              <p className="text-sm font-bold text-center text-slate-700" style={{ margin: 0 }}>
+                                {leftTeam ? rowIndex + 1 : "-"}
+                              </p>
+                              <p
+                                className={`text-sm ${leftTeam?.id === teamId ? "font-bold text-green-800" : "font-medium text-slate-800"}`}
+                                style={{ margin: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+                                title={leftTeam?.team_name || ""}
+                              >
+                                {leftTeam ? `${leftTeam.team_name}${leftTeam.id === teamId ? " (You)" : ""}` : "-"}
+                              </p>
+                              <p className={`text-sm font-bold text-right ${leftTeam?.id === teamId ? "text-green-700" : "text-slate-700"}`} style={{ margin: 0 }}>
+                                {leftTeam ? leftTeam.env_points || 0 : "-"}
+                              </p>
+                              <p className="text-sm font-bold text-center text-slate-700" style={{ margin: 0 }}>
+                                {rightTeam ? rowIndex + 6 : "-"}
+                              </p>
+                              <p
+                                className={`text-sm ${rightTeam?.id === teamId ? "font-bold text-green-800" : "font-medium text-slate-800"}`}
+                                style={{ margin: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+                                title={rightTeam?.team_name || ""}
+                              >
+                                {rightTeam ? `${rightTeam.team_name}${rightTeam.id === teamId ? " (You)" : ""}` : "-"}
+                              </p>
+                              <p className={`text-sm font-bold text-right ${rightTeam?.id === teamId ? "text-green-700" : "text-slate-700"}`} style={{ margin: 0 }}>
+                                {rightTeam ? rightTeam.env_points || 0 : "-"}
+                              </p>
+                            </div>
+                          )
+                        })}
                       </div>
                     </div>
                   ) : (
@@ -2937,83 +2759,6 @@ export default function DashboardPage() {
                 style={{ width: '100%', backgroundColor: '#0f172a', color: '#ffffff', border: 'none', borderRadius: '0.5rem', padding: '0.5rem 1rem', fontSize: '0.875rem', fontWeight: '500', cursor: 'pointer' }}
               >
                 I Understand
-              </Button>
-            </CardFooter>
-          </Card>
-        </div>
-      )}
-
-      {/* Contribution Modal */}
-      {showContributionModal && currentScenario && (
-        <div className="fixed inset-0 flex items-center justify-center" style={{ zIndex: 9999, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17, 24, 39, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)' }}>
-          <Card className="bg-white shadow-xl" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: 'min(92vw, 500px)', maxWidth: '500px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative' }}>
-            <CardHeader>
-              <CardTitle className="text-xl">Fund Farmer Training - Add Contribution</CardTitle>
-              <CardDescription>Enter your contribution amount (0 to skip)</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div>
-                <label className="text-sm font-medium mb-2 block">Contribution Amount</label>
-                <Input
-                  type="number"
-                  min="0"
-                  max={credits}
-                  placeholder="Enter amount (0 to skip)"
-                  value={contributionAmount}
-                  onChange={(e) => setContributionAmount(e.target.value)}
-                />
-                <p className="text-xs text-slate-500 mt-1">
-                  You have {credits} credits available. Enter 0 if you don't want to contribute.
-                </p>
-              </div>
-            </CardContent>
-            <CardFooter className="flex gap-2">
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setShowContributionModal(false)
-                  setContributionAmount("")
-                }}
-                className="flex-1"
-              >
-                Cancel
-              </Button>
-              <Button
-                onClick={async () => {
-                  const amount = parseInt(contributionAmount) || 0
-                  if (amount < 0 || amount > credits) {
-                    alert("Please enter a valid amount (0-" + credits + " credits)")
-                    return
-                  }
-                  if (!teamId) return
-                  
-                  if (amount === 0) {
-                    // Submit 0 contribution
-                    const success = await submitContribution(teamId, currentScenario.id, currentRound, 0)
-                    if (success) {
-                      setMyContribution(0)
-                      setShowContributionModal(false)
-                      setContributionAmount("")
-                    }
-                  } else {
-                    const success = await submitContribution(teamId, currentScenario.id, currentRound, amount)
-                    if (success) {
-                      // Deduct credits immediately
-                      const newCredits = credits - amount
-                      setCredits(newCredits)
-                      await updateTeamStats(teamId, { credits: newCredits })
-                      setMyContribution(amount)
-                      setShowContributionModal(false)
-                      setContributionAmount("")
-                    } else {
-                      alert("Failed to submit contribution. Please try again.")
-                    }
-                  }
-                }}
-                className="flex-1"
-                disabled={contributionAmount === "" || parseInt(contributionAmount) < 0 || parseInt(contributionAmount) > credits}
-              >
-                Submit
               </Button>
             </CardFooter>
           </Card>
@@ -3195,128 +2940,6 @@ export default function DashboardPage() {
             <CardFooter>
               <Button onClick={() => setShowRewardPoolResult(false)} className="w-full" style={{ borderRadius: '0.375rem', padding: '0.5rem 1rem' }}>
                 OK
-              </Button>
-            </CardFooter>
-          </Card>
-        </div>
-      )}
-
-      {/* Contribution Result Popup (shown at start of next round) */}
-      {showContributionResult && contributionResult && (
-        <div className="fixed inset-0 flex items-center justify-center modal-overlay" style={{ zIndex: 9999, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17, 24, 39, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
-          <Card className="bg-white shadow-xl relative modal-content" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: '100%', maxWidth: '500px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative', padding: '1.5rem', maxHeight: '90vh', overflowY: 'auto', boxSizing: 'border-box' }}>
-            <button
-              onClick={() => setShowContributionResult(false)}
-              className="absolute top-3 right-3 p-1 hover:bg-gray-100 rounded-full transition-colors"
-              style={{ position: 'absolute', top: '0.75rem', right: '0.75rem', padding: '0.25rem', borderRadius: '9999px', border: 'none', background: 'transparent', cursor: 'pointer', zIndex: 1 }}
-            >
-              <XCircle className="h-5 w-5 text-gray-500 hover:text-gray-700" style={{ width: '1.25rem', height: '1.25rem', color: '#6b7280' }} />
-            </button>
-            <CardHeader style={{ padding: '0 0 1rem 0', paddingRight: '2.5rem' }}>
-              <CardTitle className="text-xl" style={{ fontWeight: '600', color: '#111827', fontSize: '1.25rem', marginBottom: '0.5rem' }}>
-                {contributionResult.targetReached ? "✓ Target Reached!" : "✗ Target Not Met"}
-              </CardTitle>
-              <CardDescription style={{ fontSize: '0.875rem', color: '#64748b' }}>Fund Farmer Training Results</CardDescription>
-            </CardHeader>
-            <CardContent style={{ padding: '0 0 1.5rem 0' }}>
-              {contributionResult.targetReached ? (
-                <div style={{ backgroundColor: '#ecfdf5', padding: '1rem', borderRadius: '0.5rem', border: '1px solid #86efac' }}>
-                  <p style={{ color: '#166534', fontWeight: '600', marginBottom: '0.5rem', fontSize: '0.875rem', lineHeight: '1.5' }}>
-                    Congratulations! The collective target of {getScaledCollectiveTarget(currentScenario)} credits was reached.
-                  </p>
-                  <p style={{ color: '#15803d', fontSize: '0.875rem', lineHeight: '1.5', margin: 0 }}>
-                    All teams have received +10 Social Points as a bonus.
-                  </p>
-                </div>
-              ) : (
-                <div style={{ backgroundColor: '#fef2f2', padding: '1rem', borderRadius: '0.5rem', border: '1px solid #fca5a5' }}>
-                  <p style={{ color: '#991b1b', fontWeight: '600', marginBottom: '0.5rem', fontSize: '0.875rem', lineHeight: '1.5' }}>
-                    The collective target of {getScaledCollectiveTarget(currentScenario)} credits was not reached.
-                  </p>
-                  <p style={{ color: '#b91c1c', fontSize: '0.875rem', lineHeight: '1.5', margin: 0 }}>
-                    All contributed credits have been lost. No bonus points were awarded.
-                  </p>
-                </div>
-              )}
-            </CardContent>
-            <CardFooter style={{ padding: '0', display: 'flex', justifyContent: 'center' }}>
-              <Button 
-                onClick={() => setShowContributionResult(false)} 
-                style={{ borderRadius: '0.375rem', padding: '0.5rem 1.5rem', backgroundColor: '#1e293b', color: '#ffffff', border: 'none', width: '100%' }}
-              >
-                Continue
-              </Button>
-            </CardFooter>
-          </Card>
-        </div>
-      )}
-
-      {/* Contribution Prompt (when trying to advance without contributing) */}
-      {showContributionPrompt && currentScenario && (
-        <div className="fixed inset-0 flex items-center justify-center" style={{ zIndex: 9999, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17, 24, 39, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <Card className="bg-white shadow-xl" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: 'min(92vw, 500px)', maxWidth: '500px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative' }}>
-            <CardHeader>
-              <CardTitle className="text-xl">Contribution Required</CardTitle>
-              <CardDescription>Fund Farmer Training</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <p className="text-slate-700 mb-4">
-                Do you want to add any contribution to the "Fund Farmer Training"? If no, please state 0.
-              </p>
-              <div className="space-y-2">
-                <label className="text-sm font-medium">Contribution Amount</label>
-                <Input
-                  type="number"
-                  min="0"
-                  max={credits}
-                  placeholder="Enter amount (0 to skip)"
-                  value={contributionAmount}
-                  onChange={(e) => setContributionAmount(e.target.value)}
-                />
-              </div>
-            </CardContent>
-            <CardFooter className="flex gap-2">
-              <Button
-                variant="outline"
-                onClick={async () => {
-                  // Submit 0 if they click cancel
-                  if (!teamId) return
-                  await submitContribution(teamId, currentScenario.id, currentRound, 0)
-                  setMyContribution(0)
-                  setShowContributionPrompt(false)
-                  setContributionAmount("")
-                }}
-                className="flex-1"
-              >
-                No Contribution (0)
-              </Button>
-              <Button
-                onClick={async () => {
-                  const amount = parseInt(contributionAmount) || 0
-                  if (amount < 0 || amount > credits) {
-                    alert("Please enter a valid amount (0-" + credits + " credits)")
-                    return
-                  }
-                  if (!teamId) return
-                  
-                  const success = await submitContribution(teamId, currentScenario.id, currentRound, amount)
-                  if (success) {
-                    if (amount > 0) {
-                      const newCredits = credits - amount
-                      setCredits(newCredits)
-                      await updateTeamStats(teamId, { credits: newCredits })
-                    }
-                    setMyContribution(amount)
-                    setShowContributionPrompt(false)
-                    setContributionAmount("")
-                  } else {
-                    alert("Failed to submit contribution. Please try again.")
-                  }
-                }}
-                className="flex-1"
-                disabled={contributionAmount === "" || parseInt(contributionAmount) < 0 || parseInt(contributionAmount) > credits}
-              >
-                Submit
               </Button>
             </CardFooter>
           </Card>

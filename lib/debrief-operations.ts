@@ -392,9 +392,12 @@ export async function getBalancedScenarioRoleAssignments(
     sust: [],
     balanced: [],
   }
+  const teamStrategyByNumber = new Map<number, "eco" | "sust" | "balanced">()
   sortedTeams.forEach((team, idx) => {
     const teamNumber = idx + 1
-    byStrategy[teamDominanceFromProfileOrPoints(team)].push(teamNumber)
+    const strategy = teamDominanceFromProfileOrPoints(team)
+    byStrategy[strategy].push(teamNumber)
+    teamStrategyByNumber.set(teamNumber, strategy)
   })
 
   const roleBuckets: ScenarioRoleAssignments = {
@@ -405,7 +408,11 @@ export async function getBalancedScenarioRoleAssignments(
     rewardPooling: [],
   }
 
-  ;(["eco", "sust", "balanced"] as const).forEach((strategy) => {
+  // Round-3 scenarios are assigned only to ECO and BALANCED teams.
+  // SUST teams are always routed to control for these scenario families.
+  roleBuckets.control.push(...shuffleWithRng(byStrategy.sust, random))
+
+  ;(["eco", "balanced"] as const).forEach((strategy) => {
     const shuffledTeamNums = shuffleWithRng(byStrategy[strategy], random)
     const roleOrder = shuffleWithRng(SCENARIO_ROLE_KEYS, random)
     shuffledTeamNums.forEach((teamNumber, index) => {
@@ -431,7 +438,14 @@ export async function getBalancedScenarioRoleAssignments(
     const mostLoaded = getMostLoadedRole()
     const leastLoaded = getLeastLoadedRole()
     if (roleBuckets[mostLoaded].length <= idealMax && roleBuckets[leastLoaded].length >= idealMin) break
-    const moved = roleBuckets[mostLoaded].pop()
+    let moved: number | undefined
+    if (mostLoaded === "control") {
+      const movableIndex = roleBuckets.control.findIndex((teamNumber) => teamStrategyByNumber.get(teamNumber) !== "sust")
+      if (movableIndex === -1) break
+      moved = roleBuckets.control.splice(movableIndex, 1)[0]
+    } else {
+      moved = roleBuckets[mostLoaded].pop()
+    }
     if (moved === undefined) break
     roleBuckets[leastLoaded].push(moved)
   }

@@ -1,8 +1,8 @@
 [
   {
     "id": "1a",
-    "name": "Coercive Pressure",
-    "headline": "What does your customer ask for?",
+    "name": "A customer request",
+    "headline": "A customer request",
     "round": 3,
     "affectedRounds": [3, 4],
     "teamDistribution": {
@@ -18,8 +18,8 @@
   },
   {
     "id": "1b",
-    "name": "Mimetic Pressure",
-    "headline": "What if your competitors' developments force you for better?",
+    "name": "Prioritisation of environmentalists",
+    "headline": "Prioritisation of environmentalists",
     "round": 3,
     "affectedRounds": [3, 4],
     "teamDistribution": {
@@ -36,8 +36,8 @@
   },
   {
     "id": "2a",
-    "name": "Public Goods",
-    "headline": "What would you do when there is not much direct benefits to you?",
+    "name": "Workplace Safety Insurance Fund",
+    "headline": "Workplace Safety Insurance Fund",
     "round": 3,
     "affectedRounds": [3],
     "teamDistribution": {
@@ -46,19 +46,21 @@
     },
     "roundLong": 9,
     "affectedRoundsLong": [9],
-    "briefing": "A coalition of brands is launching an initiative to fund farmer training programs. While voluntary, we believe collective action is key to long-term progress and will enhance reputational value for all involved.\n\nIn this special, one-round \"Fund Farmer Training\" project, all teams are expected to contribute voluntarily. If all teams' total contribution reaches 45 credits, every team in the market receives +6 Social Score bonus. If the target is not met, all contributed credits are lost.\n\nPlease state how much you want to contribute?",
+    "briefing": "A coalition of brands is launching an initiative to fund workplace safety programs for the businesses. While voluntary, we believe collective action is key to long-term progress and will enhance reputational value for all involved. In this special, one-round \"Workplace Safety Insurance Fund\" project, all teams are expected to contribute voluntarily. If a total of 6 teams invest in A1 by the end of round 4, every team will get a bonus of +6 Social Score bonus. If this target of 6 teams is not met, there will not be any additional bonus on any teams.",
     "effects": {
-      "type": "collectiveAction",
-      "targetCredits": 45,
+      "type": "workplaceSafetyFund",
+      "targetInvestment": "A1",
+      "targetTeams": 6,
+      "checkRound": 4,
       "bonusPoints": 6,
       "bonusType": "soc_points",
-      "duration": 1
+      "duration": 2
     }
   },
   {
     "id": "2b",
-    "name": "Reward Pooling",
-    "headline": "What happens are given a target for improvement?",
+    "name": "Carbon Bonus Pool",
+    "headline": "Carbon Bonus Pool",
     "round": 3,
     "affectedRounds": [3],
     "teamDistribution": {
@@ -67,18 +69,19 @@
     },
     "roundLong": 9,
     "affectedRoundsLong": [9],
-    "rewardRoundLong": 10,
-    "briefing": "A Carbon Bonus Pool is available for teams that improve their Environmental Score.\n\nShort games: rewards are paid at the end of Round 3.\nLong games: rewards are paid at the end of Round 10.\n\nThe top 3 Env teams receive rewards (base split: 1st 25, 2nd 20, 3rd 15 credits). In challenging games, reward values are scaled by difficulty.\n\nTo compete for this pool, focus on improving your Env points.",
+    "rewardRoundLong": 4,
+    "briefing": "A Carbon Bonus Pool is available for teams that improve their Environmental Score. Rewards will be paid at the end of Round 4. The top 3 Env teams will receive rewards (1st 25 Cr, 2nd 20 Cr, 3rd 15 Cr). To compete for this pool, focus on improving your Env points.",
     "effects": {
       "type": "rewardPool",
-      "rewardRound": 3,
+      "rewardRound": 4,
       "poolCredits": 60,
       "rewards": [
         { "rank": 1, "credits": 25 },
         { "rank": 2, "credits": 20 },
         { "rank": 3, "credits": 15 }
       ],
-      "scoreType": "env_points"
+      "scoreType": "env_points",
+      "showLeaderboard": true
     }
   },
   {
