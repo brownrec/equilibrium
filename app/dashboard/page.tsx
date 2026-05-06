@@ -1155,7 +1155,7 @@ export default function DashboardPage() {
   })()
   // Practice sandbox exists only before official Round 1 starts.
   // Once Round 1 is ended, this must stay false so players see Round 1 results/state.
-  const isPracticeRound = currentRound === 1 && !roundLive
+  const isPracticeRound = currentRound === 1 && !roundLive && !roundEnded
   const isRoundZeroSandbox = isPracticeRound && !roundEnded
 
   useEffect(() => {
@@ -1724,7 +1724,14 @@ export default function DashboardPage() {
     const scopedUniverse = isLargeCohortGame(gameMode) ? (universe || undefined) : undefined
     const allTeams = await getAllTeams(gameMode, scopedUniverse, currentSessionName)
     const teamIds = allTeams.map(t => t.id)
-    const allBids = await getAllBidsForRound(currentRound, teamIds.length > 0 ? teamIds : undefined)
+    const allBids = isRoundZeroSandbox
+      ? Object.entries(submittedBids).map(([orderId, bidAmount]) => ({
+          team_id: teamId,
+          order_id: orderId,
+          bid_amount: bidAmount,
+          round: currentRound,
+        }))
+      : await getAllBidsForRound(currentRound, teamIds.length > 0 ? teamIds : undefined)
 
     const provisionalWinners: Array<{
       orderId: string
@@ -1756,15 +1763,16 @@ export default function DashboardPage() {
       // Get team stats for each bidder
       const bidsWithStats: Bid[] = orderBids.map(bid => {
         const team = allTeams.find(t => t.id === bid.team_id)
+        const isCurrentTeamBid = bid.team_id === teamId
         return {
           orderId: bid.order_id,
           bidAmount: bid.bid_amount,
           teamId: bid.team_id, // Include team ID for winner identification
-          teamCredits: team?.credits || 0,
+          teamCredits: isCurrentTeamBid ? credits : (team?.credits || 0),
           teamStats: {
-            eco: team?.eco_points || 0,
-            env: team?.env_points || 0,
-            soc: team?.soc_points || 0,
+            eco: isCurrentTeamBid ? ecoPoints : (team?.eco_points || 0),
+            env: isCurrentTeamBid ? envPoints : (team?.env_points || 0),
+            soc: isCurrentTeamBid ? socPoints : (team?.soc_points || 0),
           },
         }
       })

@@ -52,14 +52,14 @@ function normalizeStrategyProfile(rawProfile: unknown): "eco" | "sust" | "balanc
   const profile = String(rawProfile || "").trim().toLowerCase()
   if (!profile) return null
 
-  if (profile === "eco" || profile.includes("eco") || profile.includes("environmentalist") || profile.includes("environmental")) {
-    return "eco"
-  }
   if (profile === "sust" || profile.includes("sust") || profile.includes("sustain")) {
     return "sust"
   }
   if (profile === "balanced" || profile.includes("balanc") || profile === "bal") {
     return "balanced"
+  }
+  if (profile === "eco" || profile.includes("eco") || profile.includes("econom")) {
+    return "eco"
   }
   return null
 }
