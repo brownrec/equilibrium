@@ -129,14 +129,17 @@ function AdminPageContent() {
         // Premium orders: use game mode utility to determine visibility
         // But only show if they haven't been won yet
         if (orderScale.includePremiumOrders && shouldShowPremiumOrder(order.id, currentRound, adminGameMode)) {
-          // Keep premium visible on the round-end summary, but hide it during active bidding once won.
-          return roundEnded || !allWonOrders.has(order.id)
+          if (!roundEnded) {
+            return !allWonOrders.has(order.id)
+          }
+          // Keep premium visible only on the round-end page where it was won.
+          return winnersData.some((winner) => winner.orderId === order.id)
         }
         return false
       })
       .sort((a, b) => Number(a.id.startsWith("P")) - Number(b.id.startsWith("P")))
       .slice(0, 5)
-  }, [currentRound, allWonOrders, adminGameMode, teams, selectedUniverse, balancedOrders, roundEnded])
+  }, [currentRound, allWonOrders, adminGameMode, teams, selectedUniverse, balancedOrders, roundEnded, winnersData])
 
   const compactLayout = !isLargeCohortGame(adminGameMode)
 
@@ -2112,9 +2115,18 @@ Following teams are now receiving a Social Score penalty of ${Math.abs(greenwash
                                           textAlign: 'center'
                                     }}>
                                       {index + 1}. {team.team_name}
-                                      {team.is_ready ? " 👍" : ""}
+                                      {!roundEnded && team.is_ready ? " 👍" : ""}
                                     </span>
-                                          <div style={{ minWidth: '3.25rem', display: 'flex', justifyContent: 'flex-end', flexWrap: 'wrap', gap: '0.2rem', position: 'absolute', right: 0 }}>
+                                          <div
+                                            style={{
+                                              minWidth: '3.25rem',
+                                              display: 'flex',
+                                              justifyContent: 'center',
+                                              flexWrap: 'wrap',
+                                              gap: '0.2rem',
+                                              marginLeft: wonOrderCodes.length > 0 ? '0.35rem' : 0,
+                                            }}
+                                          >
                                             {wonOrderCodes.map((code) => (
                                               <span
                                                 key={`${team.team_id}-${code}`}
@@ -2174,7 +2186,7 @@ Following teams are now receiving a Social Score penalty of ${Math.abs(greenwash
                                   fontWeight: 700
                                 }}>
                                   {index + 1}. {team.team_name}
-                                  {team.is_ready ? " 👍" : ""}
+                                  {!roundEnded && team.is_ready ? " 👍" : ""}
                                 </span>
                               </div>
                             ))}
@@ -2188,7 +2200,7 @@ Following teams are now receiving a Social Score penalty of ${Math.abs(greenwash
                                   fontWeight: 700
                                 }}>
                                   {Math.ceil(teamsReadyStatus.length / 2) + index + 1}. {team.team_name}
-                                  {team.is_ready ? " 👍" : ""}
+                                  {!roundEnded && team.is_ready ? " 👍" : ""}
                                 </span>
                               </div>
                             ))}

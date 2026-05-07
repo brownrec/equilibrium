@@ -253,6 +253,10 @@ body {
   justify-content: flex-start !important;
 }
 
+.debrief-leaderboard-universes.few-universes {
+  justify-content: center !important;
+}
+
 /* Trends cards: never clip SVG (mobile + desktop) */
 [class*="Card"].trends-debrief-chart-card,
 [class*="card"].trends-debrief-chart-card {

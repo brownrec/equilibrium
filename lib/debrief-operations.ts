@@ -96,6 +96,18 @@ export async function getDebriefScopedTeams(
   return data as TeamData[]
 }
 
+const getTeamsForSessionAwareAnalytics = async (
+  gameMode?: string,
+  universe?: string,
+  sessionName?: string | null
+): Promise<TeamData[]> => {
+  const scopedSession = String(sessionName || "").trim()
+  if (scopedSession) {
+    return getDebriefScopedTeams(gameMode, universe, scopedSession)
+  }
+  return getAllTeams(gameMode, universe, sessionName)
+}
+
 // Record team stats for a round (should be called after each round ends)
 export async function recordRoundStats(teamId: string, round: number): Promise<boolean> {
   try {
@@ -210,7 +222,7 @@ export async function getTeamsByNumbers(
   universe?: string,
   sessionName?: string | null
 ): Promise<TeamRoundData[]> {
-  const allTeams = await getAllTeams(gameMode, universe, sessionName)
+  const allTeams = await getTeamsForSessionAwareAnalytics(gameMode, universe, sessionName)
   const sortedTeams = allTeams.sort((a, b) => 
     new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime()
   )
@@ -225,8 +237,9 @@ export async function getTeamsByNumbers(
   const roundStats = await getTeamsRoundStats(teamIds)
   
   // Ensure team_name is included from the original team data
+  const originalTeamById = new Map(selectedTeams.map((team) => [team.id, team]))
   return roundStats.map((stat, idx) => {
-    const originalTeam = selectedTeams[idx]
+    const originalTeam = originalTeamById.get(stat.team_id)
     return {
       ...stat,
       team_name: stat.team_name || originalTeam?.team_name || `Team ${teamNumbers[idx]}`
@@ -241,7 +254,7 @@ export async function getTeamsByNumbersAcrossUniverses(
   teamNumbers: number[],
   sessionName?: string | null
 ): Promise<TeamRoundData[]> {
-  const allTeams = await getAllTeams(gameMode, "all", sessionName)
+  const allTeams = await getTeamsForSessionAwareAnalytics(gameMode, "all", sessionName)
   if (allTeams.length === 0) return []
 
   const teamsByUniverse: Record<string, TeamData[]> = {}
@@ -278,7 +291,7 @@ export async function getAveragedTeamsByNumbers(
   sessionName?: string | null
 ): Promise<TeamRoundData[]> {
   // Get all teams from all universes
-  const allTeams = await getAllTeams(gameMode, "all", sessionName)
+  const allTeams = await getTeamsForSessionAwareAnalytics(gameMode, "all", sessionName)
   
   // Group teams by universe
   const teamsByUniverse: Record<string, TeamData[]> = {}
@@ -413,7 +426,7 @@ export async function getBalancedScenarioRoleAssignments(
     rewardPooling: [5, 10],
   }
 
-  const allTeams = await getAllTeams(gameMode, universe, sessionName)
+  const allTeams = await getTeamsForSessionAwareAnalytics(gameMode, universe, sessionName)
   if (!allTeams.length) return fallback
 
   const sortedTeams = [...allTeams].sort(
@@ -502,7 +515,7 @@ export async function getAveragedTeamGroup(
   sessionName?: string | null
 ): Promise<TeamRoundData | null> {
   // Get all teams from all universes
-  const allTeams = await getAllTeams(gameMode, "all", sessionName)
+  const allTeams = await getTeamsForSessionAwareAnalytics(gameMode, "all", sessionName)
   
   // Group teams by universe
   const teamsByUniverse: Record<string, TeamData[]> = {}
@@ -581,7 +594,7 @@ export async function getBadgePathTeams(
   sessionName?: string | null
 ): Promise<TeamRoundData[]> {
   const badgePathTeamIds = await getAllBadgePathTeams()
-  const allTeams = await getAllTeams(gameMode, universe, sessionName)
+  const allTeams = await getTeamsForSessionAwareAnalytics(gameMode, universe, sessionName)
   const badgePathTeams = allTeams.filter(t => badgePathTeamIds.includes(t.id))
   
   if (badgePathTeams.length === 0) return []
@@ -611,7 +624,7 @@ export async function getNonBadgePathTeams(
   sessionName?: string | null
 ): Promise<TeamRoundData[]> {
   const badgePathTeamIds = await getAllBadgePathTeams()
-  const allTeams = await getAllTeams(gameMode, universe, sessionName)
+  const allTeams = await getTeamsForSessionAwareAnalytics(gameMode, universe, sessionName)
   const nonBadgePathTeams = allTeams.filter(t => !badgePathTeamIds.includes(t.id))
   
   if (nonBadgePathTeams.length === 0) return []
@@ -628,7 +641,7 @@ export async function getBadgePathTeamsByGroup(
   sessionName?: string | null
 ): Promise<TeamRoundData[]> {
   const badgePathTeamIds = await getAllBadgePathTeams()
-  const allTeams = await getAllTeams(gameMode, universe, sessionName)
+  const allTeams = await getTeamsForSessionAwareAnalytics(gameMode, universe, sessionName)
   const badgePathTeams: TeamRoundData[] = []
   
   for (const team of allTeams) {
@@ -656,7 +669,7 @@ export async function getBadgePathPenalizedTeams(
   sessionName?: string | null
 ): Promise<TeamRoundData[]> {
   const badgePathTeamIds = await getAllBadgePathTeams()
-  const allTeams = await getAllTeams(gameMode, universe, sessionName)
+  const allTeams = await getTeamsForSessionAwareAnalytics(gameMode, universe, sessionName)
   const penalizedTeams: TeamRoundData[] = []
   
   for (const team of allTeams) {
@@ -781,7 +794,7 @@ export async function getOrderWinnersCount(
   universe?: string,
   sessionName?: string | null
 ): Promise<Array<{ team_name: string; orders_won: number; dominance: "eco" | "sust" | "balanced" | "unknown" }>> {
-  const allTeams = await getAllTeams(gameMode, universe, sessionName)
+  const allTeams = await getTeamsForSessionAwareAnalytics(gameMode, universe, sessionName)
   const results: Array<{ team_name: string; orders_won: number; dominance: "eco" | "sust" | "balanced" | "unknown" }> = []
   
   for (const team of allTeams) {

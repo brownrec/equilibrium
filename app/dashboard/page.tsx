@@ -110,6 +110,7 @@ export default function DashboardPage() {
   const sessionStartingPopupTimeoutRef = useRef<number | null>(null)
   const [badgePathOptInShownForRound, setBadgePathOptInShownForRound] = useState<number | null>(null)
   const previousRoundStartTimeRef = useRef<string | null>(null)
+  const previousRoundEndedRef = useRef(false)
   const hasInitializedRoundStartTrackingRef = useRef(false)
   const allowBrowserHistoryLeaveRef = useRef(false)
   const [greenwashingBlocked, setGreenwashingBlocked] = useState(false) // Block D orders if penalized
@@ -152,6 +153,15 @@ export default function DashboardPage() {
 
   const getRoundIncome = (nextRound: number, _mode: string, difficulty: "educative" | "challenging"): number =>
     getRoundIncomeForDifficulty(nextRound, difficulty)
+
+  const refreshTeamSnapshot = async (activeTeamId: string) => {
+    const latestTeamData = await loadTeamData(activeTeamId)
+    if (!latestTeamData) return
+    setCredits(Number(latestTeamData.credits || 0))
+    setEcoPoints(Number(latestTeamData.eco_points || 0))
+    setEnvPoints(Number(latestTeamData.env_points || 0))
+    setSocPoints(Number(latestTeamData.soc_points || 0))
+  }
 
   const parseGamePhaseMeta = (rawPhase: string | null | undefined): { lastMinuteEndsAt: string | null; lastMinuteRemainingSeconds: number | null } => {
     if (!rawPhase || !rawPhase.trim().startsWith("{")) return { lastMinuteEndsAt: null, lastMinuteRemainingSeconds: null }
@@ -856,6 +866,7 @@ export default function DashboardPage() {
           }
 
           const previousRound = currentRound
+          const roundJustEnded = !previousRoundEndedRef.current && !!gameState.round_ended
           setCurrentRound(gameState.current_round)
           setRoundEnded(gameState.round_ended || false)
           setRoundLive(!!gameState.round_start_time && !gameState.round_ended)
@@ -880,6 +891,15 @@ export default function DashboardPage() {
           } catch (error) {
             console.error("Error loading all won orders:", error)
           }
+
+          if (roundJustEnded) {
+            try {
+              await refreshTeamSnapshot(teamId)
+            } catch (roundEndRefreshError) {
+              console.error("Error refreshing team state after round ended:", roundEndRefreshError)
+            }
+          }
+          previousRoundEndedRef.current = !!gameState.round_ended
           
           // Reset scenarios shown when round changes
           if (previousRound !== gameState.current_round) {
@@ -891,13 +911,7 @@ export default function DashboardPage() {
             setWonOrders(new Set())
             setBidInputs({})
             try {
-              const latestTeamData = await loadTeamData(teamId)
-              if (latestTeamData) {
-                setCredits(Number(latestTeamData.credits || 0))
-                setEcoPoints(Number(latestTeamData.eco_points || 0))
-                setEnvPoints(Number(latestTeamData.env_points || 0))
-                setSocPoints(Number(latestTeamData.soc_points || 0))
-              }
+              await refreshTeamSnapshot(teamId)
             } catch (teamRefreshError) {
               console.error("Error refreshing team state for new round:", teamRefreshError)
             }
@@ -955,13 +969,7 @@ export default function DashboardPage() {
 
                 // Refresh local team state so any pre-round sandbox actions are cleared
                 // immediately when admin starts Round 1.
-                const latestTeamData = await loadTeamData(teamId)
-                if (latestTeamData) {
-                  setCredits(latestTeamData.credits)
-                  setEcoPoints(latestTeamData.eco_points)
-                  setEnvPoints(latestTeamData.env_points)
-                  setSocPoints(latestTeamData.soc_points)
-                }
+                await refreshTeamSnapshot(teamId)
                 const latestInvestments = await getPurchasedInvestments(teamId)
                 setPurchasedInvestments(new Set(latestInvestments))
                 setSubmittedBids({})
@@ -1055,6 +1063,34 @@ export default function DashboardPage() {
       }
     }
   }, [teamId, currentRound, roundEnded, isDemoMode, submittedBids])
+
+  // Credits can land slightly after round_ended flips in admin flow.
+  // Keep a short retry window so players don't need to refresh manually.
+  useEffect(() => {
+    if (isDemoMode || !teamId || !roundEnded) return
+
+    let cancelled = false
+    let attempt = 0
+    const maxAttempts = 4
+    const retryMs = 1200
+
+    const refreshWithRetry = async () => {
+      if (cancelled) return
+      attempt += 1
+      try {
+        await refreshTeamSnapshot(teamId)
+      } catch (error) {
+        console.error("Error refreshing team credits after round end:", error)
+      }
+      if (attempt >= maxAttempts || cancelled) return
+      window.setTimeout(refreshWithRetry, retryMs)
+    }
+
+    refreshWithRetry()
+    return () => {
+      cancelled = true
+    }
+  }, [teamId, roundEnded, currentRound, isDemoMode])
 
   // Get current round orders (limit to 5, including premium orders P1, P2, and P3 for long games)
   // Apply scenario effects to orders

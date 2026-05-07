@@ -90,9 +90,9 @@ export function shouldShowPremiumOrder(
     return currentRound >= 1 && currentRound <= 4
   }
   
-  // P2: Rounds 5-8 (both short and long)
+  // P2: Rounds 7-8 (both short and long)
   if (orderId === "P2") {
-    return currentRound >= 5 && currentRound <= 8
+    return currentRound >= 7 && currentRound <= 8
   }
   
   // P3: Only in long games, rounds 9-11

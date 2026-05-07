@@ -94,6 +94,7 @@ export default function MainLeaderboard({ gameMode, sessionName }: { gameMode: s
   }, [sortedTeams, isUniverseGame])
   const universeCount = teamsByUniverse?.sortedUniverses.length || 0
   const isSingleUniverse = universeCount <= 1
+  const isFewUniverses = universeCount > 0 && universeCount <= 2
   const isMultiUniverse = universeCount > 1
   const leaderboardCardStyle = isUniverseGame
     ? {
@@ -204,12 +205,13 @@ export default function MainLeaderboard({ gameMode, sessionName }: { gameMode: s
       <CardContent style={{ padding: "0 0.6rem 1rem 0.6rem" }}>
         {isUniverseGame && teamsByUniverse ? (
           <div
-            className={`debrief-leaderboard-universes${teamsByUniverse.sortedUniverses.length > 1 ? " multi-universe" : ""}`}
+            className={`debrief-leaderboard-universes${teamsByUniverse.sortedUniverses.length > 1 ? " multi-universe" : ""}${isFewUniverses ? " few-universes" : ""}`}
             style={{
               display: "grid",
               gridAutoFlow: "column",
-              gridAutoColumns: isMultiUniverse ? "356px" : "minmax(0, 1fr)",
+              gridAutoColumns: isFewUniverses ? "356px" : (isMultiUniverse ? "356px" : "minmax(0, 1fr)"),
               alignItems: "flex-start",
+              justifyContent: isFewUniverses ? "center" : "flex-start",
               gap: "1rem",
               width: "100%",
               overflowX: "auto",
