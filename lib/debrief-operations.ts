@@ -72,6 +72,30 @@ function resolveTrendStrategy(team: TeamData): TrendStrategy | null {
   return null
 }
 
+export async function getDebriefScopedTeams(
+  gameMode?: string,
+  universe?: string,
+  sessionName?: string | null
+): Promise<TeamData[]> {
+  const scopedSession = String(sessionName || "").trim()
+  if (!scopedSession) return []
+
+  let query = supabase.from("teams").select("*").eq("session_name", scopedSession)
+  if (gameMode) {
+    query = query.eq("game_mode", gameMode)
+  }
+  if (universe && universe !== "all") {
+    query = query.eq("universe", universe)
+  }
+
+  const { data, error } = await query.order("created_at", { ascending: true })
+  if (error || !data) {
+    console.error("getDebriefScopedTeams - failed to load teams:", error)
+    return []
+  }
+  return data as TeamData[]
+}
+
 // Record team stats for a round (should be called after each round ends)
 export async function recordRoundStats(teamId: string, round: number): Promise<boolean> {
   try {
@@ -672,7 +696,7 @@ export async function getScenario3StrategyCohorts(
   sessionName?: string | null,
   universe?: string
 ): Promise<Scenario3StrategyCohorts> {
-  const teams = await getAllTeams(gameMode, universe, sessionName)
+  const teams = await getDebriefScopedTeams(gameMode, universe, sessionName)
   if (!teams.length) {
     return {
       eco: [],
@@ -982,12 +1006,8 @@ export function teamDominanceFromPoints(team: TeamData): "eco" | "sust" | "balan
   const eco = Number(team.eco_points || 0)
   const env = Number(team.env_points || 0)
   const soc = Number(team.soc_points || 0)
-  const total = eco + env + soc
-  if (total <= 0) return "balanced"
-  const ecoShare = eco / total
-  const sustShare = (env + soc) / total
-  if (ecoShare >= 0.45) return "eco"
-  if (sustShare >= 0.55) return "sust"
+  if (eco >= env && eco >= soc) return "eco"
+  if (env + soc > eco) return "sust"
   return "balanced"
 }
 

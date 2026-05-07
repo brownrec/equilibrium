@@ -13,7 +13,6 @@ import {
   getBalancedScenarioRoleAssignments,
   ScenarioRoleAssignments,
 } from "@/lib/debrief-operations"
-import { getAllTeams } from "@/lib/team-operations"
 import { getGameLength, isLongGame } from "@/lib/game-mode-utils"
 import scenariosData from "@/data/scenarios.json"
 import LineChartComponent from "./LineChartComponent"
@@ -301,21 +300,33 @@ export default function CumulativeScenarioAnalysis({
         const allBalancedIncentivized: TeamRoundData[] = []
 
         for (const sessionName of selectedSessions) {
-          const sessionTeams = await getAllTeams(undefined, undefined, sessionName)
-          if (sessionTeams.length === 0) continue
-          const sessionGameMode = sessionTeams[0].game_mode || (selectedGameModes.length > 0 ? selectedGameModes[0] : "executive")
-          const cohorts = await getScenario3StrategyCohorts(sessionGameMode, sessionName)
-          allEcoTeams.push(...cohorts.eco)
-          allSustTeams.push(...cohorts.sust)
-          allBalancedTeams.push(...cohorts.balanced)
-          allSustPenalized.push(...cohorts.sustPenalized)
-          allSustNonPenalized.push(...cohorts.sustNonPenalized)
-          allBalancedPenalized.push(...cohorts.balancedPenalized)
-          allBalancedNonPenalized.push(...cohorts.balancedNonPenalized)
-          allSustThreatened.push(...cohorts.sustThreatened)
-          allSustIncentivized.push(...cohorts.sustIncentivized)
-          allBalancedThreatened.push(...cohorts.balancedThreatened)
-          allBalancedIncentivized.push(...cohorts.balancedIncentivized)
+          const candidateModes = selectedGameModes.length > 0 ? selectedGameModes : ["executive"]
+          let cohortsLoaded = false
+          for (const sessionGameMode of candidateModes) {
+            const cohorts = await getScenario3StrategyCohorts(sessionGameMode, sessionName)
+            const hasData = (
+              cohorts.eco.length +
+              cohorts.sust.length +
+              cohorts.balanced.length +
+              cohorts.sustPenalized.length +
+              cohorts.balancedPenalized.length
+            ) > 0
+            if (!hasData) continue
+            cohortsLoaded = true
+            allEcoTeams.push(...cohorts.eco)
+            allSustTeams.push(...cohorts.sust)
+            allBalancedTeams.push(...cohorts.balanced)
+            allSustPenalized.push(...cohorts.sustPenalized)
+            allSustNonPenalized.push(...cohorts.sustNonPenalized)
+            allBalancedPenalized.push(...cohorts.balancedPenalized)
+            allBalancedNonPenalized.push(...cohorts.balancedNonPenalized)
+            allSustThreatened.push(...cohorts.sustThreatened)
+            allSustIncentivized.push(...cohorts.sustIncentivized)
+            allBalancedThreatened.push(...cohorts.balancedThreatened)
+            allBalancedIncentivized.push(...cohorts.balancedIncentivized)
+            break
+          }
+          if (!cohortsLoaded) continue
         }
 
         const aggregateStats = (teams: TeamRoundData[], round: number): number => {

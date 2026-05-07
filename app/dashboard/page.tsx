@@ -367,15 +367,30 @@ export default function DashboardPage() {
     const wonOrdersWithDetails = wonOrdersData
       .map((won) => {
         const order = balancedOrders.find((o) => o.id === won.order_id)
-        return order
-          ? {
-              order,
-              round: won.round,
-              revenue: won.revenue,
-            }
-          : null
+        if (order) {
+          return {
+            order,
+            round: won.round,
+            revenue: won.revenue,
+          }
+        }
+        // Preserve DB truth in portfolio even if an order definition is missing locally.
+        const fallbackOrder: Order = {
+          id: won.order_id,
+          round: won.round,
+          name: "Archived order",
+          description: "Order definition not found in current catalog.",
+          revenue: Number(won.revenue || 0),
+          requirement_type: "none",
+          requirement_value: "-",
+          min_bid: 0,
+        }
+        return {
+          order: fallbackOrder,
+          round: won.round,
+          revenue: won.revenue,
+        }
       })
-      .filter((item): item is { order: Order; round: number; revenue: number } => item !== null)
     setPortfolioWonOrders(wonOrdersWithDetails)
   }
 
@@ -833,7 +848,7 @@ export default function DashboardPage() {
           const surveyPreferences = await getSurveyPreferences()
           setSurveyOptedIn(surveyPreferences.optedIn)
           const playerSessionName = (typeof window !== "undefined" ? (localStorage.getItem("sessionName") || "") : "").trim()
-          const activeSessionName = String(gameState.session_name || "").trim()
+          const activeSessionName = getScopedSessionName() || String(gameState.session_name || "").trim()
           const sessionEndedOrSwitched = !!playerSessionName && (!!gameState.session_end_time || !activeSessionName || activeSessionName !== playerSessionName)
           if (sessionEndedOrSwitched) {
             disconnectForEndedSession()
@@ -1065,7 +1080,11 @@ export default function DashboardPage() {
         .filter((order) => {
           if (order.id.startsWith("P")) {
             if (orderScale.includePremiumOrders && shouldShowPremiumOrder(order.id, currentRound, gameMode)) {
-              return !allWonOrders.has(order.id) // Don't show if already won
+              if (roundEnded) {
+                // Keep premium cards visible in round-end summary if the team interacted with them.
+                return Boolean(submittedBids[order.id]) || wonOrders.has(order.id)
+              }
+              return !allWonOrders.has(order.id)
             }
           }
           return false
@@ -1115,7 +1134,10 @@ export default function DashboardPage() {
           }
           // Premium orders: use game mode utility
           if (orderScale.includePremiumOrders && shouldShowPremiumOrder(order.id, currentRound, gameMode)) {
-            return !allWonOrders.has(order.id) // Don't show if already won
+            if (roundEnded) {
+              return Boolean(submittedBids[order.id]) || wonOrders.has(order.id)
+            }
+            return !allWonOrders.has(order.id)
           }
           return false
         })

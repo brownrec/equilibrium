@@ -129,13 +129,14 @@ function AdminPageContent() {
         // Premium orders: use game mode utility to determine visibility
         // But only show if they haven't been won yet
         if (orderScale.includePremiumOrders && shouldShowPremiumOrder(order.id, currentRound, adminGameMode)) {
-          return !allWonOrders.has(order.id) // Don't show if already won
+          // Keep premium visible on the round-end summary, but hide it during active bidding once won.
+          return roundEnded || !allWonOrders.has(order.id)
         }
         return false
       })
       .sort((a, b) => Number(a.id.startsWith("P")) - Number(b.id.startsWith("P")))
       .slice(0, 5)
-  }, [currentRound, allWonOrders, adminGameMode, teams, selectedUniverse, balancedOrders])
+  }, [currentRound, allWonOrders, adminGameMode, teams, selectedUniverse, balancedOrders, roundEnded])
 
   const compactLayout = !isLargeCohortGame(adminGameMode)
 
@@ -145,6 +146,38 @@ function AdminPageContent() {
     if (strategy === "sust") return STRATEGY_COLORS.sust
     if (strategy === "balanced") return STRATEGY_COLORS.balanced
     return "#64748b"
+  }
+
+  const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
+  const waitForRoundEndedState = async (
+    activeSession: string | undefined,
+    expectedRound: number
+  ): Promise<boolean> => {
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const state = await getGameState(activeSession)
+      if (state && state.round_ended && Number(state.current_round) === Number(expectedRound)) {
+        return true
+      }
+      await wait(200 + attempt * 150)
+    }
+    return false
+  }
+
+  const applyTeamCreditDelta = async (
+    teamId: string,
+    creditDelta: number,
+    options?: { currentRound?: number }
+  ): Promise<number | null> => {
+    const latestTeam = await loadTeamData(teamId)
+    if (!latestTeam) return null
+    const updatedCredits = Number(latestTeam.credits || 0) + Number(creditDelta || 0)
+    const payload: { credits: number; current_round?: number } = { credits: updatedCredits }
+    if (typeof options?.currentRound === "number") {
+      payload.current_round = options.currentRound
+    }
+    await updateTeamStats(teamId, payload)
+    return updatedCredits
   }
   const headerPadding = compactLayout ? "0.75rem 1.5rem" : "1rem 2rem"
   const mainPadding = compactLayout ? "1rem 1.25rem" : "2rem"
@@ -396,10 +429,12 @@ function AdminPageContent() {
   }
 
   // Calculate winners and update leaderboard
-  const handleCalculateWinners = async () => {
+  const handleCalculateWinners = async (options?: { skipRoundStateCheck?: boolean }) => {
     const activeSession = sessionName || scopedSessionFromUrl || undefined
-    const gameStateBeforeCalc = await getGameState(activeSession)
-    if (!gameStateBeforeCalc || !gameStateBeforeCalc.round_ended || Number(gameStateBeforeCalc.current_round) !== Number(currentRound)) {
+    const roundEndedConfirmed = options?.skipRoundStateCheck
+      ? true
+      : await waitForRoundEndedState(activeSession, currentRound)
+    if (!roundEndedConfirmed) {
       return
     }
     setCalculatingWinners(true)
@@ -601,9 +636,10 @@ function AdminPageContent() {
             await recordWonOrder(teamId, selection.order.id, currentRound, selection.order.revenue)
             if (winningTeam) {
               const payoutCredits = getOrderPayoutCredits(selection.order, selection.bidAmount, adminDifficulty)
-              const newCredits = winningTeam.credits + payoutCredits
-              winningTeam.credits = newCredits
-              await updateTeamStats(teamId, { credits: newCredits })
+              const updatedCredits = await applyTeamCreditDelta(teamId, payoutCredits)
+              if (updatedCredits !== null) {
+                winningTeam.credits = updatedCredits
+              }
             }
           }
 
@@ -813,9 +849,10 @@ function AdminPageContent() {
           await recordWonOrder(teamId, selection.order.id, currentRound, selection.order.revenue)
           if (winningTeam) {
             const payoutCredits = getOrderPayoutCredits(selection.order, selection.bidAmount, adminDifficulty)
-            const newCredits = winningTeam.credits + payoutCredits
-            winningTeam.credits = newCredits
-            await updateTeamStats(teamId, { credits: newCredits })
+            const updatedCredits = await applyTeamCreditDelta(teamId, payoutCredits)
+            if (updatedCredits !== null) {
+              winningTeam.credits = updatedCredits
+            }
           }
         }
 
@@ -1050,6 +1087,7 @@ function AdminPageContent() {
       setRoundEnded(true)
       setRoundStarted(false)
       setLastMinuteCountdown(null)
+      await handleCalculateWinners({ skipRoundStateCheck: true })
     } finally {
       endingRoundRef.current = false
     }
@@ -1259,31 +1297,41 @@ function AdminPageContent() {
   // Actually advance to the next round (called after greenwashing popup is closed)
   const actuallyAdvanceRound = async (nextRound: number) => {
     try {
+      const activeSessionName = sessionName || scopedSessionFromUrl
+      if (!activeSessionName) {
+        setAlertModalConfig({
+          title: "Missing Session",
+          message: "Cannot advance rounds without an active session. Please start or select a session first."
+        })
+        setShowAlertModal(true)
+        return
+      }
       const now = new Date().toISOString()
       // Update game state in database first
       const success = await updateGameState({
         current_round: nextRound,
         round_ended: false,
         round_start_time: now,
-        game_phase: buildGamePhaseWithLastMinute((await getGameState(sessionName || scopedSessionFromUrl || undefined))?.game_phase, null, null),
-      }, sessionName || scopedSessionFromUrl || undefined)
+        game_phase: buildGamePhaseWithLastMinute((await getGameState(activeSessionName))?.game_phase, null, null),
+      }, activeSessionName)
         
       if (success) {
         try {
-          const activeSessionName = sessionName || scopedSessionFromUrl
-          if (activeSessionName) {
-            const roundIncome = getRoundIncomeForDifficulty(nextRound, adminDifficulty)
-            const teamsForSession = await getAllTeams(undefined, undefined, activeSessionName)
-            for (const team of teamsForSession) {
-              const updatedCredits = Number(team.credits || 0) + roundIncome
-              await updateTeamStats(team.id, {
-                credits: updatedCredits,
-                current_round: nextRound,
-              })
-            }
+          const roundIncome = getRoundIncomeForDifficulty(nextRound, adminDifficulty)
+          const teamsForSession = await getAllTeams(undefined, undefined, activeSessionName)
+          if (teamsForSession.length === 0) {
+            throw new Error("No teams found in the active session while applying round income.")
+          }
+          for (const team of teamsForSession) {
+            await applyTeamCreditDelta(team.id, roundIncome, { currentRound: nextRound })
           }
         } catch (incomeError) {
           console.error("Error applying round income:", incomeError)
+          setAlertModalConfig({
+            title: "Round Income Error",
+            message: "Round advanced, but incomes could not be applied to all teams. Please refresh and verify team credits."
+          })
+          setShowAlertModal(true)
         }
 
         // Update local state immediately
@@ -1299,7 +1347,7 @@ function AdminPageContent() {
         
         // Reload teams data (but preserve the currentRound we just set)
         try {
-          const teamsData = await getAllTeams(undefined, undefined, sessionName)
+          const teamsData = await getAllTeams(undefined, undefined, activeSessionName)
           const sortedTeams = sortTeamsByEco(teamsData)
           setTeams(sortedTeams)
         } catch (error) {
@@ -2064,6 +2112,7 @@ Following teams are now receiving a Social Score penalty of ${Math.abs(greenwash
                                           textAlign: 'center'
                                     }}>
                                       {index + 1}. {team.team_name}
+                                      {team.is_ready ? " 👍" : ""}
                                     </span>
                                           <div style={{ minWidth: '3.25rem', display: 'flex', justifyContent: 'flex-end', flexWrap: 'wrap', gap: '0.2rem', position: 'absolute', right: 0 }}>
                                             {wonOrderCodes.map((code) => (
@@ -2125,6 +2174,7 @@ Following teams are now receiving a Social Score penalty of ${Math.abs(greenwash
                                   fontWeight: 700
                                 }}>
                                   {index + 1}. {team.team_name}
+                                  {team.is_ready ? " 👍" : ""}
                                 </span>
                               </div>
                             ))}
@@ -2138,6 +2188,7 @@ Following teams are now receiving a Social Score penalty of ${Math.abs(greenwash
                                   fontWeight: 700
                                 }}>
                                   {Math.ceil(teamsReadyStatus.length / 2) + index + 1}. {team.team_name}
+                                  {team.is_ready ? " 👍" : ""}
                                 </span>
                               </div>
                             ))}

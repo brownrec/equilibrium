@@ -12,9 +12,9 @@ import {
   getBalancedScenarioRoleAssignments,
   ScenarioRoleAssignments,
   getScenario3StrategyCohorts,
+  getDebriefScopedTeams,
   TeamRoundData
 } from "@/lib/debrief-operations"
-import { getAllTeams } from "@/lib/team-operations"
 import { getScenarioTeamDistribution, getScenarioRound, getScenarioAffectedRounds, isLargeCohortGame } from "@/lib/game-mode-utils"
 import { isLongGame } from "@/lib/game-mode-utils"
 import BarChartComponent from "./BarChartComponent"
@@ -75,12 +75,12 @@ export default function ScenarioAnalysis({
   useEffect(() => {
     loadScenario()
     loadAllTeams()
-  }, [scenarioId, gameMode, metric])
+  }, [scenarioId, gameMode, metric, sessionName])
 
   // Load all teams and create mapping from team number to team name
   const loadAllTeams = async () => {
     try {
-      const allTeams = await getAllTeams(gameMode, undefined, sessionName || undefined)
+      const allTeams = await getDebriefScopedTeams(gameMode, undefined, sessionName || undefined)
       const sortedTeams = allTeams.sort((a, b) => 
         new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime()
       )
@@ -122,7 +122,7 @@ export default function ScenarioAnalysis({
       }
     }
     loadTeamNames()
-  }, [scenario, gameMode, allTeamsMap])
+  }, [scenario, gameMode, allTeamsMap, sessionName])
 
   const loadScenario = async () => {
     try {
@@ -209,7 +209,7 @@ export default function ScenarioAnalysis({
     let currentTeamsMap = allTeamsMap
     if (currentTeamsMap.size === 0) {
       // Load teams and create map directly
-      const allTeams = await getAllTeams(gameMode, undefined, sessionName || undefined)
+      const allTeams = await getDebriefScopedTeams(gameMode, undefined, sessionName || undefined)
       console.log("ScenarioAnalysis - Loaded teams:", allTeams.length)
       const sortedTeams = allTeams.sort((a, b) => 
         new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime()
