@@ -444,6 +444,9 @@ function AdminPageContent() {
     const winners: Array<{ orderId: string; orderName: string; winnerTeam: string; bidAmount: number; universe?: string | null }> = []
     
     try {
+      // Re-check won premiums from DB right before calculation to avoid stale UI state.
+      const wonPremiumOrderIdsForCalc = new Set((await getAllWonOrders(activeSession)).map((won) => won.order_id))
+      const roundOrdersForWinnerCalc = currentRoundOrders.filter((order) => !order.id.startsWith("P") || !wonPremiumOrderIdsForCalc.has(order.id))
       const roundBids = await getAllBidsForRound(currentRound)
       const scopedTeamsForBidCount = await getAllTeams(
         adminGameMode,
@@ -452,7 +455,7 @@ function AdminPageContent() {
       )
       const scopedTeamIds = new Set(scopedTeamsForBidCount.map((team) => team.id))
       const bidderCounts: Record<string, number> = {}
-      currentRoundOrders.forEach((order) => {
+      roundOrdersForWinnerCalc.forEach((order) => {
         bidderCounts[order.id] = 0
       })
       roundBids.forEach((bid) => {
@@ -503,14 +506,14 @@ function AdminPageContent() {
           const teamIds = universeTeams.map(t => t.id)
           const universeBids = await getAllBidsForRound(currentRound, teamIds)
           const provisionalUniverseWinners: Array<{
-            order: typeof currentRoundOrders[number]
+            order: typeof roundOrdersForWinnerCalc[number]
             teamId: string
             bidAmount: number
           }> = []
           const universeOrderCandidates = new Map<string, Bid[]>()
           const universeOrderPrioritization = new Map<string, "env_points" | undefined>()
           
-          for (const order of currentRoundOrders) {
+          for (const order of roundOrdersForWinnerCalc) {
             const orderBids = universeBids.filter(b => b.order_id === order.id)
             if (orderBids.length === 0) {
               winners.push({
@@ -589,7 +592,7 @@ function AdminPageContent() {
           }
 
           // Teams can submit up to two bids, but can only win one order (their highest bid win).
-          const selectedUniverseWinnerByTeam = new Map<string, { order: typeof currentRoundOrders[number]; bidAmount: number }>()
+          const selectedUniverseWinnerByTeam = new Map<string, { order: typeof roundOrdersForWinnerCalc[number]; bidAmount: number }>()
           for (const candidate of [...provisionalUniverseWinners].sort((a, b) => b.bidAmount - a.bidAmount)) {
             if (!selectedUniverseWinnerByTeam.has(candidate.teamId)) {
               selectedUniverseWinnerByTeam.set(candidate.teamId, {
@@ -604,7 +607,7 @@ function AdminPageContent() {
             Array.from(selectedUniverseWinnerByTeam.values()).map((selection) => selection.order.id)
           )
           const selectedUniverseTeamIds = new Set(selectedUniverseWinnerByTeam.keys())
-          for (const order of currentRoundOrders) {
+          for (const order of roundOrdersForWinnerCalc) {
             if (selectedUniverseOrderIds.has(order.id)) continue
             const orderCandidates = universeOrderCandidates.get(order.id) || []
             if (orderCandidates.length === 0) continue
@@ -715,14 +718,14 @@ function AdminPageContent() {
         const teamIds = allTeams.map(t => t.id)
         const filteredBids = teamIds.length > 0 ? allBids.filter(b => teamIds.includes(b.team_id)) : allBids
         const provisionalWinners: Array<{
-          order: typeof currentRoundOrders[number]
+          order: typeof roundOrdersForWinnerCalc[number]
           teamId: string
           bidAmount: number
         }> = []
         const orderCandidatesById = new Map<string, Bid[]>()
         const orderPrioritizationById = new Map<string, "env_points" | undefined>()
 
-        for (const order of currentRoundOrders) {
+        for (const order of roundOrdersForWinnerCalc) {
           const orderBids = filteredBids.filter(b => b.order_id === order.id)
           if (orderBids.length === 0) {
             winners.push({
@@ -803,7 +806,7 @@ function AdminPageContent() {
         }
 
         // Teams can submit up to two bids, but can only win one order (their highest bid win).
-        const selectedWinnerByTeam = new Map<string, { order: typeof currentRoundOrders[number]; bidAmount: number }>()
+        const selectedWinnerByTeam = new Map<string, { order: typeof roundOrdersForWinnerCalc[number]; bidAmount: number }>()
         for (const candidate of [...provisionalWinners].sort((a, b) => b.bidAmount - a.bidAmount)) {
           if (!selectedWinnerByTeam.has(candidate.teamId)) {
             selectedWinnerByTeam.set(candidate.teamId, {
@@ -818,7 +821,7 @@ function AdminPageContent() {
           Array.from(selectedWinnerByTeam.values()).map((selection) => selection.order.id)
         )
         const selectedTeamIds = new Set(selectedWinnerByTeam.keys())
-        for (const order of currentRoundOrders) {
+        for (const order of roundOrdersForWinnerCalc) {
           if (selectedOrderIds.has(order.id)) continue
           const orderCandidates = orderCandidatesById.get(order.id) || []
           if (orderCandidates.length === 0) continue

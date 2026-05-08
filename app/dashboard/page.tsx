@@ -1116,6 +1116,7 @@ export default function DashboardPage() {
         .filter((order) => {
           if (order.id.startsWith("P")) {
             if (orderScale.includePremiumOrders && shouldShowPremiumOrder(order.id, currentRound, gameMode)) {
+              if (allWonOrders.has(order.id)) return false
               if (roundEnded) {
                 // Keep premium cards visible in round-end summary if the team interacted with them.
                 return Boolean(submittedBids[order.id]) || wonOrders.has(order.id)
@@ -1170,6 +1171,7 @@ export default function DashboardPage() {
           }
           // Premium orders: use game mode utility
           if (orderScale.includePremiumOrders && shouldShowPremiumOrder(order.id, currentRound, gameMode)) {
+            if (allWonOrders.has(order.id)) return false
             if (roundEnded) {
               return Boolean(submittedBids[order.id]) || wonOrders.has(order.id)
             }
