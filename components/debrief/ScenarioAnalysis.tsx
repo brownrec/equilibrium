@@ -6,10 +6,9 @@ import { Badge } from "@/components/ui/badge"
 import scenariosData from "@/data/scenarios.json"
 import { SCENARIO_QUESTION_TEXT } from "@/lib/scenario-copy"
 import { 
-  getTeamsByNumbers, 
-  getTeamsByNumbersAcrossUniverses,
   getAveragedTeamGroup,
   getBalancedScenarioRoleAssignments,
+  getScenarioRoleTeamsRoundData,
   ScenarioRoleAssignments,
   getScenario3StrategyCohorts,
   getDebriefScopedTeams,
@@ -77,62 +76,10 @@ export default function ScenarioAnalysis({
     teamGroups?: ScenarioTeamGroups
   }>>([])
   const [teamNames, setTeamNames] = useState<Array<{ name: string; strategy: StrategyProfile }>>([])
-  const [allTeamsMap, setAllTeamsMap] = useState<Map<number, string>>(new Map())
 
   useEffect(() => {
     loadScenario()
-    loadAllTeams()
   }, [scenarioId, gameMode, metric, sessionName])
-
-  // Load all teams and create mapping from team number to team name
-  const loadAllTeams = async () => {
-    try {
-      const allTeams = await getDebriefScopedTeams(gameMode, undefined, sessionName || undefined)
-      const sortedTeams = allTeams.sort((a, b) => 
-        new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime()
-      )
-      const teamMap = new Map<number, string>()
-      sortedTeams.forEach((team, index) => {
-        // Only set team name if it exists and is not empty
-        if (team.team_name && team.team_name.trim() && team.team_name.trim().length > 0) {
-          teamMap.set(index + 1, team.team_name.trim()) // Team numbers are 1-indexed
-        }
-      })
-      setAllTeamsMap(teamMap)
-    } catch (error) {
-      console.error("Error loading all teams:", error)
-    }
-  }
-
-  // Load team names for display
-  useEffect(() => {
-    const loadTeamNames = async () => {
-      if (scenario) {
-        const isLong = isLongGame(gameMode)
-        const teamDist = getScenarioTeamDistribution(scenario, gameMode)
-        if (Array.isArray(teamDist) && teamDist.length > 0) {
-          try {
-            const assignments = await getBalancedScenarioRoleAssignments(gameMode, sessionName || undefined)
-            const scenarioTeamNumbers = getScenarioRoleNumbers(scenario.id, assignments, teamDist)
-            const teamsData = isLargeCohortGame(gameMode)
-              ? await getTeamsByNumbersAcrossUniverses(gameMode, scenarioTeamNumbers, sessionName || undefined)
-              : await getTeamsByNumbers(gameMode, scenarioTeamNumbers, undefined, sessionName || undefined)
-            const names = teamsData.map((team) => ({
-              name: team.team_name || "Unknown",
-              strategy: getTeamStrategyProfile(team),
-            }))
-            setTeamNames(names)
-          } catch (error) {
-            console.error("Error loading team names:", error)
-            setTeamNames([])
-          }
-        } else {
-          setTeamNames([])
-        }
-      }
-    }
-    loadTeamNames()
-  }, [scenario, gameMode, allTeamsMap, sessionName])
 
   const loadScenario = async () => {
     try {
@@ -222,25 +169,18 @@ export default function ScenarioAnalysis({
 
   const loadChartData = async (scenarioData: any) => {
     console.log("ScenarioAnalysis - loadChartData called for scenario:", scenarioData.id, "gameMode:", gameMode, "sessionName:", sessionName)
-    // Load teams directly to get fresh data (don't rely on state)
-    let currentTeamsMap = allTeamsMap
-    if (currentTeamsMap.size === 0) {
-      // Load teams and create map directly
-      const allTeams = await getDebriefScopedTeams(gameMode, undefined, sessionName || undefined)
-      console.log("ScenarioAnalysis - Loaded teams:", allTeams.length)
-      const sortedTeams = allTeams.sort((a, b) => 
-        new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime()
-      )
-      const teamMap = new Map<number, string>()
-      sortedTeams.forEach((team, index) => {
-        if (team.team_name && team.team_name.trim() && team.team_name.trim().length > 0) {
-          teamMap.set(index + 1, team.team_name.trim())
-        }
-      })
-      currentTeamsMap = teamMap
-      setAllTeamsMap(teamMap) // Update state for future use
-      console.log("ScenarioAnalysis - Created team map with", teamMap.size, "entries")
-    }
+    const allTeams = await getDebriefScopedTeams(gameMode, undefined, sessionName || undefined)
+    console.log("ScenarioAnalysis - Loaded teams:", allTeams.length)
+    const sortedTeams = allTeams.sort((a, b) =>
+      new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime()
+    )
+    const currentTeamsMap = new Map<number, string>()
+    sortedTeams.forEach((team, index) => {
+      if (team.team_name && team.team_name.trim() && team.team_name.trim().length > 0) {
+        currentTeamsMap.set(index + 1, team.team_name.trim())
+      }
+    })
+    console.log("ScenarioAnalysis - Created team map with", currentTeamsMap.size, "entries")
     
     const isLong = isLongGame(gameMode)
     const teamDist = getScenarioTeamDistribution(scenarioData, gameMode)
@@ -266,19 +206,19 @@ export default function ScenarioAnalysis({
     // Product decision: scenario charts in large games should show all relevant teams
     // (across universes) rather than universe-separated averaged groups.
     const showUniverseSeparatedGroups = false
+    const fetchRoleTeams = (teamNumbers: number[]) =>
+      getScenarioRoleTeamsRoundData(gameMode, teamNumbers, sessionName || undefined, isUniverseGame)
 
     const getUniverseTeamNames = async (teamNumbers: number[]): Promise<string[]> => {
       if (!isUniverseGame) return []
-      const rawTeams = await getTeamsByNumbersAcrossUniverses(gameMode, teamNumbers, sessionName || undefined)
+      const rawTeams = await fetchRoleTeams(teamNumbers)
       return rawTeams
         .map((team) => team.team_name?.trim())
         .filter((name): name is string => !!name && name.length > 0)
     }
 
     const getRoleNameGroup = async (label: string, teamNumbers: number[]): Promise<RoleNameGroup> => {
-      const roleTeams = isUniverseGame
-        ? await getTeamsByNumbersAcrossUniverses(gameMode, teamNumbers, sessionName || undefined)
-        : await getTeamsByNumbers(gameMode, teamNumbers, undefined, sessionName || undefined)
+      const roleTeams = await fetchRoleTeams(teamNumbers)
       return {
         label,
         teams: roleTeams.map((team) => ({
@@ -288,64 +228,18 @@ export default function ScenarioAnalysis({
       }
     }
 
-    const averageGroupAcrossUniverses = (
-      rawTeams: TeamRoundData[],
-      groupLabel: string
-    ): TeamRoundData[] => {
-      if (rawTeams.length === 0) return []
-      const rounds = new Set<number>()
-      rawTeams.forEach((team) => {
-        team.stats.forEach((stat) => rounds.add(stat.round))
-      })
-      const averagedStats = Array.from(rounds)
-        .sort((a, b) => a - b)
-        .map((round) => {
-          const statsAtRound = rawTeams
-            .map((team) => team.stats.find((stat) => stat.round === round))
-            .filter((stat): stat is NonNullable<typeof stat> => !!stat)
-          if (statsAtRound.length === 0) {
-            return {
-              round,
-              credits: 0,
-              eco_points: 0,
-              env_points: 0,
-              soc_points: 0,
-              orders_won: 0,
-            }
-          }
-          return {
-            round,
-            credits: statsAtRound.reduce((sum, stat) => sum + stat.credits, 0) / statsAtRound.length,
-            eco_points: statsAtRound.reduce((sum, stat) => sum + stat.eco_points, 0) / statsAtRound.length,
-            env_points: statsAtRound.reduce((sum, stat) => sum + stat.env_points, 0) / statsAtRound.length,
-            soc_points: statsAtRound.reduce((sum, stat) => sum + stat.soc_points, 0) / statsAtRound.length,
-            orders_won: statsAtRound.reduce((sum, stat) => sum + stat.orders_won, 0) / statsAtRound.length,
-          }
-        })
-
-      return [
-        {
-          team_id: `avg-${groupLabel.toLowerCase().replace(/\s+/g, "-")}`,
-          team_name: groupLabel,
-          universe: null,
-          stats: averagedStats,
-        },
-      ]
-    }
-
-    const getScenarioTeams = async (teamNumbers: number[], groupLabel: string): Promise<TeamRoundData[]> => {
+    const getScenarioTeams = async (teamNumbers: number[], _groupLabel: string): Promise<TeamRoundData[]> => {
+      const teams = await fetchRoleTeams(teamNumbers)
       if (isUniverseGame) {
-        const rawTeams = await getTeamsByNumbersAcrossUniverses(gameMode, teamNumbers, sessionName || undefined)
-        return rawTeams
+        return teams
       }
-      const teams = await getTeamsByNumbers(gameMode, teamNumbers, undefined, sessionName || undefined)
       return teams.map((team) => ({
         ...team,
         team_name: `${team.team_name} (${getTeamStrategyLetter(team)})`,
       }))
     }
 
-    const maxTeamNumber = currentTeamsMap.size
+    const maxTeamNumber = sortedTeams.length
     const availableTeamNumbers = Array.from({ length: maxTeamNumber }, (_, idx) => idx + 1)
     const normalizeTeamNumbers = (numbers: number[]): number[] => {
       const seen = new Set<number>()
@@ -381,6 +275,26 @@ export default function ScenarioAnalysis({
       const remaining = availableTeamNumbers.filter((num) => !occupied.includes(num))
       if (remaining.length > 0) return [remaining[0]]
       return availableTeamNumbers.length > 0 ? [availableTeamNumbers[0]] : []
+    }
+
+    const scenarioHasRoleAllocation = ["1a", "1b", "2a", "2b"].includes(String(scenarioData.id))
+    const resolvedTitleTeamNumbers = scenarioHasRoleAllocation ? resolveScenarioRoleTeams(String(scenarioData.id)) : []
+    if (resolvedTitleTeamNumbers.length > 0) {
+      const titleTeamsData = await fetchRoleTeams(resolvedTitleTeamNumbers)
+      const usedNames = new Set<string>()
+      const titleNames = titleTeamsData
+        .map((team) => ({
+          name: team.team_name?.trim() || "",
+          strategy: getTeamStrategyProfile(team),
+        }))
+        .filter((team) => {
+          if (!team.name || usedNames.has(team.name)) return false
+          usedNames.add(team.name)
+          return true
+        })
+      setTeamNames(titleNames)
+    } else {
+      setTeamNames([])
     }
     
     // Debug: Log game mode and universe game status
@@ -471,20 +385,12 @@ export default function ScenarioAnalysis({
           } else {
             // Original logic for non-universe games
             controlTeamLabels.forEach((teamLabel, idx) => {
-              const teamNum = controlTeams[idx]
-              const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
-              const teamData = teamName 
-                ? controlTeamsData.find(t => t.team_name === teamName)
-                : controlTeamsData[idx]
+              const teamData = controlTeamsData[idx]
               roundData[`${teamLabel} (Control)`] = teamData ? getMetricValue(teamData.stats, r) : 0
               roundData[`${teamLabel} (Control)__total`] = teamData ? getTotalPointsValue(teamData.stats, r) : 0
             })
             coerciveTeamLabels.forEach((teamLabel, idx) => {
-              const teamNum = affectedTeams[idx]
-              const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
-              const teamData = teamName 
-                ? affectedTeamsData.find(t => t.team_name === teamName)
-                : affectedTeamsData[idx]
+              const teamData = affectedTeamsData[idx]
               roundData[`${teamLabel} (Coercive)`] = teamData ? getMetricValue(teamData.stats, r) : 0
               roundData[`${teamLabel} (Coercive)__total`] = teamData ? getTotalPointsValue(teamData.stats, r) : 0
             })
@@ -592,18 +498,12 @@ export default function ScenarioAnalysis({
             applyUniverseStrategySeries(roundData, mimeticTeamsData, r, "Mimetic Teams", true)
           } else {
             controlTeamLabels1.forEach((teamLabel, idx) => {
-              const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
-              const teamData = teamName 
-                ? controlTeamsData.find(t => t.team_name === teamName)
-                : controlTeamsData[idx]
+              const teamData = controlTeamsData[idx]
               roundData[`${teamLabel} (Control)`] = teamData ? getMetricValue(teamData.stats, r) : 0
               roundData[`${teamLabel} (Control)__total`] = teamData ? getTotalPointsValue(teamData.stats, r) : 0
             })
             mimeticTeamLabels1.forEach((teamLabel, idx) => {
-              const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
-              const teamData = teamName 
-                ? mimeticTeamsData.find(t => t.team_name === teamName)
-                : mimeticTeamsData[idx]
+              const teamData = mimeticTeamsData[idx]
               roundData[`${teamLabel} (Mimetic)`] = teamData ? getMetricValue(teamData.stats, r) : 0
               roundData[`${teamLabel} (Mimetic)__total`] = teamData ? getTotalPointsValue(teamData.stats, r) : 0
             })
@@ -688,26 +588,17 @@ export default function ScenarioAnalysis({
             applyUniverseStrategySeries(roundData, mimeticTeamsData, r, "Mimetic Teams", true)
           } else {
             controlTeamLabels2.forEach((teamLabel, idx) => {
-              const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
-              const teamData = teamName 
-                ? controlTeamsData.find(t => t.team_name === teamName)
-                : controlTeamsData[idx]
+              const teamData = controlTeamsData[idx]
               roundData[`${teamLabel} (Control)`] = teamData ? getMetricValue(teamData.stats, r) : 0
               roundData[`${teamLabel} (Control)__total`] = teamData ? getTotalPointsValue(teamData.stats, r) : 0
             })
             coerciveTeamLabels.forEach((teamLabel, idx) => {
-              const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
-              const teamData = teamName 
-                ? coerciveTeamsData.find(t => t.team_name === teamName)
-                : coerciveTeamsData[idx]
+              const teamData = coerciveTeamsData[idx]
               roundData[`${teamLabel} (Coercive)`] = teamData ? getMetricValue(teamData.stats, r) : 0
               roundData[`${teamLabel} (Coercive)__total`] = teamData ? getTotalPointsValue(teamData.stats, r) : 0
             })
             mimeticTeamLabels2.forEach((teamLabel, idx) => {
-              const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
-              const teamData = teamName 
-                ? mimeticTeamsData.find(t => t.team_name === teamName)
-                : mimeticTeamsData[idx]
+              const teamData = mimeticTeamsData[idx]
               roundData[`${teamLabel} (Mimetic)`] = teamData ? getMetricValue(teamData.stats, r) : 0
               roundData[`${teamLabel} (Mimetic)__total`] = teamData ? getTotalPointsValue(teamData.stats, r) : 0
             })
@@ -801,18 +692,12 @@ export default function ScenarioAnalysis({
             applyUniverseStrategySeries(roundData, publicGoodsTeamsData, r, "Public Goods Teams", true)
           } else {
             controlTeamLabels3.forEach((teamLabel, idx) => {
-              const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
-              const teamData = teamName 
-                ? controlTeamsData.find(t => t.team_name === teamName)
-                : controlTeamsData[idx]
+              const teamData = controlTeamsData[idx]
               roundData[`${teamLabel} (Control)`] = teamData ? getMetricValue(teamData.stats, r) : 0
               roundData[`${teamLabel} (Control)__total`] = teamData ? getTotalPointsValue(teamData.stats, r) : 0
             })
             publicGoodsTeamLabels3.forEach((teamLabel, idx) => {
-              const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
-              const teamData = teamName 
-                ? publicGoodsTeamsData.find(t => t.team_name === teamName)
-                : publicGoodsTeamsData[idx]
+              const teamData = publicGoodsTeamsData[idx]
               roundData[`${teamLabel} (Public Goods)`] = teamData ? getMetricValue(teamData.stats, r) : 0
               roundData[`${teamLabel} (Public Goods)__total`] = teamData ? getTotalPointsValue(teamData.stats, r) : 0
             })
@@ -961,18 +846,12 @@ export default function ScenarioAnalysis({
             applyUniverseStrategySeries(roundData, rewardPoolingTeamsData, r, "Reward Pooling Teams", true)
           } else {
             controlTeamLabels4.forEach((teamLabel, idx) => {
-              const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
-              const teamData = teamName 
-                ? controlTeamsData.find(t => t.team_name === teamName)
-                : controlTeamsData[idx]
+              const teamData = controlTeamsData[idx]
               roundData[`${teamLabel} (Control)`] = teamData ? getMetricValue(teamData.stats, r) : 0
               roundData[`${teamLabel} (Control)__total`] = teamData ? getTotalPointsValue(teamData.stats, r) : 0
             })
             rewardPoolingTeamLabels1.forEach((teamLabel, idx) => {
-              const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
-              const teamData = teamName 
-                ? rewardPoolingTeamsData.find(t => t.team_name === teamName)
-                : rewardPoolingTeamsData[idx]
+              const teamData = rewardPoolingTeamsData[idx]
               roundData[`${teamLabel} (Reward Pooling)`] = teamData ? getMetricValue(teamData.stats, r) : 0
               roundData[`${teamLabel} (Reward Pooling)__total`] = teamData ? getTotalPointsValue(teamData.stats, r) : 0
             })
@@ -1057,26 +936,17 @@ export default function ScenarioAnalysis({
             applyUniverseStrategySeries(roundData, rewardPoolingTeamsData, r, "Reward Pooling Teams", true)
           } else {
             controlTeamLabels5.forEach((teamLabel, idx) => {
-              const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
-              const teamData = teamName 
-                ? controlTeamsData.find(t => t.team_name === teamName)
-                : controlTeamsData[idx]
+              const teamData = controlTeamsData[idx]
               roundData[`${teamLabel} (Control)`] = teamData ? getMetricValue(teamData.stats, r) : 0
               roundData[`${teamLabel} (Control)__total`] = teamData ? getTotalPointsValue(teamData.stats, r) : 0
             })
             mimeticTeamLabels.forEach((teamLabel, idx) => {
-              const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
-              const teamData = teamName 
-                ? mimeticTeamsData.find(t => t.team_name === teamName)
-                : mimeticTeamsData[idx]
+              const teamData = mimeticTeamsData[idx]
               roundData[`${teamLabel} (Mimetic)`] = teamData ? getMetricValue(teamData.stats, r) : 0
               roundData[`${teamLabel} (Mimetic)__total`] = teamData ? getTotalPointsValue(teamData.stats, r) : 0
             })
             rewardPoolingTeamLabels2.forEach((teamLabel, idx) => {
-              const teamName = teamLabel.includes('.') ? teamLabel.split('.')[1] : null
-              const teamData = teamName 
-                ? rewardPoolingTeamsData.find(t => t.team_name === teamName)
-                : rewardPoolingTeamsData[idx]
+              const teamData = rewardPoolingTeamsData[idx]
               roundData[`${teamLabel} (Reward Pooling)`] = teamData ? getMetricValue(teamData.stats, r) : 0
               roundData[`${teamLabel} (Reward Pooling)__total`] = teamData ? getTotalPointsValue(teamData.stats, r) : 0
             })
@@ -1327,7 +1197,6 @@ export default function ScenarioAnalysis({
   }
 
   const isLong = isLongGame(gameMode)
-  const teamDist = getScenarioTeamDistribution(scenario, gameMode)
   const round = getScenarioRound(scenario, gameMode)
   const affectedRounds = getScenarioAffectedRounds(scenario, gameMode)
   const scenarioTitle = SCENARIO_QUESTION_TEXT[scenario.id] || scenario.headline
@@ -1360,8 +1229,6 @@ export default function ScenarioAnalysis({
                     {index < teamNames.length - 1 ? ", " : ""}
                   </span>
                 ))
-              ) : Array.isArray(teamDist) && teamDist.length > 0 ? (
-                teamDist.map((num: number) => allTeamsMap.get(num) || `Team ${num}`).join(", ")
               ) : (
                 "All Teams"
               )}

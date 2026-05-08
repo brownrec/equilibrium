@@ -235,14 +235,30 @@ export async function getTeamsByNumbers(
   
   const teamIds = selectedTeams.map(t => t.id)
   const roundStats = await getTeamsRoundStats(teamIds)
-  
-  // Ensure team_name is included from the original team data
+  const roundStatsById = new Map(roundStats.map((stat) => [stat.team_id, stat]))
   const originalTeamById = new Map(selectedTeams.map((team) => [team.id, team]))
-  return roundStats.map((stat, idx) => {
-    const originalTeam = originalTeamById.get(stat.team_id)
+  return teamIds.map((teamId) => {
+    const stat = roundStatsById.get(teamId)
+    const originalTeam = originalTeamById.get(teamId)
+    if (!originalTeam) {
+      return {
+        team_id: teamId,
+        team_name: "Unknown",
+        universe: null,
+        stats: [],
+      }
+    }
+    if (!stat) {
+      return {
+        team_id: teamId,
+        team_name: originalTeam.team_name || "Unknown",
+        universe: originalTeam.universe ?? null,
+        stats: [],
+      }
+    }
     return {
       ...stat,
-      team_name: stat.team_name || originalTeam?.team_name || `Team ${teamNumbers[idx]}`
+      team_name: stat.team_name || originalTeam.team_name || "Unknown"
     }
   })
 }
@@ -281,14 +297,44 @@ export async function getTeamsByNumbersAcrossUniverses(
 
   const teamIds = selectedTeams.map((t) => t.id)
   const roundStats = await getTeamsRoundStats(teamIds)
+  const roundStatsById = new Map(roundStats.map((stat) => [stat.team_id, stat]))
   const originalTeamById = new Map(selectedTeams.map((team) => [team.id, team]))
-  return roundStats.map((stat) => {
-    const originalTeam = originalTeamById.get(stat.team_id)
+  return teamIds.map((teamId) => {
+    const stat = roundStatsById.get(teamId)
+    const originalTeam = originalTeamById.get(teamId)
+    if (!originalTeam) {
+      return {
+        team_id: teamId,
+        team_name: "Unknown",
+        universe: null,
+        stats: [],
+      }
+    }
+    if (!stat) {
+      return {
+        team_id: teamId,
+        team_name: originalTeam.team_name || "Unknown",
+        universe: originalTeam.universe ?? null,
+        stats: [],
+      }
+    }
     return {
       ...stat,
-      team_name: stat.team_name || originalTeam?.team_name || "Unknown",
+      team_name: stat.team_name || originalTeam.team_name || "Unknown",
     }
   })
+}
+
+export async function getScenarioRoleTeamsRoundData(
+  gameMode: string,
+  teamNumbers: number[],
+  sessionName: string | null | undefined,
+  acrossUniverses: boolean
+): Promise<TeamRoundData[]> {
+  if (acrossUniverses) {
+    return getTeamsByNumbersAcrossUniverses(gameMode, teamNumbers, sessionName)
+  }
+  return getTeamsByNumbers(gameMode, teamNumbers, undefined, sessionName)
 }
 
 // Get averaged teams across all universes for universe-based games
