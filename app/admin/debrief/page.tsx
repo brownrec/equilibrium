@@ -135,21 +135,24 @@ export default function DebriefPage() {
       // can resolve team names for the most recent session.
       const currentSessionName = gameState?.session_name || null
       const sessions = await getAllSessions()
+      const fallbackSessionName = sessions[0]?.session_name || null
+      const resolvedSessionName = currentSessionName || fallbackSessionName
       
       console.log("Debrief loadGameMode - gameState:", gameState, "currentSessionName:", currentSessionName)
-      
-      if (currentSessionName) {
-        setSessionName(currentSessionName)
+      console.log("Debrief loadGameMode - resolvedSessionName:", resolvedSessionName)
+
+      if (resolvedSessionName) {
+        setSessionName(resolvedSessionName)
       }
 
       // Use session metadata instead of active-only team lookup, so ended sessions
       // still resolve the correct game mode for debrief/trends.
-      const matchedSession = currentSessionName
-        ? sessions.find((session) => session.session_name === currentSessionName)
+      const matchedSession = resolvedSessionName
+        ? sessions.find((session) => session.session_name === resolvedSessionName)
         : null
       const matchedMode = matchedSession?.game_mode?.trim()
       if (matchedMode) {
-        console.log("Debrief page - Resolved gameMode from session metadata:", matchedMode, "session:", currentSessionName)
+        console.log("Debrief page - Resolved gameMode from session metadata:", matchedMode, "session:", resolvedSessionName)
         setGameMode(matchedMode)
         return
       }
