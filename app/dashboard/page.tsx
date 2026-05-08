@@ -111,6 +111,7 @@ export default function DashboardPage() {
   const [badgePathOptInShownForRound, setBadgePathOptInShownForRound] = useState<number | null>(null)
   const previousRoundStartTimeRef = useRef<string | null>(null)
   const previousRoundEndedRef = useRef(false)
+  const lastRoundEndedSnapshotRefreshAtRef = useRef(0)
   const hasInitializedRoundStartTrackingRef = useRef(false)
   const allowBrowserHistoryLeaveRef = useRef(false)
   const [greenwashingBlocked, setGreenwashingBlocked] = useState(false) // Block D orders if penalized
@@ -895,9 +896,27 @@ export default function DashboardPage() {
           if (roundJustEnded) {
             try {
               await refreshTeamSnapshot(teamId)
+              lastRoundEndedSnapshotRefreshAtRef.current = Date.now()
             } catch (roundEndRefreshError) {
               console.error("Error refreshing team state after round ended:", roundEndRefreshError)
             }
+          }
+          if (!!gameState.round_ended) {
+            // Keep syncing while round-ended is visible because some team credit writes
+            // can complete after the first round-end flip in larger sessions.
+            const nowMs = Date.now()
+            const refreshEveryMs = 3000
+            if (!lastRoundEndedSnapshotRefreshAtRef.current || nowMs - lastRoundEndedSnapshotRefreshAtRef.current >= refreshEveryMs) {
+              try {
+                await refreshTeamSnapshot(teamId)
+              } catch (refreshWhileEndedError) {
+                console.error("Error refreshing team state during round-ended polling:", refreshWhileEndedError)
+              } finally {
+                lastRoundEndedSnapshotRefreshAtRef.current = nowMs
+              }
+            }
+          } else {
+            lastRoundEndedSnapshotRefreshAtRef.current = 0
           }
           previousRoundEndedRef.current = !!gameState.round_ended
           
@@ -1071,7 +1090,7 @@ export default function DashboardPage() {
 
     let cancelled = false
     let attempt = 0
-    const maxAttempts = 4
+    const maxAttempts = 12
     const retryMs = 1200
 
     const refreshWithRetry = async () => {
