@@ -24,6 +24,7 @@ export type TeamRoundData = {
   team_id: string
   team_name: string
   universe?: string | null
+  strategy_profile?: "eco" | "sust" | "balanced" | null
   stats: RoundStats[]
 }
 
@@ -182,7 +183,7 @@ export async function getTeamsRoundStats(teamIds: string[]): Promise<TeamRoundDa
 
   const { data, error } = await supabase
     .from("team_round_stats")
-    .select("*, teams(id, team_name, universe)")
+    .select("*, teams(id, team_name, universe, strategy_profile, session_notes)")
     .in("team_id", teamIds)
     .order("round", { ascending: true })
 
@@ -198,6 +199,7 @@ export async function getTeamsRoundStats(teamIds: string[]): Promise<TeamRoundDa
         team_id: teamId,
         team_name: (row.teams as any)?.team_name || "Unknown",
         universe: (row.teams as any)?.universe || null,
+        strategy_profile: getTeamStrategyProfile((row.teams as any) || {}) || null,
         stats: [],
       })
     }
@@ -245,6 +247,7 @@ export async function getTeamsByNumbers(
         team_id: teamId,
         team_name: "Unknown",
         universe: null,
+        strategy_profile: null,
         stats: [],
       }
     }
@@ -253,12 +256,14 @@ export async function getTeamsByNumbers(
         team_id: teamId,
         team_name: originalTeam.team_name || "Unknown",
         universe: originalTeam.universe ?? null,
+        strategy_profile: getTeamStrategyProfile(originalTeam) || null,
         stats: [],
       }
     }
     return {
       ...stat,
-      team_name: stat.team_name || originalTeam.team_name || "Unknown"
+      team_name: stat.team_name || originalTeam.team_name || "Unknown",
+      strategy_profile: stat.strategy_profile || getTeamStrategyProfile(originalTeam) || null,
     }
   })
 }
@@ -307,6 +312,7 @@ export async function getTeamsByNumbersAcrossUniverses(
         team_id: teamId,
         team_name: "Unknown",
         universe: null,
+        strategy_profile: null,
         stats: [],
       }
     }
@@ -315,12 +321,14 @@ export async function getTeamsByNumbersAcrossUniverses(
         team_id: teamId,
         team_name: originalTeam.team_name || "Unknown",
         universe: originalTeam.universe ?? null,
+        strategy_profile: getTeamStrategyProfile(originalTeam) || null,
         stats: [],
       }
     }
     return {
       ...stat,
       team_name: stat.team_name || originalTeam.team_name || "Unknown",
+      strategy_profile: stat.strategy_profile || getTeamStrategyProfile(originalTeam) || null,
     }
   })
 }

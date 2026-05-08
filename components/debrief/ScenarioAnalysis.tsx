@@ -109,6 +109,9 @@ export default function ScenarioAnalysis({
   }
 
   const getTeamStrategyLetter = (team: TeamRoundData): "E" | "S" | "B" => {
+    if (team.strategy_profile === "eco") return "E"
+    if (team.strategy_profile === "sust") return "S"
+    if (team.strategy_profile === "balanced") return "B"
     const latestStat = [...team.stats].sort((a, b) => b.round - a.round)[0]
     if (!latestStat) return "B"
     const eco = latestStat.eco_points || 0
