@@ -231,7 +231,10 @@ function LobbyPageContent() {
         }
 
         insertError = error
-        const details = `${error.code || ""} ${error.message || ""} ${error.details || ""} ${error.hint || ""} ${error.constraint || ""}`.toLowerCase()
+        const constraint = typeof error === "object" && error !== null && "constraint" in error
+          ? String((error as { constraint?: string }).constraint || "")
+          : ""
+        const details = `${error.code || ""} ${error.message || ""} ${error.details || ""} ${error.hint || ""} ${constraint}`.toLowerCase()
         const isTeamLogIdConflict = error.code === "23505" && details.includes("team_log_id")
         if (isTeamLogIdConflict) {
           continue
