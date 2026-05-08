@@ -344,6 +344,44 @@ export default function ScenarioAnalysis({
         team_name: `${team.team_name} (${getTeamStrategyLetter(team)})`,
       }))
     }
+
+    const maxTeamNumber = currentTeamsMap.size
+    const availableTeamNumbers = Array.from({ length: maxTeamNumber }, (_, idx) => idx + 1)
+    const normalizeTeamNumbers = (numbers: number[]): number[] => {
+      const seen = new Set<number>()
+      const normalized: number[] = []
+      numbers.forEach((num) => {
+        if (!Number.isFinite(num)) return
+        if (num < 1 || num > maxTeamNumber) return
+        if (seen.has(num)) return
+        seen.add(num)
+        normalized.push(num)
+      })
+      return normalized
+    }
+    const resolveScenarioRoleTeams = (scenarioRoleId: string): number[] => {
+      const preferred = normalizeTeamNumbers(getScenarioRoleNumbers(scenarioRoleId, roleAssignments, fallbackTeamDist))
+      if (preferred.length > 0) return preferred
+      const fallbackValid = normalizeTeamNumbers(fallbackTeamDist)
+      if (fallbackValid.length > 0) return fallbackValid
+      return availableTeamNumbers.slice(0, Math.min(2, availableTeamNumbers.length))
+    }
+    const resolveRoleTeams = (assigned: number[], fallback: number[]): number[] => {
+      const assignedValid = normalizeTeamNumbers(assigned)
+      if (assignedValid.length > 0) return assignedValid
+      const fallbackValid = normalizeTeamNumbers(fallback)
+      if (fallbackValid.length > 0) return fallbackValid
+      return availableTeamNumbers.slice(0, Math.min(2, availableTeamNumbers.length))
+    }
+    const resolveControlTeams = (preferredFallback: number[], occupied: number[] = []): number[] => {
+      const controlValid = normalizeTeamNumbers(roleAssignments.control)
+      if (controlValid.length > 0) return controlValid
+      const fallbackValid = normalizeTeamNumbers(preferredFallback).filter((num) => !occupied.includes(num))
+      if (fallbackValid.length > 0) return fallbackValid
+      const remaining = availableTeamNumbers.filter((num) => !occupied.includes(num))
+      if (remaining.length > 0) return [remaining[0]]
+      return availableTeamNumbers.length > 0 ? [availableTeamNumbers[0]] : []
+    }
     
     // Debug: Log game mode and universe game status
     console.log("ScenarioAnalysis - gameMode:", gameMode, "normalized:", normalizedGameMode, "isUniverseGame:", isUniverseGame)
@@ -351,8 +389,8 @@ export default function ScenarioAnalysis({
     try {
       if (scenarioData.id === "1a") {
         // Scenario 1a: Coercive Pressure
-        const affectedTeams = getScenarioRoleNumbers("1a", roleAssignments, fallbackTeamDist)
-        const controlTeams = roleAssignments.control.length ? roleAssignments.control : [1, 6]
+        const affectedTeams = resolveScenarioRoleTeams("1a")
+        const controlTeams = resolveControlTeams([1, 6], affectedTeams)
         
         // Within team: Rounds 1-2 VS 3-5 (short) or 3-5 (long)
         const beforeRounds = isLong ? [1, 2] : [1, 2]
@@ -502,9 +540,9 @@ export default function ScenarioAnalysis({
 
       } else if (scenarioData.id === "1b") {
         // Scenario 1b: Mimetic Pressure
-        const mimeticTeams = getScenarioRoleNumbers("1b", roleAssignments, fallbackTeamDist)
-        const controlTeams = roleAssignments.control.length ? roleAssignments.control : [1, 6]
-        const coerciveTeams = roleAssignments.coercive.length ? roleAssignments.coercive : [2, 7]
+        const mimeticTeams = resolveScenarioRoleTeams("1b")
+        const controlTeams = resolveControlTeams([1, 6], mimeticTeams)
+        const coerciveTeams = resolveRoleTeams(roleAssignments.coercive, [2, 7])
         
         // Use averaging for universe-based games
         let mimeticTeamsData: TeamRoundData[]
@@ -717,8 +755,8 @@ export default function ScenarioAnalysis({
 
       } else if (scenarioData.id === "2a") {
         // Scenario 2a: Public Goods
-        const publicGoodsTeams = getScenarioRoleNumbers("2a", roleAssignments, fallbackTeamDist)
-        const controlTeams = roleAssignments.control.length ? roleAssignments.control : [1, 6]
+        const publicGoodsTeams = resolveScenarioRoleTeams("2a")
+        const controlTeams = resolveControlTeams([1, 6], publicGoodsTeams)
         
         // Use averaging for universe-based games
         let publicGoodsTeamsData: TeamRoundData[]
@@ -821,9 +859,9 @@ export default function ScenarioAnalysis({
         }
 
         // Graph 2: All Groups moved from Reward Pooling analysis.
-        const coerciveTeams = roleAssignments.coercive.length ? roleAssignments.coercive : [2, 7]
-        const mimeticTeams = roleAssignments.mimetic.length ? roleAssignments.mimetic : [3, 8]
-        const rewardPoolingTeams = roleAssignments.rewardPooling.length ? roleAssignments.rewardPooling : [5, 10]
+        const coerciveTeams = resolveRoleTeams(roleAssignments.coercive, [2, 7])
+        const mimeticTeams = resolveRoleTeams(roleAssignments.mimetic, [3, 8])
+        const rewardPoolingTeams = resolveRoleTeams(roleAssignments.rewardPooling, [5, 10])
         const coerciveTeamsData = await getScenarioTeams(coerciveTeams, "Coercive Teams")
         const mimeticTeamsData = await getScenarioTeams(mimeticTeams, "Mimetic Teams")
         const rewardPoolingTeamsData = await getScenarioTeams(rewardPoolingTeams, "Reward Pooling Teams")
@@ -872,9 +910,9 @@ export default function ScenarioAnalysis({
 
       } else if (scenarioData.id === "2b") {
         // Scenario 2b: Reward Pooling
-        const rewardPoolingTeams = getScenarioRoleNumbers("2b", roleAssignments, fallbackTeamDist)
-        const controlTeams = roleAssignments.control.length ? roleAssignments.control : [1, 6]
-        const mimeticTeams = roleAssignments.mimetic.length ? roleAssignments.mimetic : [3, 8]
+        const rewardPoolingTeams = resolveScenarioRoleTeams("2b")
+        const controlTeams = resolveControlTeams([1, 6], rewardPoolingTeams)
+        const mimeticTeams = resolveRoleTeams(roleAssignments.mimetic, [3, 8])
         
         // Use averaging for universe-based games
         let rewardPoolingTeamsData: TeamRoundData[]

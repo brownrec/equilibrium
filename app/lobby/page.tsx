@@ -87,12 +87,24 @@ function LobbyPageContent() {
         setTeams([])
         return
       }
+
+      const { data: sessionState } = await supabase
+        .from("game_state")
+        .select("session_started_at")
+        .eq("session_name", sessionName)
+        .order("updated_at", { ascending: false })
+        .limit(1)
+        .maybeSingle()
       
       let query = supabase
         .from("teams")
         .select("*")
         .eq("game_mode", gameMode)
         .eq("session_name", sessionName) // Only teams from URL session
+
+      if (sessionState?.session_started_at) {
+        query = query.gte("created_at", sessionState.session_started_at)
+      }
       
       query = query.order("created_at", { ascending: true })
 
@@ -132,7 +144,15 @@ function LobbyPageContent() {
         return
       }
 
-      const { data: existingTeam } = await supabase
+      const { data: sessionState } = await supabase
+        .from("game_state")
+        .select("session_started_at")
+        .eq("session_name", sessionName)
+        .order("updated_at", { ascending: false })
+        .limit(1)
+        .maybeSingle()
+
+      let duplicateQuery = supabase
         .from("teams")
         .select("*")
         .eq("game_mode", gameMode)
@@ -140,7 +160,12 @@ function LobbyPageContent() {
         .ilike("team_name", teamName.trim())
         .order("created_at", { ascending: true })
         .limit(1)
-        .maybeSingle()
+
+      if (sessionState?.session_started_at) {
+        duplicateQuery = duplicateQuery.gte("created_at", sessionState.session_started_at)
+      }
+
+      const { data: existingTeam } = await duplicateQuery.maybeSingle()
       
       const teamToResume = existingTeamFromList || existingTeam || null
       if (nameTaken || teamToResume) {
