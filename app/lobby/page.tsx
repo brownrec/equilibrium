@@ -49,8 +49,8 @@ function LobbyPageContent() {
 
     const { data, error } = await supabase
       .from("teams")
-      .select("team_log_id, team_name")
-      .ilike("team_name", `${trimmedBase}%`)
+      .select("team_log_id")
+      .ilike("team_log_id", `${trimmedBase}%`)
 
     if (error || !data || data.length === 0) {
       return trimmedBase
@@ -60,7 +60,7 @@ function LobbyPageContent() {
     let maxSuffix = 0
 
     data.forEach((row: any) => {
-      const candidate = (row.team_log_id || row.team_name || "").trim()
+      const candidate = (row.team_log_id || "").trim()
       const match = candidate.match(baseRegex)
       if (!match) return
       const suffix = match[1] ? parseInt(match[1], 10) : 1
@@ -71,6 +71,18 @@ function LobbyPageContent() {
 
     if (maxSuffix <= 0) return trimmedBase
     return `${trimmedBase}${maxSuffix + 1}`
+  }
+
+  const getIncrementedTeamLogId = (baseTeamName: string, previousTeamLogId: string): string => {
+    const trimmedBase = baseTeamName.trim()
+    if (!trimmedBase) return previousTeamLogId
+    const match = previousTeamLogId.match(new RegExp(`^${escapeRegex(trimmedBase)}(\\d+)?$`, "i"))
+    if (!match) {
+      return `${trimmedBase}2`
+    }
+    const suffix = match[1] ? parseInt(match[1], 10) : 1
+    if (!Number.isFinite(suffix)) return `${trimmedBase}2`
+    return `${trimmedBase}${suffix + 1}`
   }
 
   // Load existing teams for this game mode
@@ -205,8 +217,13 @@ function LobbyPageContent() {
       // with historical log id (Alpha, Alpha2, Alpha3...) across sessions.
       let createdTeam: any = null
       let insertError: any = null
+      let lastTriedTeamLogId = ""
       for (let attempt = 0; attempt < 5; attempt++) {
-        const teamLogId = await getNextTeamLogId(teamName.trim())
+        const suggestedTeamLogId = await getNextTeamLogId(teamName.trim())
+        const teamLogId = attempt > 0 && suggestedTeamLogId.toLowerCase() === lastTriedTeamLogId.toLowerCase()
+          ? getIncrementedTeamLogId(teamName.trim(), lastTriedTeamLogId)
+          : suggestedTeamLogId
+        lastTriedTeamLogId = teamLogId
         const { data, error } = await supabase
           .from("teams")
           .insert({
