@@ -378,7 +378,6 @@ export default function CumulativeScenarioAnalysis({
           })
         }
       } else if (scenarioData.id === "3") {
-        const allEcoTeams: TeamRoundData[] = []
         const allSustTeams: TeamRoundData[] = []
         const allBalancedTeams: TeamRoundData[] = []
         const allSustPenalized: TeamRoundData[] = []
@@ -396,7 +395,6 @@ export default function CumulativeScenarioAnalysis({
           for (const sessionGameMode of candidateModes) {
             const cohorts = await getScenario3StrategyCohorts(sessionGameMode, sessionName)
             const hasData = (
-              cohorts.eco.length +
               cohorts.sust.length +
               cohorts.balanced.length +
               cohorts.sustPenalized.length +
@@ -404,7 +402,6 @@ export default function CumulativeScenarioAnalysis({
             ) > 0
             if (!hasData) continue
             cohortsLoaded = true
-            allEcoTeams.push(...cohorts.eco)
             allSustTeams.push(...cohorts.sust)
             allBalancedTeams.push(...cohorts.balanced)
             allSustPenalized.push(...cohorts.sustPenalized)
@@ -444,10 +441,8 @@ export default function CumulativeScenarioAnalysis({
         for (let r = 1; r <= gameLength; r++) {
           lineData1.push({
             round: r,
-            "ECO Teams (Avg)": aggregateStats(allEcoTeams, r),
             "SUST Teams (Avg)": aggregateStats(allSustTeams, r),
             "BALANCED Teams (Avg)": aggregateStats(allBalancedTeams, r),
-            "ECO Teams (Avg)__total": aggregateTotalPoints(allEcoTeams, r),
             "SUST Teams (Avg)__total": aggregateTotalPoints(allSustTeams, r),
             "BALANCED Teams (Avg)__total": aggregateTotalPoints(allBalancedTeams, r),
           })
@@ -456,7 +451,7 @@ export default function CumulativeScenarioAnalysis({
           type: "line",
           title: "Team strategies",
           data: lineData1,
-          teamGroups: { control: ["ECO Teams (Avg)"], affected: ["SUST Teams (Avg)", "BALANCED Teams (Avg)"] },
+          teamGroups: { affected: ["SUST Teams (Avg)", "BALANCED Teams (Avg)"] },
         })
 
         const lineDataPenalties: any[] = []
@@ -520,14 +515,12 @@ export default function CumulativeScenarioAnalysis({
         for (let r = 1; r <= gameLength; r++) {
           lineData4.push({
             round: r,
-            "ECO Teams (Avg)": aggregateStats(allEcoTeams, r),
             "SUST Penalized (Avg)": aggregateStats(allSustPenalized, r),
             "SUST Threatened (Avg)": aggregateStats(allSustThreatened, r),
             "SUST Incentivized (Avg)": aggregateStats(allSustIncentivized, r),
             "BALANCED Penalized (Avg)": aggregateStats(allBalancedPenalized, r),
             "BALANCED Threatened (Avg)": aggregateStats(allBalancedThreatened, r),
             "BALANCED Incentivized (Avg)": aggregateStats(allBalancedIncentivized, r),
-            "ECO Teams (Avg)__total": aggregateTotalPoints(allEcoTeams, r),
             "SUST Penalized (Avg)__total": aggregateTotalPoints(allSustPenalized, r),
             "SUST Threatened (Avg)__total": aggregateTotalPoints(allSustThreatened, r),
             "SUST Incentivized (Avg)__total": aggregateTotalPoints(allSustIncentivized, r),
@@ -541,7 +534,6 @@ export default function CumulativeScenarioAnalysis({
           title: "Altogether",
           data: lineData4,
           teamGroups: {
-            control: ["ECO Teams (Avg)"],
             affected: [
               "SUST Penalized (Avg)",
               "SUST Threatened (Avg)",

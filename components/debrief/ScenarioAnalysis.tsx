@@ -996,7 +996,7 @@ export default function ScenarioAnalysis({
         }
 
       } else if (scenarioData.id === "3") {
-        // Scenario 3: strategy-based cohorts (ECO/SUST/BALANCED)
+        // Scenario 3: strategy-based cohorts (SUST/BALANCED only)
         const cohorts = await getScenario3StrategyCohorts(gameMode, sessionName || undefined)
         const avgForRound = (teamsData: TeamRoundData[], round: number): number =>
           teamsData.length > 0
@@ -1011,10 +1011,8 @@ export default function ScenarioAnalysis({
         for (let r = 1; r <= gameLength; r++) {
           lineData1.push({
             round: r,
-            "ECO Teams (Avg)": avgForRound(cohorts.eco, r),
             "SUST Teams (Avg)": avgForRound(cohorts.sust, r),
             "BALANCED Teams (Avg)": avgForRound(cohorts.balanced, r),
-            "ECO Teams (Avg)__total": avgTotalForRound(cohorts.eco, r),
             "SUST Teams (Avg)__total": avgTotalForRound(cohorts.sust, r),
             "BALANCED Teams (Avg)__total": avgTotalForRound(cohorts.balanced, r),
           })
@@ -1024,7 +1022,6 @@ export default function ScenarioAnalysis({
           title: "Team strategies",
           data: lineData1,
           teamGroups: {
-            control: ["ECO Teams (Avg)"],
             affected: ["SUST Teams (Avg)", "BALANCED Teams (Avg)"],
           },
         })
@@ -1090,14 +1087,12 @@ export default function ScenarioAnalysis({
         for (let r = 1; r <= gameLength; r++) {
           lineData4.push({
             round: r,
-            "ECO Teams (Avg)": avgForRound(cohorts.eco, r),
             "SUST Penalized (Avg)": avgForRound(cohorts.sustPenalized, r),
             "SUST Threatened (Avg)": avgForRound(cohorts.sustThreatened, r),
             "SUST Incentivized (Avg)": avgForRound(cohorts.sustIncentivized, r),
             "BALANCED Penalized (Avg)": avgForRound(cohorts.balancedPenalized, r),
             "BALANCED Threatened (Avg)": avgForRound(cohorts.balancedThreatened, r),
             "BALANCED Incentivized (Avg)": avgForRound(cohorts.balancedIncentivized, r),
-            "ECO Teams (Avg)__total": avgTotalForRound(cohorts.eco, r),
             "SUST Penalized (Avg)__total": avgTotalForRound(cohorts.sustPenalized, r),
             "SUST Threatened (Avg)__total": avgTotalForRound(cohorts.sustThreatened, r),
             "SUST Incentivized (Avg)__total": avgTotalForRound(cohorts.sustIncentivized, r),
@@ -1111,7 +1106,6 @@ export default function ScenarioAnalysis({
           title: "Altogether",
           data: lineData4,
           teamGroups: {
-            control: ["ECO Teams (Avg)"],
             affected: [
               "SUST Penalized (Avg)",
               "SUST Threatened (Avg)",

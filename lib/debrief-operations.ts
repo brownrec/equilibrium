@@ -494,7 +494,6 @@ export async function getBalancedScenarioRoleAssignments(
   const sortedTeams = [...allTeams].sort(
     (a, b) => new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime()
   )
-  const teamNumbers = sortedTeams.map((_, idx) => idx + 1)
   const seed = `${gameMode}|${sessionName || "no-session"}|${universe || "all"}|${sortedTeams.map((t) => t.id).join(",")}`
   const random = createSeededRng(seed)
 
@@ -503,12 +502,10 @@ export async function getBalancedScenarioRoleAssignments(
     sust: [],
     balanced: [],
   }
-  const teamStrategyByNumber = new Map<number, "eco" | "sust" | "balanced">()
   sortedTeams.forEach((team, idx) => {
     const teamNumber = idx + 1
     const strategy = teamDominanceFromProfileOrPoints(team)
     byStrategy[strategy].push(teamNumber)
-    teamStrategyByNumber.set(teamNumber, strategy)
   })
 
   const roleBuckets: ScenarioRoleAssignments = {
@@ -519,47 +516,18 @@ export async function getBalancedScenarioRoleAssignments(
     rewardPooling: [],
   }
 
-  // Round-3 scenarios are assigned only to ECO and BALANCED teams.
-  // SUST teams are always routed to control for these scenario families.
-  roleBuckets.control.push(...shuffleWithRng(byStrategy.sust, random))
-
-  ;(["eco", "balanced"] as const).forEach((strategy) => {
-    const shuffledTeamNums = shuffleWithRng(byStrategy[strategy], random)
-    const roleOrder = shuffleWithRng(SCENARIO_ROLE_KEYS, random)
-    shuffledTeamNums.forEach((teamNumber, index) => {
-      const role = roleOrder[index % roleOrder.length]
-      roleBuckets[role].push(teamNumber)
-    })
+  // First four scenarios are only for ECO and BALANCED teams.
+  // Randomly split the eligible pool into 5 buckets:
+  // control + coercive + mimetic + publicGoods + rewardPooling.
+  const eligibleTeams = shuffleWithRng(
+    [...byStrategy.eco, ...byStrategy.balanced],
+    random
+  )
+  const roleOrder = shuffleWithRng(SCENARIO_ROLE_KEYS, random)
+  eligibleTeams.forEach((teamNumber, index) => {
+    const role = roleOrder[index % roleOrder.length]
+    roleBuckets[role].push(teamNumber)
   })
-
-  const idealMin = Math.floor(teamNumbers.length / SCENARIO_ROLE_KEYS.length)
-  const idealMax = Math.ceil(teamNumbers.length / SCENARIO_ROLE_KEYS.length)
-  const getMostLoadedRole = () =>
-    SCENARIO_ROLE_KEYS.reduce((maxRole, role) =>
-      roleBuckets[role].length > roleBuckets[maxRole].length ? role : maxRole
-    , SCENARIO_ROLE_KEYS[0])
-  const getLeastLoadedRole = () =>
-    SCENARIO_ROLE_KEYS.reduce((minRole, role) =>
-      roleBuckets[role].length < roleBuckets[minRole].length ? role : minRole
-    , SCENARIO_ROLE_KEYS[0])
-
-  let guard = 0
-  while (guard < 200) {
-    guard += 1
-    const mostLoaded = getMostLoadedRole()
-    const leastLoaded = getLeastLoadedRole()
-    if (roleBuckets[mostLoaded].length <= idealMax && roleBuckets[leastLoaded].length >= idealMin) break
-    let moved: number | undefined
-    if (mostLoaded === "control") {
-      const movableIndex = roleBuckets.control.findIndex((teamNumber) => teamStrategyByNumber.get(teamNumber) !== "sust")
-      if (movableIndex === -1) break
-      moved = roleBuckets.control.splice(movableIndex, 1)[0]
-    } else {
-      moved = roleBuckets[mostLoaded].pop()
-    }
-    if (moved === undefined) break
-    roleBuckets[leastLoaded].push(moved)
-  }
 
   SCENARIO_ROLE_KEYS.forEach((role) => {
     roleBuckets[role] = shuffleWithRng(roleBuckets[role], random)
