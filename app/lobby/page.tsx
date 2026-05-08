@@ -134,6 +134,7 @@ function LobbyPageContent() {
     // Check if team name already exists in this game mode (case-insensitive)
     const normalizedTeamName = teamName.toLowerCase().trim()
     const existingTeamFromList = teams.find((team) => team.team_name.toLowerCase().trim() === normalizedTeamName) || null
+    let sessionStartIso: string | null = null
     
     // Also check in database (in case teams list is not up to date)
     try {
@@ -149,6 +150,7 @@ function LobbyPageContent() {
         .order("updated_at", { ascending: false })
         .limit(1)
         .maybeSingle()
+      sessionStartIso = sessionState?.session_started_at || null
 
       let duplicateQuery = supabase
         .from("teams")
