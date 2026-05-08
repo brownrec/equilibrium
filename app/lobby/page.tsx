@@ -95,6 +95,7 @@ function LobbyPageContent() {
         .order("updated_at", { ascending: false })
         .limit(1)
         .maybeSingle()
+      const sessionStartIso = sessionState?.session_started_at || null
       
       let query = supabase
         .from("teams")
@@ -132,9 +133,6 @@ function LobbyPageContent() {
 
     // Check if team name already exists in this game mode (case-insensitive)
     const normalizedTeamName = teamName.toLowerCase().trim()
-    const nameTaken = teams.some(t => 
-      t.team_name.toLowerCase().trim() === normalizedTeamName
-    )
     const existingTeamFromList = teams.find((team) => team.team_name.toLowerCase().trim() === normalizedTeamName) || null
     
     // Also check in database (in case teams list is not up to date)
@@ -161,14 +159,21 @@ function LobbyPageContent() {
         .order("created_at", { ascending: true })
         .limit(1)
 
-      if (sessionState?.session_started_at) {
-        duplicateQuery = duplicateQuery.gte("created_at", sessionState.session_started_at)
+      if (sessionStartIso) {
+        duplicateQuery = duplicateQuery.gte("created_at", sessionStartIso)
       }
 
       const { data: existingTeam } = await duplicateQuery.maybeSingle()
       
-      const teamToResume = existingTeamFromList || existingTeam || null
-      if (nameTaken || teamToResume) {
+      const existingTeamFromListInSession = existingTeamFromList && (
+        !sessionStartIso ||
+        (existingTeamFromList.created_at && new Date(existingTeamFromList.created_at).getTime() >= new Date(sessionStartIso).getTime())
+      )
+        ? existingTeamFromList
+        : null
+
+      const teamToResume = existingTeamFromListInSession || existingTeam || null
+      if (teamToResume) {
         setPendingResumeTeam(teamToResume)
         setDuplicateNameError(null)
         setShowDuplicateNameModal(true)
@@ -224,7 +229,7 @@ function LobbyPageContent() {
         }
 
         insertError = error
-        const details = `${error.code || ""} ${error.message || ""} ${error.details || ""}`.toLowerCase()
+        const details = `${error.code || ""} ${error.message || ""} ${error.details || ""} ${error.hint || ""} ${error.constraint || ""}`.toLowerCase()
         const isTeamLogIdConflict = error.code === "23505" && details.includes("team_log_id")
         if (isTeamLogIdConflict) {
           continue
@@ -235,13 +240,27 @@ function LobbyPageContent() {
       if (insertError || !createdTeam) {
         console.error("Supabase insert error:", insertError)
         
-        // Check if it's a duplicate name error from database constraint
+        // Only show duplicate-name modal when the same name already exists in THIS session run.
         if (insertError?.code === "23505" || insertError?.message?.includes("duplicate") || insertError?.message?.includes("unique")) {
-          setPendingResumeTeam(null)
-          setDuplicateNameError(DUPLICATE_TEAM_NAME_MESSAGE)
-          setShowDuplicateNameModal(true)
-          setJoining(false)
-          return
+          let scopedDuplicateQuery = supabase
+            .from("teams")
+            .select("*")
+            .eq("game_mode", gameMode)
+            .eq("session_name", sessionName)
+            .ilike("team_name", teamName.trim())
+            .order("created_at", { ascending: true })
+            .limit(1)
+          if (sessionStartIso) {
+            scopedDuplicateQuery = scopedDuplicateQuery.gte("created_at", sessionStartIso)
+          }
+          const { data: scopedDuplicate } = await scopedDuplicateQuery.maybeSingle()
+          if (scopedDuplicate) {
+            setPendingResumeTeam(scopedDuplicate)
+            setDuplicateNameError(null)
+            setShowDuplicateNameModal(true)
+            setJoining(false)
+            return
+          }
         }
         
         throw insertError || new Error("Failed to create team")
