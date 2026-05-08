@@ -8,7 +8,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { getAllTeams, getGameState } from "@/lib/team-operations"
+import { getGameState } from "@/lib/team-operations"
+import { getDebriefScopedTeams } from "@/lib/debrief-operations"
 import { getOrderWinnersCount } from "@/lib/debrief-operations"
 import { isLargeCohortGame, getGameLength, isLongGame } from "@/lib/game-mode-utils"
 import scenariosData from "@/data/scenarios.json"
@@ -103,7 +104,7 @@ export default function DebriefPage() {
 
   const loadTeamNames = async () => {
     try {
-      const teams = await getAllTeams(gameMode, undefined, sessionName || undefined)
+      const teams = await getDebriefScopedTeams(gameMode, undefined, sessionName || undefined)
       setAllTeams(teams)
       
       // Map team numbers to team names for each scenario

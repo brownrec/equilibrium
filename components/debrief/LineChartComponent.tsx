@@ -9,6 +9,13 @@ interface LineChartData {
   [key: string]: number | string
 }
 
+type StrategyProfile = "eco" | "sust" | "balanced"
+
+type RoleNameGroup = {
+  label: string
+  teams: Array<{ name: string; strategy: StrategyProfile }>
+}
+
 interface LineChartComponentProps {
   data: LineChartData[]
   metric: "eco" | "env" | "soc"
@@ -22,6 +29,7 @@ interface LineChartComponentProps {
     controlNames?: string[]
     affectedNames?: string[]
     affectedLabel?: string
+    roleNameGroups?: RoleNameGroup[]
   }
   thresholdRound?: number
   showThresholdGuides?: boolean
@@ -43,6 +51,12 @@ export default function LineChartComponent({
   controlThresholdRound,
   showControlRoundsColumn = false,
 }: LineChartComponentProps) {
+  const strategyTextColor = (strategy: StrategyProfile): string => {
+    if (strategy === "eco") return "#edae49"
+    if (strategy === "sust") return "#16a34a"
+    return "#f97316"
+  }
+
   const metricKey = `${metric}_points`
   const metricLabel = metric === "eco" ? "ECO Points" : metric === "env" ? "ENV Points" : "SOC Points"
   const chartContainerRef = useRef<HTMLDivElement | null>(null)
@@ -840,7 +854,38 @@ export default function LineChartComponent({
           )
         })()}
       </div>
-      {isUniverseGame && teamGroups?.controlNames && teamGroups?.affectedNames && (
+      {Array.isArray(teamGroups?.roleNameGroups) && teamGroups.roleNameGroups.length > 0 ? (
+        <div
+          style={{
+            marginTop: "0.5rem",
+            fontSize: "0.8rem",
+            color: "#475569",
+            padding: "0.65rem 0.75rem",
+            backgroundColor: "#f8fafc",
+            borderRadius: "0.375rem",
+            border: "1px solid #e2e8f0",
+            lineHeight: 1.6,
+          }}
+        >
+          {teamGroups.roleNameGroups.map((group) => (
+            <div key={group.label}>
+              <strong>{group.label}:</strong>{" "}
+              {group.teams.length > 0 ? (
+                group.teams.map((team, index) => (
+                  <React.Fragment key={`${group.label}-${team.name}-${index}`}>
+                    <span style={{ color: strategyTextColor(team.strategy), fontWeight: 600 }}>
+                      {team.name}
+                    </span>
+                    {index < group.teams.length - 1 ? ", " : ""}
+                  </React.Fragment>
+                ))
+              ) : (
+                <span>—</span>
+              )}
+            </div>
+          ))}
+        </div>
+      ) : isUniverseGame && teamGroups?.controlNames && teamGroups?.affectedNames ? (
         <div
           style={{
             marginTop: "0.5rem",
@@ -860,7 +905,7 @@ export default function LineChartComponent({
             <strong>{teamGroups.affectedLabel || "Scenario Teams"}:</strong> {teamGroups.affectedNames.join(", ")}
           </div>
         </div>
-      )}
+      ) : null}
     </div>
   )
 }

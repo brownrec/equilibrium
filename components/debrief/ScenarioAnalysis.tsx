@@ -21,6 +21,20 @@ import BarChartComponent from "./BarChartComponent"
 import LineChartComponent from "./LineChartComponent"
 
 type Metric = "eco" | "env" | "soc"
+type StrategyProfile = "eco" | "sust" | "balanced"
+type RoleNameGroup = {
+  label: string
+  teams: Array<{ name: string; strategy: StrategyProfile }>
+}
+type ScenarioTeamGroups = {
+  control?: string[]
+  affected?: string[]
+  other?: string[]
+  controlNames?: string[]
+  affectedNames?: string[]
+  affectedLabel?: string
+  roleNameGroups?: RoleNameGroup[]
+}
 const PUBLIC_GOODS_PRESSURE_QUESTION = "Is there a pressure difference of facing any of the pressures?"
 const REWARD_POOLING_BENCHMARKING_QUESTION =
   "What is the difference between active (Reward Pooling) vs passive (Mimetic) benchmarking?"
@@ -60,16 +74,9 @@ export default function ScenarioAnalysis({
     title: string; 
     data: any[]; 
     questionBoxText?: string;
-    teamGroups?: { 
-      control?: string[]; 
-      affected?: string[]; 
-      other?: string[];
-      controlNames?: string[];
-      affectedNames?: string[];
-      affectedLabel?: string;
-    } 
+    teamGroups?: ScenarioTeamGroups
   }>>([])
-  const [teamNames, setTeamNames] = useState<string[]>([])
+  const [teamNames, setTeamNames] = useState<Array<{ name: string; strategy: StrategyProfile }>>([])
   const [allTeamsMap, setAllTeamsMap] = useState<Map<number, string>>(new Map())
 
   useEffect(() => {
@@ -110,7 +117,10 @@ export default function ScenarioAnalysis({
             const teamsData = isLargeCohortGame(gameMode)
               ? await getTeamsByNumbersAcrossUniverses(gameMode, scenarioTeamNumbers, sessionName || undefined)
               : await getTeamsByNumbers(gameMode, scenarioTeamNumbers, undefined, sessionName || undefined)
-            const names = teamsData.map(t => t.team_name)
+            const names = teamsData.map((team) => ({
+              name: team.team_name || "Unknown",
+              strategy: getTeamStrategyProfile(team),
+            }))
             setTeamNames(names)
           } catch (error) {
             console.error("Error loading team names:", error)
@@ -160,6 +170,13 @@ export default function ScenarioAnalysis({
     if (eco >= env && eco >= soc) return "E"
     if ((env + soc) > eco) return "S"
     return "B"
+  }
+
+  const getTeamStrategyProfile = (team: TeamRoundData): StrategyProfile => {
+    const strategy = getTeamStrategyLetter(team)
+    if (strategy === "E") return "eco"
+    if (strategy === "S") return "sust"
+    return "balanced"
   }
 
   const applyUniverseStrategySeries = (
@@ -236,14 +253,7 @@ export default function ScenarioAnalysis({
       title: string; 
       data: any[]; 
       questionBoxText?: string;
-      teamGroups?: { 
-        control?: string[]; 
-        affected?: string[]; 
-        other?: string[];
-        controlNames?: string[];
-        affectedNames?: string[];
-        affectedLabel?: string;
-      } 
+      teamGroups?: ScenarioTeamGroups
     }> = []
 
     // Normalize gameMode to handle variations
@@ -263,6 +273,19 @@ export default function ScenarioAnalysis({
       return rawTeams
         .map((team) => team.team_name?.trim())
         .filter((name): name is string => !!name && name.length > 0)
+    }
+
+    const getRoleNameGroup = async (label: string, teamNumbers: number[]): Promise<RoleNameGroup> => {
+      const roleTeams = isUniverseGame
+        ? await getTeamsByNumbersAcrossUniverses(gameMode, teamNumbers, sessionName || undefined)
+        : await getTeamsByNumbers(gameMode, teamNumbers, undefined, sessionName || undefined)
+      return {
+        label,
+        teams: roleTeams.map((team) => ({
+          name: team.team_name || "Unknown",
+          strategy: getTeamStrategyProfile(team),
+        })),
+      }
     }
 
     const averageGroupAcrossUniverses = (
@@ -458,6 +481,10 @@ export default function ScenarioAnalysis({
           
           const controlNames = isUniverseGame ? await getUniverseTeamNames(controlTeams) : undefined
           const coerciveNames = isUniverseGame ? await getUniverseTeamNames(affectedTeams) : undefined
+          const roleNameGroups = [
+            await getRoleNameGroup("Control Teams", controlTeams),
+            await getRoleNameGroup("Coercive Teams", affectedTeams),
+          ]
           newCharts.push({ 
             type: "line", 
             title: "Coercive Pressured vs Control", 
@@ -468,6 +495,7 @@ export default function ScenarioAnalysis({
               controlNames,
               affectedNames: coerciveNames,
               affectedLabel: "Coercive Teams",
+              roleNameGroups,
             }
           })
         }
@@ -564,6 +592,10 @@ export default function ScenarioAnalysis({
           
           const controlNames = isUniverseGame ? await getUniverseTeamNames(controlTeams) : undefined
           const mimeticNames = isUniverseGame ? await getUniverseTeamNames(mimeticTeams) : undefined
+          const roleNameGroups = [
+            await getRoleNameGroup("Control Teams", controlTeams),
+            await getRoleNameGroup("Mimetic Teams", mimeticTeams),
+          ]
           newCharts.push({ 
             type: "line", 
             title: "Mimetic Pressured vs Control", 
@@ -574,6 +606,7 @@ export default function ScenarioAnalysis({
               controlNames,
               affectedNames: mimeticNames,
               affectedLabel: "Mimetic Teams",
+              roleNameGroups,
             }
           })
         }
@@ -672,7 +705,12 @@ export default function ScenarioAnalysis({
             teamGroups: {
               control: controlKeys2,
               other: coerciveKeys,
-              affected: mimeticKeys
+              affected: mimeticKeys,
+              roleNameGroups: [
+                await getRoleNameGroup("Control Teams", controlTeams),
+                await getRoleNameGroup("Coercive Teams", coerciveTeams),
+                await getRoleNameGroup("Mimetic Teams", mimeticTeams),
+              ],
             }
           })
         }
@@ -763,6 +801,10 @@ export default function ScenarioAnalysis({
           
           const controlNames = isUniverseGame ? await getUniverseTeamNames(controlTeams) : undefined
           const publicGoodsNames = isUniverseGame ? await getUniverseTeamNames(publicGoodsTeams) : undefined
+          const roleNameGroups = [
+            await getRoleNameGroup("Control Teams", controlTeams),
+            await getRoleNameGroup("Public Goods Teams", publicGoodsTeams),
+          ]
           newCharts.push({ 
             type: "line", 
             title: "Public Goods vs Control", 
@@ -773,6 +815,7 @@ export default function ScenarioAnalysis({
               controlNames,
               affectedNames: publicGoodsNames,
               affectedLabel: "Public Goods Teams",
+              roleNameGroups,
             }
           })
         }
@@ -816,6 +859,13 @@ export default function ScenarioAnalysis({
             teamGroups: {
               control: ["Control Teams"],
               other: ["Coercive Teams", "Mimetic Teams", "Public Goods Teams", "Reward Pooling Teams"],
+              roleNameGroups: [
+                await getRoleNameGroup("Control Teams", controlTeams),
+                await getRoleNameGroup("Coercive Teams", coerciveTeams),
+                await getRoleNameGroup("Mimetic Teams", mimeticTeams),
+                await getRoleNameGroup("Public Goods Teams", publicGoodsTeams),
+                await getRoleNameGroup("Reward Pooling Teams", rewardPoolingTeams),
+              ],
             },
           })
         }
@@ -911,6 +961,10 @@ export default function ScenarioAnalysis({
           
           const controlNames = isUniverseGame ? await getUniverseTeamNames(controlTeams) : undefined
           const rewardPoolingNames = isUniverseGame ? await getUniverseTeamNames(rewardPoolingTeams) : undefined
+          const roleNameGroups = [
+            await getRoleNameGroup("Control Teams", controlTeams),
+            await getRoleNameGroup("Reward Pooling Teams", rewardPoolingTeams),
+          ]
           newCharts.push({ 
             type: "line", 
             title: "Reward Pooling vs Control", 
@@ -921,6 +975,7 @@ export default function ScenarioAnalysis({
               controlNames,
               affectedNames: rewardPoolingNames,
               affectedLabel: "Reward Pooling Teams",
+              roleNameGroups,
             }
           })
         }
@@ -1019,7 +1074,12 @@ export default function ScenarioAnalysis({
             teamGroups: {
               control: controlKeys5,
               other: mimeticKeys,
-              affected: rewardPoolingKeys2
+              affected: rewardPoolingKeys2,
+              roleNameGroups: [
+                await getRoleNameGroup("Control Teams", controlTeams),
+                await getRoleNameGroup("Mimetic Teams", mimeticTeams),
+                await getRoleNameGroup("Reward Pooling Teams", rewardPoolingTeams),
+              ],
             }
           })
         }
@@ -1233,6 +1293,11 @@ export default function ScenarioAnalysis({
   const round = getScenarioRound(scenario, gameMode)
   const affectedRounds = getScenarioAffectedRounds(scenario, gameMode)
   const scenarioTitle = SCENARIO_QUESTION_TEXT[scenario.id] || scenario.headline
+  const strategyNameColor = (strategy: StrategyProfile): string => {
+    if (strategy === "eco") return "#edae49"
+    if (strategy === "sust") return "#16a34a"
+    return "#f97316"
+  }
 
   return (
     <div className="space-y-6 scenario-analysis-root" style={{ maxWidth: '62rem', margin: '0 auto' }}>
@@ -1248,9 +1313,20 @@ export default function ScenarioAnalysis({
             <span> • </span>
             <span style={{ fontWeight: 500 }}>Allocated Teams:</span>
             <span style={{ marginLeft: '0.35rem' }}>
-              {Array.isArray(teamDist) && teamDist.length > 0
-                ? teamDist.map((num: number) => allTeamsMap.get(num) || `Team ${num}`).join(", ")
-                : "All Teams"}
+              {teamNames.length > 0 ? (
+                teamNames.map((team, index) => (
+                  <span key={`${team.name}-${index}`}>
+                    <span style={{ color: strategyNameColor(team.strategy), fontWeight: 600 }}>
+                      {team.name}
+                    </span>
+                    {index < teamNames.length - 1 ? ", " : ""}
+                  </span>
+                ))
+              ) : Array.isArray(teamDist) && teamDist.length > 0 ? (
+                teamDist.map((num: number) => allTeamsMap.get(num) || `Team ${num}`).join(", ")
+              ) : (
+                "All Teams"
+              )}
             </span>
           </div>
 

@@ -11,15 +11,28 @@ import {
   TeamRoundData,
   getScenario3StrategyCohorts,
   getBalancedScenarioRoleAssignments,
+  getTeamsByNumbers,
+  getTeamsByNumbersAcrossUniverses,
   ScenarioRoleAssignments,
 } from "@/lib/debrief-operations"
-import { getGameLength, isLongGame } from "@/lib/game-mode-utils"
+import { getGameLength, isLargeCohortGame, isLongGame } from "@/lib/game-mode-utils"
 import scenariosData from "@/data/scenarios.json"
 import LineChartComponent from "./LineChartComponent"
 import BarChartComponent from "./BarChartComponent"
 import { SCENARIO_QUESTION_TEXT } from "@/lib/scenario-copy"
 
 type Metric = "eco" | "env" | "soc"
+type StrategyProfile = "eco" | "sust" | "balanced"
+type RoleNameGroup = {
+  label: string
+  teams: Array<{ name: string; strategy: StrategyProfile }>
+}
+type ScenarioTeamGroups = {
+  control?: string[]
+  affected?: string[]
+  other?: string[]
+  roleNameGroups?: RoleNameGroup[]
+}
 const PRESSURE_DIFFERENCE_QUESTION = "4. Is there a pressure difference of facing coercive or mimetic pressure?"
 const PUBLIC_GOODS_PRESSURE_QUESTION = "Is there a pressure difference of facing any of the pressures?"
 const REWARD_POOLING_BENCHMARKING_QUESTION =
@@ -48,7 +61,7 @@ export default function CumulativeScenarioAnalysis({
 }) {
   const [selectedScenario, setSelectedScenario] = useState<string | null>(null)
   const [selectedMetric, setSelectedMetric] = useState<Metric>("eco")
-  const [charts, setCharts] = useState<Array<{ type: "line" | "bar"; title: string; data: any[]; questionBoxText?: string; teamGroups?: { control?: string[]; affected?: string[]; other?: string[] } }>>([])
+  const [charts, setCharts] = useState<Array<{ type: "line" | "bar"; title: string; data: any[]; questionBoxText?: string; teamGroups?: ScenarioTeamGroups }>>([])
   const [loading, setLoading] = useState(false)
 
   const availableScenarios = (scenariosData as any[]).filter(scenario => scenario.id !== "3-badge")
@@ -68,7 +81,7 @@ export default function CumulativeScenarioAnalysis({
   const loadChartData = async (scenarioData: any) => {
     setLoading(true)
     try {
-      const newCharts: Array<{ type: "line" | "bar"; title: string; data: any[]; questionBoxText?: string; teamGroups?: { control?: string[]; affected?: string[]; other?: string[] } }> = []
+      const newCharts: Array<{ type: "line" | "bar"; title: string; data: any[]; questionBoxText?: string; teamGroups?: ScenarioTeamGroups }> = []
       
       // Determine game mode from selected sessions (use first session's game mode or default)
       const gameMode = selectedGameModes.length > 0 ? selectedGameModes[0] : "executive"
@@ -78,6 +91,34 @@ export default function CumulativeScenarioAnalysis({
       const fallbackTeamDist = Array.isArray(teamDist) ? teamDist : []
       const assignmentSession = selectedSessions[0] || null
       const roleAssignments = await getBalancedScenarioRoleAssignments(gameMode, assignmentSession)
+      const useUniversePositions = isLargeCohortGame(gameMode)
+
+      const getTeamStrategyProfile = (team: TeamRoundData): StrategyProfile => {
+        const latestStat = [...team.stats].sort((a, b) => b.round - a.round)[0]
+        if (!latestStat) return "balanced"
+        const eco = latestStat.eco_points || 0
+        const env = latestStat.env_points || 0
+        const soc = latestStat.soc_points || 0
+        if (eco >= env && eco >= soc) return "eco"
+        if ((env + soc) > eco) return "sust"
+        return "balanced"
+      }
+
+      const getRoleNameGroup = async (label: string, teamNumbers: number[]): Promise<RoleNameGroup> => {
+        if (!assignmentSession) {
+          return { label, teams: [] }
+        }
+        const teams = useUniversePositions
+          ? await getTeamsByNumbersAcrossUniverses(gameMode, teamNumbers, assignmentSession)
+          : await getTeamsByNumbers(gameMode, teamNumbers, undefined, assignmentSession)
+        return {
+          label,
+          teams: teams.map((team) => ({
+            name: team.team_name || "Unknown",
+            strategy: getTeamStrategyProfile(team),
+          })),
+        }
+      }
 
       const getMetricValue = (stats: any[], round: number): number => {
         const roundStat = stats.find(s => s.round === round)
@@ -121,7 +162,11 @@ export default function CumulativeScenarioAnalysis({
             data: lineData,
             teamGroups: {
               control: ["Control Teams"],
-              affected: ["Coercive Teams"]
+              affected: ["Coercive Teams"],
+              roleNameGroups: [
+                await getRoleNameGroup("Control Teams", controlTeams),
+                await getRoleNameGroup("Coercive Teams", affectedTeams),
+              ],
             }
           })
         }
@@ -152,7 +197,14 @@ export default function CumulativeScenarioAnalysis({
             type: "line",
             title: "Mimetic Pressured vs Control",
             data: lineData1,
-            teamGroups: { control: ["Control Teams"], affected: ["Mimetic Teams"] }
+            teamGroups: {
+              control: ["Control Teams"],
+              affected: ["Mimetic Teams"],
+              roleNameGroups: [
+                await getRoleNameGroup("Control Teams", controlTeams),
+                await getRoleNameGroup("Mimetic Teams", mimeticTeams),
+              ],
+            }
           })
         }
         
@@ -174,7 +226,16 @@ export default function CumulativeScenarioAnalysis({
             title: "Coercive vs Mimetic vs Control",
             data: lineData2,
             questionBoxText: PRESSURE_DIFFERENCE_QUESTION,
-            teamGroups: { control: ["Control Teams"], other: ["Coercive Teams"], affected: ["Mimetic Teams"] }
+            teamGroups: {
+              control: ["Control Teams"],
+              other: ["Coercive Teams"],
+              affected: ["Mimetic Teams"],
+              roleNameGroups: [
+                await getRoleNameGroup("Control Teams", controlTeams),
+                await getRoleNameGroup("Coercive Teams", coerciveTeams),
+                await getRoleNameGroup("Mimetic Teams", mimeticTeams),
+              ],
+            }
           })
         }
       } else if (scenarioData.id === "2a") {
@@ -205,7 +266,14 @@ export default function CumulativeScenarioAnalysis({
             type: "line",
             title: "Public Goods vs Control",
             data: lineData,
-            teamGroups: { control: ["Control Teams"], affected: ["Public Goods Teams"] }
+            teamGroups: {
+              control: ["Control Teams"],
+              affected: ["Public Goods Teams"],
+              roleNameGroups: [
+                await getRoleNameGroup("Control Teams", controlTeams),
+                await getRoleNameGroup("Public Goods Teams", publicGoodsTeams),
+              ],
+            }
           })
         }
 
@@ -233,6 +301,13 @@ export default function CumulativeScenarioAnalysis({
             teamGroups: {
               control: ["Control Teams"],
               other: ["Coercive Teams", "Mimetic Teams", "Public Goods Teams", "Reward Pooling Teams"],
+              roleNameGroups: [
+                await getRoleNameGroup("Control Teams", controlTeams),
+                await getRoleNameGroup("Coercive Teams", coerciveTeams),
+                await getRoleNameGroup("Mimetic Teams", mimeticTeams),
+                await getRoleNameGroup("Public Goods Teams", publicGoodsTeams),
+                await getRoleNameGroup("Reward Pooling Teams", rewardPoolingTeams),
+              ],
             },
           })
         }
@@ -261,7 +336,14 @@ export default function CumulativeScenarioAnalysis({
             type: "line",
             title: "Reward Pooling vs Control",
             data: lineData1,
-            teamGroups: { control: ["Control Teams"], affected: ["Reward Pooling Teams"] }
+            teamGroups: {
+              control: ["Control Teams"],
+              affected: ["Reward Pooling Teams"],
+              roleNameGroups: [
+                await getRoleNameGroup("Control Teams", controlTeams),
+                await getRoleNameGroup("Reward Pooling Teams", rewardPoolingTeams),
+              ],
+            }
           })
         }
         
@@ -283,7 +365,16 @@ export default function CumulativeScenarioAnalysis({
             title: "Mimetic Teams vs Reward Pooling vs Control Teams",
             data: lineData2,
             questionBoxText: REWARD_POOLING_BENCHMARKING_QUESTION,
-            teamGroups: { control: ["Control Teams"], other: ["Mimetic Teams"], affected: ["Reward Pooling Teams"] }
+            teamGroups: {
+              control: ["Control Teams"],
+              other: ["Mimetic Teams"],
+              affected: ["Reward Pooling Teams"],
+              roleNameGroups: [
+                await getRoleNameGroup("Control Teams", controlTeams),
+                await getRoleNameGroup("Mimetic Teams", mimeticTeams),
+                await getRoleNameGroup("Reward Pooling Teams", rewardPoolingTeams),
+              ],
+            }
           })
         }
       } else if (scenarioData.id === "3") {

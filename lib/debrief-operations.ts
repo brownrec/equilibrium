@@ -280,7 +280,15 @@ export async function getTeamsByNumbersAcrossUniverses(
   if (selectedTeams.length === 0) return []
 
   const teamIds = selectedTeams.map((t) => t.id)
-  return await getTeamsRoundStats(teamIds)
+  const roundStats = await getTeamsRoundStats(teamIds)
+  const originalTeamById = new Map(selectedTeams.map((team) => [team.id, team]))
+  return roundStats.map((stat) => {
+    const originalTeam = originalTeamById.get(stat.team_id)
+    return {
+      ...stat,
+      team_name: stat.team_name || originalTeam?.team_name || "Unknown",
+    }
+  })
 }
 
 // Get averaged teams across all universes for universe-based games
