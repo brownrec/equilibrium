@@ -232,7 +232,52 @@ export async function getTeamsRoundStats(teamIds: string[]): Promise<TeamRoundDa
     .in("team_id", teamIds)
     .order("round", { ascending: true })
   if (fallback.error || !fallback.data) return []
-  return mapRowsToTeamRoundData(fallback.data)
+  const mappedFallback = mapRowsToTeamRoundData(fallback.data)
+  if (mappedFallback.length > 0) {
+    return mappedFallback
+  }
+
+  // Legacy-session fallback: if no per-round snapshots exist, use current team totals
+  // as a flat per-round series so scenario charts can still show role averages.
+  const currentTeamsWithProfile = await supabase
+    .from("teams")
+    .select("id, team_name, universe, strategy_profile, session_notes, credits, eco_points, env_points, soc_points, current_round")
+    .in("id", teamIds)
+  let currentTeamRows = currentTeamsWithProfile.data as any[] | null
+  if (currentTeamsWithProfile.error || !currentTeamRows) {
+    const details = `${currentTeamsWithProfile.error?.code || ""} ${currentTeamsWithProfile.error?.message || ""} ${currentTeamsWithProfile.error?.details || ""}`.toLowerCase()
+    const missingStrategyProfileColumnInTeams =
+      (currentTeamsWithProfile.error?.code === "42703" || currentTeamsWithProfile.error?.code === "PGRST204") &&
+      details.includes("strategy_profile") &&
+      (details.includes("column") || details.includes("schema cache") || details.includes("could not find"))
+    if (!missingStrategyProfileColumnInTeams) return []
+    const currentTeamsLegacy = await supabase
+      .from("teams")
+      .select("id, team_name, universe, session_notes, credits, eco_points, env_points, soc_points, current_round")
+      .in("id", teamIds)
+    if (currentTeamsLegacy.error || !currentTeamsLegacy.data) return []
+    currentTeamRows = currentTeamsLegacy.data as any[]
+  }
+
+  return currentTeamRows.map((teamRow) => {
+    const roundLimitRaw = Number(teamRow.current_round)
+    const roundLimit = Number.isFinite(roundLimitRaw) ? Math.max(1, Math.floor(roundLimitRaw)) : 1
+    const syntheticStats: RoundStats[] = Array.from({ length: roundLimit }, (_, index) => ({
+      round: index + 1,
+      credits: Number(teamRow.credits || 0),
+      eco_points: Number(teamRow.eco_points || 0),
+      env_points: Number(teamRow.env_points || 0),
+      soc_points: Number(teamRow.soc_points || 0),
+      orders_won: 0,
+    }))
+    return {
+      team_id: String(teamRow.id),
+      team_name: String(teamRow.team_name || "Unknown"),
+      universe: teamRow.universe ? String(teamRow.universe) : null,
+      strategy_profile: getTeamStrategyProfile(teamRow) || null,
+      stats: syntheticStats,
+    }
+  })
 }
 
 // Get teams by team numbers (for scenario analysis)
