@@ -134,7 +134,7 @@ function TrendsChart({
               domain={[0, yMax]}
               label={{ value: yAxisLabel, angle: -90, position: "insideLeft", style: { fill: "#64748b", fontSize: 12, textAnchor: "middle" } }}
               tickFormatter={formatAxisTick}
-              allowDecimals={false}
+              allowDecimals
             />
             <Tooltip
               contentStyle={{ backgroundColor: "white", border: "1px solid #e2e8f0", borderRadius: "6px", fontSize: "0.8rem" }}
@@ -265,14 +265,14 @@ export default function TrendsAnalysis({ gameMode, sessionName }: TrendsAnalysis
       <TrendsChart
         title="Investment trend among teams"
         data={strategySeriesForCategory(investmentTrend, selectedInvestmentCategory)}
-        yAxisLabel="Investments per round (all universes)"
+        yAxisLabel="Investments per team per round (Average, all universes)"
         selectedCategory={selectedInvestmentCategory}
         onCategoryChange={setSelectedInvestmentCategory}
       />
       <TrendsChart
         title="Order trends among teams"
         data={strategySeriesForCategory(bidTrend, selectedBidCategory)}
-        yAxisLabel="Bids per round (all universes)"
+        yAxisLabel="Bids per team per round (Average, all universes)"
         selectedCategory={selectedBidCategory}
         onCategoryChange={setSelectedBidCategory}
       />

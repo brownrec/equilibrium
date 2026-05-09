@@ -955,6 +955,17 @@ export async function getTrendsAnalysisData(
   teams.forEach((team) => {
     teamStrategyById.set(team.id, resolveTrendStrategy(team))
   })
+  const teamCountByStrategy: Record<TrendStrategy, number> = {
+    eco: 0,
+    env: 0,
+    soc: 0,
+    balanced: 0,
+  }
+  teamStrategyById.forEach((strategy) => {
+    if (!strategy) return
+    teamCountByStrategy[strategy] += 1
+  })
+  const sustTeamCount = Math.max(0, teamCountByStrategy.env + teamCountByStrategy.soc)
   const orderCategoryById = new Map<string, SustainabilityCategory>(
     (ordersData as Array<any>).map((order) => [String(order.id), getOrderCategory(order)])
   )
@@ -1065,12 +1076,16 @@ export async function getTrendsAnalysisData(
   const makeTrend = (source: Map<number, Record<SustainabilityCategory, number>>): CategoryTrendPoint[] => {
     return rounds.map((round) => {
       const categoryCounts = source.get(round) || createEmptyCategoryCounts()
+      const ecoAvg = teamCountByStrategy.eco > 0 ? (categoryCounts.eco || 0) / teamCountByStrategy.eco : 0
+      const sustEnvAvg = sustTeamCount > 0 ? (categoryCounts.env || 0) / sustTeamCount : 0
+      const sustSocAvg = sustTeamCount > 0 ? (categoryCounts.soc || 0) / sustTeamCount : 0
+      const balancedAvg = teamCountByStrategy.balanced > 0 ? (categoryCounts.balanced || 0) / teamCountByStrategy.balanced : 0
       return {
         round,
-        eco: categoryCounts.eco || 0,
-        env: categoryCounts.env || 0,
-        soc: categoryCounts.soc || 0,
-        balanced: categoryCounts.balanced || 0,
+        eco: ecoAvg,
+        env: sustEnvAvg,
+        soc: sustSocAvg,
+        balanced: balancedAvg,
       }
     })
   }
