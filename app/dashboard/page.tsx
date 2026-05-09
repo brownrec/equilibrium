@@ -188,6 +188,8 @@ export default function DashboardPage() {
   const getLoanStorageKey = (keyType: "taken" | "settled", activeTeamId: string, activeSessionName: string) =>
     `${keyType === "taken" ? "bankruptcyLoanTaken" : "bankruptcyLoanSettled"}:${activeTeamId}:${activeSessionName}`
   const getRoundPurchaseStorageKey = (activeTeamId: string, round: number) => `roundPurchaseIds:${activeTeamId}:${round}`
+  const getRoundAutoReloadStorageKey = (activeTeamId: string, activeSessionName: string) =>
+    `roundAutoReloaded:${activeTeamId}:${activeSessionName}`
 
   const balancedInvestments = useMemo(
     () => (investmentsData as Investment[]).map((investment) => scaleInvestmentByDifficulty(investment, gameDifficulty)),
@@ -922,6 +924,21 @@ export default function DashboardPage() {
           
           // Reset scenarios shown when round changes
           if (previousRound !== gameState.current_round) {
+            if (
+              typeof window !== "undefined" &&
+              activeSessionName &&
+              !!gameState.round_start_time &&
+              !gameState.round_ended
+            ) {
+              const reloadKey = getRoundAutoReloadStorageKey(teamId, activeSessionName)
+              const lastReloadedRound = Number(window.sessionStorage.getItem(reloadKey) || "0")
+              const nextRound = Number(gameState.current_round || 0)
+              if (Number.isFinite(nextRound) && nextRound > 0 && lastReloadedRound < nextRound) {
+                window.sessionStorage.setItem(reloadKey, String(nextRound))
+                window.location.reload()
+                return
+              }
+            }
             scenariosShownRef.current = new Set()
             setScenariosShownForRound(new Set())
             setShowScenario(false)
