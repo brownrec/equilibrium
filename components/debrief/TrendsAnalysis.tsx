@@ -40,6 +40,7 @@ function TrendsChart({
   selectedCategory: TrendCategory
   onCategoryChange: (category: TrendCategory) => void
 }) {
+  const yAxisLabelWithAverage = `${yAxisLabel} (Average points per round)`
   const chartContainerRef = useRef<HTMLDivElement | null>(null)
   const [chartWidth, setChartWidth] = useState(() => {
     if (typeof window === "undefined") return 860
@@ -132,7 +133,7 @@ function TrendsChart({
             <YAxis
               tick={{ fontSize: 12, fill: "#64748b" }}
               domain={[0, yMax]}
-              label={{ value: yAxisLabel, angle: -90, position: "insideLeft", style: { fill: "#64748b", fontSize: 12, textAnchor: "middle" } }}
+              label={{ value: yAxisLabelWithAverage, angle: -90, position: "insideLeft", style: { fill: "#64748b", fontSize: 12, textAnchor: "middle" } }}
               tickFormatter={formatAxisTick}
               allowDecimals
             />
@@ -265,14 +266,14 @@ export default function TrendsAnalysis({ gameMode, sessionName }: TrendsAnalysis
       <TrendsChart
         title="Investment trend among teams"
         data={strategySeriesForCategory(investmentTrend, selectedInvestmentCategory)}
-        yAxisLabel="Investments per team per round (Average, all universes)"
+        yAxisLabel="Investments per team per round"
         selectedCategory={selectedInvestmentCategory}
         onCategoryChange={setSelectedInvestmentCategory}
       />
       <TrendsChart
         title="Order trends among teams"
         data={strategySeriesForCategory(bidTrend, selectedBidCategory)}
-        yAxisLabel="Bids per team per round (Average, all universes)"
+        yAxisLabel="Bids per team per round"
         selectedCategory={selectedBidCategory}
         onCategoryChange={setSelectedBidCategory}
       />

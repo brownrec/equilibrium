@@ -17,7 +17,8 @@ interface BarChartComponentProps {
 
 export default function BarChartComponent({ data, metric, title, colors = ["#3b82f6", "#10b981", "#8b5cf6", "#f59e0b", "#ef4444", "#06b6d4", "#a855f7", "#ec4899", "#14b8a6", "#f97316"] }: BarChartComponentProps) {
   const metricKey = `${metric}_points`
-  const metricLabel = metric === "eco" ? "Eco Points" : metric === "env" ? "Env Points" : "Soc Points"
+  const metricLabelBase = metric === "eco" ? "Eco Points" : metric === "env" ? "Env Points" : "Soc Points"
+  const metricLabel = `${metricLabelBase} (Average points per round)`
 
   // Get all data keys (excluding 'name')
   const dataKeys = data.length > 0 ? Object.keys(data[0]).filter(k => k !== "name") : []

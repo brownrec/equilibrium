@@ -58,7 +58,8 @@ export default function LineChartComponent({
   }
 
   const metricKey = `${metric}_points`
-  const metricLabel = metric === "eco" ? "ECO Points" : metric === "env" ? "ENV Points" : "SOC Points"
+  const metricLabelBase = metric === "eco" ? "ECO Points" : metric === "env" ? "ENV Points" : "SOC Points"
+  const metricLabel = `${metricLabelBase} (Average points per round)`
   const chartContainerRef = useRef<HTMLDivElement | null>(null)
   const [chartWidth, setChartWidth] = useState(800)
 
