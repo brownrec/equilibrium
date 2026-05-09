@@ -242,12 +242,13 @@
     "round": 5,
     "name": "Eco-Innovator Grant",
     "description": "An industry-wide innovation fund is offering a grant to a supplier who can demonstrate advanced capabilities in green materials and production.",
-    "revenue": 110,
+    "revenue": 120,
     "requirement_type": "env_points",
-    "requirement_value": "45",
-    "min_eco_points": 15,
-    "min_env_points": 45,
-    "min_bid": 85
+    "requirement_value": "55",
+    "min_eco_points": 32,
+    "min_env_points": 52,
+    "min_soc_points": 24,
+    "min_bid": 92
   },
   {
     "id": "6A",
@@ -444,13 +445,13 @@
     "round": 9,
     "name": "Global Leader Alliance",
     "description": "A prestigious global brand is selecting a single, premier supplier to lead its next generation of fully sustainable and resilient supply chains.",
-    "revenue": 250,
+    "revenue": 230,
     "requirement_type": "eco_points",
-    "requirement_value": 65.0,
-    "min_eco_points": 62,
-    "min_env_points": 62,
-    "min_soc_points": 62,
-    "min_bid": 140.0
+    "requirement_value": 95.0,
+    "min_eco_points": 72,
+    "min_env_points": 72,
+    "min_soc_points": 72,
+    "min_bid": 150.0
   },
   {
     "id": "10A",

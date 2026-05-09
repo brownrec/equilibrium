@@ -146,7 +146,7 @@ function AdminInstructionsContent() {
                 </li>
                 <li style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.6', display: 'flex', gap: '0.5rem' }}>
                   <span style={{ color: '#3b82f6', fontWeight: '600' }}>•</span>
-                  <span>Premium orders are strategic levers and always appear on the far right when active: <strong>P1 (R1-4)</strong>, <strong>P2 (R5-8)</strong>, <strong>P3 (R9-11 long games)</strong>.</span>
+                  <span>Premium orders are strategic levers and always appear on the far right when active: <strong>P1 (R1-4)</strong>, <strong>P2 (R7-8)</strong>, <strong>P3 (R9-11 long games)</strong>.</span>
                 </li>
                 <li style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.6', display: 'flex', gap: '0.5rem' }}>
                   <span style={{ color: '#3b82f6', fontWeight: '600' }}>•</span>
