@@ -14,7 +14,7 @@ import {
   getDebriefScopedTeams,
   TeamRoundData
 } from "@/lib/debrief-operations"
-import { getScenarioTeamDistribution, getScenarioRound, getScenarioAffectedRounds, isLargeCohortGame } from "@/lib/game-mode-utils"
+import { getScenarioRound, getScenarioAffectedRounds, isLargeCohortGame } from "@/lib/game-mode-utils"
 import { isLongGame } from "@/lib/game-mode-utils"
 import BarChartComponent from "./BarChartComponent"
 import LineChartComponent from "./LineChartComponent"
@@ -41,14 +41,13 @@ const MIMETIC_PRESSURE_QUESTION = "Is there a pressure difference of facing coer
 
 function getScenarioRoleNumbers(
   scenarioId: string,
-  assignments: ScenarioRoleAssignments,
-  fallback: number[]
+  assignments: ScenarioRoleAssignments
 ): number[] {
-  if (scenarioId === "1a") return assignments.coercive.length ? assignments.coercive : fallback
-  if (scenarioId === "1b") return assignments.mimetic.length ? assignments.mimetic : fallback
-  if (scenarioId === "2a") return assignments.publicGoods.length ? assignments.publicGoods : fallback
-  if (scenarioId === "2b") return assignments.rewardPooling.length ? assignments.rewardPooling : fallback
-  return fallback
+  if (scenarioId === "1a") return assignments.coercive
+  if (scenarioId === "1b") return assignments.mimetic
+  if (scenarioId === "2a") return assignments.publicGoods
+  if (scenarioId === "2b") return assignments.rewardPooling
+  return []
 }
 
 export default function ScenarioAnalysis({
@@ -186,8 +185,6 @@ export default function ScenarioAnalysis({
     console.log("ScenarioAnalysis - Created team map with", currentTeamsMap.size, "entries")
     
     const isLong = isLongGame(gameMode)
-    const teamDist = getScenarioTeamDistribution(scenarioData, gameMode)
-    const fallbackTeamDist = Array.isArray(teamDist) ? teamDist : []
     const roleAssignments = await getBalancedScenarioRoleAssignments(gameMode, sessionName || undefined)
     const round = getScenarioRound(scenarioData, gameMode)
     const affectedRounds = getScenarioAffectedRounds(scenarioData, gameMode)
@@ -243,7 +240,6 @@ export default function ScenarioAnalysis({
     }
 
     const maxTeamNumber = sortedTeams.length
-    const availableTeamNumbers = Array.from({ length: maxTeamNumber }, (_, idx) => idx + 1)
     const normalizeTeamNumbers = (numbers: number[]): number[] => {
       const seen = new Set<number>()
       const normalized: number[] = []
@@ -257,27 +253,13 @@ export default function ScenarioAnalysis({
       return normalized
     }
     const resolveScenarioRoleTeams = (scenarioRoleId: string): number[] => {
-      const preferred = normalizeTeamNumbers(getScenarioRoleNumbers(scenarioRoleId, roleAssignments, fallbackTeamDist))
-      if (preferred.length > 0) return preferred
-      const fallbackValid = normalizeTeamNumbers(fallbackTeamDist)
-      if (fallbackValid.length > 0) return fallbackValid
-      return availableTeamNumbers.slice(0, Math.min(2, availableTeamNumbers.length))
+      return normalizeTeamNumbers(getScenarioRoleNumbers(scenarioRoleId, roleAssignments))
     }
-    const resolveRoleTeams = (assigned: number[], fallback: number[]): number[] => {
-      const assignedValid = normalizeTeamNumbers(assigned)
-      if (assignedValid.length > 0) return assignedValid
-      const fallbackValid = normalizeTeamNumbers(fallback)
-      if (fallbackValid.length > 0) return fallbackValid
-      return availableTeamNumbers.slice(0, Math.min(2, availableTeamNumbers.length))
+    const resolveRoleTeams = (assigned: number[]): number[] => {
+      return normalizeTeamNumbers(assigned)
     }
-    const resolveControlTeams = (preferredFallback: number[], occupied: number[] = []): number[] => {
-      const controlValid = normalizeTeamNumbers(roleAssignments.control)
-      if (controlValid.length > 0) return controlValid
-      const fallbackValid = normalizeTeamNumbers(preferredFallback).filter((num) => !occupied.includes(num))
-      if (fallbackValid.length > 0) return fallbackValid
-      const remaining = availableTeamNumbers.filter((num) => !occupied.includes(num))
-      if (remaining.length > 0) return [remaining[0]]
-      return availableTeamNumbers.length > 0 ? [availableTeamNumbers[0]] : []
+    const resolveControlTeams = (): number[] => {
+      return normalizeTeamNumbers(roleAssignments.control)
     }
 
     const scenarioHasRoleAllocation = ["1a", "1b", "2a", "2b"].includes(String(scenarioData.id))
@@ -307,7 +289,7 @@ export default function ScenarioAnalysis({
       if (scenarioData.id === "1a") {
         // Scenario 1a: Coercive Pressure
         const affectedTeams = resolveScenarioRoleTeams("1a")
-        const controlTeams = resolveControlTeams([1, 6], affectedTeams)
+        const controlTeams = resolveControlTeams()
         
         // Within team: Rounds 1-2 VS 3-5 (short) or 3-5 (long)
         const beforeRounds = isLong ? [1, 2] : [1, 2]
@@ -450,8 +432,8 @@ export default function ScenarioAnalysis({
       } else if (scenarioData.id === "1b") {
         // Scenario 1b: Mimetic Pressure
         const mimeticTeams = resolveScenarioRoleTeams("1b")
-        const controlTeams = resolveControlTeams([1, 6], mimeticTeams)
-        const coerciveTeams = resolveRoleTeams(roleAssignments.coercive, [2, 7])
+        const controlTeams = resolveControlTeams()
+        const coerciveTeams = resolveRoleTeams(roleAssignments.coercive)
         
         // Use averaging for universe-based games
         let mimeticTeamsData: TeamRoundData[]
@@ -650,7 +632,7 @@ export default function ScenarioAnalysis({
       } else if (scenarioData.id === "2a") {
         // Scenario 2a: Public Goods
         const publicGoodsTeams = resolveScenarioRoleTeams("2a")
-        const controlTeams = resolveControlTeams([1, 6], publicGoodsTeams)
+        const controlTeams = resolveControlTeams()
         
         // Use averaging for universe-based games
         let publicGoodsTeamsData: TeamRoundData[]
@@ -747,9 +729,9 @@ export default function ScenarioAnalysis({
         }
 
         // Graph 2: All Groups moved from Reward Pooling analysis.
-        const coerciveTeams = resolveRoleTeams(roleAssignments.coercive, [2, 7])
-        const mimeticTeams = resolveRoleTeams(roleAssignments.mimetic, [3, 8])
-        const rewardPoolingTeams = resolveRoleTeams(roleAssignments.rewardPooling, [5, 10])
+        const coerciveTeams = resolveRoleTeams(roleAssignments.coercive)
+        const mimeticTeams = resolveRoleTeams(roleAssignments.mimetic)
+        const rewardPoolingTeams = resolveRoleTeams(roleAssignments.rewardPooling)
         const coerciveTeamsData = await getScenarioTeams(coerciveTeams, "Coercive Teams")
         const mimeticTeamsData = await getScenarioTeams(mimeticTeams, "Mimetic Teams")
         const rewardPoolingTeamsData = await getScenarioTeams(rewardPoolingTeams, "Reward Pooling Teams")
@@ -799,8 +781,8 @@ export default function ScenarioAnalysis({
       } else if (scenarioData.id === "2b") {
         // Scenario 2b: Reward Pooling
         const rewardPoolingTeams = resolveScenarioRoleTeams("2b")
-        const controlTeams = resolveControlTeams([1, 6], rewardPoolingTeams)
-        const mimeticTeams = resolveRoleTeams(roleAssignments.mimetic, [3, 8])
+        const controlTeams = resolveControlTeams()
+        const mimeticTeams = resolveRoleTeams(roleAssignments.mimetic)
         
         // Use averaging for universe-based games
         let rewardPoolingTeamsData: TeamRoundData[]

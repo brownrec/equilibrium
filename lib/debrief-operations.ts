@@ -181,40 +181,58 @@ export async function getTeamRoundStats(teamId: string): Promise<RoundStats[]> {
 export async function getTeamsRoundStats(teamIds: string[]): Promise<TeamRoundData[]> {
   if (teamIds.length === 0) return []
 
-  const { data, error } = await supabase
+  const mapRowsToTeamRoundData = (rows: any[]): TeamRoundData[] => {
+    const teamsMap = new Map<string, TeamRoundData>()
+    for (const row of rows) {
+      const teamId = row.team_id
+      if (!teamsMap.has(teamId)) {
+        teamsMap.set(teamId, {
+          team_id: teamId,
+          team_name: (row.teams as any)?.team_name || "Unknown",
+          universe: (row.teams as any)?.universe || null,
+          strategy_profile: getTeamStrategyProfile((row.teams as any) || {}) || null,
+          stats: [],
+        })
+      }
+
+      teamsMap.get(teamId)!.stats.push({
+        round: row.round,
+        credits: row.credits,
+        eco_points: row.eco_points,
+        env_points: row.env_points,
+        soc_points: row.soc_points,
+        orders_won: row.orders_won || 0,
+      })
+    }
+    return Array.from(teamsMap.values())
+  }
+
+  const primary = await supabase
     .from("team_round_stats")
     .select("*, teams(id, team_name, universe, strategy_profile, session_notes)")
     .in("team_id", teamIds)
     .order("round", { ascending: true })
 
-  if (error || !data) return []
-
-  // Group by team
-  const teamsMap = new Map<string, TeamRoundData>()
-  
-  for (const row of data) {
-    const teamId = row.team_id
-    if (!teamsMap.has(teamId)) {
-      teamsMap.set(teamId, {
-        team_id: teamId,
-        team_name: (row.teams as any)?.team_name || "Unknown",
-        universe: (row.teams as any)?.universe || null,
-        strategy_profile: getTeamStrategyProfile((row.teams as any) || {}) || null,
-        stats: [],
-      })
-    }
-    
-    teamsMap.get(teamId)!.stats.push({
-      round: row.round,
-      credits: row.credits,
-      eco_points: row.eco_points,
-      env_points: row.env_points,
-      soc_points: row.soc_points,
-      orders_won: row.orders_won || 0,
-    })
+  if (!primary.error && primary.data) {
+    return mapRowsToTeamRoundData(primary.data)
   }
 
-  return Array.from(teamsMap.values())
+  const errorDetails = `${primary.error?.code || ""} ${primary.error?.message || ""} ${primary.error?.details || ""}`.toLowerCase()
+  const missingStrategyProfileColumn =
+    (primary.error?.code === "42703" || primary.error?.code === "PGRST204") &&
+    errorDetails.includes("strategy_profile") &&
+    (errorDetails.includes("column") || errorDetails.includes("schema cache") || errorDetails.includes("could not find"))
+  if (!missingStrategyProfileColumn) {
+    return []
+  }
+
+  const fallback = await supabase
+    .from("team_round_stats")
+    .select("*, teams(id, team_name, universe, session_notes)")
+    .in("team_id", teamIds)
+    .order("round", { ascending: true })
+  if (fallback.error || !fallback.data) return []
+  return mapRowsToTeamRoundData(fallback.data)
 }
 
 // Get teams by team numbers (for scenario analysis)

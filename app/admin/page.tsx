@@ -675,6 +675,7 @@ function AdminPageContent() {
             await updateTeamStats(team.id, {
               consecutive_rounds_without_progress: newConsecutive,
             })
+            await recordRoundStats(team.id, currentRound)
           }
         }
       } else {
