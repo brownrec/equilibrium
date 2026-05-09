@@ -1435,7 +1435,8 @@ export async function getGreenwashingScenarioAssignments(
       .map((teamId) => greenwashingTeamById.get(teamId))
       .filter((team): team is TeamScenarioListItem => Boolean(team))
 
-    const rankedByEnv = [...eligibleTeams].sort((a, b) => {
+    const eligibleForThreatIncentive = eligibleTeams.filter((team) => !penalizedTeamIds.has(team.id))
+    const rankedByEnv = [...eligibleForThreatIncentive].sort((a, b) => {
       const envDelta = Number(a.env_points || 0) - Number(b.env_points || 0)
       if (envDelta !== 0) return envDelta
       return a.team_name.localeCompare(b.team_name)
@@ -1524,7 +1525,9 @@ export async function applyGreenwashingPenalty(
     for (const team of eligibleTeams) {
       const teamId = team.id
       const groupType: "threatening" | "incentivizing" | null =
-        threateningSet.has(teamId)
+        penalizedSet.has(teamId)
+          ? null
+          : threateningSet.has(teamId)
           ? "threatening"
           : incentivizingSet.has(teamId)
             ? "incentivizing"
