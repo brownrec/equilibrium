@@ -421,6 +421,10 @@ export default function LineChartComponent({
       afterRatio: afterTotalForKey > 0 ? afterAverage / afterTotalForKey : 0,
     }
   })
+  const shouldHighlightScenarioDifference = (beforeValue: number, afterValue: number): boolean => {
+    if (beforeValue === 0 || afterValue === 0) return false
+    return Math.abs(afterValue - beforeValue) >= 0.05
+  }
 
   // Process title: remove "Between Teams" prefix and split by ":"
   let processedTitle = title
@@ -576,6 +580,13 @@ export default function LineChartComponent({
                     <div style={{ fontSize: "0.72rem", color: "#64748b", textAlign: "center" }}>After Scenario</div>
                     {standardizedRows.map((row) => (
                       <React.Fragment key={`std-${row.key}`}>
+                        {(() => {
+                          const highlightDiff = shouldHighlightScenarioDifference(row.beforeRatio, row.afterRatio)
+                          const highlightStyle = highlightDiff
+                            ? { backgroundColor: "#fef08a", borderRadius: "4px", padding: "0.05rem 0.2rem" as const }
+                            : undefined
+                          return (
+                            <>
                         <div style={{ display: "flex", alignItems: "center", gap: "0.4rem", minWidth: 0 }}>
                           <span style={{ width: "12px", height: "2px", backgroundColor: row.color, flexShrink: 0 }} />
                           <span style={{ color: row.color, fontSize: "0.78rem", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
@@ -588,11 +599,14 @@ export default function LineChartComponent({
                           </div>
                         )}
                         <div style={{ fontWeight: 600, color: "#0f172a", fontSize: "0.82rem", textAlign: "center" }}>
-                          {row.beforeRatio.toFixed(2)}
+                          <span style={highlightStyle}>{row.beforeRatio.toFixed(2)}</span>
                         </div>
                         <div style={{ fontWeight: 600, color: "#0f172a", fontSize: "0.82rem", textAlign: "center" }}>
-                          {row.afterRatio.toFixed(2)}
+                          <span style={highlightStyle}>{row.afterRatio.toFixed(2)}</span>
                         </div>
+                            </>
+                          )
+                        })()}
                       </React.Fragment>
                     ))}
                   </div>
