@@ -20,6 +20,8 @@ const GAME_MODE_NAMES: Record<string, string> = {
   "executive-series": "Executive Series",
 }
 
+const LOBBY_TEAM_SELECT_COLUMNS = "id, team_name, team_log_id, game_mode, universe, session_name, created_at"
+
 const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 const DUPLICATE_TEAM_NAME_MESSAGE = "This team name has already been set by another team in the session. Please create another team name!"
 
@@ -89,7 +91,10 @@ function LobbyPageContent() {
   useEffect(() => {
     loadTeams()
     // Poll for team updates less frequently to reduce noise
-    const interval = setInterval(loadTeams, 5000) // Changed from 2000ms to 5000ms
+    const interval = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return
+      void loadTeams()
+    }, 6000)
     return () => clearInterval(interval)
   }, [gameMode, sessionName])
 
@@ -111,7 +116,7 @@ function LobbyPageContent() {
       
       let query = supabase
         .from("teams")
-        .select("*")
+        .select(LOBBY_TEAM_SELECT_COLUMNS)
         .eq("game_mode", gameMode)
         .eq("session_name", sessionName) // Only teams from URL session
 
@@ -166,7 +171,7 @@ function LobbyPageContent() {
 
       let duplicateQuery = supabase
         .from("teams")
-        .select("*")
+        .select(LOBBY_TEAM_SELECT_COLUMNS)
         .eq("game_mode", gameMode)
         .eq("session_name", sessionName)
         .ilike("team_name", teamName.trim())
@@ -266,7 +271,7 @@ function LobbyPageContent() {
         if (insertError?.code === "23505" || insertError?.message?.includes("duplicate") || insertError?.message?.includes("unique")) {
           let scopedDuplicateQuery = supabase
             .from("teams")
-            .select("*")
+            .select(LOBBY_TEAM_SELECT_COLUMNS)
             .eq("game_mode", gameMode)
             .eq("session_name", sessionName)
             .ilike("team_name", teamName.trim())

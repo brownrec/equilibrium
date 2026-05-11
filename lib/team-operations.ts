@@ -30,7 +30,50 @@ export type TeamData = {
   created_at?: string
 }
 
+type GameStateData = {
+  current_round: number
+  game_phase: string
+  round_ended: boolean
+  round_start_time?: string | null
+  round_duration_seconds?: number
+  session_name?: string | null
+  session_started_at?: string | null
+  session_end_time?: string | null
+}
+
 type StrategyProfile = "eco" | "sust" | "balanced"
+
+const TEAM_SELECT_COLUMNS = [
+  "id",
+  "team_name",
+  "team_log_id",
+  "strategy_profile",
+  "session_notes",
+  "credits",
+  "eco_points",
+  "env_points",
+  "soc_points",
+  "current_round",
+  "consecutive_rounds_without_progress",
+  "is_bankrupt",
+  "game_mode",
+  "universe",
+  "session_name",
+  "created_at",
+].join(", ")
+
+const GAME_STATE_SELECT_COLUMNS = [
+  "id",
+  "current_round",
+  "game_phase",
+  "round_ended",
+  "round_start_time",
+  "round_duration_seconds",
+  "session_name",
+  "session_started_at",
+  "session_end_time",
+  "updated_at",
+].join(", ")
 
 const normalizeTeamStrategyInput = (raw: unknown): StrategyProfile | null => {
   const profile = String(raw || "").trim().toLowerCase()
@@ -256,7 +299,7 @@ const encodePhaseWithSurveyMeta = (phase: string, survey: SurveyPreferences): st
 export async function loadTeamData(teamId: string): Promise<TeamData | null> {
   const { data, error } = await supabase
     .from("teams")
-    .select("*")
+    .select(TEAM_SELECT_COLUMNS)
     .eq("id", teamId)
     .single()
 
@@ -265,7 +308,7 @@ export async function loadTeamData(teamId: string): Promise<TeamData | null> {
     return null
   }
 
-  return data
+  return data as unknown as TeamData
 }
 
 // Update team stats
@@ -417,7 +460,7 @@ export async function getTeamBids(
     return []
   }
 
-  return data
+  return data as unknown as Array<{ order_id: string; bid_amount: number }>
 }
 
 // Get all bids for a round (for winner calculation)
@@ -441,7 +484,7 @@ export async function getAllBidsForRound(
     return []
   }
 
-  return data
+  return data as unknown as Array<{ team_id: string; order_id: string; bid_amount: number }>
 }
 
 // Record won order
@@ -471,21 +514,12 @@ export async function recordWonOrder(
 }
 
 // Get game state
-export async function getGameState(sessionName?: string | null): Promise<{
-  current_round: number
-  game_phase: string
-  round_ended: boolean
-  round_start_time?: string | null
-  round_duration_seconds?: number
-  session_name?: string | null
-  session_started_at?: string | null
-  session_end_time?: string | null
-} | null> {
+export async function getGameState(sessionName?: string | null): Promise<GameStateData | null> {
   try {
     const scopedSessionName = sessionName?.trim()
     let query = supabase
       .from("game_state")
-      .select("*")
+      .select(GAME_STATE_SELECT_COLUMNS)
       .order("updated_at", { ascending: false })
       .limit(1)
 
@@ -501,12 +535,12 @@ export async function getGameState(sessionName?: string | null): Promise<{
       if (error.code === "PGRST116") {
         const { data: allData } = await supabase
           .from("game_state")
-          .select("*")
+          .select(GAME_STATE_SELECT_COLUMNS)
           .order("updated_at", { ascending: false })
           .limit(1)
         
         if (allData && allData.length > 0) {
-          return allData[0]
+          return allData[0] as unknown as GameStateData
         }
       }
       // Return default state if error (but log it for debugging)
@@ -534,7 +568,7 @@ export async function getGameState(sessionName?: string | null): Promise<{
       }
     }
 
-    return data
+    return data as unknown as GameStateData
   } catch (err) {
     console.error("Unexpected error in getGameState:", err)
     return { 
@@ -568,7 +602,7 @@ export async function updateGameState(updates: {
 
     let currentStateQuery = supabase
       .from("game_state")
-      .select("*")
+      .select(GAME_STATE_SELECT_COLUMNS)
       .order("updated_at", { ascending: false })
       .limit(1)
 
@@ -576,7 +610,8 @@ export async function updateGameState(updates: {
       currentStateQuery = currentStateQuery.eq("session_name", targetSessionName)
     }
 
-    const { data: currentState } = await currentStateQuery.maybeSingle()
+    const { data: currentStateRaw } = await currentStateQuery.maybeSingle()
+    const currentState = currentStateRaw as unknown as (GameStateData & { id?: string }) | null
 
     // Prepare the update object, merging with existing values
     // Only include fields that exist in the schema to avoid errors
@@ -615,7 +650,7 @@ export async function updateGameState(updates: {
         .from("game_state")
         .update(updateData)
         .eq("id", currentState.id)
-        .select()
+        .select(GAME_STATE_SELECT_COLUMNS)
 
       if (error) {
         console.error("Error updating game state:", error)
@@ -632,7 +667,7 @@ export async function updateGameState(updates: {
       const { error, data } = await supabase
         .from("game_state")
         .insert(updateData)
-        .select()
+        .select(GAME_STATE_SELECT_COLUMNS)
 
       if (error) {
         console.error("Error creating game state:", error)
@@ -800,7 +835,7 @@ export async function getAllTeams(
   
   let query = supabase
     .from("teams")
-    .select("*")
+    .select(TEAM_SELECT_COLUMNS)
   
   if (gameMode) {
     query = query.eq("game_mode", gameMode)
@@ -825,7 +860,7 @@ export async function getAllTeams(
     return []
   }
 
-  return data
+  return data as unknown as TeamData[]
 }
 
 // Get all universes for a game mode (returns letters: A, B, C, etc.)
@@ -1627,28 +1662,31 @@ export async function markTeamReady(teamId: string, round: number): Promise<bool
 export async function getAllTeamsReadyStatus(
   round: number,
   gameMode?: string,
-  sessionName?: string | null
+  sessionName?: string | null,
+  preloadedScopedTeams?: TeamData[]
 ): Promise<Array<{ team_id: string; is_ready: boolean }>> {
   try {
-    let query = supabase
+    const scopedTeams = preloadedScopedTeams || (
+      gameMode
+        ? await getAllTeams(gameMode, "all", sessionName)
+        : await getAllTeams(undefined, undefined, sessionName)
+    )
+    const scopedTeamIds = scopedTeams.map((team) => team.id)
+    if (scopedTeamIds.length === 0) {
+      return []
+    }
+
+    const { data, error } = await supabase
       .from("team_ready_status")
       .select("team_id, is_ready")
       .eq("round", round)
-      // Remove the is_ready filter to get ALL teams' status, not just ready ones
-
-    const { data, error } = await query
+      .in("team_id", scopedTeamIds)
 
     if (error || !data) {
       return []
     }
 
-    // Filter ready statuses down to teams in the requested game mode/session.
-    const scopedTeams = gameMode
-      ? await getAllTeams(gameMode, "all", sessionName)
-      : await getAllTeams(undefined, undefined, sessionName)
-    const scopedTeamIds = new Set(scopedTeams.map((team) => team.id))
-
-    return data.filter(item => scopedTeamIds.has(item.team_id))
+    return data
   } catch (error) {
     console.error("Error getting teams ready status:", error)
     return []
@@ -1668,7 +1706,7 @@ export async function areAllTeamsReady(
     
     if (allTeams.length === 0) return false
 
-    const readyTeams = await getAllTeamsReadyStatus(round, gameMode, sessionName)
+    const readyTeams = await getAllTeamsReadyStatus(round, gameMode, sessionName, allTeams)
     const readyTeamIds = new Set(readyTeams.map(t => t.team_id))
 
     return allTeams.every(team => readyTeamIds.has(team.id))

@@ -49,6 +49,24 @@ export const STRATEGY_COLORS = {
 
 type TrendStrategy = "eco" | "env" | "soc" | "balanced"
 
+const DEBRIEF_TEAM_SELECT_COLUMNS = [
+  "id",
+  "team_name",
+  "strategy_profile",
+  "session_notes",
+  "credits",
+  "eco_points",
+  "env_points",
+  "soc_points",
+  "current_round",
+  "game_mode",
+  "universe",
+  "session_name",
+  "created_at",
+].join(", ")
+
+const TEAM_ROUND_STATS_SELECT_COLUMNS = "team_id, round, credits, eco_points, env_points, soc_points, orders_won"
+
 export function normalizeStrategyProfile(rawProfile: unknown): "eco" | "sust" | "balanced" | null {
   const profile = String(rawProfile || "").trim().toLowerCase()
   if (!profile) return null
@@ -81,7 +99,7 @@ export async function getDebriefScopedTeams(
   const scopedSession = String(sessionName || "").trim()
   if (!scopedSession) return []
 
-  let query = supabase.from("teams").select("*").eq("session_name", scopedSession)
+  let query = supabase.from("teams").select(DEBRIEF_TEAM_SELECT_COLUMNS).eq("session_name", scopedSession)
   if (gameMode) {
     query = query.eq("game_mode", gameMode)
   }
@@ -94,7 +112,7 @@ export async function getDebriefScopedTeams(
     console.error("getDebriefScopedTeams - failed to load teams:", error)
     return []
   }
-  return data as TeamData[]
+  return data as unknown as TeamData[]
 }
 
 const getTeamsForSessionAwareAnalytics = async (
@@ -159,7 +177,7 @@ export async function recordRoundStats(teamId: string, round: number): Promise<b
 export async function getTeamRoundStats(teamId: string): Promise<RoundStats[]> {
   const { data, error } = await supabase
     .from("team_round_stats")
-    .select("*")
+    .select("round, credits, eco_points, env_points, soc_points, orders_won")
     .eq("team_id", teamId)
     .order("round", { ascending: true })
 
@@ -209,7 +227,7 @@ export async function getTeamsRoundStats(teamIds: string[]): Promise<TeamRoundDa
 
   const primary = await supabase
     .from("team_round_stats")
-    .select("*, teams(id, team_name, universe, strategy_profile, session_notes)")
+    .select(`${TEAM_ROUND_STATS_SELECT_COLUMNS}, teams(id, team_name, universe, strategy_profile, session_notes)`)
     .in("team_id", teamIds)
     .order("round", { ascending: true })
 
@@ -228,7 +246,7 @@ export async function getTeamsRoundStats(teamIds: string[]): Promise<TeamRoundDa
 
   const fallback = await supabase
     .from("team_round_stats")
-    .select("*, teams(id, team_name, universe, session_notes)")
+    .select(`${TEAM_ROUND_STATS_SELECT_COLUMNS}, teams(id, team_name, universe, session_notes)`)
     .in("team_id", teamIds)
     .order("round", { ascending: true })
   if (fallback.error || !fallback.data) return []
@@ -888,18 +906,34 @@ export async function getOrderWinnersCount(
   sessionName?: string | null
 ): Promise<Array<{ team_name: string; orders_won: number; dominance: "eco" | "sust" | "balanced" | "unknown" }>> {
   const allTeams = await getTeamsForSessionAwareAnalytics(gameMode, universe, sessionName)
-  const results: Array<{ team_name: string; orders_won: number; dominance: "eco" | "sust" | "balanced" | "unknown" }> = []
-  
-  for (const team of allTeams) {
-    const wonOrders = await getTeamWonOrders(team.id)
-    const strategy = getTeamStrategyProfile(team)
-    results.push({
-      team_name: team.team_name,
-      orders_won: wonOrders.length,
-      dominance: strategy || "unknown",
-    })
+  if (allTeams.length === 0) return []
+
+  const teamIds = allTeams.map((team) => team.id)
+  const { data: wonRows, error } = await supabase
+    .from("team_won_orders")
+    .select("team_id")
+    .in("team_id", teamIds)
+
+  if (error) {
+    console.error("Error loading team won orders for debrief:", error)
   }
-  
+
+  const winsByTeamId = new Map<string, number>()
+  ;(wonRows || []).forEach((row: any) => {
+    const teamId = String(row.team_id || "")
+    if (!teamId) return
+    winsByTeamId.set(teamId, (winsByTeamId.get(teamId) || 0) + 1)
+  })
+
+  const results: Array<{ team_name: string; orders_won: number; dominance: "eco" | "sust" | "balanced" | "unknown" }> = allTeams.map((team) => {
+    const strategy = getTeamStrategyProfile(team)
+    return {
+      team_name: team.team_name,
+      orders_won: winsByTeamId.get(team.id) || 0,
+      dominance: strategy || "unknown",
+    }
+  })
+
   return results.sort((a, b) => b.orders_won - a.orders_won)
 }
 
@@ -912,7 +946,7 @@ export async function getTrendsAnalysisData(
     const scopedSession = sessionName?.trim()
     let query = supabase
       .from("teams")
-      .select("*")
+      .select("id, team_name, strategy_profile, session_notes, eco_points, env_points, soc_points, created_at")
       .eq("game_mode", gameMode)
 
     if (scopedSession) {
@@ -924,7 +958,7 @@ export async function getTrendsAnalysisData(
       console.error("getTrendsAnalysisData - failed to load teams:", error)
       return []
     }
-    return data as TeamData[]
+    return data as unknown as TeamData[]
   }
 
   const totalRounds = Math.max(1, maxRounds)
@@ -1147,11 +1181,15 @@ export async function getDebriefNumericalBriefing(
   const scopedSession = sessionName?.trim()
   if (!scopedSession) return null
 
-  let query = supabase.from("teams").select("*").eq("game_mode", gameMode).eq("session_name", scopedSession)
+  let query = supabase
+    .from("teams")
+    .select("id, team_name, universe, strategy_profile, session_notes, eco_points, env_points, soc_points, created_at")
+    .eq("game_mode", gameMode)
+    .eq("session_name", scopedSession)
   const { data: teamRows, error: teamsError } = await query.order("created_at", { ascending: true })
   if (teamsError || !teamRows?.length) return null
 
-  const teams = teamRows as TeamData[]
+  const teams = teamRows as unknown as TeamData[]
   const teamIds = teams.map((t) => t.id)
   const tr = Math.max(1, totalRounds)
   const rStart = Math.max(1, tr - 2)
@@ -1262,8 +1300,11 @@ export async function getInvestmentPopularity(
   universe?: string,
   sessionName?: string | null
 ): Promise<Array<{ investment_id: string; investment_name: string; teams_count: number; investment_type: "eco" | "sust" | "balanced" }>> {
-  const { supabase } = await import("./supabase")
   const allTeams = await getAllTeams(gameMode, universe, sessionName)
+  const teamIds = allTeams.map((team) => team.id)
+  if (teamIds.length === 0) {
+    return []
+  }
   
   // Get all investments from all teams
   const investmentCounts: Record<string, number> = {}
@@ -1276,19 +1317,20 @@ export async function getInvestmentPopularity(
     investmentNames[inv.id] = inv.name
   })
   
-  // Count investments for each team
-  for (const team of allTeams) {
-    const { data, error } = await supabase
-      .from("team_investments")
-      .select("investment_id")
-      .eq("team_id", team.id)
-    
-    if (!error && data) {
-      data.forEach(item => {
-        investmentCounts[item.investment_id] = (investmentCounts[item.investment_id] || 0) + 1
-      })
-    }
+  const { data: investmentsRows, error: investmentsError } = await supabase
+    .from("team_investments")
+    .select("team_id, investment_id")
+    .in("team_id", teamIds)
+
+  if (investmentsError || !investmentsRows) {
+    return []
   }
+
+  investmentsRows.forEach((row: any) => {
+    const investmentId = String(row.investment_id || "")
+    if (!investmentId) return
+    investmentCounts[investmentId] = (investmentCounts[investmentId] || 0) + 1
+  })
   
   // Convert to array and sort by count (highest first)
   const results = Object.entries(investmentCounts)
@@ -1319,109 +1361,84 @@ export type SessionInfo = {
 
 export async function getAllSessions(): Promise<SessionInfo[]> {
   try {
-    // Get all unique session names from teams table (this includes all sessions, even ended ones)
-    // Use a distinct query to get unique session names
-    // Note: Supabase has a default limit of 1000 rows, but we'll fetch all by not setting a limit
-    const { data: teamsData, error: teamsError } = await supabase
-      .from("teams")
-      .select("session_name, game_mode, created_at")
-      .not("session_name", "is", null)
-      .order("created_at", { ascending: false })
-      .limit(10000) // Set a high limit to ensure we get all teams
-
-    console.log("getAllSessions - teamsData count:", teamsData?.length || 0)
-    if (teamsError) {
-      console.error("Error fetching sessions from teams:", teamsError)
-    }
-
-    // Get session metadata from game_state table
     const { data: gameStateData, error: gameStateError } = await supabase
       .from("game_state")
       .select("session_name, session_end_time, session_started_at")
       .not("session_name", "is", null)
       .order("session_started_at", { ascending: false })
 
-    console.log("getAllSessions - gameStateData count:", gameStateData?.length || 0)
     if (gameStateError) {
       console.error("Error fetching sessions from game_state:", gameStateError)
     }
 
-    // Create a map of session names to their metadata
+    const teamsData: Array<{ session_name: string | null; game_mode: string | null; created_at: string | null }> = []
+    const pageSize = 1000
+    let from = 0
+    while (true) {
+      const to = from + pageSize - 1
+      const { data, error } = await supabase
+        .from("teams")
+        .select("session_name, game_mode, created_at")
+        .not("session_name", "is", null)
+        .order("created_at", { ascending: false })
+        .range(from, to)
+
+      if (error) {
+        console.error("Error fetching sessions from teams:", error)
+        break
+      }
+      if (!data || data.length === 0) break
+
+      teamsData.push(...data)
+      if (data.length < pageSize) break
+      from += pageSize
+    }
+
     const sessionMap = new Map<string, SessionInfo>()
-
-    // First, add all sessions from teams table (this ensures we get all sessions)
-    if (teamsData && teamsData.length > 0) {
-      const sessionNamesFromTeams = new Set<string>()
-      const sessionGameModes = new Map<string, string>()
-      const sessionCreatedAt = new Map<string, string>()
-      
-      teamsData.forEach(team => {
-        if (team.session_name && team.session_name.trim()) {
-          sessionNamesFromTeams.add(team.session_name.trim())
-          if (team.game_mode && !sessionGameModes.has(team.session_name.trim())) {
-            sessionGameModes.set(team.session_name.trim(), team.game_mode)
-          }
-          // Track earliest created_at for each session
-          if (team.created_at) {
-            const existing = sessionCreatedAt.get(team.session_name.trim())
-            if (!existing || new Date(team.created_at) < new Date(existing)) {
-              sessionCreatedAt.set(team.session_name.trim(), team.created_at)
-            }
-          }
-        }
-      })
-
-      console.log("getAllSessions - Unique session names from teams:", Array.from(sessionNamesFromTeams))
-
-      // Add sessions from teams table
-      sessionNamesFromTeams.forEach(sessionName => {
+    if (gameStateData) {
+      gameStateData.forEach(state => {
+        const sessionName = String(state.session_name || "").trim()
+        if (!sessionName) return
         sessionMap.set(sessionName, {
           session_name: sessionName,
-          session_end_time: null,
-          game_mode: sessionGameModes.get(sessionName) || null,
-          session_started_at: sessionCreatedAt.get(sessionName) || null
+          session_end_time: state.session_end_time,
+          game_mode: sessionMap.get(sessionName)?.game_mode ?? null,
+          session_started_at: state.session_started_at,
         })
       })
     }
 
-    // Then, update with metadata from game_state table
-    if (gameStateData) {
-      gameStateData.forEach(state => {
-        if (state.session_name) {
-          const existing = sessionMap.get(state.session_name)
-          if (existing) {
-            // Update existing session with game_state metadata
-            existing.session_end_time = state.session_end_time
-            existing.session_started_at = state.session_started_at
-          } else {
-            // Add new session from game_state (in case it doesn't have teams yet)
-            sessionMap.set(state.session_name, {
-              session_name: state.session_name,
-              session_end_time: state.session_end_time,
-              game_mode: null, // Will be set from teams if available
-              session_started_at: state.session_started_at
-            })
-          }
-        }
-      })
-    }
+    const sessionCreatedAt = new Map<string, string>()
+    teamsData.forEach((team) => {
+      const sessionName = String(team.session_name || "").trim()
+      if (!sessionName) return
 
-    // Get game_mode for sessions that don't have it yet
-    for (const [sessionName, sessionInfo] of sessionMap.entries()) {
-      if (!sessionInfo.game_mode) {
-        const { data: teams } = await supabase
-          .from("teams")
-          .select("game_mode")
-          .eq("session_name", sessionName)
-          .limit(1)
-        
-        if (teams && teams.length > 0 && teams[0].game_mode) {
-          sessionInfo.game_mode = teams[0].game_mode
+      const existing = sessionMap.get(sessionName)
+      if (!existing) {
+        sessionMap.set(sessionName, {
+          session_name: sessionName,
+          session_end_time: null,
+          game_mode: team.game_mode || null,
+          session_started_at: null,
+        })
+      } else if (!existing.game_mode && team.game_mode) {
+        existing.game_mode = team.game_mode
+      }
+
+      if (team.created_at) {
+        const known = sessionCreatedAt.get(sessionName)
+        if (!known || new Date(team.created_at) < new Date(known)) {
+          sessionCreatedAt.set(sessionName, team.created_at)
         }
       }
-    }
+    })
 
-    // Sort by session_started_at (most recent first), then by session_name
+    sessionMap.forEach((sessionInfo, sessionName) => {
+      if (!sessionInfo.session_started_at) {
+        sessionInfo.session_started_at = sessionCreatedAt.get(sessionName) || null
+      }
+    })
+
     const sessionsArray = Array.from(sessionMap.values()).sort((a, b) => {
       if (a.session_started_at && b.session_started_at) {
         return new Date(b.session_started_at).getTime() - new Date(a.session_started_at).getTime()
@@ -1430,8 +1447,6 @@ export async function getAllSessions(): Promise<SessionInfo[]> {
       if (b.session_started_at) return 1
       return b.session_name.localeCompare(a.session_name)
     })
-
-    console.log("getAllSessions - Final sessions count:", sessionsArray.length, "Sessions:", sessionsArray.map(s => ({ name: s.session_name, end_time: s.session_end_time, game_mode: s.game_mode })))
 
     return sessionsArray
   } catch (error) {

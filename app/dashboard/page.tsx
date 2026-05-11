@@ -44,7 +44,6 @@ import {
   getTeamBids,
   recordWonOrder,
   getGameState,
-  getSurveyPreferences,
   updateGameState,
   getAllBidsForRound,
   getAllTeams,
@@ -56,6 +55,7 @@ import {
   getTeamReadyStatus,
   TeamData,
 } from "@/lib/team-operations"
+import { supabase } from "@/lib/supabase"
 
 export default function DashboardPage() {
   const MAX_BIDS_PER_ROUND = 2
@@ -151,6 +151,8 @@ export default function DashboardPage() {
   const [isMobileLandscape, setIsMobileLandscape] = useState(false)
   const [surveyOptedIn, setSurveyOptedIn] = useState(false)
   const [showRoundZeroSurveyBox, setShowRoundZeroSurveyBox] = useState(true)
+  const lastScopedTeamCountSyncAtRef = useRef(0)
+  const lastWonOrdersSyncAtRef = useRef(0)
 
   const getRoundIncome = (nextRound: number, _mode: string, difficulty: "educative" | "challenging"): number =>
     getRoundIncomeForDifficulty(nextRound, difficulty)
@@ -177,6 +179,16 @@ export default function DashboardPage() {
       return { lastMinuteEndsAt, lastMinuteRemainingSeconds }
     } catch {
       return { lastMinuteEndsAt: null, lastMinuteRemainingSeconds: null }
+    }
+  }
+
+  const parseSurveyOptInFromPhase = (rawPhase: string | null | undefined): boolean => {
+    if (!rawPhase || !rawPhase.trim().startsWith("{")) return false
+    try {
+      const parsed = JSON.parse(rawPhase)
+      return parsed?.surveyOptIn === true
+    } catch {
+      return false
     }
   }
 
@@ -649,8 +661,7 @@ export default function DashboardPage() {
             } else {
               setLastMinuteCountdown(null)
             }
-            const surveyPreferences = await getSurveyPreferences()
-            setSurveyOptedIn(surveyPreferences.optedIn)
+            setSurveyOptedIn(parseSurveyOptInFromPhase(gameState.game_phase))
 
             const activeGameMode = typeof window !== "undefined" ? (localStorage.getItem("gameMode") || "executive") : "executive"
             const activeUniverse = typeof window !== "undefined" ? localStorage.getItem("universe") : null
@@ -850,16 +861,16 @@ export default function DashboardPage() {
     }
   }, [router, isDemoMode]) // Only depend on router and demo mode
   
-  // Poll for game state updates every 1 second (for timer and scenario checks)
+  // Poll for game state updates with a conservative interval.
   useEffect(() => {
     if (isDemoMode || !teamId || sessionEndedForPlayer) return
     
     const interval = setInterval(async () => {
+      if (typeof document !== "undefined" && document.hidden) return
       if (teamId) {
         const gameState = await getGameState(getScopedSessionName() || undefined)
         if (gameState) {
-          const surveyPreferences = await getSurveyPreferences()
-          setSurveyOptedIn(surveyPreferences.optedIn)
+          setSurveyOptedIn(parseSurveyOptInFromPhase(gameState.game_phase))
           const playerSessionName = (typeof window !== "undefined" ? (localStorage.getItem("sessionName") || "") : "").trim()
           const activeSessionName = getScopedSessionName() || String(gameState.session_name || "").trim()
           const sessionEndedOrSwitched = !!playerSessionName && (!!gameState.session_end_time || !activeSessionName || activeSessionName !== playerSessionName)
@@ -884,13 +895,29 @@ export default function DashboardPage() {
 
           const mode = typeof window !== "undefined" ? (localStorage.getItem("gameMode") || "executive") : "executive"
           const activeUniverse = typeof window !== "undefined" ? localStorage.getItem("universe") : null
-          await refreshScopedTeamCount(mode, activeSessionName || null, activeUniverse)
+          const nowMs = Date.now()
+          const shouldRefreshScopedTeamCount =
+            previousRound !== gameState.current_round ||
+            !lastScopedTeamCountSyncAtRef.current ||
+            nowMs - lastScopedTeamCountSyncAtRef.current >= 20000
+          if (shouldRefreshScopedTeamCount) {
+            await refreshScopedTeamCount(mode, activeSessionName || null, activeUniverse)
+            lastScopedTeamCountSyncAtRef.current = nowMs
+          }
           
           // Load all won orders to check if premium orders have been won
           try {
-            const wonOrdersData = await getAllWonOrders(activeSessionName || null)
-            const wonOrderIds = new Set(wonOrdersData.map(w => w.order_id))
-            setAllWonOrders(wonOrderIds)
+            const shouldRefreshAllWonOrders =
+              roundJustEnded ||
+              previousRound !== gameState.current_round ||
+              !lastWonOrdersSyncAtRef.current ||
+              nowMs - lastWonOrdersSyncAtRef.current >= 8000
+            if (shouldRefreshAllWonOrders) {
+              const wonOrdersData = await getAllWonOrders(activeSessionName || null)
+              const wonOrderIds = new Set(wonOrdersData.map(w => w.order_id))
+              setAllWonOrders(wonOrderIds)
+              lastWonOrdersSyncAtRef.current = nowMs
+            }
           } catch (error) {
             console.error("Error loading all won orders:", error)
           }
@@ -1045,10 +1072,66 @@ export default function DashboardPage() {
           }
         }
       }
-    }, 1000)
+    }, 2000)
 
     return () => clearInterval(interval)
   }, [teamId, currentRound, isDemoMode, sessionEndedForPlayer])
+
+  // Realtime updates reduce polling lag while fallback polling remains active.
+  useEffect(() => {
+    if (isDemoMode || !teamId || sessionEndedForPlayer) return
+    const activeSessionName = getScopedSessionName()
+    if (!activeSessionName) return
+
+    const channel = supabase.channel(`dashboard-sync-${teamId}-${activeSessionName}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "game_state" },
+        async (payload) => {
+          const latestState = (payload.new || payload.old) as any
+          if (!latestState) return
+
+          const stateSession = String(latestState.session_name || "").trim()
+          if (stateSession && stateSession !== activeSessionName) return
+
+          if (latestState.session_end_time) {
+            disconnectForEndedSession()
+            return
+          }
+
+          setCurrentRound(Number(latestState.current_round || 1))
+          setRoundEnded(!!latestState.round_ended)
+          setRoundLive(!!latestState.round_start_time && !latestState.round_ended)
+          setRoundStartTime(typeof latestState.round_start_time === "string" ? latestState.round_start_time : null)
+          setSurveyOptedIn(parseSurveyOptInFromPhase(latestState.game_phase))
+          const phaseMeta = parseGamePhaseMeta(latestState.game_phase)
+          if (!latestState.round_ended && phaseMeta.lastMinuteRemainingSeconds !== null) {
+            setLastMinuteCountdown(phaseMeta.lastMinuteRemainingSeconds > 0 ? phaseMeta.lastMinuteRemainingSeconds : null)
+          } else {
+            setLastMinuteCountdown(null)
+          }
+
+          // Force near-term scoped refresh in fallback poll loop.
+          lastScopedTeamCountSyncAtRef.current = 0
+          lastWonOrdersSyncAtRef.current = 0
+        }
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "team_won_orders" },
+        async () => {
+          const wonOrdersData = await getAllWonOrders(activeSessionName)
+          const wonOrderIds = new Set(wonOrdersData.map((won) => won.order_id))
+          setAllWonOrders(wonOrderIds)
+          lastWonOrdersSyncAtRef.current = Date.now()
+        }
+      )
+      .subscribe()
+
+    return () => {
+      void supabase.removeChannel(channel)
+    }
+  }, [teamId, isDemoMode, sessionEndedForPlayer])
 
   // Keep order-win status synced from DB when admin ends a round.
   useEffect(() => {

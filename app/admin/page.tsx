@@ -7,7 +7,7 @@ import { Trophy, RefreshCw, Eye, EyeOff, Play, Clock, CheckCircle, Settings, Bar
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { getAllTeams, getGameState, updateGameState, getAllBidsForRound, areAllTeamsReady, getAllWonOrders, getGreenwashingScenarioAssignments, applyGreenwashingPenalty, checkBadgePathResults, getAllTeamsReadyStatus, resetSessionTeamsForRoundStart, getSurveyPreferences, getSurveySessionRegistration, markSurveySessionEnded, sortTeamsByEco, loadTeamData, getTeamStrategyProfile } from "@/lib/team-operations"
+import { getAllTeams, getGameState, updateGameState, getAllBidsForRound, getAllWonOrders, getGreenwashingScenarioAssignments, applyGreenwashingPenalty, checkBadgePathResults, getAllTeamsReadyStatus, resetSessionTeamsForRoundStart, getSurveyPreferences, getSurveySessionRegistration, markSurveySessionEnded, sortTeamsByEco, loadTeamData, getTeamStrategyProfile } from "@/lib/team-operations"
 import { TeamData } from "@/lib/team-operations"
 import { Order, getRequirementDisplay, calculateOrderWinner, Bid } from "@/lib/game-utils"
 import ordersData from "@/data/orders.json"
@@ -36,6 +36,7 @@ import { getUniversesForGameMode } from "@/lib/team-operations"
 import { recordWonOrder, updateTeamStats, getTeamWonOrders, processRewardPool, getPurchasedInvestments } from "@/lib/team-operations"
 import { recordRoundStats, getBalancedScenarioRoleAssignments, normalizeStrategyProfile, STRATEGY_COLORS } from "@/lib/debrief-operations"
 import MainLeaderboard from "@/components/debrief/MainLeaderboard"
+import { supabase } from "@/lib/supabase"
 
 function AdminPageContent() {
   const router = useRouter()
@@ -92,6 +93,7 @@ function AdminPageContent() {
   const [surveyOptIn, setSurveyOptIn] = useState(false)
   const [surveyEmail, setSurveyEmail] = useState("")
   const endingRoundRef = useRef(false)
+  const lastMinutePersistedAtRef = useRef(0)
 
   // Get current round orders (including premium orders P1, P2, and P3 for long games, but exclude if already won)
   // Note: Admin page manages all game modes, so we need to get game mode from teams or make it configurable
@@ -1025,12 +1027,14 @@ function AdminPageContent() {
   const loadTeamsReadyStatus = async () => {
     if (!sessionName) {
       setTeamsReadyStatus([])
+      setAllTeamsReady(false)
+      setShowAllReadyNotification(false)
       return
     }
     
     try {
-      const readyStatus = await getAllTeamsReadyStatus(currentRound, adminGameMode, sessionName)
       const allTeamsData = await getAllTeams(undefined, undefined, sessionName)
+      const readyStatus = await getAllTeamsReadyStatus(currentRound, adminGameMode, sessionName, allTeamsData)
       
       // Map ready status to team names, only include teams from current session
       const statusMap = new Map(readyStatus.map(r => [r.team_id, r.is_ready]))
@@ -1052,6 +1056,20 @@ function AdminPageContent() {
       console.log("Teams with status:", teamsWithStatus.map(t => ({ name: t.team_name, ready: t.is_ready })))
       
       setTeamsReadyStatus(teamsWithStatus)
+
+      if (roundStarted && !roundEnded && teamsWithStatus.length > 0) {
+        const allReady = teamsWithStatus.every((team) => team.is_ready)
+        if (allReady && !allTeamsReady) {
+          setAllTeamsReady(true)
+          setShowAllReadyNotification(true)
+        } else if (!allReady && allTeamsReady) {
+          setAllTeamsReady(false)
+          setShowAllReadyNotification(false)
+        }
+      } else if (!roundStarted || roundEnded) {
+        setAllTeamsReady(false)
+        setShowAllReadyNotification(false)
+      }
     } catch (error) {
       console.error("Error loading teams ready status:", error)
       setTeamsReadyStatus([])
@@ -1062,12 +1080,62 @@ function AdminPageContent() {
   useEffect(() => {
     if (sessionName) {
       loadTeamsReadyStatus()
-      const interval = setInterval(loadTeamsReadyStatus, 2000)
+      const interval = setInterval(loadTeamsReadyStatus, 3000)
       return () => clearInterval(interval)
     } else {
       setTeamsReadyStatus([])
+      setAllTeamsReady(false)
+      setShowAllReadyNotification(false)
     }
   }, [sessionName, currentRound, adminGameMode, roundStarted, roundEnded])
+
+  // Realtime session events for lower-latency admin updates with polling fallback.
+  useEffect(() => {
+    const activeSession = sessionName || scopedSessionFromUrl
+    if (!activeSession) return
+
+    const channel = supabase.channel(`admin-sync-${activeSession}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "game_state" },
+        (payload) => {
+          const latestState = (payload.new || payload.old) as any
+          if (!latestState) return
+          if (String(latestState.session_name || "").trim() !== activeSession) return
+
+          setCurrentRound(Number(latestState.current_round || 1))
+          setRoundEnded(!!latestState.round_ended)
+          setRoundStarted(!!latestState.round_start_time && !latestState.round_ended)
+          const parsedPhase = parseGamePhaseMeta(latestState.game_phase)
+          if (!latestState.round_ended && parsedPhase.lastMinuteRemainingSeconds !== null) {
+            setLastMinuteCountdown(parsedPhase.lastMinuteRemainingSeconds > 0 ? parsedPhase.lastMinuteRemainingSeconds : null)
+          } else {
+            setLastMinuteCountdown(null)
+          }
+        }
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "team_ready_status" },
+        () => {
+          void loadTeamsReadyStatus()
+        }
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "team_won_orders" },
+        async () => {
+          const wonOrdersData = await getAllWonOrders(activeSession)
+          const wonOrderIds = new Set(wonOrdersData.map((won) => won.order_id))
+          setAllWonOrders(wonOrderIds)
+        }
+      )
+      .subscribe()
+
+    return () => {
+      void supabase.removeChannel(channel)
+    }
+  }, [sessionName, scopedSessionFromUrl, currentRound, adminGameMode, roundStarted, roundEnded])
 
   // Automatically calculate winners when round ends
   useEffect(() => {
@@ -1382,32 +1450,6 @@ function AdminPageContent() {
     loadData()
   }, [])
 
-  // Poll for all teams ready status when round is active
-  useEffect(() => {
-    if (!roundStarted || roundEnded) {
-      setAllTeamsReady(false)
-      setShowAllReadyNotification(false)
-      return
-    }
-
-    const interval = setInterval(async () => {
-      try {
-        const allReady = await areAllTeamsReady(currentRound, adminGameMode, sessionName)
-        if (allReady && !allTeamsReady) {
-          setAllTeamsReady(true)
-          setShowAllReadyNotification(true)
-        } else if (!allReady && allTeamsReady) {
-          setAllTeamsReady(false)
-          setShowAllReadyNotification(false)
-        }
-      } catch (error) {
-        console.error("Error checking teams ready status:", error)
-      }
-    }, 2000) // Check every 2 seconds
-
-    return () => clearInterval(interval)
-  }, [roundStarted, roundEnded, currentRound, allTeamsReady, adminGameMode, sessionName])
-
   // Final-minute countdown stays admin-authoritative and persists remaining seconds in game_state.
   useEffect(() => {
     if (!roundStarted || roundEnded) {
@@ -1432,16 +1474,20 @@ function AdminPageContent() {
         void endRoundNow()
         return
       }
-      await updateGameState(
-        {
-          game_phase: buildGamePhaseWithLastMinute(
-            latestState?.game_phase,
-            parseGamePhaseMeta(latestState?.game_phase).lastMinuteEndsAt,
-            nextRemaining
-          ),
-        },
-        activeSession
-      )
+      const nowMs = Date.now()
+      if (!lastMinutePersistedAtRef.current || nowMs - lastMinutePersistedAtRef.current >= 5000) {
+        await updateGameState(
+          {
+            game_phase: buildGamePhaseWithLastMinute(
+              latestState?.game_phase,
+              parseGamePhaseMeta(latestState?.game_phase).lastMinuteEndsAt,
+              nextRemaining
+            ),
+          },
+          activeSession
+        )
+        lastMinutePersistedAtRef.current = nowMs
+      }
       setLastMinuteCountdown(nextRemaining)
     }, 1000)
 

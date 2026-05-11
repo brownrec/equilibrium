@@ -26,6 +26,8 @@ const GAME_MODE_COLORS: Record<string, string> = {
   "executive-series": "#023047",
 }
 
+const ADMIN_LOBBY_TEAM_SELECT_COLUMNS = "id, team_name, game_mode, universe, session_name, created_at"
+
 export default function GameModePage() {
   const router = useRouter()
   const params = useParams()
@@ -70,7 +72,10 @@ export default function GameModePage() {
 
   useEffect(() => {
     loadTeams()
-    const interval = setInterval(loadTeams, 2000)
+    const interval = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return
+      void loadTeams()
+    }, 4000)
     return () => clearInterval(interval)
   }, [gameMode, sessionFromUrl])
 
@@ -94,7 +99,7 @@ export default function GameModePage() {
       
       let query = supabase
         .from("teams")
-        .select("*")
+        .select(ADMIN_LOBBY_TEAM_SELECT_COLUMNS)
         .eq("game_mode", gameMode)
         .eq("session_name", currentSessionName)
       
