@@ -16,6 +16,8 @@ const DOMINANCE_COLORS = {
   unknown: "#64748b",
 } as const
 
+const UNIVERSE_COL_WIDTH = 356
+
 export default function MainLeaderboard({ gameMode, sessionName }: { gameMode: string; sessionName?: string | null }) {
   const [teams, setTeams] = useState<TeamData[]>([])
   const [sortField, setSortField] = useState<"eco" | "env" | "soc" | "credits">("eco")
@@ -55,8 +57,9 @@ export default function MainLeaderboard({ gameMode, sessionName }: { gameMode: s
         }
         return sortDirection === "desc" ? b.env_points - a.env_points : a.env_points - b.env_points
       }
-      
-      let aVal = 0, bVal = 0
+
+      let aVal = 0
+      let bVal = 0
       if (sortField === "env") {
         aVal = a.env_points
         bVal = b.env_points
@@ -67,7 +70,7 @@ export default function MainLeaderboard({ gameMode, sessionName }: { gameMode: s
         aVal = a.credits
         bVal = b.credits
       }
-      
+
       return sortDirection === "desc" ? bVal - aVal : aVal - bVal
     })
   }, [teams, sortField, sortDirection])
@@ -92,13 +95,13 @@ export default function MainLeaderboard({ gameMode, sessionName }: { gameMode: s
 
     return { grouped, sortedUniverses }
   }, [sortedTeams, isUniverseGame])
+
   const universeCount = teamsByUniverse?.sortedUniverses.length || 0
   const isSingleUniverse = universeCount <= 1
-  const isFewUniverses = universeCount > 0 && universeCount <= 2
   const isMultiUniverse = universeCount > 1
   const leaderboardCardStyle = isUniverseGame
     ? {
-        maxWidth: isSingleUniverse ? "560px" : undefined,
+        maxWidth: isSingleUniverse ? "560px" : "100%",
         width: isSingleUniverse ? "70%" : "100%",
       }
     : {
@@ -107,12 +110,18 @@ export default function MainLeaderboard({ gameMode, sessionName }: { gameMode: s
       }
 
   if (loading) {
-    return <Card><CardContent style={{ padding: '2rem', textAlign: 'center', color: '#64748b', letterSpacing: '-0.02em' }}>Loading...</CardContent></Card>
+    return (
+      <Card>
+        <CardContent style={{ padding: "2rem", textAlign: "center", color: "#64748b", letterSpacing: "-0.02em" }}>
+          Loading...
+        </CardContent>
+      </Card>
+    )
   }
 
   const renderTable = (tableTeams: TeamData[]) => (
-    <div style={{ overflowX: "auto" }}>
-      <table style={{ width: "100%", borderCollapse: "separate", borderSpacing: 0 }}>
+    <div style={{ overflowX: "auto", maxWidth: "none" }}>
+      <table style={{ width: "100%", borderCollapse: "separate", borderSpacing: 0, maxWidth: "none" }}>
         <thead>
           <tr style={{ backgroundColor: "#f8fafc" }}>
             <th style={{ width: "7%", textAlign: "left", padding: "0.55rem 0.45rem", fontSize: "0.76rem", color: "#475569" }}>#</th>
@@ -128,27 +137,34 @@ export default function MainLeaderboard({ gameMode, sessionName }: { gameMode: s
             const isBankruptFlag = team.credits < 0 || team.is_bankrupt === true
             const dominance = getTeamStrategyProfile(team) || "unknown"
             return (
-            <tr key={team.id} style={{ backgroundColor: isBankruptFlag ? "#fef2f2" : (index % 2 === 0 ? "#ffffff" : "#f8fafc") }}>
-              <td style={{ padding: "0.55rem 0.45rem", fontWeight: 700, color: "#0f172a" }}>{index + 1}</td>
-              <td style={{ padding: "0.55rem 0.45rem", color: DOMINANCE_COLORS[dominance], fontWeight: 700 }}>
-                <div style={{ display: "flex", alignItems: "center", gap: "0.4rem", flexWrap: "wrap" }}>
+              <tr key={team.id} style={{ backgroundColor: isBankruptFlag ? "#fef2f2" : index % 2 === 0 ? "#ffffff" : "#f8fafc" }}>
+                <td style={{ padding: "0.55rem 0.45rem", fontWeight: 700, color: "#0f172a" }}>{index + 1}</td>
+                <td style={{ padding: "0.55rem 0.45rem", color: DOMINANCE_COLORS[dominance], fontWeight: 700 }}>
                   <span>{team.team_name}</span>
-                </div>
-              </td>
-              <td style={{ padding: "0.55rem 0.45rem", textAlign: "right", backgroundColor: "#fef3c7" }}>
-                <span style={{ color: "#edae49", fontWeight: 700 }}>{team.eco_points}</span>
-              </td>
-              <td style={{ padding: "0.55rem 0.45rem", textAlign: "right" }}>
-                <span style={{ color: "#00798c", fontWeight: 700 }}>{team.env_points}</span>
-              </td>
-              <td style={{ padding: "0.55rem 0.45rem", textAlign: "right" }}>
-                <span style={{ color: "#d1495b", fontWeight: 700 }}>{team.soc_points}</span>
-              </td>
-              <td style={{ padding: "0.55rem 0.45rem", textAlign: "right", color: isBankruptFlag ? "#dc2626" : "#374151", fontWeight: 700, whiteSpace: "nowrap" }}>
-                {Math.round(team.credits)}
-              </td>
-            </tr>
-          )})}
+                </td>
+                <td style={{ padding: "0.55rem 0.45rem", textAlign: "right", backgroundColor: "#fef3c7" }}>
+                  <span style={{ color: "#edae49", fontWeight: 700 }}>{team.eco_points}</span>
+                </td>
+                <td style={{ padding: "0.55rem 0.45rem", textAlign: "right" }}>
+                  <span style={{ color: "#00798c", fontWeight: 700 }}>{team.env_points}</span>
+                </td>
+                <td style={{ padding: "0.55rem 0.45rem", textAlign: "right" }}>
+                  <span style={{ color: "#d1495b", fontWeight: 700 }}>{team.soc_points}</span>
+                </td>
+                <td
+                  style={{
+                    padding: "0.55rem 0.45rem",
+                    textAlign: "right",
+                    color: isBankruptFlag ? "#dc2626" : "#374151",
+                    fontWeight: 700,
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {Math.round(team.credits)}
+                </td>
+              </tr>
+            )
+          })}
         </tbody>
       </table>
     </div>
@@ -163,6 +179,7 @@ export default function MainLeaderboard({ gameMode, sessionName }: { gameMode: s
         boxShadow: "0 1px 3px 0 rgba(0, 0, 0, 0.1)",
         border: "1px solid #e2e8f0",
         margin: "0 auto",
+        overflow: "visible",
         ...leaderboardCardStyle,
       }}
     >
@@ -192,7 +209,7 @@ export default function MainLeaderboard({ gameMode, sessionName }: { gameMode: s
                   textTransform: "capitalize",
                   display: "flex",
                   alignItems: "center",
-                  gap: "0.5rem"
+                  gap: "0.5rem",
                 }}
               >
                 <TrendingUp className="h-4 w-4" />
@@ -202,44 +219,71 @@ export default function MainLeaderboard({ gameMode, sessionName }: { gameMode: s
           </div>
         </div>
       </CardHeader>
-      <CardContent style={{ padding: "0 0.6rem 1rem 0.6rem" }}>
+      <CardContent style={{ padding: "0 0.6rem 1rem 0.6rem", overflow: "visible" }}>
         {isUniverseGame && teamsByUniverse ? (
+          /*
+           * Use a real HTML table row so A/B/C NEVER stack. Flex/grid keep getting overridden
+           * by global mobile rules (`[style*="display: grid/flex"] { overflow-x:hidden }`).
+           */
           <div
-            className={`debrief-leaderboard-universes${teamsByUniverse.sortedUniverses.length > 1 ? " multi-universe" : ""}${isFewUniverses ? " few-universes" : ""}`}
+            className="debrief-leaderboard-universes multi-universe"
             style={{
-              display: "grid",
-              gridAutoFlow: "column",
-              gridAutoColumns: isFewUniverses ? "356px" : (isMultiUniverse ? "356px" : "minmax(0, 1fr)"),
-              alignItems: "flex-start",
-              justifyContent: isFewUniverses ? "center" : "flex-start",
-              gap: "1rem",
               width: "100%",
+              maxWidth: "none",
               overflowX: "auto",
               overflowY: "hidden",
-              paddingBottom: "0.25rem",
+              WebkitOverflowScrolling: "touch",
+              paddingBottom: "0.35rem",
             }}
           >
-            {teamsByUniverse.sortedUniverses.map((universe) => (
-              <div
-                key={universe}
-                className="debrief-leaderboard-universe-col debrief-leaderboard-universe-col--fixed"
-                style={{
-                  display: "flex",
-                  width: "100%",
-                  minWidth: isMultiUniverse ? "356px" : 0,
-                  flexDirection: "column",
-                  gap: "0.5rem",
-                  border: "1px solid #e2e8f0",
-                  borderRadius: "0.5rem",
-                  overflow: "hidden",
-                }}
-              >
-                <h3 style={{ fontSize: "1rem", fontWeight: "700", color: "#0f172a", letterSpacing: "-0.02em", margin: 0, textAlign: "center", padding: "0.7rem", backgroundColor: "#f8fafc", borderBottom: "1px solid #e2e8f0" }}>
-                  {getUniverseDisplay(universe)}
-                </h3>
-                {renderTable(teamsByUniverse.grouped[universe])}
-              </div>
-            ))}
+            <table
+              style={{
+                width: isMultiUniverse ? "max-content" : "100%",
+                maxWidth: "none",
+                borderCollapse: "separate",
+                borderSpacing: "1rem 0",
+                margin: isMultiUniverse ? "0" : "0 auto",
+              }}
+            >
+              <tbody>
+                <tr>
+                  {teamsByUniverse.sortedUniverses.map((universe) => (
+                    <td
+                      key={universe}
+                      className="debrief-leaderboard-universe-col debrief-leaderboard-universe-col--fixed"
+                      style={{
+                        verticalAlign: "top",
+                        width: isMultiUniverse ? UNIVERSE_COL_WIDTH : "100%",
+                        minWidth: isMultiUniverse ? UNIVERSE_COL_WIDTH : 0,
+                        maxWidth: isMultiUniverse ? UNIVERSE_COL_WIDTH : "100%",
+                        border: "1px solid #e2e8f0",
+                        borderRadius: "0.5rem",
+                        overflow: "hidden",
+                        backgroundColor: "#ffffff",
+                        padding: 0,
+                      }}
+                    >
+                      <h3
+                        style={{
+                          fontSize: "1rem",
+                          fontWeight: "700",
+                          color: "#0f172a",
+                          letterSpacing: "-0.02em",
+                          margin: 0,
+                          textAlign: "center",
+                          padding: "0.7rem",
+                          backgroundColor: "#f8fafc",
+                          borderBottom: "1px solid #e2e8f0",
+                        }}
+                      >
+                        {getUniverseDisplay(universe)}
+                      </h3>
+                      {renderTable(teamsByUniverse.grouped[universe])}
+                    </td>
+                  ))}
+                </tr>
+              </tbody>
+            </table>
           </div>
         ) : (
           renderTable(sortedTeams)

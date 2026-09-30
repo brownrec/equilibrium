@@ -1,9 +1,7 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip } from "recharts"
-import { formatAxisTick, formatRoundTick } from "./chart-format"
 import {
   CategoryTrendPoint,
   getTrendsAnalysisData,
@@ -26,6 +24,31 @@ type DisplayTrendPoint = {
 type TrendCategory = "eco" | "sust" | "balanced"
 
 const CHART_HEIGHT = 420
+const CHART_LEFT = 58
+const CHART_RIGHT = 28
+const CHART_TOP = 18
+const CHART_BOTTOM = 48
+
+function buildLinePath(
+  data: DisplayTrendPoint[],
+  key: TrendCategory,
+  yMax: number,
+  width: number,
+  height: number
+): string {
+  if (!data.length) return ""
+  const plotW = Math.max(1, width - CHART_LEFT - CHART_RIGHT)
+  const plotH = Math.max(1, height - CHART_TOP - CHART_BOTTOM)
+  const n = Math.max(1, data.length - 1)
+  return data
+    .map((point, index) => {
+      const x = CHART_LEFT + (index / n) * plotW
+      const value = Math.max(0, Number(point[key] || 0))
+      const y = CHART_TOP + (1 - Math.min(1, value / Math.max(1, yMax))) * plotH
+      return `${index === 0 ? "M" : "L"}${x.toFixed(2)} ${y.toFixed(2)}`
+    })
+    .join(" ")
+}
 
 function TrendsChart({
   title,
@@ -40,10 +63,9 @@ function TrendsChart({
   selectedCategory: TrendCategory
   onCategoryChange: (category: TrendCategory) => void
 }) {
-  const chartContainerRef = useRef<HTMLDivElement | null>(null)
   const [chartWidth, setChartWidth] = useState(() => {
     if (typeof window === "undefined") return 860
-    return Math.max(760, Math.min(1200, Math.floor(window.innerWidth - 180)))
+    return Math.max(760, Math.min(1100, Math.floor(window.innerWidth - 180)))
   })
 
   const legendItems: Array<{ key: TrendCategory; label: string }> = [
@@ -54,16 +76,20 @@ function TrendsChart({
   const maxValue =
     data.length === 0
       ? 0
-      : data.reduce((max, point) => Math.max(max, point.eco, point.sust, point.balanced), 0)
+      : data.reduce(
+          (max, point) =>
+            Math.max(max, Number(point.eco || 0), Number(point.sust || 0), Number(point.balanced || 0)),
+          0
+        )
   const isAllZeroSeries = data.every(
-    (point) => point.eco === 0 && point.sust === 0 && point.balanced === 0
+    (point) => Number(point.eco || 0) === 0 && Number(point.sust || 0) === 0 && Number(point.balanced || 0) === 0
   )
   const yMax = Math.max(4, Math.ceil(maxValue * 1.12))
+  const yTicks = [0, 0.25, 0.5, 0.75, 1].map((ratio) => Math.round(yMax * ratio))
 
   useEffect(() => {
     const updateWidth = () => {
-      const measuredWidth = chartContainerRef.current?.clientWidth || 0
-      const next = measuredWidth > 340 ? measuredWidth : Math.max(760, Math.min(1200, Math.floor(window.innerWidth - 180)))
+      const next = Math.max(760, Math.min(1100, Math.floor(window.innerWidth - 180)))
       setChartWidth(next)
     }
     updateWidth()
@@ -78,7 +104,16 @@ function TrendsChart({
   return (
     <Card
       className="trends-debrief-chart-card"
-      style={{ backgroundColor: "#ffffff", borderRadius: "0.5rem", boxShadow: "0 1px 3px 0 rgba(0, 0, 0, 0.1)", border: "1px solid #e2e8f0", width: "min(100%, 920px)", minWidth: 0, margin: "0 auto" }}
+      style={{
+        backgroundColor: "#ffffff",
+        borderRadius: "0.5rem",
+        boxShadow: "0 1px 3px 0 rgba(0, 0, 0, 0.1)",
+        border: "1px solid #e2e8f0",
+        width: "min(100%, 920px)",
+        minWidth: 0,
+        margin: "0 auto",
+        overflow: "visible",
+      }}
     >
       <CardHeader style={{ padding: "1rem 1rem 0.5rem 1rem" }}>
         <CardTitle style={{ fontSize: "1rem", fontWeight: 600, color: "#0f172a", letterSpacing: "-0.02em", textAlign: "center" }}>
@@ -110,8 +145,7 @@ function TrendsChart({
       </CardHeader>
       <CardContent style={{ padding: "0.75rem 1rem 1rem 1rem", minWidth: 0, overflow: "visible" }}>
         <div
-          ref={chartContainerRef}
-          className="debrief-recharts-mount"
+          className="debrief-recharts-mount trends-svg-chart-mount"
           style={{
             width: "100%",
             minHeight: CHART_HEIGHT,
@@ -120,30 +154,112 @@ function TrendsChart({
             overflowY: "visible",
           }}
         >
-          <LineChart width={chartWidth} height={CHART_HEIGHT} data={data} margin={{ top: 18, right: 24, left: 48, bottom: 44 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-            <XAxis
-              dataKey="round"
-              tick={{ fontSize: 12, fill: "#64748b" }}
-              label={{ value: "Round", position: "insideBottom", offset: -6, style: { fill: "#64748b", fontSize: 12 } }}
-              tickFormatter={formatRoundTick}
-              allowDecimals={false}
+          {/* Native SVG (no Recharts) so global CSS cannot blank nested chart wrappers. */}
+          <svg width={chartWidth} height={CHART_HEIGHT} role="img" aria-label={`${title} chart`}>
+            <rect x={0} y={0} width={chartWidth} height={CHART_HEIGHT} fill="#ffffff" />
+            {yTicks.map((tick) => {
+              const y =
+                CHART_TOP +
+                (1 - tick / Math.max(1, yMax)) * (CHART_HEIGHT - CHART_TOP - CHART_BOTTOM)
+              return (
+                <g key={`ytick-${tick}`}>
+                  <line
+                    x1={CHART_LEFT}
+                    y1={y}
+                    x2={chartWidth - CHART_RIGHT}
+                    y2={y}
+                    stroke="#e2e8f0"
+                    strokeDasharray="3 3"
+                  />
+                  <text x={CHART_LEFT - 8} y={y + 4} textAnchor="end" fontSize="12" fill="#64748b">
+                    {tick}
+                  </text>
+                </g>
+              )
+            })}
+            <line
+              x1={CHART_LEFT}
+              y1={CHART_HEIGHT - CHART_BOTTOM}
+              x2={chartWidth - CHART_RIGHT}
+              y2={CHART_HEIGHT - CHART_BOTTOM}
+              stroke="#94a3b8"
+              strokeWidth="1.2"
             />
-            <YAxis
-              tick={{ fontSize: 12, fill: "#64748b" }}
-              domain={[0, yMax]}
-              label={{ value: yAxisLabel, angle: -90, position: "insideLeft", style: { fill: "#64748b", fontSize: 12, textAnchor: "middle" } }}
-              tickFormatter={formatAxisTick}
-              allowDecimals
+            <line
+              x1={CHART_LEFT}
+              y1={CHART_TOP}
+              x2={CHART_LEFT}
+              y2={CHART_HEIGHT - CHART_BOTTOM}
+              stroke="#94a3b8"
+              strokeWidth="1.2"
             />
-            <Tooltip
-              contentStyle={{ backgroundColor: "white", border: "1px solid #e2e8f0", borderRadius: "6px", fontSize: "0.8rem" }}
-              formatter={(value: any, name: any) => [Number(value || 0), name]}
+            {data.map((point, index) => {
+              const n = Math.max(1, data.length - 1)
+              const x = CHART_LEFT + (index / n) * (chartWidth - CHART_LEFT - CHART_RIGHT)
+              return (
+                <text
+                  key={`xtick-${point.round}-${index}`}
+                  x={x}
+                  y={CHART_HEIGHT - CHART_BOTTOM + 18}
+                  textAnchor="middle"
+                  fontSize="12"
+                  fill="#64748b"
+                >
+                  {point.round}
+                </text>
+              )
+            })}
+            <path
+              d={buildLinePath(data, "eco", yMax, chartWidth, CHART_HEIGHT)}
+              fill="none"
+              stroke={STRATEGY_COLORS.eco}
+              strokeWidth="3"
             />
-            <Line type="monotone" dataKey="eco" name="ECO-dominant" stroke={STRATEGY_COLORS.eco} strokeWidth={3} dot={{ r: 4, fill: STRATEGY_COLORS.eco }} />
-            <Line type="monotone" dataKey="sust" name="SUST-dominant" stroke={STRATEGY_COLORS.sust} strokeWidth={3} dot={{ r: 4, fill: STRATEGY_COLORS.sust }} />
-            <Line type="monotone" dataKey="balanced" name="Balanced" stroke={STRATEGY_COLORS.balanced} strokeWidth={3} dot={{ r: 4, fill: STRATEGY_COLORS.balanced }} />
-          </LineChart>
+            <path
+              d={buildLinePath(data, "sust", yMax, chartWidth, CHART_HEIGHT)}
+              fill="none"
+              stroke={STRATEGY_COLORS.sust}
+              strokeWidth="3"
+            />
+            <path
+              d={buildLinePath(data, "balanced", yMax, chartWidth, CHART_HEIGHT)}
+              fill="none"
+              stroke={STRATEGY_COLORS.balanced}
+              strokeWidth="3"
+            />
+            {(["eco", "sust", "balanced"] as TrendCategory[]).map((key) =>
+              data.map((point, index) => {
+                const n = Math.max(1, data.length - 1)
+                const x = CHART_LEFT + (index / n) * (chartWidth - CHART_LEFT - CHART_RIGHT)
+                const value = Math.max(0, Number(point[key] || 0))
+                const y =
+                  CHART_TOP +
+                  (1 - Math.min(1, value / Math.max(1, yMax))) * (CHART_HEIGHT - CHART_TOP - CHART_BOTTOM)
+                return (
+                  <circle
+                    key={`dot-${key}-${index}`}
+                    cx={x}
+                    cy={y}
+                    r={isAllZeroSeries ? 5 : 4}
+                    fill={STRATEGY_COLORS[key]}
+                  />
+                )
+              })
+            )}
+            <text x={chartWidth / 2} y={CHART_HEIGHT - 8} textAnchor="middle" fontSize="12" fill="#64748b">
+              Round
+            </text>
+            <text
+              x={16}
+              y={CHART_HEIGHT / 2}
+              textAnchor="middle"
+              fontSize="12"
+              fill="#64748b"
+              transform={`rotate(-90,16,${CHART_HEIGHT / 2})`}
+            >
+              {yAxisLabel}
+            </text>
+          </svg>
         </div>
         {isAllZeroSeries && (
           <p style={{ margin: "0.35rem 0 0", textAlign: "center", fontSize: "0.8rem", color: "#64748b", letterSpacing: "-0.02em" }}>
@@ -211,7 +327,7 @@ export default function TrendsAnalysis({ gameMode, sessionName }: TrendsAnalysis
     return () => {
       mounted = false
     }
-  }, [gameMode, sessionName])
+  }, [gameMode, sessionName, gameLength])
 
   const hasData = useMemo(
     () =>
@@ -238,7 +354,7 @@ export default function TrendsAnalysis({ gameMode, sessionName }: TrendsAnalysis
       }))
     }
     return rows.map((point) => ({
-      round: Number(point.round),
+      round: Number(point.round || 0),
       eco: Number(point.eco || 0),
       sust: Number(point.env || 0) + Number(point.soc || 0),
       balanced: Number(point.balanced || 0),

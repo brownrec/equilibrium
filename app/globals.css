@@ -101,8 +101,10 @@ body {
     user-select: text;
   }
   
-  /* Ensure all cards and containers fit */
-  .card, [class*="Card"], [class*="card"] {
+  /* Ensure all cards and containers fit (exclude debrief chart/leaderboard mounts) */
+  .card:not(.trends-debrief-chart-card):not(.main-leaderboard-debrief-card),
+  [class*="Card"]:not(.trends-debrief-chart-card):not(.main-leaderboard-debrief-card),
+  [class*="card"]:not(.trends-debrief-chart-card):not(.main-leaderboard-debrief-card) {
     max-width: 100% !important;
     width: 100% !important;
     box-sizing: border-box !important;
@@ -120,14 +122,16 @@ body {
     box-sizing: border-box !important;
   }
   
-  /* Fix flex containers */
-  [style*="display: flex"], [class*="flex"] {
+  /* Fix flex containers (skip debrief mounts that need horizontal scroll) */
+  [style*="display: flex"]:not(.debrief-leaderboard-universes):not(.debrief-main-tab-stack):not(.trends-analysis-stack),
+  [class*="flex"]:not(.debrief-leaderboard-universes):not(.debrief-main-tab-stack):not(.trends-analysis-stack) {
     max-width: 100% !important;
     overflow-x: hidden !important;
   }
   
-  /* Fix grid containers */
-  [style*="display: grid"], [class*="grid"] {
+  /* Fix grid containers (skip debrief mounts) */
+  [style*="display: grid"]:not(.debrief-leaderboard-universes),
+  [class*="grid"]:not(.debrief-leaderboard-universes) {
     max-width: 100% !important;
     overflow-x: hidden !important;
   }
@@ -218,24 +222,23 @@ body {
   }
 }
 
-/* Desktop: allow full-width leaderboard row (avoid * { max-width: 100% } collapsing multi-universe) */
+/* Desktop: horizontal scroll shell for universe tables (layout is an HTML table row) */
 .debrief-leaderboard-universes {
-  display: flex;
-  flex-direction: row;
-  flex-wrap: nowrap;
-  gap: 1rem;
-  justify-content: flex-start;
-  align-items: flex-start;
+  display: block !important;
   width: 100%;
   max-width: none !important;
   overflow-x: auto !important;
   box-sizing: border-box;
 }
 
+.debrief-leaderboard-universes table {
+  max-width: none !important;
+}
+
 /* Fixed-width columns beat global `* { max-width: 100% }` so A/B/C sit in one horizontal row */
 .debrief-leaderboard-universe-col.debrief-leaderboard-universe-col--fixed {
-  flex: 0 0 auto !important;
   width: 356px !important;
+  min-width: 356px !important;
   max-width: none !important;
   box-sizing: border-box;
 }
@@ -243,18 +246,18 @@ body {
 @media (max-width: 380px) {
   .debrief-leaderboard-universe-col.debrief-leaderboard-universe-col--fixed {
     width: min(356px, 92vw) !important;
+    min-width: min(356px, 92vw) !important;
   }
 }
 
 .debrief-leaderboard-universes.multi-universe {
-  flex-wrap: nowrap !important;
   overflow-x: auto !important;
   -webkit-overflow-scrolling: touch;
-  justify-content: flex-start !important;
 }
 
-.debrief-leaderboard-universes.few-universes {
-  justify-content: center !important;
+.trends-svg-chart-mount,
+.trends-svg-chart-mount * {
+  max-width: none !important;
 }
 
 /* Trends cards: never clip SVG (mobile + desktop) */
@@ -268,4 +271,5 @@ body {
 [class*="card"].main-leaderboard-debrief-card {
   max-width: min(1640px, 100vw) !important;
   width: 100% !important;
+  overflow: visible !important;
 }
