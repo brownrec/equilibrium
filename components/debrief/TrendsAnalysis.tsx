@@ -358,12 +358,21 @@ export default function TrendsAnalysis({ gameMode, sessionName }: TrendsAnalysis
         balanced: 0,
       }))
     }
-    return rows.map((point) => ({
-      round: Number(point.round || 0),
-      eco: Number(point.eco || 0),
-      sust: Number(point.env || 0) + Number(point.soc || 0),
-      balanced: Number(point.balanced || 0),
-    }))
+    // Cumulative across rounds: each point is the running total up to that round.
+    let ecoTotal = 0
+    let sustTotal = 0
+    let balancedTotal = 0
+    return rows.map((point) => {
+      ecoTotal += Number(point.eco || 0)
+      sustTotal += Number(point.env || 0) + Number(point.soc || 0)
+      balancedTotal += Number(point.balanced || 0)
+      return {
+        round: Number(point.round || 0),
+        eco: Math.round(ecoTotal * 100) / 100,
+        sust: Math.round(sustTotal * 100) / 100,
+        balanced: Math.round(balancedTotal * 100) / 100,
+      }
+    })
   }
 
   if (loading) {
@@ -386,14 +395,14 @@ export default function TrendsAnalysis({ gameMode, sessionName }: TrendsAnalysis
       <TrendsChart
         title="Investment trend among teams"
         data={strategySeriesForCategory(investmentTrend, selectedInvestmentCategory)}
-        yAxisLabel="Number of average investments per team group"
+        yAxisLabel="Cumulative average investments per team (by strategy group)"
         selectedCategory={selectedInvestmentCategory}
         onCategoryChange={setSelectedInvestmentCategory}
       />
       <TrendsChart
         title="Order trends among teams"
         data={strategySeriesForCategory(bidTrend, selectedBidCategory)}
-        yAxisLabel="Number of average bids per team group."
+        yAxisLabel="Cumulative average bids per team (by strategy group)"
         selectedCategory={selectedBidCategory}
         onCategoryChange={setSelectedBidCategory}
       />
