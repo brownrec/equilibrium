@@ -62,6 +62,49 @@ const TEAM_SELECT_COLUMNS = [
   "created_at",
 ].join(", ")
 
+let strategyProfileColumnMissing = false
+
+export function isMissingStrategyProfileColumnError(
+  error: { code?: string; message?: string; details?: string } | null | undefined
+): boolean {
+  if (!error) return false
+  const details = `${error.code || ""} ${error.message || ""} ${error.details || ""}`.toLowerCase()
+  return (
+    (error.code === "42703" || error.code === "PGRST204" || details.includes("42703")) &&
+    details.includes("strategy_profile") &&
+    (details.includes("column") ||
+      details.includes("schema cache") ||
+      details.includes("could not find") ||
+      details.includes("does not exist"))
+  )
+}
+
+export function stripStrategyProfileColumn(select: string): string {
+  return select
+    .split(",")
+    .map((part) => part.trim())
+    .filter((part) => part && part !== "strategy_profile")
+    .join(", ")
+}
+
+/**
+ * Run a flat `teams` select; if the database lacks `strategy_profile`
+ * (lib/ensure-strategy-profile-schema.sql not applied), retry without that column
+ * so strategy resolution falls back to session_notes markers instead of returning no teams.
+ */
+export async function selectWithStrategyProfileFallback<T>(
+  select: string,
+  run: (columns: string) => PromiseLike<{ data: T | null; error: any }>
+): Promise<{ data: T | null; error: any }> {
+  if (!strategyProfileColumnMissing) {
+    const primary = await run(select)
+    if (!primary.error || !isMissingStrategyProfileColumnError(primary.error)) return primary
+    strategyProfileColumnMissing = true
+    console.warn("teams.strategy_profile column missing; falling back to session_notes strategy markers")
+  }
+  return run(stripStrategyProfileColumn(select))
+}
+
 const GAME_STATE_SELECT_COLUMNS = [
   "id",
   "current_round",
@@ -833,30 +876,29 @@ export async function getAllTeams(
     return []
   }
   
-  let query = supabase
-    .from("teams")
-    .select(TEAM_SELECT_COLUMNS)
-  
-  if (gameMode) {
-    query = query.eq("game_mode", gameMode)
-  }
-  
-  if (universe !== undefined && universe !== "all") {
-    // Convert number to letter if needed
-    const universeValue = typeof universe === "number" ? String.fromCharCode(64 + universe) : universe
-    query = query.eq("universe", universeValue)
-  }
-  
-  // Filter by active session name
-  if (sessionName) {
-    query = query.eq("session_name", sessionName)
-  }
-  
-  query = query.order("created_at", { ascending: true })
+  const { data, error } = await selectWithStrategyProfileFallback<any[]>(TEAM_SELECT_COLUMNS, (columns) => {
+    let query = supabase.from("teams").select(columns)
 
-  const { data, error } = await query
+    if (gameMode) {
+      query = query.eq("game_mode", gameMode)
+    }
+
+    if (universe !== undefined && universe !== "all") {
+      // Convert number to letter if needed
+      const universeValue = typeof universe === "number" ? String.fromCharCode(64 + universe) : universe
+      query = query.eq("universe", universeValue)
+    }
+
+    // Filter by active session name
+    if (sessionName) {
+      query = query.eq("session_name", sessionName)
+    }
+
+    return query.order("created_at", { ascending: true })
+  })
 
   if (error || !data) {
+    if (error) console.error("Error fetching teams:", error)
     return []
   }
 

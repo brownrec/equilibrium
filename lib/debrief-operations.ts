@@ -1,7 +1,7 @@
 // Debrief operations for fetching historical data
 
 import { supabase } from "./supabase"
-import { getAllTeams, getTeamWonOrders, getBadgePathStatus, getAllBadgePathTeams, detectGreenwashingTeams, TeamData, getTeamStrategyProfile } from "./team-operations"
+import { getAllTeams, getTeamWonOrders, getBadgePathStatus, getAllBadgePathTeams, detectGreenwashingTeams, TeamData, getTeamStrategyProfile, selectWithStrategyProfileFallback } from "./team-operations"
 import investmentsData from "@/data/investments.json"
 import ordersData from "@/data/orders.json"
 import {
@@ -99,15 +99,16 @@ export async function getDebriefScopedTeams(
   const scopedSession = String(sessionName || "").trim()
   if (!scopedSession) return []
 
-  let query = supabase.from("teams").select(DEBRIEF_TEAM_SELECT_COLUMNS).eq("session_name", scopedSession)
-  if (gameMode) {
-    query = query.eq("game_mode", gameMode)
-  }
-  if (universe && universe !== "all") {
-    query = query.eq("universe", universe)
-  }
-
-  const { data, error } = await query.order("created_at", { ascending: true })
+  const { data, error } = await selectWithStrategyProfileFallback<any[]>(DEBRIEF_TEAM_SELECT_COLUMNS, (columns) => {
+    let query = supabase.from("teams").select(columns).eq("session_name", scopedSession)
+    if (gameMode) {
+      query = query.eq("game_mode", gameMode)
+    }
+    if (universe && universe !== "all") {
+      query = query.eq("universe", universe)
+    }
+    return query.order("created_at", { ascending: true })
+  })
   if (error || !data) {
     console.error("getDebriefScopedTeams - failed to load teams:", error)
     return []
@@ -944,16 +945,16 @@ export async function getTrendsAnalysisData(
 ): Promise<TrendsAnalysisData> {
   const getDebriefScopedTeams = async (): Promise<TeamData[]> => {
     const scopedSession = sessionName?.trim()
-    let query = supabase
-      .from("teams")
-      .select("id, team_name, strategy_profile, session_notes, eco_points, env_points, soc_points, created_at")
-      .eq("game_mode", gameMode)
-
-    if (scopedSession) {
-      query = query.eq("session_name", scopedSession)
-    }
-
-    const { data, error } = await query.order("created_at", { ascending: true })
+    const { data, error } = await selectWithStrategyProfileFallback<any[]>(
+      "id, team_name, strategy_profile, session_notes, eco_points, env_points, soc_points, created_at",
+      (columns) => {
+        let query = supabase.from("teams").select(columns).eq("game_mode", gameMode)
+        if (scopedSession) {
+          query = query.eq("session_name", scopedSession)
+        }
+        return query.order("created_at", { ascending: true })
+      }
+    )
     if (error || !data) {
       console.error("getTrendsAnalysisData - failed to load teams:", error)
       return []
@@ -1181,12 +1182,16 @@ export async function getDebriefNumericalBriefing(
   const scopedSession = sessionName?.trim()
   if (!scopedSession) return null
 
-  let query = supabase
-    .from("teams")
-    .select("id, team_name, universe, strategy_profile, session_notes, eco_points, env_points, soc_points, created_at")
-    .eq("game_mode", gameMode)
-    .eq("session_name", scopedSession)
-  const { data: teamRows, error: teamsError } = await query.order("created_at", { ascending: true })
+  const { data: teamRows, error: teamsError } = await selectWithStrategyProfileFallback<any[]>(
+    "id, team_name, universe, strategy_profile, session_notes, eco_points, env_points, soc_points, created_at",
+    (columns) =>
+      supabase
+        .from("teams")
+        .select(columns)
+        .eq("game_mode", gameMode)
+        .eq("session_name", scopedSession)
+        .order("created_at", { ascending: true })
+  )
   if (teamsError || !teamRows?.length) return null
 
   const teams = teamRows as unknown as TeamData[]
