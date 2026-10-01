@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
   CategoryTrendPoint,
@@ -63,10 +63,8 @@ function TrendsChart({
   selectedCategory: TrendCategory
   onCategoryChange: (category: TrendCategory) => void
 }) {
-  const [chartWidth, setChartWidth] = useState(() => {
-    if (typeof window === "undefined") return 860
-    return Math.max(760, Math.min(1100, Math.floor(window.innerWidth - 180)))
-  })
+  const mountRef = useRef<HTMLDivElement | null>(null)
+  const [chartWidth, setChartWidth] = useState(860)
 
   const legendItems: Array<{ key: TrendCategory; label: string }> = [
     { key: "eco", label: "ECO-dominant" },
@@ -89,15 +87,21 @@ function TrendsChart({
 
   useEffect(() => {
     const updateWidth = () => {
-      const next = Math.max(760, Math.min(1100, Math.floor(window.innerWidth - 180)))
-      setChartWidth(next)
+      // Fit the SVG to its mount; fall back to the viewport if the mount has no width yet.
+      const mountWidth = mountRef.current?.getBoundingClientRect().width || 0
+      const available = mountWidth > 0 ? mountWidth : window.innerWidth - 180
+      setChartWidth(Math.max(320, Math.min(1100, Math.floor(available))))
     }
     updateWidth()
     const timeoutId = window.setTimeout(updateWidth, 120)
     window.addEventListener("resize", updateWidth)
+    const observer =
+      typeof ResizeObserver !== "undefined" && mountRef.current ? new ResizeObserver(updateWidth) : null
+    if (observer && mountRef.current) observer.observe(mountRef.current)
     return () => {
       window.clearTimeout(timeoutId)
       window.removeEventListener("resize", updateWidth)
+      observer?.disconnect()
     }
   }, [])
 
@@ -145,6 +149,7 @@ function TrendsChart({
       </CardHeader>
       <CardContent style={{ padding: "0.75rem 1rem 1rem 1rem", minWidth: 0, overflow: "visible" }}>
         <div
+          ref={mountRef}
           className="debrief-recharts-mount trends-svg-chart-mount"
           style={{
             width: "100%",
