@@ -13,7 +13,8 @@ export default function FacilitatorLoginPage() {
   // The PIN field is read when the form is sent, not tracked while typing, so a
   // PIN filled in by the browser or typed before the page finished loading still counts.
   const pinInputRef = useRef<HTMLInputElement>(null)
-  const [next, setNext] = useState("/admin/lobby")
+  // Empty until the page script has read the address; the server then falls back to the page address.
+  const [next, setNext] = useState("")
   const [checking, setChecking] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
 
@@ -42,7 +43,7 @@ export default function FacilitatorLoginPage() {
       })
       if (response.ok) {
         // Full page load, so the facilitator screens are requested with the new sign-in.
-        window.location.assign(next)
+        window.location.assign(safeFacilitatorNextPath(new URLSearchParams(window.location.search).get("next")))
         return
       }
       setMessage(response.status === 401 ? WRONG_PIN_MESSAGE : "The PIN could not be checked. Please try again.")

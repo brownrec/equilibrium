@@ -26,7 +26,16 @@ export async function POST(request: Request) {
     if (isFormPost) {
       const form = await request.formData()
       submitted = String(form.get("pin") ?? "").trim()
-      next = safeFacilitatorNextPath(String(form.get("next") ?? ""))
+      let requested = String(form.get("next") ?? "")
+      if (!requested) {
+        // Sent before the page script filled in the return address: take it from the page address.
+        try {
+          requested = new URL(request.headers.get("referer") || "").searchParams.get("next") || ""
+        } catch {
+          requested = ""
+        }
+      }
+      next = safeFacilitatorNextPath(requested)
     } else {
       const body = await request.json()
       submitted = String(body?.pin ?? "").trim()
