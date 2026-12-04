@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { FileText, AlertCircle } from "lucide-react"
 import { QRCodeSVG } from "qrcode.react"
-import { setSurveyPreferences, upsertSurveySessionRegistration, updateGameState } from "@/lib/team-operations"
+import { buildInitialGamePhase, upsertSurveySessionRegistration, updateGameState } from "@/lib/team-operations"
 import { supabase } from "@/lib/supabase"
 
 type CohortSize = "small" | "large"
@@ -112,13 +112,12 @@ function AdminLobbyPageContent() {
   const [showAlertModal, setShowAlertModal] = useState(false)
   const [alertModalConfig, setAlertModalConfig] = useState<{ title: string; message: string } | null>(null)
 
+  // The survey choice is kept on this screen only and saved together with the new
+  // session. Opening this page must never write to the database: it would change
+  // the most recent session, which may be a game that is still running.
   useEffect(() => {
-    const resetSurveyDefaults = async () => {
-      setSurveyOptIn(false)
-      setSurveyEmail("")
-      await setSurveyPreferences({ optedIn: false, email: "" })
-    }
-    resetSurveyDefaults()
+    setSurveyOptIn(false)
+    setSurveyEmail("")
   }, [])
 
   const getDerivedGameMode = (): string => {
@@ -202,6 +201,25 @@ function AdminLobbyPageContent() {
       const now = new Date().toISOString()
       const derivedGameMode = getDerivedGameMode()
       const selectedDifficulty = difficulty
+
+      // Fail fast with a clearer message if Supabase is unreachable / misconfigured.
+      const { error: connectivityError } = await supabase
+        .from("game_state")
+        .select("id")
+        .limit(1)
+      if (connectivityError) {
+        const details = connectivityError.message || "Unknown Supabase connection error"
+        console.error("Supabase connectivity check failed:", connectivityError)
+        setAlertModalConfig({
+          title: "Cannot Reach Database",
+          message:
+            `Could not connect to Supabase (${details}). ` +
+            "Check NEXT_PUBLIC_SUPABASE_URL / key in .env.local, then restart the app. " +
+            "If the project was paused or deleted, restore it or create a new one.",
+        })
+        setShowAlertModal(true)
+        return
+      }
       
       // Reset game state when starting a new session
       const success = await updateGameState({
@@ -211,6 +229,9 @@ function AdminLobbyPageContent() {
         current_round: 1, // Reset to round 1 for new session
         round_ended: false,
         round_start_time: null,
+        // Always start from a clean phase (no settled-round markers from an earlier
+        // session with the same name) and carry the survey choice into this session.
+        game_phase: buildInitialGamePhase({ optedIn: surveyOptIn, email: surveyEmail.trim() }),
       }, nextSessionName)
       
       if (success) {
@@ -228,7 +249,9 @@ function AdminLobbyPageContent() {
       } else {
         setAlertModalConfig({
           title: "Error",
-          message: "Failed to set session name. Please check the console for errors."
+          message:
+            "Failed to set session name. Usually this means Supabase write access is blocked (RLS) or the project URL/key is wrong. " +
+            "Check the browser console, then verify .env.local and game_state write policies.",
         })
         setShowAlertModal(true)
       }
@@ -242,39 +265,17 @@ function AdminLobbyPageContent() {
     }
   }
 
-  const handleSurveyCheckboxChange = async (checked: boolean) => {
+  const handleSurveyCheckboxChange = (checked: boolean) => {
     setSurveyOptIn(checked)
     if (checked) {
-      const success = await setSurveyPreferences({ optedIn: true, email: surveyEmail })
-      if (!success) {
-        setAlertModalConfig({
-          title: "Survey Settings Error",
-          message: "Could not enable survey settings. Please try again.",
-        })
-        setShowAlertModal(true)
-      }
       setShowSurveySetupModal(true)
       return
     }
-    await setSurveyPreferences({ optedIn: false, email: "" })
     setSurveyEmail("")
   }
 
-  const handleSaveSurveyPreferences = async () => {
-    setSavingSurvey(true)
-    const success = await setSurveyPreferences({
-      optedIn: surveyOptIn,
-      email: surveyEmail,
-    })
-    setSavingSurvey(false)
-    if (!success) {
-      setAlertModalConfig({
-        title: "Survey Settings Error",
-        message: "Could not save survey settings. Please try again.",
-      })
-      setShowAlertModal(true)
-      return
-    }
+  // Saved with the session when "Start New Session" is pressed.
+  const handleSaveSurveyPreferences = () => {
     setShowSurveySetupModal(false)
   }
 
@@ -411,7 +412,10 @@ function AdminLobbyPageContent() {
                 lineHeight: 1.5,
                 color: '#334155',
                 letterSpacing: '-0.01em',
-                minHeight: '64px'
+                // Tall enough for the longest text, so the box never changes height.
+                // A height change while clicking moved the tick box and the start
+                // button away from under the pointer and the click was lost.
+                minHeight: '7rem'
               }}
             >
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>

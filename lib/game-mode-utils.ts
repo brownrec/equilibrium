@@ -164,8 +164,13 @@ export function getScenarioTeamDistribution(
 export function getRewardRound(scenario: any, gameMode: string): number {
   if (scenario.id === "2b") {
     const isLong = isLongGame(gameMode)
-    return isLong
-      ? (scenario.rewardRoundLong || scenario.effects.rewardRound)
+    if (isLong) return scenario.rewardRoundLong || scenario.effects.rewardRound
+    // Short games: the briefing promises payment "at the end of Round 4"
+    // (effects.rewardRound). Previously this returned the scenario's start round,
+    // so the pool was paid one round early, at the end of Round 3.
+    const configuredRewardRound = Number(scenario.effects?.rewardRound)
+    return Number.isFinite(configuredRewardRound) && configuredRewardRound > 0
+      ? configuredRewardRound
       : getScenarioRound(scenario, gameMode)
   }
   return scenario.effects?.rewardRound || 5

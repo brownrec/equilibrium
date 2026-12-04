@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, Suspense } from "react"
+import { useState, useEffect, useRef, Suspense } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import Image from "next/image"
 import { Users, ArrowRight, Loader2, Clock, CheckCircle2 } from "lucide-react"
@@ -87,16 +87,30 @@ function LobbyPageContent() {
     return `${trimmedBase}${suffix + 1}`
   }
 
-  // Load existing teams for this game mode
-  useEffect(() => {
-    loadTeams()
-    // Poll for team updates less frequently to reduce noise
-    const interval = setInterval(() => {
-      if (typeof document !== "undefined" && document.hidden) return
-      void loadTeams()
-    }, 6000)
-    return () => clearInterval(interval)
-  }, [gameMode, sessionName])
+  const sessionStartCacheRef = useRef<{ sessionName: string; startedAt: string | null; at: number } | null>(null)
+
+  const getCachedSessionStart = async (activeSession: string): Promise<string | null> => {
+    const cached = sessionStartCacheRef.current
+    if (cached && cached.sessionName === activeSession && Date.now() - cached.at < 60000) {
+      return cached.startedAt
+    }
+
+    const { data: sessionState } = await supabase
+      .from("game_state")
+      .select("session_started_at")
+      .eq("session_name", activeSession)
+      .order("updated_at", { ascending: false })
+      .limit(1)
+      .maybeSingle()
+
+    const startedAt = sessionState?.session_started_at || null
+    sessionStartCacheRef.current = {
+      sessionName: activeSession,
+      startedAt,
+      at: Date.now(),
+    }
+    return startedAt
+  }
 
   const loadTeams = async () => {
     try {
@@ -105,14 +119,7 @@ function LobbyPageContent() {
         return
       }
 
-      const { data: sessionState } = await supabase
-        .from("game_state")
-        .select("session_started_at")
-        .eq("session_name", sessionName)
-        .order("updated_at", { ascending: false })
-        .limit(1)
-        .maybeSingle()
-      const sessionStartIso = sessionState?.session_started_at || null
+      const sessionStartIso = await getCachedSessionStart(sessionName)
       
       let query = supabase
         .from("teams")
@@ -120,8 +127,8 @@ function LobbyPageContent() {
         .eq("game_mode", gameMode)
         .eq("session_name", sessionName) // Only teams from URL session
 
-      if (sessionState?.session_started_at) {
-        query = query.gte("created_at", sessionState.session_started_at)
+      if (sessionStartIso) {
+        query = query.gte("created_at", sessionStartIso)
       }
       
       query = query.order("created_at", { ascending: true })
@@ -134,13 +141,44 @@ function LobbyPageContent() {
         return
       }
       
-      console.log(`Found ${data?.length || 0} teams for session "${sessionName}"`)
       setTeams(data || [])
     } catch (error) {
       console.error("Error loading teams:", error)
       setTeams([]) // Set empty array on error
     }
   }
+
+  // Realtime team joins are primary; slow polling remains as fallback.
+  useEffect(() => {
+    void loadTeams()
+    const interval = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return
+      void loadTeams()
+    }, 15000)
+
+    if (!sessionName) {
+      return () => clearInterval(interval)
+    }
+
+    const channel = supabase
+      .channel(`lobby-teams-${sessionName}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "teams" },
+        (payload) => {
+          const row = (payload.new || payload.old) as any
+          if (!row) return
+          if (String(row.session_name || "").trim() !== sessionName) return
+          void loadTeams()
+        }
+      )
+      .subscribe()
+
+    return () => {
+      clearInterval(interval)
+      void supabase.removeChannel(channel)
+    }
+  }, [gameMode, sessionName])
 
   const handleJoinGame = async () => {
     if (!teamName.trim()) {

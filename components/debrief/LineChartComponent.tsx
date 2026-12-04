@@ -6,7 +6,7 @@ import { formatAxisTick, formatRoundTick } from "./chart-format"
 
 interface LineChartData {
   round: number
-  [key: string]: number | string
+  [key: string]: number | string | null | undefined
 }
 
 type StrategyProfile = "eco" | "sust" | "balanced"
@@ -66,13 +66,25 @@ export default function LineChartComponent({
   // Filter data to max rounds if specified
   const filteredData = maxRounds ? data.filter(d => d.round <= maxRounds) : data
 
-  // Debug: Log data to see what we're working with
-  console.log("LineChartComponent - Received data:", filteredData.length, "points")
-  if (filteredData.length > 0) {
-    console.log("LineChartComponent - First data point keys:", Object.keys(filteredData[0]))
-    console.log("LineChartComponent - First data point:", JSON.stringify(filteredData[0], null, 2))
-    console.log("LineChartComponent - All data points:", JSON.stringify(filteredData, null, 2))
-  }
+  // Hooks must run on every render, before any early return below. (This effect used
+  // to sit after the "no data" returns, which crashed the chart with a React hook-order
+  // error whenever a chart went from "no data" to "data" or back.)
+  useEffect(() => {
+    const updateWidth = () => {
+      const measuredWidth = chartContainerRef.current?.clientWidth || 0
+      // Fallback width prevents blank charts when container is hidden during first render.
+      setChartWidth(measuredWidth > 320 ? measuredWidth : 800)
+    }
+
+    updateWidth()
+    const timeoutId = window.setTimeout(updateWidth, 120)
+    window.addEventListener("resize", updateWidth)
+
+    return () => {
+      window.removeEventListener("resize", updateWidth)
+      window.clearTimeout(timeoutId)
+    }
+  }, [title, filteredData.length])
 
   // Get all team keys (excluding 'round') and sort by team number
   // Check all data points, not just the first one, in case keys vary
@@ -91,11 +103,17 @@ export default function LineChartComponent({
   let maxValue = -Infinity
   filteredData.forEach(d => {
     teamKeys.forEach(key => {
-      const value = typeof d[key] === 'number' ? d[key] : (typeof d[key] === 'string' ? parseFloat(d[key]) || 0 : 0)
-      if (typeof value === 'number' && value < minValue) minValue = value
-      if (typeof value === 'number' && value > maxValue) maxValue = value
+      const raw = d[key]
+      if (raw === null || raw === undefined) return // a gap, not a zero
+      const value = typeof raw === 'number' ? raw : parseFloat(String(raw)) || 0
+      if (value < minValue) minValue = value
+      if (value > maxValue) maxValue = value
     })
   })
+  if (!Number.isFinite(minValue) || !Number.isFinite(maxValue)) {
+    minValue = 0
+    maxValue = 0
+  }
   
   // Keep a visible vertical range even when all values are zero, starting from 0.
   const allValuesZero = minValue === 0 && maxValue === 0
@@ -104,17 +122,6 @@ export default function LineChartComponent({
     : minValue === maxValue
       ? [Math.max(0, minValue - 1), maxValue + 1]
       : [Math.max(0, Math.floor(minValue * 0.9)), Math.ceil(maxValue * 1.1)] // Add 10% padding
-  
-  // Debug: Log team keys and values
-  console.log("LineChartComponent - Extracted team keys:", teamKeys)
-  console.log("LineChartComponent - Will render", teamKeys.length, "lines")
-  console.log("LineChartComponent - Value range: min =", minValue, ", max =", maxValue)
-  console.log("LineChartComponent - Y-axis domain:", yAxisDomain)
-  
-  // Debug: Log team keys to see what we're working with
-  if (teamKeys.some(k => k.includes("Control Teams") || k.includes("Affected Teams"))) {
-    console.log("LineChartComponent - Team keys with Control/Affected Teams:", teamKeys)
-  }
   
   // Helper function to extract team number from key
   const getTeamNumber = (key: string): number => {
@@ -440,7 +447,6 @@ export default function LineChartComponent({
 
   // Check if we have data and team keys
   if (filteredData.length === 0) {
-    console.log("LineChartComponent - No data points available")
     return (
       <div className="space-y-4">
         <div style={{ textAlign: 'center' }}>
@@ -461,7 +467,6 @@ export default function LineChartComponent({
   }
   
   if (teamKeys.length === 0) {
-    console.log("LineChartComponent - No team keys found in data")
     return (
       <div className="space-y-4">
         <div style={{ textAlign: 'center' }}>
@@ -480,23 +485,6 @@ export default function LineChartComponent({
       </div>
     )
   }
-
-  useEffect(() => {
-    const updateWidth = () => {
-      const measuredWidth = chartContainerRef.current?.clientWidth || 0
-      // Fallback width prevents blank charts when container is hidden during first render.
-      setChartWidth(measuredWidth > 320 ? measuredWidth : 800)
-    }
-
-    updateWidth()
-    const timeoutId = window.setTimeout(updateWidth, 120)
-    window.addEventListener("resize", updateWidth)
-
-    return () => {
-      window.removeEventListener("resize", updateWidth)
-      window.clearTimeout(timeoutId)
-    }
-  }, [title, filteredData.length])
 
   return (
     <div className="space-y-4">
@@ -621,8 +609,6 @@ export default function LineChartComponent({
           )}
           {renderedTeamKeys.map((key, index) => {
             const color = getTeamColor(key, index)
-            const hasData = filteredData.some(d => d[key] !== undefined && d[key] !== null)
-            console.log(`LineChartComponent - Rendering line for key "${key}", hasData: ${hasData}, color: ${color}`)
 
             return (
               <Line

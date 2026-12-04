@@ -62,7 +62,27 @@ const TEAM_SELECT_COLUMNS = [
   "created_at",
 ].join(", ")
 
-let strategyProfileColumnMissing = false
+// Remembered per browser for a day so each page load does not repeat a request that
+// is known to fail (the game reloads the player screen at every round start).
+const STRATEGY_COLUMN_HINT_KEY = "equilibrium.noStrategyProfileColumn"
+const STRATEGY_COLUMN_HINT_TTL_MS = 24 * 60 * 60 * 1000
+const readStrategyColumnHint = (): boolean => {
+  try {
+    if (typeof window === "undefined") return false
+    const storedAt = Number(window.localStorage.getItem(STRATEGY_COLUMN_HINT_KEY) || 0)
+    return storedAt > 0 && Date.now() - storedAt < STRATEGY_COLUMN_HINT_TTL_MS
+  } catch {
+    return false
+  }
+}
+const rememberStrategyColumnMissing = () => {
+  try {
+    if (typeof window !== "undefined") window.localStorage.setItem(STRATEGY_COLUMN_HINT_KEY, String(Date.now()))
+  } catch {
+    // Storage unavailable (private mode): the in-memory flag still applies.
+  }
+}
+let strategyProfileColumnMissing = readStrategyColumnHint()
 
 export function isMissingStrategyProfileColumnError(
   error: { code?: string; message?: string; details?: string } | null | undefined
@@ -100,6 +120,7 @@ export async function selectWithStrategyProfileFallback<T>(
     const primary = await run(select)
     if (!primary.error || !isMissingStrategyProfileColumnError(primary.error)) return primary
     strategyProfileColumnMissing = true
+    rememberStrategyColumnMissing()
     console.warn("teams.strategy_profile column missing; falling back to session_notes strategy markers")
   }
   return run(stripStrategyProfileColumn(select))
@@ -167,84 +188,20 @@ export async function setTeamStrategyProfile(
   teamId: string,
   strategyProfile: StrategyProfile
 ): Promise<boolean> {
-  const withTimestamp = await supabase
-    .from("teams")
-    .update({
-      strategy_profile: strategyProfile,
-      updated_at: new Date().toISOString(),
-    })
-    .eq("id", teamId)
-
-  if (!withTimestamp.error) {
-    return true
-  }
-
-  const details = `${withTimestamp.error?.code || ""} ${withTimestamp.error?.message || ""} ${withTimestamp.error?.details || ""}`.toLowerCase()
-  const missingUpdatedAtColumn =
-    withTimestamp.error?.code === "42703" ||
-    details.includes("updated_at") && (details.includes("column") || details.includes("schema cache"))
-  const missingStrategyProfileColumn =
-    (withTimestamp.error?.code === "42703" || withTimestamp.error?.code === "PGRST204") &&
-    details.includes("strategy_profile") &&
-    (details.includes("column") || details.includes("schema cache") || details.includes("could not find"))
-
-  if (missingStrategyProfileColumn) {
-    const existing = await supabase
-      .from("teams")
-      .select("session_notes")
-      .eq("id", teamId)
-      .single()
-
-    if (existing.error) {
-      console.error("Error reading team session notes for strategy fallback:", existing.error)
-      return false
+  // Atomic read-modify-write: the declared strategy is merged into session_notes
+  // without disturbing any other marker stored there (payouts, loan, scenario role).
+  const result = await mutateTeam(teamId, (team) => {
+    const updates: Partial<TeamRow> = {
+      session_notes: mergeStrategyIntoSessionNotes(team.session_notes, strategyProfile),
     }
-
-    const mergedSessionNotes = mergeStrategyIntoSessionNotes(existing.data?.session_notes, strategyProfile)
-    const withUpdatedAt = await supabase
-      .from("teams")
-      .update({
-        session_notes: mergedSessionNotes,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", teamId)
-
-    if (!withUpdatedAt.error) {
-      return true
+    // Databases that have the dedicated column keep it in sync as well.
+    if (Object.prototype.hasOwnProperty.call(team, "strategy_profile")) {
+      updates.strategy_profile = strategyProfile
     }
-
-    const retryWithoutUpdatedAt = await supabase
-      .from("teams")
-      .update({
-        session_notes: mergedSessionNotes,
-      })
-      .eq("id", teamId)
-
-    if (retryWithoutUpdatedAt.error) {
-      console.error("Error writing team session notes for strategy fallback:", retryWithoutUpdatedAt.error)
-      return false
-    }
-
-    return true
-  }
-
-  if (!missingUpdatedAtColumn) {
-    console.error("Error updating team strategy profile:", withTimestamp.error)
-    return false
-  }
-
-  const fallback = await supabase
-    .from("teams")
-    .update({
-      strategy_profile: strategyProfile,
-    })
-    .eq("id", teamId)
-
-  if (fallback.error) {
-    console.error("Error updating team strategy profile:", fallback.error)
-    return false
-  }
-  return true
+    return updates
+  })
+  if (!result.ok) console.error("Error saving team strategy profile:", result.message || result.reason)
+  return result.ok
 }
 
 export type SurveyPreferences = {
@@ -340,11 +297,15 @@ const encodePhaseWithSurveyMeta = (phase: string, survey: SurveyPreferences): st
 
 // Load team data
 export async function loadTeamData(teamId: string): Promise<TeamData | null> {
-  const { data, error } = await supabase
-    .from("teams")
-    .select(TEAM_SELECT_COLUMNS)
-    .eq("id", teamId)
-    .single()
+  // Uses the strategy_profile fallback: production databases without that column
+  // would otherwise fail every single-team load.
+  const { data, error } = await selectWithStrategyProfileFallback<any>(TEAM_SELECT_COLUMNS, (columns) =>
+    supabase
+      .from("teams")
+      .select(columns)
+      .eq("id", teamId)
+      .single()
+  )
 
   if (error) {
     console.error("Error loading team:", error)
@@ -352,6 +313,312 @@ export async function loadTeamData(teamId: string): Promise<TeamData | null> {
   }
 
   return data as unknown as TeamData
+}
+
+// ---------------------------------------------------------------------------
+// Session-notes markers
+// ---------------------------------------------------------------------------
+// `teams.session_notes` holds " | "-separated `key=value` markers. They persist
+// facts that have no dedicated column (declared strategy, Round-3 scenario role,
+// emergency loan, reward-pool payout, end-game settlement, bankruptcy), so the
+// analysis and the debrief read what actually happened instead of re-deriving it.
+
+export function getNoteMarker(sessionNotes: unknown, key: string): string | null {
+  const notes = String(sessionNotes || "")
+  if (!notes) return null
+  const escapedKey = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+  const match = notes.match(new RegExp(`(?:^|\\|)\\s*${escapedKey}\\s*=\\s*([^|]*)`, "i"))
+  if (!match) return null
+  const value = match[1].trim()
+  return value.length > 0 ? value : null
+}
+
+export function setNoteMarker(sessionNotes: unknown, key: string, value: string): string {
+  const cleanValue = String(value).replace(/\|/g, "/").trim()
+  const marker = `${key}=${cleanValue}`
+  const parts = String(sessionNotes || "")
+    .split("|")
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0)
+  const escapedKey = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+  const keyPattern = new RegExp(`^${escapedKey}\\s*=`, "i")
+  const existingIndex = parts.findIndex((part) => keyPattern.test(part))
+  if (existingIndex >= 0) {
+    parts[existingIndex] = marker
+  } else {
+    parts.push(marker)
+  }
+  return parts.join(" | ")
+}
+
+// ---------------------------------------------------------------------------
+// Atomic team updates
+// ---------------------------------------------------------------------------
+// Every change to credits / points must go through mutateTeam(). It reads the
+// current row, computes the change from THAT row (never from browser state) and
+// writes it only if the row is still the version that was read (compare-and-swap
+// on updated_at). If another writer got in first, it re-reads and retries.
+// This removes lost updates (round income or payouts overwritten by a stale tab).
+
+export type TeamRow = TeamData & { updated_at?: string | null; team_log_id?: string | null }
+
+export type TeamMutationResult =
+  | { ok: true; team: TeamRow }
+  | { ok: false; reason: "not_found" | "aborted" | "conflict" | "error"; team?: TeamRow; message?: string }
+
+const TEAM_MUTATION_COLUMNS = `${TEAM_SELECT_COLUMNS}, updated_at`
+
+const roundCredits = (value: unknown): number => Math.round(Number(value || 0) * 100) / 100
+
+const sleepMs = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
+// Unique row version: wall clock in ms plus random microsecond digits.
+const makeRowVersion = (): string => {
+  const iso = new Date().toISOString()
+  const micros = String(Math.floor(Math.random() * 1000)).padStart(3, "0")
+  return iso.replace("Z", `${micros}Z`)
+}
+
+export async function loadTeamRow(teamId: string): Promise<TeamRow | null> {
+  const { data, error } = await selectWithStrategyProfileFallback<any>(TEAM_MUTATION_COLUMNS, (columns) =>
+    supabase.from("teams").select(columns).eq("id", teamId).maybeSingle()
+  )
+  if (error || !data) {
+    if (error) console.error("Error loading team row:", error)
+    return null
+  }
+  return data as unknown as TeamRow
+}
+
+export async function mutateTeam(
+  teamId: string,
+  compute: (team: TeamRow) => Partial<TeamRow> | null,
+  options?: { attempts?: number }
+): Promise<TeamMutationResult> {
+  const maxAttempts = Math.max(1, options?.attempts ?? 12)
+  let lastTeam: TeamRow | undefined
+  let lastMessage: string | undefined
+
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    const current = await loadTeamRow(teamId)
+    if (!current) {
+      // Distinguish "row missing" from a transient read failure by retrying a few times.
+      if (attempt >= 2) return { ok: false, reason: "not_found", message: "Team could not be loaded." }
+      await sleepMs(150 + attempt * 200)
+      continue
+    }
+    lastTeam = current
+
+    const updates = compute(current)
+    if (updates === null) {
+      return { ok: false, reason: "aborted", team: current }
+    }
+
+    const payload: Record<string, unknown> = { ...updates }
+    delete payload.id
+    delete payload.created_at
+    if (payload.credits !== undefined) payload.credits = roundCredits(payload.credits)
+    payload.updated_at = makeRowVersion()
+
+    const { data, error } = await selectWithStrategyProfileFallback<any[]>(TEAM_MUTATION_COLUMNS, (columns) => {
+      let query = supabase.from("teams").update(payload).eq("id", teamId)
+      query = current.updated_at ? query.eq("updated_at", current.updated_at) : query.is("updated_at", null)
+      return query.select(columns)
+    })
+
+    if (error) {
+      lastMessage = error.message || String(error.code || "update failed")
+      console.error("Error in mutateTeam:", error)
+      await sleepMs(200 + attempt * 250)
+      continue
+    }
+
+    if (Array.isArray(data) && data.length === 1) {
+      return { ok: true, team: data[0] as unknown as TeamRow }
+    }
+
+    // Version changed underneath us: another writer updated the team. Re-read and retry.
+    await sleepMs(30 + Math.floor(Math.random() * 120) + attempt * 40)
+  }
+
+  return {
+    ok: false,
+    reason: lastMessage ? "error" : "conflict",
+    team: lastTeam,
+    message: lastMessage || "Team was updated concurrently too many times.",
+  }
+}
+
+export type TeamDelta = {
+  credits?: number
+  eco_points?: number
+  env_points?: number
+  soc_points?: number
+}
+
+/**
+ * Score after a penalty (negative change): never drops below zero, and a score
+ * that is already at or below zero is left as it is (a penalty must never raise it).
+ */
+export const applyPointPenalty = (currentValue: number | null | undefined, change: number): number => {
+  const current = Number(currentValue || 0)
+  if (change >= 0) return current + change
+  if (current <= 0) return current
+  return Math.max(0, current + change)
+}
+
+/** Add (or subtract) credits/points relative to the current database values. */
+export async function applyTeamDelta(
+  teamId: string,
+  delta: TeamDelta,
+  options?: {
+    /** Return false to skip the change (e.g. already applied). */
+    guard?: (team: TeamRow) => boolean
+    /** Extra columns to set in the same atomic write. */
+    set?: (team: TeamRow) => Partial<TeamRow>
+    /**
+     * Penalty mode: a deduction stops at zero and never changes a score that is
+     * already at or below zero. Without it the change is applied exactly, so the
+     * points always equal the sum of the investments a team owns.
+     */
+    floorPenaltyAtZero?: boolean
+  }
+): Promise<TeamMutationResult> {
+  return mutateTeam(teamId, (team) => {
+    if (options?.guard && !options.guard(team)) return null
+    const nextPoints = (currentValue: number | null | undefined, change: number) =>
+      options?.floorPenaltyAtZero ? applyPointPenalty(currentValue, change) : Number(currentValue || 0) + change
+    const updates: Partial<TeamRow> = { ...(options?.set ? options.set(team) : {}) }
+    if (delta.credits) updates.credits = roundCredits(Number(team.credits || 0) + delta.credits)
+    if (delta.eco_points) updates.eco_points = nextPoints(team.eco_points, delta.eco_points)
+    if (delta.env_points) updates.env_points = nextPoints(team.env_points, delta.env_points)
+    if (delta.soc_points) updates.soc_points = nextPoints(team.soc_points, delta.soc_points)
+    return updates
+  })
+}
+
+export type InvestmentPurchaseResult =
+  | { ok: true; team: TeamRow }
+  | { ok: false; reason: "insufficient_credits" | "already_owned" | "not_owned" | "error"; team?: TeamRow }
+
+/**
+ * Buy an investment: charge credits and add points in one atomic write based on
+ * the database row, then record the investment. A duplicate purchase (double
+ * click, two devices) is refunded automatically.
+ */
+export async function purchaseInvestmentAtomic(
+  teamId: string,
+  investment: { id: string; cost: number; eco_points: number; env_points: number; soc_points: number }
+): Promise<InvestmentPurchaseResult> {
+  const owned = await getPurchasedInvestments(teamId)
+  if (owned.includes(investment.id)) {
+    return { ok: false, reason: "already_owned", team: (await loadTeamRow(teamId)) || undefined }
+  }
+
+  const charge = await applyTeamDelta(
+    teamId,
+    {
+      credits: -investment.cost,
+      eco_points: investment.eco_points,
+      env_points: investment.env_points,
+      soc_points: investment.soc_points,
+    },
+    {
+      guard: (team) => Number(team.credits || 0) >= investment.cost,
+      set: () => ({ consecutive_rounds_without_progress: 0 }),
+    }
+  )
+  if (!charge.ok) {
+    return {
+      ok: false,
+      reason: charge.reason === "aborted" ? "insufficient_credits" : "error",
+      team: charge.team,
+    }
+  }
+
+  const { error } = await supabase
+    .from("team_investments")
+    .insert({ team_id: teamId, investment_id: investment.id })
+
+  if (!error) return { ok: true, team: charge.team }
+
+  // Could not record the investment (already recorded by another device, or a
+  // write failure): give the credits and points back.
+  const refund = await applyTeamDelta(teamId, {
+    credits: investment.cost,
+    eco_points: -investment.eco_points,
+    env_points: -investment.env_points,
+    soc_points: -investment.soc_points,
+  })
+  const isDuplicate = error.code === "23505"
+  if (!isDuplicate) console.error("Error recording investment purchase:", error)
+  return {
+    ok: false,
+    reason: isDuplicate ? "already_owned" : "error",
+    team: refund.ok ? refund.team : charge.team,
+  }
+}
+
+/** Cancel an investment bought earlier in the same round and refund it atomically. */
+export async function cancelInvestmentAtomic(
+  teamId: string,
+  investment: { id: string; cost: number; eco_points: number; env_points: number; soc_points: number }
+): Promise<InvestmentPurchaseResult> {
+  const { data, error } = await supabase
+    .from("team_investments")
+    .delete()
+    .eq("team_id", teamId)
+    .eq("investment_id", investment.id)
+    .select("investment_id")
+
+  if (error) {
+    console.error("Error removing investment:", error)
+    return { ok: false, reason: "error" }
+  }
+  // Only refund when a row was really removed, so a repeated cancel cannot refund twice.
+  if (!data || data.length === 0) {
+    return { ok: false, reason: "not_owned", team: (await loadTeamRow(teamId)) || undefined }
+  }
+
+  const refund = await applyTeamDelta(teamId, {
+    credits: investment.cost,
+    eco_points: -investment.eco_points,
+    env_points: -investment.env_points,
+    soc_points: -investment.soc_points,
+  })
+  if (!refund.ok) return { ok: false, reason: "error", team: refund.team }
+  return { ok: true, team: refund.team }
+}
+
+export const LOAN_NOTE_KEY = "loan"
+export const LOAN_REPAID_NOTE_KEY = "loan_repaid"
+
+export function teamHasLoan(team: Pick<TeamData, "session_notes">): boolean {
+  return getNoteMarker(team.session_notes, LOAN_NOTE_KEY) !== null
+}
+
+/**
+ * Grant the one-off emergency loan. The loan is recorded on the team row in the
+ * same atomic write as the credits, so it can be taken only once per team
+ * (regardless of device, reload or cleared browser storage) and is repaid at game end.
+ */
+export async function takeEmergencyLoan(
+  teamId: string,
+  round: number,
+  creditTopUp: number,
+  maxCreditsForLoan: number
+): Promise<{ granted: boolean; team?: TeamRow }> {
+  const result = await mutateTeam(teamId, (team) => {
+    if (teamHasLoan(team)) return null
+    // Re-check against the database: a stale screen must not trigger a loan.
+    if (Number(team.credits || 0) >= maxCreditsForLoan) return null
+    return {
+      credits: roundCredits(Number(team.credits || 0) + creditTopUp),
+      session_notes: setNoteMarker(team.session_notes, LOAN_NOTE_KEY, `R${round}:${creditTopUp}`),
+    }
+  })
+  if (result.ok) return { granted: true, team: result.team }
+  return { granted: false, team: result.team }
 }
 
 // Update team stats
@@ -556,8 +823,55 @@ export async function recordWonOrder(
   return true
 }
 
+/**
+ * Record a won order exactly once. Returns "inserted" only for the caller that
+ * created the row; a repeated settlement gets "exists" and must not pay again.
+ */
+export async function recordWonOrderOnce(
+  teamId: string,
+  orderId: string,
+  round: number,
+  revenue: number
+): Promise<"inserted" | "exists" | "error"> {
+  const { error } = await supabase
+    .from("team_won_orders")
+    .insert({
+      team_id: teamId,
+      order_id: orderId,
+      round: round,
+      revenue: revenue,
+    })
+
+  if (!error) return "inserted"
+  if (error.code === "23505") return "exists"
+  console.error("Error recording won order:", error)
+  return "error"
+}
+
+export async function deleteWonOrder(teamId: string, orderId: string, round: number): Promise<boolean> {
+  const { error } = await supabase
+    .from("team_won_orders")
+    .delete()
+    .eq("team_id", teamId)
+    .eq("order_id", orderId)
+    .eq("round", round)
+  if (error) {
+    console.error("Error deleting won order:", error)
+    return false
+  }
+  return true
+}
+
 // Get game state
-export async function getGameState(sessionName?: string | null): Promise<GameStateData | null> {
+// By default a failed read returns a neutral "Round 1 / lobby" state. Callers that
+// act on the result (the player screen) must pass `strict: true` and treat null as
+// "unknown, keep what you have": otherwise one dropped request on a weak connection
+// would throw the player back to Round 1.
+export async function getGameState(
+  sessionName?: string | null,
+  options?: { strict?: boolean }
+): Promise<GameStateData | null> {
+  const strict = options?.strict === true
   try {
     const scopedSessionName = sessionName?.trim()
     let query = supabase
@@ -574,6 +888,7 @@ export async function getGameState(sessionName?: string | null): Promise<GameSta
 
     if (error) {
       console.error("Error fetching game state:", error)
+      if (strict) return null
       // If error is about multiple rows, try to get the first one
       if (error.code === "PGRST116") {
         const { data: allData } = await supabase
@@ -599,6 +914,7 @@ export async function getGameState(sessionName?: string | null): Promise<GameSta
     }
 
     if (!data) {
+      if (strict) return null
       // No game state exists yet - return default
       return { 
         current_round: 1, 
@@ -614,6 +930,7 @@ export async function getGameState(sessionName?: string | null): Promise<GameSta
     return data as unknown as GameStateData
   } catch (err) {
     console.error("Unexpected error in getGameState:", err)
+    if (strict) return null
     return { 
       current_round: 1, 
       game_phase: "lobby", 
@@ -653,39 +970,42 @@ export async function updateGameState(updates: {
       currentStateQuery = currentStateQuery.eq("session_name", targetSessionName)
     }
 
-    const { data: currentStateRaw } = await currentStateQuery.maybeSingle()
+    const { data: currentStateRaw, error: currentStateError } = await currentStateQuery.maybeSingle()
+    if (currentStateError) {
+      console.error("Error reading game state before update:", currentStateError)
+      return false
+    }
     const currentState = currentStateRaw as unknown as (GameStateData & { id?: string }) | null
 
-    // Prepare the update object, merging with existing values
-    // Only include fields that exist in the schema to avoid errors
-    const updateData: any = {
-      current_round: updates.current_round !== undefined ? updates.current_round : (currentState?.current_round || 1),
-      game_phase: updates.game_phase !== undefined ? updates.game_phase : (currentState?.game_phase || "lobby"),
-      round_ended: updates.round_ended !== undefined ? updates.round_ended : (currentState?.round_ended || false),
-      updated_at: new Date().toISOString(),
-    }
+    // Only the columns named in `updates` are written. Writing back the other columns
+    // from this (possibly stale) read could undo a change made by another screen in
+    // the meantime, e.g. move the game back to the previous round.
+    const changedColumns: Record<string, unknown> = {}
+    ;(
+      [
+        "current_round",
+        "game_phase",
+        "round_ended",
+        "round_start_time",
+        "round_duration_seconds",
+        "session_name",
+        "session_started_at",
+        "session_end_time",
+      ] as const
+    ).forEach((column) => {
+      if (updates[column] !== undefined) changedColumns[column] = updates[column]
+    })
 
-    // Only include timer fields if they're being updated (they might not exist in schema)
-    if (updates.round_start_time !== undefined || currentState?.round_start_time !== undefined) {
-      updateData.round_start_time = updates.round_start_time !== undefined ? updates.round_start_time : (currentState?.round_start_time || null)
-    }
-    if (updates.round_duration_seconds !== undefined || currentState?.round_duration_seconds !== undefined) {
-      updateData.round_duration_seconds = updates.round_duration_seconds !== undefined ? updates.round_duration_seconds : (currentState?.round_duration_seconds || 240)
-    }
-    
-    // Include session fields if they're being updated or exist
-    if (updates.session_name !== undefined || currentState?.session_name !== undefined || targetSessionName) {
-      updateData.session_name =
-        updates.session_name !== undefined
-          ? updates.session_name
-          : (currentState?.session_name ?? targetSessionName ?? null)
-    }
-    if (updates.session_started_at !== undefined || currentState?.session_started_at !== undefined) {
-      updateData.session_started_at = updates.session_started_at !== undefined ? updates.session_started_at : (currentState?.session_started_at || null)
-    }
-    if (updates.session_end_time !== undefined || currentState?.session_end_time !== undefined) {
-      updateData.session_end_time = updates.session_end_time !== undefined ? updates.session_end_time : (currentState?.session_end_time || null)
-    }
+    const updateData: any = currentState?.id
+      ? { ...changedColumns, updated_at: new Date().toISOString() }
+      : {
+          current_round: 1,
+          game_phase: "lobby",
+          round_ended: false,
+          ...(targetSessionName ? { session_name: targetSessionName } : {}),
+          ...changedColumns,
+          updated_at: new Date().toISOString(),
+        }
 
     if (currentState && currentState.id) {
       // Update existing row
@@ -731,20 +1051,165 @@ export async function updateGameState(updates: {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Game-state row + engine metadata
+// ---------------------------------------------------------------------------
+// `game_state.game_phase` is either a plain phase string or a JSON object
+// ({ phase, surveyOptIn, lastMinuteEndsAt, engine: {...} }). The `engine` key
+// records which rounds have been settled / advanced so those steps run once.
+
+export type GameStateRow = GameStateData & { id?: string; updated_at?: string | null }
+
+export function parseGamePhaseMeta(rawPhase: string | null | undefined): { phase: string; meta: Record<string, any> } {
+  const fallbackPhase = rawPhase && rawPhase.trim().length > 0 ? rawPhase : "lobby"
+  if (!rawPhase || !rawPhase.trim().startsWith("{")) {
+    return { phase: fallbackPhase, meta: {} }
+  }
+  try {
+    const parsed = JSON.parse(rawPhase)
+    if (!parsed || typeof parsed !== "object") return { phase: "lobby", meta: {} }
+    const phase = typeof parsed.phase === "string" && parsed.phase.trim().length > 0 ? parsed.phase : "lobby"
+    const { phase: _ignored, ...meta } = parsed
+    return { phase, meta }
+  } catch {
+    return { phase: "lobby", meta: {} }
+  }
+}
+
+export function encodeGamePhaseMeta(phase: string, meta: Record<string, any>): string {
+  const cleaned: Record<string, any> = {}
+  Object.entries(meta || {}).forEach(([key, value]) => {
+    if (value !== undefined) cleaned[key] = value
+  })
+  if (Object.keys(cleaned).length === 0) return phase || "lobby"
+  return JSON.stringify({ phase: phase || "lobby", ...cleaned })
+}
+
+/** The real game_state row for a session (null when there is none). */
+export async function getGameStateRow(sessionName: string): Promise<GameStateRow | null> {
+  const scopedSessionName = String(sessionName || "").trim()
+  if (!scopedSessionName) return null
+  const { data, error } = await supabase
+    .from("game_state")
+    .select(GAME_STATE_SELECT_COLUMNS)
+    .eq("session_name", scopedSessionName)
+    .order("updated_at", { ascending: false })
+    .limit(1)
+  if (error || !data || data.length === 0) {
+    if (error) console.error("Error fetching game state row:", error)
+    return null
+  }
+  return data[0] as unknown as GameStateRow
+}
+
+export type GameStateMutation = {
+  updates?: Partial<Omit<GameStateRow, "id" | "updated_at" | "game_phase">>
+  meta?: Record<string, any>
+}
+
+/**
+ * Atomic read-modify-write of the session's game_state row (compare-and-swap on
+ * updated_at). `compute` receives the current row and parsed metadata and returns
+ * the changes, or null to leave the row untouched.
+ */
+export async function mutateGameState(
+  sessionName: string,
+  compute: (row: GameStateRow, meta: Record<string, any>) => GameStateMutation | null,
+  options?: { attempts?: number }
+): Promise<{ ok: boolean; reason?: "not_found" | "aborted" | "conflict" | "error"; row?: GameStateRow }> {
+  const maxAttempts = Math.max(1, options?.attempts ?? 10)
+  let lastRow: GameStateRow | undefined
+  let sawError = false
+
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    const row = await getGameStateRow(sessionName)
+    if (!row || !row.id) {
+      if (attempt >= 2) return { ok: false, reason: "not_found" }
+      await sleepMs(150 + attempt * 200)
+      continue
+    }
+    lastRow = row
+    const parsed = parseGamePhaseMeta(row.game_phase)
+    const change = compute(row, parsed.meta)
+    if (change === null) return { ok: false, reason: "aborted", row }
+
+    const payload: Record<string, unknown> = { ...(change.updates || {}) }
+    if (change.meta !== undefined) {
+      payload.game_phase = encodeGamePhaseMeta(parsed.phase, change.meta)
+    }
+    payload.updated_at = makeRowVersion()
+
+    let query = supabase.from("game_state").update(payload).eq("id", row.id)
+    query = row.updated_at ? query.eq("updated_at", row.updated_at) : query.is("updated_at", null)
+    const { data, error } = await query.select(GAME_STATE_SELECT_COLUMNS)
+
+    if (error) {
+      sawError = true
+      console.error("Error in mutateGameState:", error)
+      await sleepMs(200 + attempt * 250)
+      continue
+    }
+    if (Array.isArray(data) && data.length === 1) {
+      return { ok: true, row: data[0] as unknown as GameStateRow }
+    }
+    await sleepMs(30 + Math.floor(Math.random() * 120) + attempt * 40)
+  }
+  return { ok: false, reason: sawError ? "error" : "conflict", row: lastRow }
+}
+
 export async function getSurveyPreferences(sessionName?: string | null): Promise<SurveyPreferences> {
   const gameState = await getGameState(sessionName)
   const parsed = parsePhaseWithSurveyMeta(gameState?.game_phase)
   return parsed.survey
 }
 
-export async function setSurveyPreferences(preferences: SurveyPreferences): Promise<boolean> {
-  const gameState = await getGameState()
-  const parsed = parsePhaseWithSurveyMeta(gameState?.game_phase)
-  const nextPhase = encodePhaseWithSurveyMeta(parsed.phase, {
-    optedIn: preferences.optedIn,
-    email: preferences.email.trim(),
+/** game_phase value for a brand-new session (survey choice included, no leftovers). */
+export function buildInitialGamePhase(preferences?: SurveyPreferences | null): string {
+  const email = String(preferences?.email || "").trim()
+  if (!preferences || (!preferences.optedIn && !email)) return "lobby"
+  return encodeGamePhaseMeta("lobby", { surveyOptIn: preferences.optedIn, surveyEmail: email })
+}
+
+/**
+ * Store the survey choice on one session's game_state row. A session name is
+ * required: the choice must never be written to whichever session happens to be
+ * the most recent one.
+ */
+export async function setSurveyPreferences(
+  preferences: SurveyPreferences,
+  sessionName?: string | null
+): Promise<boolean> {
+  const scopedSessionName = String(sessionName || "").trim()
+  if (!scopedSessionName) return false
+  const email = preferences.email.trim()
+  return patchGameState(scopedSessionName, {}, {
+    surveyOptIn: preferences.optedIn || email ? preferences.optedIn : undefined,
+    surveyEmail: preferences.optedIn || email ? email : undefined,
   })
-  return updateGameState({ game_phase: nextPhase })
+}
+
+/**
+ * Atomic partial update of a session's game_state row: only the given columns
+ * change, and `metaPatch` keys are merged into the game_phase metadata
+ * (undefined removes a key). Everything else on the row is left as it is.
+ */
+export async function patchGameState(
+  sessionName: string | null | undefined,
+  updates: GameStateMutation["updates"],
+  metaPatch?: Record<string, any>
+): Promise<boolean> {
+  const scopedSessionName = String(sessionName || "").trim()
+  if (!scopedSessionName) return false
+  const result = await mutateGameState(scopedSessionName, (_row, meta) => {
+    if (!metaPatch) return { updates: updates || {} }
+    const nextMeta: Record<string, any> = { ...meta }
+    Object.entries(metaPatch).forEach(([key, value]) => {
+      if (value === undefined) delete nextMeta[key]
+      else nextMeta[key] = value
+    })
+    return { updates: updates || {}, meta: nextMeta }
+  })
+  return result.ok
 }
 
 export async function upsertSurveySessionRegistration(
@@ -839,6 +1304,97 @@ export async function createContactRegistration(input: {
     return false
   }
   return true
+}
+
+const SESSION_TEAMS_LITE_COLUMNS = [
+  "id",
+  "team_name",
+  "strategy_profile",
+  "session_notes",
+  "game_mode",
+  "universe",
+  "session_name",
+  "created_at",
+].join(", ")
+
+/**
+ * Lightweight session team fetch for frequent sync paths (ready status, lobby).
+ * Skips the extra getGameState() verification used by getAllTeams().
+ */
+export async function getSessionTeamsLite(sessionName?: string | null): Promise<TeamData[]> {
+  const scopedSession = String(sessionName || "").trim()
+  if (!scopedSession) return []
+
+  const { data, error } = await selectWithStrategyProfileFallback<any[]>(SESSION_TEAMS_LITE_COLUMNS, (columns) =>
+    supabase
+      .from("teams")
+      .select(columns)
+      .eq("session_name", scopedSession)
+      .order("created_at", { ascending: true })
+  )
+
+  if (error || !data) {
+    if (error) console.error("Error fetching lite session teams:", error)
+    return []
+  }
+
+  return data as unknown as TeamData[]
+}
+
+/**
+ * Number of teams in a session (optionally one universe). Count-only request:
+ * no rows are downloaded. Returns null when the count could not be read.
+ */
+export async function getScopedTeamCount(
+  sessionName: string | null | undefined,
+  gameMode?: string | null,
+  universe?: string | null
+): Promise<number | null> {
+  const scopedSession = String(sessionName || "").trim()
+  if (!scopedSession) return null
+  let query = supabase.from("teams").select("id", { count: "exact", head: true }).eq("session_name", scopedSession)
+  if (gameMode) query = query.eq("game_mode", gameMode)
+  if (universe) query = query.eq("universe", universe)
+  const { count, error } = await query
+  if (error || typeof count !== "number") {
+    if (error) console.error("Error counting session teams:", error)
+    return null
+  }
+  return count
+}
+
+/**
+ * Premium orders (P1, P2, P3) already won in a session. Premium orders are the
+ * only ones whose availability depends on other teams, so players only need this
+ * short list, not every won order of the session.
+ */
+export async function getSessionWonPremiumOrderIds(sessionName: string | null | undefined): Promise<string[] | null> {
+  const scopedSession = String(sessionName || "").trim()
+  if (!scopedSession) return null
+  const joined = await supabase
+    .from("team_won_orders")
+    .select("order_id, teams!inner(session_name)")
+    .like("order_id", "P%")
+    .eq("teams.session_name", scopedSession)
+  if (!joined.error && joined.data) {
+    return Array.from(new Set(joined.data.map((row: any) => String(row.order_id))))
+  }
+
+  // Fallback when the relationship is not exposed: two small requests.
+  const { data: sessionTeams, error: teamsError } = await supabase
+    .from("teams")
+    .select("id")
+    .eq("session_name", scopedSession)
+  if (teamsError || !sessionTeams) return null
+  const teamIds = sessionTeams.map((team) => team.id).filter(Boolean)
+  if (teamIds.length === 0) return []
+  const { data, error } = await supabase
+    .from("team_won_orders")
+    .select("order_id")
+    .like("order_id", "P%")
+    .in("team_id", teamIds)
+  if (error || !data) return null
+  return Array.from(new Set(data.map((row) => String(row.order_id))))
 }
 
 // Get all teams (optionally filtered by game mode, universe, and session)
@@ -1880,6 +2436,11 @@ export async function resetSessionTeamsForRoundStart(
 
     const readyResetSuccess = await resetOptionalTable("team_ready_status", teamIds)
     if (!readyResetSuccess) {
+      return false
+    }
+
+    const roundStatsResetSuccess = await resetOptionalTable("team_round_stats", teamIds)
+    if (!roundStatsResetSuccess) {
       return false
     }
 

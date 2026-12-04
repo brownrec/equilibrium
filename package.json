@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "simulate:short-large-easy": "python3 scripts/provision_sim_teams.py --session-name SimShortLargeEasy --game-mode executive-series --count 30 --replace-session --sync-game-state && python3 scripts/simulate_cursortrial.py --game-mode executive-series --difficulty educative --session-name SimShortLargeEasy --expected-team-count 30"
+    "simulate:short-large-easy": "python3 scripts/provision_sim_teams.py --session-name SimShortLargeEasy --game-mode executive-series --count 30 --replace-session --sync-game-state && python3 scripts/simulate_cursortrial.py --game-mode executive-series --difficulty educative --session-name SimShortLargeEasy --expected-team-count 30",
+    "export:team-scenario-report": "node scripts/export-team-scenario-report.mjs"
   },
   "dependencies": {
     "@radix-ui/react-slot": "^1.0.2",

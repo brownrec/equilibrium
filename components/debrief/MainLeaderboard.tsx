@@ -3,11 +3,11 @@
 import { useState, useEffect, useMemo } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { getAllTeams, getTeamStrategyProfile } from "@/lib/team-operations"
+import { getTeamStrategyProfile } from "@/lib/team-operations"
 import { TeamData } from "@/lib/team-operations"
 import { TrendingUp } from "lucide-react"
 import { isLargeCohortGame, getUniverseDisplay } from "@/lib/game-mode-utils"
-import { STRATEGY_COLORS } from "@/lib/debrief-operations"
+import { STRATEGY_COLORS, getDebriefScopedTeams } from "@/lib/debrief-operations"
 
 const DOMINANCE_COLORS = {
   eco: STRATEGY_COLORS.eco,
@@ -31,7 +31,9 @@ export default function MainLeaderboard({ gameMode, sessionName }: { gameMode: s
 
   const loadTeams = async () => {
     try {
-      const allTeams = await getAllTeams(gameMode, undefined, sessionName || undefined)
+      // getAllTeams() only returns teams of a session that is still running, which left
+      // the leaderboard empty as soon as the session had been ended.
+      const allTeams = await getDebriefScopedTeams(gameMode, undefined, sessionName || undefined)
       setTeams(allTeams)
     } catch (error) {
       console.error("Error loading teams:", error)

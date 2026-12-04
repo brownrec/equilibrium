@@ -5,17 +5,13 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import {
-  getAllSessions,
-  getAggregatedTeamRoundStats,
-  SessionInfo,
+  getAggregatedRoleRoundStats,
+  getSessionRoleTeams,
+  ScenarioRole,
   TeamRoundData,
   getScenario3StrategyCohorts,
-  getBalancedScenarioRoleAssignments,
-  getTeamsByNumbers,
-  getTeamsByNumbersAcrossUniverses,
-  ScenarioRoleAssignments,
 } from "@/lib/debrief-operations"
-import { getGameLength, isLargeCohortGame, isLongGame } from "@/lib/game-mode-utils"
+import { getGameLength, isLongGame } from "@/lib/game-mode-utils"
 import scenariosData from "@/data/scenarios.json"
 import LineChartComponent from "./LineChartComponent"
 import BarChartComponent from "./BarChartComponent"
@@ -37,17 +33,6 @@ const PRESSURE_DIFFERENCE_QUESTION = "4. Is there a pressure difference of facin
 const PUBLIC_GOODS_PRESSURE_QUESTION = "Is there a pressure difference of facing any of the pressures?"
 const REWARD_POOLING_BENCHMARKING_QUESTION =
   "What is the difference between active (Reward Pooling) vs passive (Mimetic) benchmarking?"
-
-function getScenarioRoleNumbers(
-  scenarioId: string,
-  assignments: ScenarioRoleAssignments
-): number[] {
-  if (scenarioId === "1a") return assignments.coercive
-  if (scenarioId === "1b") return assignments.mimetic
-  if (scenarioId === "2a") return assignments.publicGoods
-  if (scenarioId === "2b") return assignments.rewardPooling
-  return []
-}
 
 export default function CumulativeScenarioAnalysis({
   selectedGameModes,
@@ -86,11 +71,12 @@ export default function CumulativeScenarioAnalysis({
       const gameMode = selectedGameModes.length > 0 ? selectedGameModes[0] : "executive"
       const isLong = isLongGame(gameMode)
       const gameLength = getGameLength(gameMode)
-      const assignmentSession = selectedSessions[0] || null
-      const roleAssignments = await getBalancedScenarioRoleAssignments(gameMode, assignmentSession)
-      const useUniversePositions = isLargeCohortGame(gameMode)
+      // Each session uses the roles its own teams actually played with (stored when
+      // Round 3 opened). Earlier, the team numbers of the first selected session were
+      // re-used as positions in every other session, which mixed up the groups.
 
       const getTeamStrategyProfile = (team: TeamRoundData): StrategyProfile => {
+        if (team.strategy_profile) return team.strategy_profile
         const latestStat = [...team.stats].sort((a, b) => b.round - a.round)[0]
         if (!latestStat) return "balanced"
         const eco = latestStat.eco_points || 0
@@ -101,13 +87,12 @@ export default function CumulativeScenarioAnalysis({
         return "balanced"
       }
 
-      const getRoleNameGroup = async (label: string, teamNumbers: number[]): Promise<RoleNameGroup> => {
-        if (!assignmentSession) {
-          return { label, teams: [] }
+      const getRoleNameGroup = async (label: string, role: ScenarioRole): Promise<RoleNameGroup> => {
+        const teams: TeamRoundData[] = []
+        for (const sessionName of selectedSessions) {
+          const grouped = await getSessionRoleTeams(sessionName)
+          teams.push(...grouped[role])
         }
-        const teams = useUniversePositions
-          ? await getTeamsByNumbersAcrossUniverses(gameMode, teamNumbers, assignmentSession)
-          : await getTeamsByNumbers(gameMode, teamNumbers, undefined, assignmentSession)
         return {
           label,
           teams: teams.map((team) => ({
@@ -132,11 +117,9 @@ export default function CumulativeScenarioAnalysis({
 
       if (scenarioData.id === "1a") {
         // Coercive Pressure
-        const affectedTeams = getScenarioRoleNumbers("1a", roleAssignments)
-        const controlTeams = roleAssignments.control
         
-        const controlGroup = await getAggregatedTeamRoundStats(controlTeams, selectedSessions, "Control Teams")
-        const coerciveGroup = await getAggregatedTeamRoundStats(affectedTeams, selectedSessions, "Coercive Teams")
+        const controlGroup = await getAggregatedRoleRoundStats("control", selectedSessions, "Control Teams")
+        const coerciveGroup = await getAggregatedRoleRoundStats("coercive", selectedSessions, "Coercive Teams")
         
         const maxRound = isLong ? 5 : gameLength
         const lineData: any[] = []
@@ -161,21 +144,18 @@ export default function CumulativeScenarioAnalysis({
               control: ["Control Teams"],
               affected: ["Coercive Teams"],
               roleNameGroups: [
-                await getRoleNameGroup("Control Teams", controlTeams),
-                await getRoleNameGroup("Coercive Teams", affectedTeams),
+                await getRoleNameGroup("Control Teams", "control"),
+                await getRoleNameGroup("Coercive Teams", "coercive"),
               ],
             }
           })
         }
       } else if (scenarioData.id === "1b") {
         // Mimetic Pressure
-        const mimeticTeams = getScenarioRoleNumbers("1b", roleAssignments)
-        const controlTeams = roleAssignments.control
-        const coerciveTeams = roleAssignments.coercive
         
-        const controlGroup = await getAggregatedTeamRoundStats(controlTeams, selectedSessions, "Control Teams")
-        const mimeticGroup = await getAggregatedTeamRoundStats(mimeticTeams, selectedSessions, "Mimetic Teams")
-        const coerciveGroup = await getAggregatedTeamRoundStats(coerciveTeams, selectedSessions, "Coercive Teams")
+        const controlGroup = await getAggregatedRoleRoundStats("control", selectedSessions, "Control Teams")
+        const mimeticGroup = await getAggregatedRoleRoundStats("mimetic", selectedSessions, "Mimetic Teams")
+        const coerciveGroup = await getAggregatedRoleRoundStats("coercive", selectedSessions, "Coercive Teams")
         
         const maxRound = isLong ? 5 : gameLength
         
@@ -198,8 +178,8 @@ export default function CumulativeScenarioAnalysis({
               control: ["Control Teams"],
               affected: ["Mimetic Teams"],
               roleNameGroups: [
-                await getRoleNameGroup("Control Teams", controlTeams),
-                await getRoleNameGroup("Mimetic Teams", mimeticTeams),
+                await getRoleNameGroup("Control Teams", "control"),
+                await getRoleNameGroup("Mimetic Teams", "mimetic"),
               ],
             }
           })
@@ -228,26 +208,21 @@ export default function CumulativeScenarioAnalysis({
               other: ["Coercive Teams"],
               affected: ["Mimetic Teams"],
               roleNameGroups: [
-                await getRoleNameGroup("Control Teams", controlTeams),
-                await getRoleNameGroup("Coercive Teams", coerciveTeams),
-                await getRoleNameGroup("Mimetic Teams", mimeticTeams),
+                await getRoleNameGroup("Control Teams", "control"),
+                await getRoleNameGroup("Coercive Teams", "coercive"),
+                await getRoleNameGroup("Mimetic Teams", "mimetic"),
               ],
             }
           })
         }
       } else if (scenarioData.id === "2a") {
         // Public Goods
-        const publicGoodsTeams = getScenarioRoleNumbers("2a", roleAssignments)
-        const controlTeams = roleAssignments.control
-        const coerciveTeams = roleAssignments.coercive
-        const mimeticTeams = roleAssignments.mimetic
-        const rewardPoolingTeams = roleAssignments.rewardPooling
         
-        const controlGroup = await getAggregatedTeamRoundStats(controlTeams, selectedSessions, "Control Teams")
-        const publicGoodsGroup = await getAggregatedTeamRoundStats(publicGoodsTeams, selectedSessions, "Public Goods Teams")
-        const coerciveGroup = await getAggregatedTeamRoundStats(coerciveTeams, selectedSessions, "Coercive Teams")
-        const mimeticGroup = await getAggregatedTeamRoundStats(mimeticTeams, selectedSessions, "Mimetic Teams")
-        const rewardPoolingGroup = await getAggregatedTeamRoundStats(rewardPoolingTeams, selectedSessions, "Reward Pooling Teams")
+        const controlGroup = await getAggregatedRoleRoundStats("control", selectedSessions, "Control Teams")
+        const publicGoodsGroup = await getAggregatedRoleRoundStats("publicGoods", selectedSessions, "Public Goods Teams")
+        const coerciveGroup = await getAggregatedRoleRoundStats("coercive", selectedSessions, "Coercive Teams")
+        const mimeticGroup = await getAggregatedRoleRoundStats("mimetic", selectedSessions, "Mimetic Teams")
+        const rewardPoolingGroup = await getAggregatedRoleRoundStats("rewardPooling", selectedSessions, "Reward Pooling Teams")
         
         const lineData: any[] = []
         for (let r = 1; r <= gameLength; r++) {
@@ -267,8 +242,8 @@ export default function CumulativeScenarioAnalysis({
               control: ["Control Teams"],
               affected: ["Public Goods Teams"],
               roleNameGroups: [
-                await getRoleNameGroup("Control Teams", controlTeams),
-                await getRoleNameGroup("Public Goods Teams", publicGoodsTeams),
+                await getRoleNameGroup("Control Teams", "control"),
+                await getRoleNameGroup("Public Goods Teams", "publicGoods"),
               ],
             }
           })
@@ -299,24 +274,21 @@ export default function CumulativeScenarioAnalysis({
               control: ["Control Teams"],
               other: ["Coercive Teams", "Mimetic Teams", "Public Goods Teams", "Reward Pooling Teams"],
               roleNameGroups: [
-                await getRoleNameGroup("Control Teams", controlTeams),
-                await getRoleNameGroup("Coercive Teams", coerciveTeams),
-                await getRoleNameGroup("Mimetic Teams", mimeticTeams),
-                await getRoleNameGroup("Public Goods Teams", publicGoodsTeams),
-                await getRoleNameGroup("Reward Pooling Teams", rewardPoolingTeams),
+                await getRoleNameGroup("Control Teams", "control"),
+                await getRoleNameGroup("Coercive Teams", "coercive"),
+                await getRoleNameGroup("Mimetic Teams", "mimetic"),
+                await getRoleNameGroup("Public Goods Teams", "publicGoods"),
+                await getRoleNameGroup("Reward Pooling Teams", "rewardPooling"),
               ],
             },
           })
         }
       } else if (scenarioData.id === "2b") {
         // Reward Pooling
-        const rewardPoolingTeams = getScenarioRoleNumbers("2b", roleAssignments)
-        const controlTeams = roleAssignments.control
-        const mimeticTeams = roleAssignments.mimetic
         
-        const controlGroup = await getAggregatedTeamRoundStats(controlTeams, selectedSessions, "Control Teams")
-        const rewardPoolingGroup = await getAggregatedTeamRoundStats(rewardPoolingTeams, selectedSessions, "Reward Pooling Teams")
-        const mimeticGroup = await getAggregatedTeamRoundStats(mimeticTeams, selectedSessions, "Mimetic Teams")
+        const controlGroup = await getAggregatedRoleRoundStats("control", selectedSessions, "Control Teams")
+        const rewardPoolingGroup = await getAggregatedRoleRoundStats("rewardPooling", selectedSessions, "Reward Pooling Teams")
+        const mimeticGroup = await getAggregatedRoleRoundStats("mimetic", selectedSessions, "Mimetic Teams")
         
         // Graph 1: Control vs Reward Pooling
         const lineData1: any[] = []
@@ -337,8 +309,8 @@ export default function CumulativeScenarioAnalysis({
               control: ["Control Teams"],
               affected: ["Reward Pooling Teams"],
               roleNameGroups: [
-                await getRoleNameGroup("Control Teams", controlTeams),
-                await getRoleNameGroup("Reward Pooling Teams", rewardPoolingTeams),
+                await getRoleNameGroup("Control Teams", "control"),
+                await getRoleNameGroup("Reward Pooling Teams", "rewardPooling"),
               ],
             }
           })
@@ -367,9 +339,9 @@ export default function CumulativeScenarioAnalysis({
               other: ["Mimetic Teams"],
               affected: ["Reward Pooling Teams"],
               roleNameGroups: [
-                await getRoleNameGroup("Control Teams", controlTeams),
-                await getRoleNameGroup("Mimetic Teams", mimeticTeams),
-                await getRoleNameGroup("Reward Pooling Teams", rewardPoolingTeams),
+                await getRoleNameGroup("Control Teams", "control"),
+                await getRoleNameGroup("Mimetic Teams", "mimetic"),
+                await getRoleNameGroup("Reward Pooling Teams", "rewardPooling"),
               ],
             }
           })

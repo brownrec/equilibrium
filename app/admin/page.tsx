@@ -7,36 +7,38 @@ import { Trophy, RefreshCw, Eye, EyeOff, Play, Clock, CheckCircle, Settings, Bar
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { getAllTeams, getGameState, updateGameState, getAllBidsForRound, getAllWonOrders, getGreenwashingScenarioAssignments, applyGreenwashingPenalty, checkBadgePathResults, getAllTeamsReadyStatus, resetSessionTeamsForRoundStart, getSurveyPreferences, getSurveySessionRegistration, markSurveySessionEnded, sortTeamsByEco, loadTeamData, getTeamStrategyProfile } from "@/lib/team-operations"
+import { getAllTeams, getGameState, updateGameState, patchGameState, getAllWonOrders, getAllTeamsReadyStatus, getSessionTeamsLite, resetSessionTeamsForRoundStart, getSurveyPreferences, getSurveySessionRegistration, markSurveySessionEnded, sortTeamsByEco, getTeamStrategyProfile } from "@/lib/team-operations"
 import { TeamData } from "@/lib/team-operations"
-import { Order, getRequirementDisplay, calculateOrderWinner, Bid } from "@/lib/game-utils"
+import { Order, getRequirementDisplay } from "@/lib/game-utils"
+import {
+  GreenwashingAudit,
+  advanceToRound,
+  applyGreenwashingAudit,
+  clearEngineStateForOfficialStart,
+  prepareGreenwashingAudit,
+  settleRound,
+} from "@/lib/round-engine"
 import ordersData from "@/data/orders.json"
 import scenariosData from "@/data/scenarios.json"
 import {
   getGameLength,
   shouldShowPremiumOrder,
   getScenarioRound,
-  getScenarioAffectedRounds,
-  getRewardRound,
   isLargeCohortGame,
   getUniverseDisplay,
   getOrderScaleForTeamCount,
-  getRewardPoolConfigForTeamCount,
   isLongGame,
 } from "@/lib/game-mode-utils"
 import {
-  getOrderPayoutCredits,
-  getRoundIncomeForDifficulty,
   scaleBadgeTargetScore,
   scaleGreenwashingPenalty,
   scaleOrderByDifficulty,
   scaleRewardCredits,
 } from "@/lib/balance-config"
-import { getUniversesForGameMode } from "@/lib/team-operations"
-import { recordWonOrder, updateTeamStats, getTeamWonOrders, processRewardPool, getPurchasedInvestments } from "@/lib/team-operations"
-import { recordRoundStats, getBalancedScenarioRoleAssignments, normalizeStrategyProfile, STRATEGY_COLORS } from "@/lib/debrief-operations"
+import { normalizeStrategyProfile, STRATEGY_COLORS } from "@/lib/debrief-operations"
 import MainLeaderboard from "@/components/debrief/MainLeaderboard"
 import { supabase } from "@/lib/supabase"
+import { getCountdownRemainingSeconds, synthesizeEndsAtFromRemaining } from "@/lib/sync-utils"
 
 function AdminPageContent() {
   const router = useRouter()
@@ -59,6 +61,7 @@ function AdminPageContent() {
   const [allTeamsReady, setAllTeamsReady] = useState(false)
   const [showAllReadyNotification, setShowAllReadyNotification] = useState(false)
   const [lastMinuteCountdown, setLastMinuteCountdown] = useState<number | null>(null)
+  const [lastMinuteEndsAt, setLastMinuteEndsAt] = useState<string | null>(null)
   const [allWonOrders, setAllWonOrders] = useState<Set<string>>(new Set()) // Track all won orders across all teams (for premium orders)
   const [showGreenwashingPopup, setShowGreenwashingPopup] = useState(false)
   const [greenwashingPenalizedTeams, setGreenwashingPenalizedTeams] = useState<Array<{ team_id: string; team_name: string }>>([])
@@ -69,6 +72,8 @@ function AdminPageContent() {
   const [greenwashingThreatFineCredits, setGreenwashingThreatFineCredits] = useState(15)
   const [greenwashingIncentiveTarget, setGreenwashingIncentiveTarget] = useState(65)
   const [greenwashingIncentiveBonusCredits, setGreenwashingIncentiveBonusCredits] = useState(30)
+  const [greenwashingAudit, setGreenwashingAudit] = useState<GreenwashingAudit | null>(null)
+  const [applyingGreenwashing, setApplyingGreenwashing] = useState(false)
   const [pendingNextRound, setPendingNextRound] = useState<number | null>(null) // Store next round number when showing popup
   const [showRoundNewsFlash, setShowRoundNewsFlash] = useState(false)
   const [pendingRoundNewsFlash, setPendingRoundNewsFlash] = useState<number | null>(null)
@@ -76,6 +81,9 @@ function AdminPageContent() {
   const [sessionName, setSessionName] = useState<string | null>(null)
   const [teamsReadyStatus, setTeamsReadyStatus] = useState<Array<{ team_id: string; team_name: string; is_ready: boolean; universe?: string | null; strategy_profile?: string | null }>>([])
   const [winnersCalculatedForRound, setWinnersCalculatedForRound] = useState<number | null>(null)
+  // Round whose calculation failed: stops the automatic retry loop and shows a retry button.
+  const [settleFailedRound, setSettleFailedRound] = useState<number | null>(null)
+  const [advancingRound, setAdvancingRound] = useState(false)
   const [bidderCountsByOrder, setBidderCountsByOrder] = useState<Record<string, number>>({})
   const [hasRoundOneStarted, setHasRoundOneStarted] = useState(false)
   const [showConfirmModal, setShowConfirmModal] = useState(false)
@@ -93,7 +101,14 @@ function AdminPageContent() {
   const [surveyOptIn, setSurveyOptIn] = useState(false)
   const [surveyEmail, setSurveyEmail] = useState("")
   const endingRoundRef = useRef(false)
-  const lastMinutePersistedAtRef = useRef(0)
+  const settlingRef = useRef(false)
+  const advancingRef = useRef(false)
+  const readyRefreshTimerRef = useRef<number | null>(null)
+  const readyRefreshForceRef = useRef(false)
+  const wonOrdersRefreshTimerRef = useRef<number | null>(null)
+  const sessionTeamsCacheRef = useRef<{ at: number; teams: TeamData[] }>({ at: 0, teams: [] })
+  const READY_TEAMS_CACHE_TTL_MS = 20000
+  const READY_STATUS_FALLBACK_POLL_MS = 12000
 
   // Get current round orders (including premium orders P1, P2, and P3 for long games, but exclude if already won)
   // Note: Admin page manages all game modes, so we need to get game mode from teams or make it configurable
@@ -155,35 +170,6 @@ function AdminPageContent() {
 
   const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
-  const waitForRoundEndedState = async (
-    activeSession: string | undefined,
-    expectedRound: number
-  ): Promise<boolean> => {
-    for (let attempt = 0; attempt < 5; attempt += 1) {
-      const state = await getGameState(activeSession)
-      if (state && state.round_ended && Number(state.current_round) === Number(expectedRound)) {
-        return true
-      }
-      await wait(200 + attempt * 150)
-    }
-    return false
-  }
-
-  const applyTeamCreditDelta = async (
-    teamId: string,
-    creditDelta: number,
-    options?: { currentRound?: number }
-  ): Promise<number | null> => {
-    const latestTeam = await loadTeamData(teamId)
-    if (!latestTeam) return null
-    const updatedCredits = Number(latestTeam.credits || 0) + Number(creditDelta || 0)
-    const payload: { credits: number; current_round?: number } = { credits: updatedCredits }
-    if (typeof options?.currentRound === "number") {
-      payload.current_round = options.currentRound
-    }
-    await updateTeamStats(teamId, payload)
-    return updatedCredits
-  }
   const headerPadding = compactLayout ? "0.75rem 1.5rem" : "1rem 2rem"
   const mainPadding = compactLayout ? "1rem 1.25rem" : "2rem"
   const orderCardHeight = compactLayout ? (roundEnded ? "352px" : "320px") : (roundEnded ? "410px" : "380px")
@@ -249,17 +235,37 @@ function AdminPageContent() {
 
   const buildGamePhaseWithLastMinute = (
     rawPhase: string | null | undefined,
-    lastMinuteEndsAt: string | null,
+    lastMinuteEndsAtValue: string | null,
     lastMinuteRemainingSeconds: number | null
   ): string => {
     const parsed = parseGamePhaseMeta(rawPhase)
     const nextMeta = {
       ...parsed.meta,
       phase: parsed.phase,
-      lastMinuteEndsAt,
+      lastMinuteEndsAt: lastMinuteEndsAtValue,
       lastMinuteRemainingSeconds,
     }
     return JSON.stringify(nextMeta)
+  }
+
+  const applyLastMinuteFromPhase = (rawPhase: string | null | undefined, roundIsEnded: boolean) => {
+    if (roundIsEnded) {
+      setLastMinuteEndsAt(null)
+      setLastMinuteCountdown(null)
+      return
+    }
+    const parsedPhase = parseGamePhaseMeta(rawPhase)
+    const endsAt =
+      parsedPhase.lastMinuteEndsAt ||
+      synthesizeEndsAtFromRemaining(parsedPhase.lastMinuteRemainingSeconds)
+    if (!endsAt) {
+      setLastMinuteEndsAt(null)
+      setLastMinuteCountdown(null)
+      return
+    }
+    const remaining = getCountdownRemainingSeconds(endsAt, parsedPhase.lastMinuteRemainingSeconds)
+    setLastMinuteEndsAt(endsAt)
+    setLastMinuteCountdown(remaining !== null && remaining > 0 ? remaining : null)
   }
 
   useEffect(() => {
@@ -390,18 +396,40 @@ function AdminPageContent() {
         } else {
           setRoundStarted(false)
         }
-        const parsedPhase = parseGamePhaseMeta(gameState.game_phase)
-        if (!gameState.round_ended && parsedPhase.lastMinuteRemainingSeconds !== null) {
-          setLastMinuteCountdown(parsedPhase.lastMinuteRemainingSeconds > 0 ? parsedPhase.lastMinuteRemainingSeconds : null)
-        } else {
-          setLastMinuteCountdown(null)
-        }
+        applyLastMinuteFromPhase(gameState.game_phase, !!gameState.round_ended)
       }
     } catch (error) {
       console.error("Error loading admin data:", error)
     } finally {
       setLoading(false)
     }
+  }
+
+  // One write path for the facilitator's round controls. With a known session the
+  // write is atomic and touches only the named columns, so it cannot undo a change
+  // made a moment earlier by the round settlement (or by a second facilitator tab).
+  const writeGameState = async (
+    updates: { current_round?: number; round_ended?: boolean; round_start_time?: string | null },
+    lastMinuteEndsAtValue: string | null,
+    lastMinuteRemainingSeconds: number | null
+  ): Promise<boolean> => {
+    const activeSession = sessionName || scopedSessionFromUrl || undefined
+    if (activeSession) {
+      const saved = await patchGameState(activeSession, updates, {
+        lastMinuteEndsAt: lastMinuteEndsAtValue,
+        lastMinuteRemainingSeconds,
+      })
+      if (saved) return true
+    }
+    // No session in the address (old link) or the atomic write failed: previous behaviour.
+    const latestState = await getGameState(activeSession)
+    return updateGameState(
+      {
+        ...updates,
+        game_phase: buildGamePhaseWithLastMinute(latestState?.game_phase, lastMinuteEndsAtValue, lastMinuteRemainingSeconds),
+      },
+      activeSession
+    )
   }
 
   // Start round
@@ -413,618 +441,138 @@ function AdminPageContent() {
         if (!resetSuccess) {
           console.warn("Round 1 reset could not fully complete. Starting round anyway.")
         }
+        // Practice-round payouts, loans and scenario markers must not carry into the official game.
+        await clearEngineStateForOfficialStart(sessionName)
       } catch (error) {
         console.warn("Round 1 reset threw an error. Starting round anyway.", error)
       }
     }
 
-    const latestState = await getGameState(sessionName || scopedSessionFromUrl || undefined)
     const now = new Date().toISOString()
-    await updateGameState({
-      round_start_time: now,
-      round_ended: false,
-      game_phase: buildGamePhaseWithLastMinute(latestState?.game_phase, null, null),
-    }, sessionName || scopedSessionFromUrl || undefined)
+    await writeGameState({ round_start_time: now, round_ended: false }, null, null)
     setRoundStarted(true)
     setRoundEnded(false)
     setHasRoundOneStarted(true)
     setAllTeamsReady(false)
     setShowAllReadyNotification(false)
     setBidderCountsByOrder({})
+    setWinnersData([])
+    setWinnersCalculatedForRound(null)
+    setSettleFailedRound(null)
   }
 
-  // Calculate winners and update leaderboard
-  const handleCalculateWinners = async (options?: { skipRoundStateCheck?: boolean }) => {
+  // Calculate winners and apply every end-of-round settlement.
+  // All of it runs in lib/round-engine.ts and is safe to repeat: reloading this screen,
+  // a second facilitator tab or a retry never pays a team twice.
+  const handleCalculateWinners = async () => {
     const activeSession = sessionName || scopedSessionFromUrl || undefined
-    const roundEndedConfirmed = options?.skipRoundStateCheck
-      ? true
-      : await waitForRoundEndedState(activeSession, currentRound)
-    if (!roundEndedConfirmed) {
-      return
-    }
+    if (!activeSession || settlingRef.current) return
+    settlingRef.current = true
     setCalculatingWinners(true)
-    const winners: Array<{ orderId: string; orderName: string; winnerTeam: string; bidAmount: number; universe?: string | null }> = []
-    
+    const roundToSettle = currentRound
+
     try {
-      // Re-check won premiums from DB right before calculation to avoid stale UI state.
-      const wonPremiumOrderIdsForCalc = new Set((await getAllWonOrders(activeSession)).map((won) => won.order_id))
-      const roundOrdersForWinnerCalc = currentRoundOrders.filter((order) => !order.id.startsWith("P") || !wonPremiumOrderIdsForCalc.has(order.id))
-      const roundBids = await getAllBidsForRound(currentRound)
-      const scopedTeamsForBidCount = await getAllTeams(
-        adminGameMode,
-        selectedUniverse !== "all" ? selectedUniverse : undefined,
-        activeSession
+      const runSettlement = () =>
+        settleRound({
+          sessionName: activeSession,
+          gameMode: adminGameMode,
+          difficulty: adminDifficulty,
+          round: roundToSettle,
+        })
+
+      let result = await runSettlement()
+      // The round-ended flag can take a moment to become visible right after it is written.
+      for (let attempt = 0; result.status === "not_ended" && attempt < 4; attempt += 1) {
+        await wait(300 + attempt * 200)
+        result = await runSettlement()
+      }
+      if (result.status === "not_ended") return
+
+      // Something could not be saved: run it again. Steps already applied are skipped.
+      for (let attempt = 0; attempt < 2 && (result.status === "error" || result.issues.length > 0); attempt += 1) {
+        await wait(1200)
+        result = await runSettlement()
+      }
+
+      if (result.status === "error" || result.status === "busy") {
+        setSettleFailedRound(roundToSettle)
+        setAlertModalConfig({
+          title: "Round calculation incomplete",
+          message: `${result.issues.join("\n") || "The round could not be calculated."}\n\nNothing was paid twice. Press "Retry calculation" to finish.`,
+        })
+        setShowAlertModal(true)
+        return
+      }
+
+      const scopedTeamIds = new Set(
+        result.teams
+          .filter((team) => selectedUniverse === "all" || team.universe === selectedUniverse)
+          .map((team) => team.id)
       )
-      const scopedTeamIds = new Set(scopedTeamsForBidCount.map((team) => team.id))
       const bidderCounts: Record<string, number> = {}
-      roundOrdersForWinnerCalc.forEach((order) => {
-        bidderCounts[order.id] = 0
-      })
-      roundBids.forEach((bid) => {
+      result.bids.forEach((bid) => {
         if (!scopedTeamIds.has(bid.team_id)) return
         bidderCounts[bid.order_id] = (bidderCounts[bid.order_id] || 0) + 1
       })
       setBidderCountsByOrder(bidderCounts)
-      const scenariosData = await import("@/data/scenarios.json").then(m => m.default)
 
-      // For large cohort games, calculate winners per universe
-      if (isLargeCohortGame(adminGameMode) && selectedUniverse === "all" && availableUniverses.length > 0) {
-        // Calculate winners for each universe separately
-        for (const universeLetter of availableUniverses) {
-          const universeTeams = await getAllTeams(adminGameMode, universeLetter, activeSession)
-          const universeTeamById = new Map(universeTeams.map((team) => [team.id, team]))
-          const getUniverseTeam = async (teamId: string) => {
-            const cached = universeTeamById.get(teamId)
-            if (cached) return cached
-            const loaded = await loadTeamData(teamId)
-            if (loaded) {
-              universeTeamById.set(teamId, loaded)
-            }
-            return loaded
-          }
-          const sortedUniverseTeams = [...universeTeams].sort(
-            (a, b) => new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime()
-          )
-          const roleAssignments = await getBalancedScenarioRoleAssignments(adminGameMode, activeSession, universeLetter)
-          const coerciveAssignedNumbers = new Set(roleAssignments.coercive)
-          const activeScenario1a = (scenariosData as any[]).find((scenario: any) => {
-            const affectedRounds = getScenarioAffectedRounds(scenario, adminGameMode)
-            return scenario.id === "1a" && affectedRounds?.includes(currentRound)
-          })
-          const scenario1aOrderTypes = new Set<string>(activeScenario1a?.effects?.orderTypes || [])
-          const scenario1aRequiredInvestment = String(activeScenario1a?.effects?.requiredInvestment || "C1")
-          const scenario1aBlockedTeamIds = new Set<string>()
-          if (activeScenario1a) {
-            for (let index = 0; index < sortedUniverseTeams.length; index += 1) {
-              const team = sortedUniverseTeams[index]
-              const teamNumber = index + 1
-              if (!coerciveAssignedNumbers.has(teamNumber)) continue
-              const investments = await getPurchasedInvestments(team.id)
-              if (!investments.includes(scenario1aRequiredInvestment)) {
-                scenario1aBlockedTeamIds.add(team.id)
-              }
-            }
-          }
-          const teamIds = universeTeams.map(t => t.id)
-          const universeBids = await getAllBidsForRound(currentRound, teamIds)
-          const provisionalUniverseWinners: Array<{
-            order: typeof roundOrdersForWinnerCalc[number]
-            teamId: string
-            bidAmount: number
-          }> = []
-          const universeOrderCandidates = new Map<string, Bid[]>()
-          const universeOrderPrioritization = new Map<string, "env_points" | undefined>()
-          
-          for (const order of roundOrdersForWinnerCalc) {
-            const orderBids = universeBids.filter(b => b.order_id === order.id)
-            if (orderBids.length === 0) {
-              winners.push({
-                orderId: order.id,
-                orderName: `${order.id}. ${order.name}`,
-                winnerTeam: "No bids",
-                bidAmount: 0,
-                universe: universeLetter,
-              })
-              continue
-            }
-            const orderType = order.id.slice(-1)
-            const eligibleOrderBids =
-              activeScenario1a && scenario1aOrderTypes.has(orderType)
-                ? orderBids.filter((bid) => !scenario1aBlockedTeamIds.has(bid.team_id))
-                : orderBids
-            if (eligibleOrderBids.length === 0) {
-              winners.push({
-                orderId: order.id,
-                orderName: `${order.id}. ${order.name}`,
-                winnerTeam: "No eligible winner",
-                bidAmount: 0,
-                universe: universeLetter,
-              })
-              continue
-            }
-
-            const bidsWithStats: Bid[] = []
-            for (const bid of eligibleOrderBids) {
-              const team = await getUniverseTeam(bid.team_id)
-              bidsWithStats.push({
-                orderId: bid.order_id,
-                bidAmount: bid.bid_amount,
-                teamId: bid.team_id,
-                teamCredits: team?.credits || 0,
-                teamStats: {
-                  eco: team?.eco_points || 0,
-                  env: team?.env_points || 0,
-                  soc: team?.soc_points || 0,
-                },
-              })
-            }
-            universeOrderCandidates.set(order.id, bidsWithStats)
-
-            let prioritizationType: "env_points" | undefined = undefined
-            const activeScenario1b = (scenariosData as any[]).find((scenario: any) => {
-              const affectedRounds = getScenarioAffectedRounds(scenario, adminGameMode)
-              return scenario.id === "1b" && 
-                     affectedRounds && 
-                     affectedRounds.includes(currentRound) &&
-                     scenario.effects?.orderTypes?.includes(orderType)
-            })
-            
-            if (activeScenario1b) {
-              prioritizationType = activeScenario1b.effects.prioritizationType as "env_points"
-            }
-            universeOrderPrioritization.set(order.id, prioritizationType)
-
-            const winner = calculateOrderWinner(order, bidsWithStats, prioritizationType)
-
-            if (winner && winner.teamId) {
-              provisionalUniverseWinners.push({
-                order,
-                teamId: winner.teamId,
-                bidAmount: winner.bidAmount,
-              })
-            } else {
-              winners.push({
-                orderId: order.id,
-                orderName: `${order.id}. ${order.name}`,
-                winnerTeam: "No eligible winner",
-                bidAmount: 0,
-                universe: universeLetter,
-              })
-            }
-          }
-
-          // Teams can submit up to two bids, but can only win one order (their highest bid win).
-          const selectedUniverseWinnerByTeam = new Map<string, { order: typeof roundOrdersForWinnerCalc[number]; bidAmount: number }>()
-          for (const candidate of [...provisionalUniverseWinners].sort((a, b) => b.bidAmount - a.bidAmount)) {
-            if (!selectedUniverseWinnerByTeam.has(candidate.teamId)) {
-              selectedUniverseWinnerByTeam.set(candidate.teamId, {
-                order: candidate.order,
-                bidAmount: candidate.bidAmount,
-              })
-            }
-          }
-
-          // Re-allocate displaced order winners to next eligible teams (if available).
-          const selectedUniverseOrderIds = new Set(
-            Array.from(selectedUniverseWinnerByTeam.values()).map((selection) => selection.order.id)
-          )
-          const selectedUniverseTeamIds = new Set(selectedUniverseWinnerByTeam.keys())
-          for (const order of roundOrdersForWinnerCalc) {
-            if (selectedUniverseOrderIds.has(order.id)) continue
-            const orderCandidates = universeOrderCandidates.get(order.id) || []
-            if (orderCandidates.length === 0) continue
-            const remainingCandidates = orderCandidates.filter(
-              (candidate) => candidate.teamId && !selectedUniverseTeamIds.has(candidate.teamId)
-            )
-            if (remainingCandidates.length === 0) continue
-            const fallbackWinner = calculateOrderWinner(
-              order,
-              remainingCandidates,
-              universeOrderPrioritization.get(order.id)
-            )
-            if (fallbackWinner?.teamId) {
-              selectedUniverseWinnerByTeam.set(fallbackWinner.teamId, {
-                order,
-                bidAmount: fallbackWinner.bidAmount,
-              })
-              selectedUniverseTeamIds.add(fallbackWinner.teamId)
-              selectedUniverseOrderIds.add(order.id)
-            }
-          }
-
-          for (const [teamId, selection] of selectedUniverseWinnerByTeam.entries()) {
-            const winningTeam = await getUniverseTeam(teamId)
-            winners.push({
-              orderId: selection.order.id,
-              orderName: `${selection.order.id}. ${selection.order.name}`,
-              winnerTeam: winningTeam?.team_name || "Unknown",
-              bidAmount: selection.bidAmount,
-              universe: universeLetter,
-            })
-            await recordWonOrder(teamId, selection.order.id, currentRound, selection.order.revenue)
-            if (winningTeam) {
-              const payoutCredits = getOrderPayoutCredits(selection.order, selection.bidAmount, adminDifficulty)
-              const updatedCredits = await applyTeamCreditDelta(teamId, payoutCredits)
-              if (updatedCredits !== null) {
-                winningTeam.credits = updatedCredits
-              }
-            }
-          }
-
-          const initialUniverseCandidateOrderIds = new Set(
-            provisionalUniverseWinners.map((candidate) => candidate.order.id)
-          )
-          for (const candidate of provisionalUniverseWinners) {
-            if (!selectedUniverseOrderIds.has(candidate.order.id) && initialUniverseCandidateOrderIds.has(candidate.order.id)) {
-              winners.push({
-                orderId: candidate.order.id,
-                orderName: `${candidate.order.id}. ${candidate.order.name}`,
-                winnerTeam: "No eligible winner",
-                bidAmount: 0,
-                universe: universeLetter,
-              })
-            }
-          }
-          
-          // Update progress tracking for universe teams
-          for (const team of universeTeams) {
-            const wonOrders = await getTeamWonOrders(team.id)
-            const wonThisRound = wonOrders.some(w => w.round === currentRound)
-            const madeProgress = wonThisRound
-            const currentConsecutive = team.consecutive_rounds_without_progress || 0
-            const newConsecutive = madeProgress ? 0 : currentConsecutive + 1
-
-            await updateTeamStats(team.id, {
-              consecutive_rounds_without_progress: newConsecutive,
-            })
-            await recordRoundStats(team.id, currentRound)
-          }
-        }
-      } else {
-        // Single universe or small cohort game - calculate normally
-        const universeFilter = selectedUniverse !== "all" ? selectedUniverse : undefined
-        const allBids = await getAllBidsForRound(currentRound)
-        const allTeams = await getAllTeams(adminGameMode, universeFilter, activeSession)
-        const teamById = new Map(allTeams.map((team) => [team.id, team]))
-        const getTeam = async (teamId: string) => {
-          const cached = teamById.get(teamId)
-          if (cached) return cached
-          const loaded = await loadTeamData(teamId)
-          if (loaded) {
-            teamById.set(teamId, loaded)
-          }
-          return loaded
-        }
-        const sortedTeams = [...allTeams].sort(
-          (a, b) => new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime()
-        )
-        const roleAssignments = await getBalancedScenarioRoleAssignments(adminGameMode, activeSession, universeFilter)
-        const coerciveAssignedNumbers = new Set(roleAssignments.coercive)
-        const activeScenario1a = (scenariosData as any[]).find((scenario: any) => {
-          const affectedRounds = getScenarioAffectedRounds(scenario, adminGameMode)
-          return scenario.id === "1a" && affectedRounds?.includes(currentRound)
-        })
-        const scenario1aOrderTypes = new Set<string>(activeScenario1a?.effects?.orderTypes || [])
-        const scenario1aRequiredInvestment = String(activeScenario1a?.effects?.requiredInvestment || "C1")
-        const scenario1aBlockedTeamIds = new Set<string>()
-        if (activeScenario1a) {
-          for (let index = 0; index < sortedTeams.length; index += 1) {
-            const team = sortedTeams[index]
-            const teamNumber = index + 1
-            if (!coerciveAssignedNumbers.has(teamNumber)) continue
-            const investments = await getPurchasedInvestments(team.id)
-            if (!investments.includes(scenario1aRequiredInvestment)) {
-              scenario1aBlockedTeamIds.add(team.id)
-            }
-          }
-        }
-        const teamIds = allTeams.map(t => t.id)
-        const filteredBids = teamIds.length > 0 ? allBids.filter(b => teamIds.includes(b.team_id)) : allBids
-        const provisionalWinners: Array<{
-          order: typeof roundOrdersForWinnerCalc[number]
-          teamId: string
-          bidAmount: number
-        }> = []
-        const orderCandidatesById = new Map<string, Bid[]>()
-        const orderPrioritizationById = new Map<string, "env_points" | undefined>()
-
-        for (const order of roundOrdersForWinnerCalc) {
-          const orderBids = filteredBids.filter(b => b.order_id === order.id)
-          if (orderBids.length === 0) {
-            winners.push({
-              orderId: order.id,
-              orderName: `${order.id}. ${order.name}`,
-              winnerTeam: "No bids",
-              bidAmount: 0,
-            })
-            continue
-          }
-          const orderType = order.id.slice(-1)
-          const eligibleOrderBids =
-            activeScenario1a && scenario1aOrderTypes.has(orderType)
-              ? orderBids.filter((bid) => !scenario1aBlockedTeamIds.has(bid.team_id))
-              : orderBids
-          if (eligibleOrderBids.length === 0) {
-            winners.push({
-              orderId: order.id,
-              orderName: `${order.id}. ${order.name}`,
-              winnerTeam: "No eligible winner",
-              bidAmount: 0,
-            })
-            continue
-          }
-
-          // Get team stats for each bidder
-          const bidsWithStats: Bid[] = []
-          for (const bid of eligibleOrderBids) {
-            const team = await getTeam(bid.team_id)
-            bidsWithStats.push({
-              orderId: bid.order_id,
-              bidAmount: bid.bid_amount,
-              teamId: bid.team_id,
-              teamCredits: team?.credits || 0,
-              teamStats: {
-                eco: team?.eco_points || 0,
-                env: team?.env_points || 0,
-                soc: team?.soc_points || 0,
-              },
-            })
-          }
-          orderCandidatesById.set(order.id, bidsWithStats)
-
-          // Check if scenario 1b (Mimetic Pressure) is active for this round
-          // This prioritizes teams with higher env_points for C & D orders
-          let prioritizationType: "env_points" | undefined = undefined
-          
-          const activeScenario1b = (scenariosData as any[]).find((scenario: any) => {
-            const affectedRounds = getScenarioAffectedRounds(scenario, adminGameMode)
-            return scenario.id === "1b" && 
-                   affectedRounds && 
-                   affectedRounds.includes(currentRound) &&
-                   scenario.effects?.orderTypes?.includes(orderType)
-          })
-          
-          if (activeScenario1b) {
-            prioritizationType = activeScenario1b.effects.prioritizationType as "env_points"
-          }
-          orderPrioritizationById.set(order.id, prioritizationType)
-
-          // Calculate winner with prioritization if applicable
-          const winner = calculateOrderWinner(order, bidsWithStats, prioritizationType)
-
-          if (winner && winner.teamId) {
-            provisionalWinners.push({
-              order,
-              teamId: winner.teamId,
-              bidAmount: winner.bidAmount,
-            })
-          } else {
-            winners.push({
-              orderId: order.id,
-              orderName: `${order.id}. ${order.name}`,
-              winnerTeam: "No eligible winner",
-              bidAmount: 0,
-            })
-          }
-        }
-
-        // Teams can submit up to two bids, but can only win one order (their highest bid win).
-        const selectedWinnerByTeam = new Map<string, { order: typeof roundOrdersForWinnerCalc[number]; bidAmount: number }>()
-        for (const candidate of [...provisionalWinners].sort((a, b) => b.bidAmount - a.bidAmount)) {
-          if (!selectedWinnerByTeam.has(candidate.teamId)) {
-            selectedWinnerByTeam.set(candidate.teamId, {
-              order: candidate.order,
-              bidAmount: candidate.bidAmount,
-            })
-          }
-        }
-
-        // Re-allocate displaced order winners to next eligible teams (if available).
-        const selectedOrderIds = new Set(
-          Array.from(selectedWinnerByTeam.values()).map((selection) => selection.order.id)
-        )
-        const selectedTeamIds = new Set(selectedWinnerByTeam.keys())
-        for (const order of roundOrdersForWinnerCalc) {
-          if (selectedOrderIds.has(order.id)) continue
-          const orderCandidates = orderCandidatesById.get(order.id) || []
-          if (orderCandidates.length === 0) continue
-          const remainingCandidates = orderCandidates.filter(
-            (candidate) => candidate.teamId && !selectedTeamIds.has(candidate.teamId)
-          )
-          if (remainingCandidates.length === 0) continue
-          const fallbackWinner = calculateOrderWinner(
-            order,
-            remainingCandidates,
-            orderPrioritizationById.get(order.id)
-          )
-          if (fallbackWinner?.teamId) {
-            selectedWinnerByTeam.set(fallbackWinner.teamId, {
-              order,
-              bidAmount: fallbackWinner.bidAmount,
-            })
-            selectedTeamIds.add(fallbackWinner.teamId)
-            selectedOrderIds.add(order.id)
-          }
-        }
-
-        for (const [teamId, selection] of selectedWinnerByTeam.entries()) {
-          const winningTeam = await getTeam(teamId)
-          winners.push({
-            orderId: selection.order.id,
-            orderName: `${selection.order.id}. ${selection.order.name}`,
-            winnerTeam: winningTeam?.team_name || "Unknown",
-            bidAmount: selection.bidAmount,
-          })
-          await recordWonOrder(teamId, selection.order.id, currentRound, selection.order.revenue)
-          if (winningTeam) {
-            const payoutCredits = getOrderPayoutCredits(selection.order, selection.bidAmount, adminDifficulty)
-            const updatedCredits = await applyTeamCreditDelta(teamId, payoutCredits)
-            if (updatedCredits !== null) {
-              winningTeam.credits = updatedCredits
-            }
-          }
-        }
-
-        const initialCandidateOrderIds = new Set(
-          provisionalWinners.map((candidate) => candidate.order.id)
-        )
-        for (const candidate of provisionalWinners) {
-          if (!selectedOrderIds.has(candidate.order.id) && initialCandidateOrderIds.has(candidate.order.id)) {
-            winners.push({
-              orderId: candidate.order.id,
-              orderName: `${candidate.order.id}. ${candidate.order.name}`,
-              winnerTeam: "No eligible winner",
-              bidAmount: 0,
-            })
-          }
-        }
-
-        // Update progress tracking for all teams
-        for (const team of allTeams) {
-          const wonOrders = await getTeamWonOrders(team.id)
-          const wonThisRound = wonOrders.some(w => w.round === currentRound)
-          const madeProgress = wonThisRound
-          const currentConsecutive = team.consecutive_rounds_without_progress || 0
-          const newConsecutive = madeProgress ? 0 : currentConsecutive + 1
-
-          await updateTeamStats(team.id, {
-            consecutive_rounds_without_progress: newConsecutive,
-          })
-          
-          // Record round stats for debrief
-          await recordRoundStats(team.id, currentRound)
-        }
-      }
-
-      // Process workplace safety fund scenarios (Scenario 2a)
-      const workplaceSafetyScenarios = (scenariosData as any[]).filter((scenario: any) => {
-        if (scenario.effects?.type !== "workplaceSafetyFund") return false
-        const checkRound = Number(scenario.effects?.checkRound || 4)
-        return checkRound === currentRound
-      })
-
-      for (const scenario of workplaceSafetyScenarios) {
-        const scopedUniverse = selectedUniverse !== "all" ? selectedUniverse : undefined
-        const scopedTeams = await getAllTeams(adminGameMode, scopedUniverse, activeSession)
-        const sortedTeams = [...scopedTeams].sort(
-          (a, b) => new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime()
-        )
-        if (!sortedTeams.length) continue
-
-        const roleAssignments = await getBalancedScenarioRoleAssignments(adminGameMode, sessionName, scopedUniverse)
-        const assignedNumbers = new Set(roleAssignments.publicGoods)
-        const assignedTeams = sortedTeams.filter((_, index) => assignedNumbers.has(index + 1))
-        const requiredInvestment = String(scenario.effects?.targetInvestment || "A1")
-        const targetTeams = Number(scenario.effects?.targetTeams || 6)
-        const bonusPoints = Number(scenario.effects?.bonusPoints || 6)
-
-        const matchedTeams: TeamData[] = []
-        for (const team of assignedTeams) {
-          const investments = await getPurchasedInvestments(team.id)
-          if (investments.includes(requiredInvestment)) {
-            matchedTeams.push(team)
-          }
-        }
-
-        if (matchedTeams.length >= targetTeams) {
-          for (const team of matchedTeams) {
-            const nextSocPoints = Number(team.soc_points || 0) + bonusPoints
-            await updateTeamStats(team.id, { soc_points: nextSocPoints })
-          }
-        }
-      }
-
-      // Process reward pooling scenarios (check if this is the reward round)
-      const rewardPoolScenarios = (scenariosData as any[]).filter((scenario: any) => {
-        if (scenario.effects?.type === "rewardPool") {
-          const rewardRound = getRewardRound(scenario, adminGameMode)
-          return rewardRound === currentRound
-        }
-        return false
-      })
-      
-      for (const scenario of rewardPoolScenarios) {
-        const scopedTeams = await getAllTeams(
-          adminGameMode,
-          selectedUniverse !== "all" ? selectedUniverse : undefined,
-          activeSession
-        )
-        const applyRewardPoolForTeams = async (teamsForPool: TeamData[]) => {
-          if (!teamsForPool.length) return
-          const teamCountForScenario = Math.max(1, teamsForPool.length)
-          const defaultRewardPoolConfig = getRewardPoolConfigForTeamCount(teamCountForScenario)
-          const scenarioRewards = Array.isArray(scenario.effects?.rewards) ? scenario.effects.rewards : []
-          const baseRewards = scenarioRewards.length > 0 ? scenarioRewards : defaultRewardPoolConfig.rewards
-          const scaledRewards = baseRewards.map((reward: { rank: number; credits: number }) => ({
-            ...reward,
-            credits: scaleRewardCredits(reward.credits, adminDifficulty),
-          }))
-          const results = await processRewardPool(
-            scenario.id,
-            currentRound,
-            scenario.effects.scoreType,
-            scaledRewards,
-            teamsForPool.map((team) => team.id)
-          )
-          console.log(`Reward Pool ${scenario.id} processed:`, results)
-        }
-
-        if (isLargeCohortGame(adminGameMode) && selectedUniverse === "all") {
-          const teamsByUniverse = new Map<string, TeamData[]>()
-          for (const team of scopedTeams) {
-            const universeKey = String(team.universe || "A")
-            const group = teamsByUniverse.get(universeKey) || []
-            group.push(team)
-            teamsByUniverse.set(universeKey, group)
-          }
-          for (const teamsForUniverse of teamsByUniverse.values()) {
-            await applyRewardPoolForTeams(teamsForUniverse)
-          }
-        } else {
-          await applyRewardPoolForTeams(scopedTeams)
-        }
-      }
-
-      // Check badge path results at end of final round
-      const gameLength = getGameLength(adminGameMode)
-      if (currentRound === gameLength) {
-        await checkBadgePathResults(adminDifficulty, adminGameMode, sessionName)
-      }
-
-      // Mark round as ended
-      const gameStateAfterCalc = await getGameState(activeSession)
-      if (!gameStateAfterCalc || !gameStateAfterCalc.round_ended || Number(gameStateAfterCalc.current_round) !== Number(currentRound)) {
-        return
-      }
-      await updateGameState({ round_ended: true }, activeSession)
       setRoundEnded(true)
       setRoundStarted(false)
+      setWinnersData(
+        result.winners.map((winner) => ({
+          orderId: winner.orderId,
+          orderName: winner.orderName,
+          winnerTeam: winner.winnerTeam,
+          bidAmount: winner.bidAmount,
+          universe: winner.universe,
+        }))
+      )
+      setWinnersCalculatedForRound(roundToSettle)
+      setTeams(sortTeamsByEco(result.teams))
 
-      // Set winners data to display under order cards
-      setWinnersData(winners)
-      setWinnersCalculatedForRound(currentRound)
-
-      // Reload data to update leaderboard and refresh won orders
-      await loadData()
-      
-      // Refresh won orders to ensure premium orders disappear if won
+      // Refresh won orders so a premium order that was won disappears from later rounds.
       const wonOrdersData = await getAllWonOrders(activeSession)
-      const wonOrderIds = new Set(wonOrdersData.map(w => w.order_id))
-      setAllWonOrders(wonOrderIds)
+      setAllWonOrders(new Set(wonOrdersData.map((won) => won.order_id)))
+
+      if (result.issues.length > 0) {
+        setSettleFailedRound(roundToSettle)
+        setAlertModalConfig({
+          title: "Round calculation incomplete",
+          message: `${result.issues.slice(0, 8).join("\n")}\n\nNothing was paid twice. Press "Retry calculation" to finish the missing steps before the next round.`,
+        })
+        setShowAlertModal(true)
+      } else {
+        setSettleFailedRound(null)
+      }
     } catch (error) {
       console.error("Error calculating winners:", error)
+      setSettleFailedRound(roundToSettle)
       setAlertModalConfig({
         title: "Error",
-        message: "Error calculating winners. Please try again."
+        message: 'Error calculating winners. Nothing was paid twice. Press "Retry calculation".',
       })
       setShowAlertModal(true)
     } finally {
+      settlingRef.current = false
       setCalculatingWinners(false)
     }
   }
 
+  // Team changes arrive in bursts (round end, round income). Refresh once per burst.
+  const scheduleReadyStatusRefresh = (forceTeamsRefresh: boolean) => {
+    if (typeof window === "undefined") return
+    readyRefreshForceRef.current = readyRefreshForceRef.current || forceTeamsRefresh
+    if (readyRefreshTimerRef.current !== null) return
+    readyRefreshTimerRef.current = window.setTimeout(() => {
+      readyRefreshTimerRef.current = null
+      const force = readyRefreshForceRef.current
+      readyRefreshForceRef.current = false
+      void loadTeamsReadyStatus(force)
+    }, 1200)
+  }
+
   // Load teams ready status
-  const loadTeamsReadyStatus = async () => {
+  const loadTeamsReadyStatus = async (forceTeamsRefresh = false) => {
     if (!sessionName) {
       setTeamsReadyStatus([])
       setAllTeamsReady(false)
@@ -1033,7 +581,20 @@ function AdminPageContent() {
     }
     
     try {
-      const allTeamsData = await getAllTeams(undefined, undefined, sessionName)
+      const nowMs = Date.now()
+      const cache = sessionTeamsCacheRef.current
+      const shouldRefreshTeams =
+        forceTeamsRefresh ||
+        cache.teams.length === 0 ||
+        nowMs - cache.at >= READY_TEAMS_CACHE_TTL_MS
+
+      let allTeamsData = cache.teams
+      if (shouldRefreshTeams) {
+        // Lite fetch avoids the extra getGameState verification on every ready poll.
+        allTeamsData = await getSessionTeamsLite(sessionName)
+        sessionTeamsCacheRef.current = { at: nowMs, teams: allTeamsData }
+      }
+
       const readyStatus = await getAllTeamsReadyStatus(currentRound, adminGameMode, sessionName, allTeamsData)
       
       // Map ready status to team names, only include teams from current session
@@ -1050,10 +611,6 @@ function AdminPageContent() {
             strategy_profile: getTeamStrategyProfile(team),
           }
         })
-      
-      // Debug logging
-      console.log("Ready status for round", currentRound, ":", readyStatus)
-      console.log("Teams with status:", teamsWithStatus.map(t => ({ name: t.team_name, ready: t.is_ready })))
       
       setTeamsReadyStatus(teamsWithStatus)
 
@@ -1079,10 +636,14 @@ function AdminPageContent() {
   // Load teams ready status when round starts or data refreshes
   useEffect(() => {
     if (sessionName) {
-      loadTeamsReadyStatus()
-      const interval = setInterval(loadTeamsReadyStatus, 3000)
+      void loadTeamsReadyStatus(true)
+      const interval = setInterval(() => {
+        if (typeof document !== "undefined" && document.hidden) return
+        void loadTeamsReadyStatus(false)
+      }, READY_STATUS_FALLBACK_POLL_MS)
       return () => clearInterval(interval)
     } else {
+      sessionTeamsCacheRef.current = { at: 0, teams: [] }
       setTeamsReadyStatus([])
       setAllTeamsReady(false)
       setShowAllReadyNotification(false)
@@ -1106,63 +667,83 @@ function AdminPageContent() {
           setCurrentRound(Number(latestState.current_round || 1))
           setRoundEnded(!!latestState.round_ended)
           setRoundStarted(!!latestState.round_start_time && !latestState.round_ended)
-          const parsedPhase = parseGamePhaseMeta(latestState.game_phase)
-          if (!latestState.round_ended && parsedPhase.lastMinuteRemainingSeconds !== null) {
-            setLastMinuteCountdown(parsedPhase.lastMinuteRemainingSeconds > 0 ? parsedPhase.lastMinuteRemainingSeconds : null)
-          } else {
-            setLastMinuteCountdown(null)
-          }
+          applyLastMinuteFromPhase(latestState.game_phase, !!latestState.round_ended)
         }
       )
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "team_ready_status" },
         () => {
-          void loadTeamsReadyStatus()
+          scheduleReadyStatusRefresh(false)
+        }
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "teams" },
+        (payload) => {
+          const row = (payload.new || payload.old) as any
+          if (!row) return
+          if (String(row.session_name || "").trim() !== activeSession) return
+          scheduleReadyStatusRefresh(true)
         }
       )
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "team_won_orders" },
-        async () => {
-          const wonOrdersData = await getAllWonOrders(activeSession)
-          const wonOrderIds = new Set(wonOrdersData.map((won) => won.order_id))
-          setAllWonOrders(wonOrderIds)
+        () => {
+          if (wonOrdersRefreshTimerRef.current !== null) return
+          wonOrdersRefreshTimerRef.current = window.setTimeout(async () => {
+            wonOrdersRefreshTimerRef.current = null
+            const wonOrdersData = await getAllWonOrders(activeSession)
+            setAllWonOrders(new Set(wonOrdersData.map((won) => won.order_id)))
+          }, 1500)
         }
       )
       .subscribe()
 
     return () => {
       void supabase.removeChannel(channel)
+      if (readyRefreshTimerRef.current !== null) {
+        window.clearTimeout(readyRefreshTimerRef.current)
+        readyRefreshTimerRef.current = null
+      }
+      if (wonOrdersRefreshTimerRef.current !== null) {
+        window.clearTimeout(wonOrdersRefreshTimerRef.current)
+        wonOrdersRefreshTimerRef.current = null
+      }
     }
   }, [sessionName, scopedSessionFromUrl, currentRound, adminGameMode, roundStarted, roundEnded])
 
   // Automatically calculate winners when round ends
   useEffect(() => {
     const activeSessionName = sessionName || scopedSessionFromUrl
-    if (roundEnded && !calculatingWinners && activeSessionName && winnersCalculatedForRound !== currentRound) {
-      handleCalculateWinners()
+    if (
+      !loading &&
+      roundEnded &&
+      !calculatingWinners &&
+      activeSessionName &&
+      winnersCalculatedForRound !== currentRound &&
+      settleFailedRound !== currentRound
+    ) {
+      void handleCalculateWinners()
     }
-  }, [roundEnded, calculatingWinners, sessionName, scopedSessionFromUrl, winnersCalculatedForRound, currentRound])
+  }, [loading, roundEnded, calculatingWinners, sessionName, scopedSessionFromUrl, winnersCalculatedForRound, settleFailedRound, currentRound])
 
   const endRoundNow = async () => {
     if (endingRoundRef.current) return
     endingRoundRef.current = true
     try {
-      const activeSession = sessionName || scopedSessionFromUrl || undefined
-      const latestState = await getGameState(activeSession)
-      await updateGameState(
-        {
-          round_ended: true,
-          round_start_time: currentRound === 1 && !hasRoundOneStarted ? null : latestState?.round_start_time || null,
-          game_phase: buildGamePhaseWithLastMinute(latestState?.game_phase, null, null),
-        },
-        activeSession
+      // Practice round: clear the start marker. Official rounds keep their start time.
+      await writeGameState(
+        currentRound === 1 && !hasRoundOneStarted ? { round_ended: true, round_start_time: null } : { round_ended: true },
+        null,
+        null
       )
       setRoundEnded(true)
       setRoundStarted(false)
+      setLastMinuteEndsAt(null)
       setLastMinuteCountdown(null)
-      await handleCalculateWinners({ skipRoundStateCheck: true })
+      await handleCalculateWinners()
     } finally {
       endingRoundRef.current = false
     }
@@ -1176,19 +757,14 @@ function AdminPageContent() {
       middleActionLabel: "Last 1 minute!",
       onMiddleAction: () => {
         void (async () => {
-          const activeSession = sessionName || scopedSessionFromUrl || undefined
-          const latestState = await getGameState(activeSession)
           const endsAt = new Date(Date.now() + 60 * 1000).toISOString()
-          await updateGameState(
-            {
-              game_phase: buildGamePhaseWithLastMinute(latestState?.game_phase, endsAt, 60),
-            },
-            activeSession
-          )
+          // Write once: absolute end timestamp. Clients tick locally from this.
+          await writeGameState({}, endsAt, 60)
+          setLastMinuteEndsAt(endsAt)
+          setLastMinuteCountdown(60)
         })()
         setShowConfirmModal(false)
         setConfirmModalConfig(null)
-        setLastMinuteCountdown(60)
       },
       onConfirm: async () => {
         await endRoundNow()
@@ -1204,18 +780,8 @@ function AdminPageContent() {
       title: "End Practice Round",
       message: "Are you sure you want to end the practice round? This will calculate and show practice winners.",
       onConfirm: async () => {
-        const activeSession = sessionName || scopedSessionFromUrl || undefined
-        const latestState = await getGameState(activeSession)
-        await updateGameState(
-          {
-            current_round: 1,
-            round_ended: true,
-            // Clear stale practice start marker so "Start Session" always starts official Round 1.
-            round_start_time: null,
-            game_phase: buildGamePhaseWithLastMinute(latestState?.game_phase, null, null),
-          },
-          activeSession
-        )
+        // Clear stale practice start marker so "Start Session" always starts official Round 1.
+        await writeGameState({ current_round: 1, round_ended: true, round_start_time: null }, null, null)
         setRoundEnded(true)
         setRoundStarted(false)
         setHasRoundOneStarted(false)
@@ -1307,11 +873,8 @@ function AdminPageContent() {
     const scenario3Round = scenario3 ? getScenarioRound(scenario3, adminGameMode) : 6
     if (nextRound === scenario3Round) {
       try {
-        const contradictory = Array.isArray(scenario3?.effects?.contradictoryInvestments)
-          ? scenario3.effects.contradictoryInvestments
-          : ["J1", "J2"]
-        const [investmentA, investmentB] = contradictory.length >= 2
-          ? [String(contradictory[0]), String(contradictory[1])]
+        const contradictory: string[] = Array.isArray(scenario3?.effects?.contradictoryInvestments)
+          ? scenario3.effects.contradictoryInvestments.map((id: unknown) => String(id))
           : ["J1", "J2"]
         const scaledPenalty = scaleGreenwashingPenalty(Number(scenario3?.effects?.penaltyPoints ?? -10), adminDifficulty)
         const scaledThreatTarget = scaleBadgeTargetScore(Number(scenario3?.effects?.threatTargetScore ?? 55), adminDifficulty)
@@ -1324,7 +887,13 @@ function AdminPageContent() {
         setGreenwashingIncentiveTarget(scaledIncentiveTarget)
         setGreenwashingIncentiveBonusCredits(scaledIncentiveBonus)
 
-        const assignments = await getGreenwashingScenarioAssignments(investmentA, investmentB, adminGameMode, sessionName)
+        const auditSession = sessionName || scopedSessionFromUrl
+        if (!auditSession) throw new Error("No active session for the greenwashing audit.")
+        const assignments = await prepareGreenwashingAudit({
+          sessionName: auditSession,
+          contradictoryInvestments: contradictory,
+        })
+        setGreenwashingAudit(assignments)
         setGreenwashingPenalizedTeams(assignments.penalizedTeams)
         setGreenwashingThreatenedTeams(assignments.threateningTeams)
         setGreenwashingIncentivizedTeams(assignments.incentivizingTeams)
@@ -1359,18 +928,21 @@ function AdminPageContent() {
       const nextRound = currentRound + 1
       await advanceWithPreChecks(nextRound)
     } else {
-      // Round 8 - check badge path results before ending
-      await checkBadgePathResults(adminDifficulty, adminGameMode, sessionName)
+      // Final round: the end-of-game settlement already ran when the round ended.
       setAlertModalConfig({
         title: "Game Complete",
-        message: "Game complete! All 8 rounds finished. Badge path results have been processed."
+        message: "Game complete! All rounds finished and the final results have been processed."
       })
       setShowAlertModal(true)
     }
   }
 
-  // Actually advance to the next round (called after greenwashing popup is closed)
+  // Actually advance to the next round (called after greenwashing popup is closed).
+  // Round income is paid first (exactly once per team), then the round opens.
   const actuallyAdvanceRound = async (nextRound: number) => {
+    if (advancingRef.current) return
+    advancingRef.current = true
+    setAdvancingRound(true)
     try {
       const activeSessionName = sessionName || scopedSessionFromUrl
       if (!activeSessionName) {
@@ -1381,68 +953,97 @@ function AdminPageContent() {
         setShowAlertModal(true)
         return
       }
-      const now = new Date().toISOString()
-      // Update game state in database first
-      const success = await updateGameState({
-        current_round: nextRound,
-        round_ended: false,
-        round_start_time: now,
-        game_phase: buildGamePhaseWithLastMinute((await getGameState(activeSessionName))?.game_phase, null, null),
-      }, activeSessionName)
-        
-      if (success) {
-        try {
-          const roundIncome = getRoundIncomeForDifficulty(nextRound, adminDifficulty)
-          const teamsForSession = await getAllTeams(undefined, undefined, activeSessionName)
-          if (teamsForSession.length === 0) {
-            throw new Error("No teams found in the active session while applying round income.")
-          }
-          for (const team of teamsForSession) {
-            await applyTeamCreditDelta(team.id, roundIncome, { currentRound: nextRound })
-          }
-        } catch (incomeError) {
-          console.error("Error applying round income:", incomeError)
-          setAlertModalConfig({
-            title: "Round Income Error",
-            message: "Round advanced, but incomes could not be applied to all teams. Please refresh and verify team credits."
-          })
-          setShowAlertModal(true)
-        }
 
-        // Update local state immediately
-        setCurrentRound(nextRound)
-        setRoundEnded(false)
-        setRoundStarted(true)
-        setLastMinuteCountdown(null)
-        setWinnersData([])
-        setWinnersCalculatedForRound(null)
-        setBidderCountsByOrder({})
-        setAllTeamsReady(false)
-        setShowAllReadyNotification(false)
-        
-        // Reload teams data (but preserve the currentRound we just set)
-        try {
-          const teamsData = await getAllTeams(undefined, undefined, activeSessionName)
-          const sortedTeams = sortTeamsByEco(teamsData)
-          setTeams(sortedTeams)
-        } catch (error) {
-          console.error("Error loading teams:", error)
-        }
-      } else {
-        // Check browser console for detailed error
+      const result = await advanceToRound({
+        sessionName: activeSessionName,
+        gameMode: adminGameMode,
+        difficulty: adminDifficulty,
+        nextRound,
+      })
+
+      if (!result.ok) {
         setAlertModalConfig({
-          title: "Error",
-          message: "Error advancing to next round. Please check the browser console (F12) for details and try again."
+          title: "Round not started",
+          message: `${result.issues.join("\n") || "The next round could not be started."}\n\nPress "Next Round" again. Income already paid is not paid twice.`,
         })
         setShowAlertModal(true)
+        return
+      }
+
+      setCurrentRound(nextRound)
+      setRoundEnded(false)
+      setRoundStarted(true)
+      setLastMinuteCountdown(null)
+      setLastMinuteEndsAt(null)
+      setWinnersData([])
+      setWinnersCalculatedForRound(null)
+      setSettleFailedRound(null)
+      setBidderCountsByOrder({})
+      setAllTeamsReady(false)
+      setShowAllReadyNotification(false)
+
+      if (result.issues.length > 0) {
+        setAlertModalConfig({
+          title: "Round started with warnings",
+          message: `${result.issues.slice(0, 8).join("\n")}\n\nPlease check the listed teams.`,
+        })
+        setShowAlertModal(true)
+      }
+
+      // Reload teams data (but preserve the currentRound we just set)
+      try {
+        const teamsData = await getAllTeams(undefined, undefined, activeSessionName)
+        setTeams(sortTeamsByEco(teamsData))
+      } catch (error) {
+        console.error("Error loading teams:", error)
       }
     } catch (error) {
       console.error("Error in actuallyAdvanceRound:", error)
       setAlertModalConfig({
         title: "Error",
-        message: `Error advancing to next round: ${error instanceof Error ? error.message : 'Unknown error'}. Please check the browser console (F12) for details.`
+        message: `Error advancing to next round: ${error instanceof Error ? error.message : "Unknown error"}. Press "Next Round" again.`,
       })
       setShowAlertModal(true)
+    } finally {
+      advancingRef.current = false
+      setAdvancingRound(false)
+    }
+  }
+
+  // Apply the Round-6 audit (penalty + threat/incentive groups), then start the round.
+  const confirmGreenwashingAudit = async () => {
+    if (applyingGreenwashing) return
+    setApplyingGreenwashing(true)
+    try {
+      const auditSession = sessionName || scopedSessionFromUrl
+      const scenario3 = (scenariosData as any[]).find((s: any) => s.id === "3")
+      if (auditSession && greenwashingAudit) {
+        const issues = await applyGreenwashingAudit({
+          sessionName: auditSession,
+          audit: greenwashingAudit,
+          penaltyPoints: greenwashingPenaltyPoints,
+          round: pendingNextRound ?? (scenario3 ? getScenarioRound(scenario3, adminGameMode) : 6),
+        })
+        if (issues.length > 0) {
+          setAlertModalConfig({
+            title: "Audit not fully applied",
+            message: `${issues.slice(0, 8).join("\n")}\n\nPlease press the button again.`,
+          })
+          setShowAlertModal(true)
+          return
+        }
+      }
+      setShowGreenwashingPopup(false)
+      setGreenwashingAudit(null)
+      setGreenwashingPenalizedTeams([])
+      setGreenwashingThreatenedTeams([])
+      setGreenwashingIncentivizedTeams([])
+      if (pendingNextRound) {
+        await actuallyAdvanceRound(pendingNextRound)
+        setPendingNextRound(null)
+      }
+    } finally {
+      setApplyingGreenwashing(false)
     }
   }
 
@@ -1450,49 +1051,32 @@ function AdminPageContent() {
     loadData()
   }, [])
 
-  // Final-minute countdown stays admin-authoritative and persists remaining seconds in game_state.
+  // Final-minute countdown ticks locally from absolute endsAt (no per-second DB writes).
   useEffect(() => {
-    if (!roundStarted || roundEnded) {
-      setLastMinuteCountdown(null)
+    if (!roundStarted || roundEnded || !lastMinuteEndsAt) {
+      if (!lastMinuteEndsAt) setLastMinuteCountdown(null)
       return
     }
-    if (lastMinuteCountdown === null || lastMinuteCountdown <= 0) return
 
-    const timer = setInterval(async () => {
-      const activeSession = sessionName || scopedSessionFromUrl || undefined
-      const latestState = await getGameState(activeSession)
-      const currentRemaining = Number(parseGamePhaseMeta(latestState?.game_phase).lastMinuteRemainingSeconds ?? lastMinuteCountdown)
-      const nextRemaining = currentRemaining - 1
-      if (nextRemaining <= 0) {
-        await updateGameState(
-          {
-            game_phase: buildGamePhaseWithLastMinute(latestState?.game_phase, null, null),
-          },
-          activeSession
-        )
+    const tick = () => {
+      const remaining = getCountdownRemainingSeconds(lastMinuteEndsAt, null)
+      if (remaining === null) {
         setLastMinuteCountdown(null)
+        return
+      }
+      if (remaining <= 0) {
+        setLastMinuteCountdown(null)
+        setLastMinuteEndsAt(null)
         void endRoundNow()
         return
       }
-      const nowMs = Date.now()
-      if (!lastMinutePersistedAtRef.current || nowMs - lastMinutePersistedAtRef.current >= 5000) {
-        await updateGameState(
-          {
-            game_phase: buildGamePhaseWithLastMinute(
-              latestState?.game_phase,
-              parseGamePhaseMeta(latestState?.game_phase).lastMinuteEndsAt,
-              nextRemaining
-            ),
-          },
-          activeSession
-        )
-        lastMinutePersistedAtRef.current = nowMs
-      }
-      setLastMinuteCountdown(nextRemaining)
-    }, 1000)
+      setLastMinuteCountdown(remaining)
+    }
 
+    tick()
+    const timer = setInterval(tick, 1000)
     return () => clearInterval(timer)
-  }, [lastMinuteCountdown, roundStarted, roundEnded, sessionName, scopedSessionFromUrl])
+  }, [lastMinuteEndsAt, roundStarted, roundEnded, sessionName, scopedSessionFromUrl])
 
   if (loading) {
     return (
@@ -1597,25 +1181,7 @@ function AdminPageContent() {
           <Card className="max-h-[90vh] overflow-y-auto bg-white shadow-xl relative" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: 'min(95vw, 1200px)', maxWidth: '1200px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative', padding: '16px' }}>
             {/* Close Button */}
             <button
-              onClick={async () => {
-                await applyGreenwashingPenalty(
-                  greenwashingPenalizedTeams.map((t) => t.team_id),
-                  greenwashingThreatenedTeams.map((t) => t.team_id),
-                  greenwashingIncentivizedTeams.map((t) => t.team_id),
-                  greenwashingPenaltyPoints,
-                  adminGameMode,
-                  sessionName
-                )
-                setShowGreenwashingPopup(false)
-                setGreenwashingPenalizedTeams([])
-                setGreenwashingThreatenedTeams([])
-                setGreenwashingIncentivizedTeams([])
-                // Now actually advance to round 6
-                if (pendingNextRound) {
-                  await actuallyAdvanceRound(pendingNextRound)
-                  setPendingNextRound(null)
-                }
-              }}
+              onClick={() => { void confirmGreenwashingAudit() }}
               className="absolute top-3 right-3 p-1 hover:bg-gray-100 rounded-full transition-colors"
               style={{ position: 'absolute', top: '0.75rem', right: '0.75rem', padding: '0.25rem', borderRadius: '9999px', border: 'none', background: 'transparent', cursor: 'pointer' }}
             >
@@ -1689,25 +1255,7 @@ Following teams are now receiving a Social Score penalty of ${Math.abs(greenwash
             </CardContent>
             <CardFooter style={{ padding: '16px 0 0 0', display: 'flex', justifyContent: 'center', gap: '0.5rem' }}>
               <Button
-                onClick={async () => {
-                  await applyGreenwashingPenalty(
-                    greenwashingPenalizedTeams.map((t) => t.team_id),
-                    greenwashingThreatenedTeams.map((t) => t.team_id),
-                    greenwashingIncentivizedTeams.map((t) => t.team_id),
-                    greenwashingPenaltyPoints,
-                    adminGameMode,
-                    sessionName
-                  )
-                  setShowGreenwashingPopup(false)
-                  setGreenwashingPenalizedTeams([])
-                  setGreenwashingThreatenedTeams([])
-                  setGreenwashingIncentivizedTeams([])
-                  // Now actually advance to round 6
-                  if (pendingNextRound) {
-                    await actuallyAdvanceRound(pendingNextRound)
-                    setPendingNextRound(null)
-                  }
-                }}
+                onClick={() => { void confirmGreenwashingAudit() }}
                 className="bg-emerald-600 hover:bg-emerald-700"
                 style={{ backgroundColor: '#059669', color: '#ffffff', border: 'none', borderRadius: '0.5rem', padding: '0.5rem 1rem', fontSize: '0.875rem', fontWeight: '500', cursor: 'pointer' }}
               >
@@ -1860,7 +1408,9 @@ Following teams are now receiving a Social Score penalty of ${Math.abs(greenwash
               {showLeaderboard ? "Hide Leaderboard" : "Show Leaderboard"}
             </Button>
             <Button
-              onClick={() => router.push("/admin/debrief")}
+              onClick={() =>
+                router.push(sessionName ? `/admin/debrief?session=${encodeURIComponent(sessionName)}` : "/admin/debrief")
+              }
               style={{ backgroundColor: '#6b7280', color: '#ffffff', border: 'none', borderRadius: '0.5rem', padding: '0.6rem 0.75rem', fontSize: '0.875rem', fontWeight: '600', width: '100%', justifyContent: 'flex-start', display: 'flex', alignItems: 'center', gap: '0.5rem' }}
             >
               <BarChart3 className="h-4 w-4" />
@@ -2351,6 +1901,34 @@ Following teams are now receiving a Social Score penalty of ${Math.abs(greenwash
               End Round
             </Button>
           )}
+          {roundEnded && settleFailedRound === currentRound && (
+            <Button
+              onClick={() => {
+                setSettleFailedRound(null)
+              }}
+              disabled={calculatingWinners}
+              style={{
+                backgroundColor: '#d97706',
+                color: '#ffffff',
+                border: 'none',
+                borderRadius: '0.5rem',
+                padding: '0.5rem 1.5rem',
+                fontSize: '0.875rem',
+                fontWeight: '500',
+                cursor: 'pointer',
+                letterSpacing: '-0.02em',
+                width: '200px',
+                height: 'auto',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '0.5rem'
+              }}
+            >
+              <RefreshCw className="h-4 w-4" />
+              Retry calculation
+            </Button>
+          )}
           {roundEnded && currentRound === getGameLength(adminGameMode) ? (
             <Button
               onClick={handleEndSession}
@@ -2378,7 +1956,9 @@ Following teams are now receiving a Social Score penalty of ${Math.abs(greenwash
           ) : ((isPracticeRoundEnded || (((!roundStarted && !roundEnded) || (roundEnded && winnersData.length > 0)) && !isRoundOneStartAction)) && (
             <Button
               onClick={isPracticeRoundEnded ? handleStartRound : handleNextRound}
+              disabled={advancingRound || calculatingWinners}
               style={{
+                opacity: advancingRound || calculatingWinners ? 0.6 : 1,
                 backgroundColor: '#16a34a',
                 color: '#ffffff',
                 border: 'none',

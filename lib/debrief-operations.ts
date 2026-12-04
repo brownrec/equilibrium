@@ -1,7 +1,15 @@
 // Debrief operations for fetching historical data
 
 import { supabase } from "./supabase"
-import { getAllTeams, getTeamWonOrders, getBadgePathStatus, getAllBadgePathTeams, detectGreenwashingTeams, TeamData, getTeamStrategyProfile, selectWithStrategyProfileFallback } from "./team-operations"
+import { getAllTeams, getTeamWonOrders, getBadgePathStatus, getAllBadgePathTeams, detectGreenwashingTeams, TeamData, getTeamStrategyProfile, selectWithStrategyProfileFallback, getGameStateRow, parseGamePhaseMeta } from "./team-operations"
+import {
+  ScenarioRole,
+  ScenarioRoleAssignments as RoleAssignments,
+  resolveSessionRoleMap,
+  roleMapToAssignments,
+  teamDominanceFromPoints as dominanceFromPoints,
+  teamDominanceFromProfileOrPoints as dominanceFromProfileOrPoints,
+} from "./scenario-roles"
 import investmentsData from "@/data/investments.json"
 import ordersData from "@/data/orders.json"
 import {
@@ -67,6 +75,34 @@ const DEBRIEF_TEAM_SELECT_COLUMNS = [
 
 const TEAM_ROUND_STATS_SELECT_COLUMNS = "team_id, round, credits, eco_points, env_points, soc_points, orders_won"
 
+// The debrief screens ask for the same team lists and round statistics many times
+// while building one page. Identical requests made within a few seconds share one
+// database round-trip, so the charts load quickly and always from the same data.
+const DEBRIEF_CACHE_TTL_MS = 8000
+const debriefCache = new Map<string, { at: number; value: Promise<unknown> }>()
+function cachedDebriefRequest<T>(key: string, load: () => Promise<T>): Promise<T> {
+  const now = Date.now()
+  const hit = debriefCache.get(key)
+  if (hit && now - hit.at < DEBRIEF_CACHE_TTL_MS) return hit.value as Promise<T>
+  const value = load().catch((error) => {
+    debriefCache.delete(key)
+    throw error
+  })
+  debriefCache.set(key, { at: now, value })
+  if (debriefCache.size > 200) {
+    debriefCache.forEach((entry, entryKey) => {
+      if (now - entry.at >= DEBRIEF_CACHE_TTL_MS) debriefCache.delete(entryKey)
+    })
+  }
+  return value
+}
+
+const chunkIds = (ids: string[], size = 60): string[][] => {
+  const chunks: string[][] = []
+  for (let index = 0; index < ids.length; index += size) chunks.push(ids.slice(index, index + size))
+  return chunks
+}
+
 export function normalizeStrategyProfile(rawProfile: unknown): "eco" | "sust" | "balanced" | null {
   const profile = String(rawProfile || "").trim().toLowerCase()
   if (!profile) return null
@@ -99,21 +135,25 @@ export async function getDebriefScopedTeams(
   const scopedSession = String(sessionName || "").trim()
   if (!scopedSession) return []
 
-  const { data, error } = await selectWithStrategyProfileFallback<any[]>(DEBRIEF_TEAM_SELECT_COLUMNS, (columns) => {
-    let query = supabase.from("teams").select(columns).eq("session_name", scopedSession)
-    if (gameMode) {
-      query = query.eq("game_mode", gameMode)
+  const teams = await cachedDebriefRequest(`teams:${scopedSession}:${gameMode || ""}:${universe || ""}`, async () => {
+    const { data, error } = await selectWithStrategyProfileFallback<any[]>(DEBRIEF_TEAM_SELECT_COLUMNS, (columns) => {
+      let query = supabase.from("teams").select(columns).eq("session_name", scopedSession)
+      if (gameMode) {
+        query = query.eq("game_mode", gameMode)
+      }
+      if (universe && universe !== "all") {
+        query = query.eq("universe", universe)
+      }
+      return query.order("created_at", { ascending: true }).order("id", { ascending: true })
+    })
+    if (error || !data) {
+      console.error("getDebriefScopedTeams - failed to load teams:", error)
+      throw new Error("Could not load the session's teams")
     }
-    if (universe && universe !== "all") {
-      query = query.eq("universe", universe)
-    }
-    return query.order("created_at", { ascending: true })
-  })
-  if (error || !data) {
-    console.error("getDebriefScopedTeams - failed to load teams:", error)
-    return []
-  }
-  return data as unknown as TeamData[]
+    return data as unknown as TeamData[]
+  }).catch(() => [] as TeamData[])
+  // Callers sort the list in place: hand each of them their own copy.
+  return teams.map((team) => ({ ...team }))
 }
 
 const getTeamsForSessionAwareAnalytics = async (
@@ -199,86 +239,77 @@ export async function getTeamRoundStats(teamId: string): Promise<RoundStats[]> {
 // Get round stats for multiple teams
 export async function getTeamsRoundStats(teamIds: string[]): Promise<TeamRoundData[]> {
   if (teamIds.length === 0) return []
+  const uniqueIds = Array.from(new Set(teamIds.map((id) => String(id))))
+  const loaded = await cachedDebriefRequest(`stats:${[...uniqueIds].sort().join(",")}`, () =>
+    loadTeamsRoundStats(uniqueIds)
+  ).catch(() => [] as TeamRoundData[])
+  return loaded.map((team) => ({ ...team, stats: team.stats.map((stat) => ({ ...stat })) }))
+}
 
-  const mapRowsToTeamRoundData = (rows: any[]): TeamRoundData[] => {
+async function loadTeamsRoundStats(teamIds: string[]): Promise<TeamRoundData[]> {
+  // Team details (name, universe, declared strategy) are read once per team instead of
+  // being repeated on every statistics row.
+  const teamRows: any[] = []
+  const statRows: any[] = []
+  for (const ids of chunkIds(teamIds)) {
+    const teamsResult = await selectWithStrategyProfileFallback<any[]>(
+      "id, team_name, universe, strategy_profile, session_notes, credits, eco_points, env_points, soc_points, current_round",
+      (columns) => supabase.from("teams").select(columns).in("id", ids)
+    )
+    if (teamsResult.error || !teamsResult.data) {
+      console.error("getTeamsRoundStats - failed to load teams:", teamsResult.error)
+      throw new Error("Could not load teams for round statistics")
+    }
+    teamRows.push(...teamsResult.data)
+
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await supabase
+        .from("team_round_stats")
+        .select(TEAM_ROUND_STATS_SELECT_COLUMNS)
+        .in("team_id", ids)
+        .order("round", { ascending: true })
+        .order("team_id", { ascending: true })
+        .range(from, from + 999)
+      if (error || !data) {
+        console.error("getTeamsRoundStats - failed to load round stats:", error)
+        throw new Error("Could not load round statistics")
+      }
+      statRows.push(...data)
+      if (data.length < 1000) break
+    }
+  }
+
+  const teamRowById = new Map(teamRows.map((row) => [String(row.id), row]))
+
+  if (statRows.length > 0) {
     const teamsMap = new Map<string, TeamRoundData>()
-    for (const row of rows) {
-      const teamId = row.team_id
+    statRows.forEach((row) => {
+      const teamId = String(row.team_id)
       if (!teamsMap.has(teamId)) {
+        const teamRow = teamRowById.get(teamId)
         teamsMap.set(teamId, {
           team_id: teamId,
-          team_name: (row.teams as any)?.team_name || "Unknown",
-          universe: (row.teams as any)?.universe || null,
-          strategy_profile: getTeamStrategyProfile((row.teams as any) || {}) || null,
+          team_name: teamRow?.team_name || "Unknown",
+          universe: teamRow?.universe || null,
+          strategy_profile: (teamRow && getTeamStrategyProfile(teamRow)) || null,
           stats: [],
         })
       }
-
       teamsMap.get(teamId)!.stats.push({
-        round: row.round,
-        credits: row.credits,
-        eco_points: row.eco_points,
-        env_points: row.env_points,
-        soc_points: row.soc_points,
-        orders_won: row.orders_won || 0,
+        round: Number(row.round),
+        credits: Number(row.credits || 0),
+        eco_points: Number(row.eco_points || 0),
+        env_points: Number(row.env_points || 0),
+        soc_points: Number(row.soc_points || 0),
+        orders_won: Number(row.orders_won || 0),
       })
-    }
+    })
     return Array.from(teamsMap.values())
-  }
-
-  const primary = await supabase
-    .from("team_round_stats")
-    .select(`${TEAM_ROUND_STATS_SELECT_COLUMNS}, teams(id, team_name, universe, strategy_profile, session_notes)`)
-    .in("team_id", teamIds)
-    .order("round", { ascending: true })
-
-  if (!primary.error && primary.data) {
-    return mapRowsToTeamRoundData(primary.data)
-  }
-
-  const errorDetails = `${primary.error?.code || ""} ${primary.error?.message || ""} ${primary.error?.details || ""}`.toLowerCase()
-  const missingStrategyProfileColumn =
-    (primary.error?.code === "42703" || primary.error?.code === "PGRST204") &&
-    errorDetails.includes("strategy_profile") &&
-    (errorDetails.includes("column") || errorDetails.includes("schema cache") || errorDetails.includes("could not find"))
-  if (!missingStrategyProfileColumn) {
-    return []
-  }
-
-  const fallback = await supabase
-    .from("team_round_stats")
-    .select(`${TEAM_ROUND_STATS_SELECT_COLUMNS}, teams(id, team_name, universe, session_notes)`)
-    .in("team_id", teamIds)
-    .order("round", { ascending: true })
-  if (fallback.error || !fallback.data) return []
-  const mappedFallback = mapRowsToTeamRoundData(fallback.data)
-  if (mappedFallback.length > 0) {
-    return mappedFallback
   }
 
   // Legacy-session fallback: if no per-round snapshots exist, use current team totals
   // as a flat per-round series so scenario charts can still show role averages.
-  const currentTeamsWithProfile = await supabase
-    .from("teams")
-    .select("id, team_name, universe, strategy_profile, session_notes, credits, eco_points, env_points, soc_points, current_round")
-    .in("id", teamIds)
-  let currentTeamRows = currentTeamsWithProfile.data as any[] | null
-  if (currentTeamsWithProfile.error || !currentTeamRows) {
-    const details = `${currentTeamsWithProfile.error?.code || ""} ${currentTeamsWithProfile.error?.message || ""} ${currentTeamsWithProfile.error?.details || ""}`.toLowerCase()
-    const missingStrategyProfileColumnInTeams =
-      (currentTeamsWithProfile.error?.code === "42703" || currentTeamsWithProfile.error?.code === "PGRST204") &&
-      details.includes("strategy_profile") &&
-      (details.includes("column") || details.includes("schema cache") || details.includes("could not find"))
-    if (!missingStrategyProfileColumnInTeams) return []
-    const currentTeamsLegacy = await supabase
-      .from("teams")
-      .select("id, team_name, universe, session_notes, credits, eco_points, env_points, soc_points, current_round")
-      .in("id", teamIds)
-    if (currentTeamsLegacy.error || !currentTeamsLegacy.data) return []
-    currentTeamRows = currentTeamsLegacy.data as any[]
-  }
-
-  return currentTeamRows.map((teamRow) => {
+  return teamRows.map((teamRow) => {
     const roundLimitRaw = Number(teamRow.current_round)
     const roundLimit = Number.isFinite(roundLimitRaw) ? Math.max(1, Math.floor(roundLimitRaw)) : 1
     const syntheticStats: RoundStats[] = Array.from({ length: roundLimit }, (_, index) => ({
@@ -307,9 +338,11 @@ export async function getTeamsByNumbers(
   sessionName?: string | null
 ): Promise<TeamRoundData[]> {
   const allTeams = await getTeamsForSessionAwareAnalytics(gameMode, universe, sessionName)
-  const sortedTeams = allTeams.sort((a, b) => 
-    new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime()
-  )
+  // Same order as the role numbers: registration time, then id.
+  const sortedTeams = allTeams.sort((a, b) => {
+    const delta = new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime()
+    return delta !== 0 ? delta : String(a.id).localeCompare(String(b.id))
+  })
   
   const selectedTeams = teamNumbers
     .map(num => sortedTeams[num - 1])
@@ -415,15 +448,19 @@ export async function getTeamsByNumbersAcrossUniverses(
   })
 }
 
+/**
+ * Round data of the teams with the given team numbers. The numbers are positions in
+ * the whole session (registration order), exactly as returned by
+ * getBalancedScenarioRoleAssignments(gameMode, sessionName).
+ * (`_acrossUniverses` is kept for older callers and no longer changes the result:
+ * re-using one list of numbers inside every universe pointed at the wrong teams.)
+ */
 export async function getScenarioRoleTeamsRoundData(
   gameMode: string,
   teamNumbers: number[],
   sessionName: string | null | undefined,
-  acrossUniverses: boolean
+  _acrossUniverses?: boolean
 ): Promise<TeamRoundData[]> {
-  if (acrossUniverses) {
-    return getTeamsByNumbersAcrossUniverses(gameMode, teamNumbers, sessionName)
-  }
   return getTeamsByNumbers(gameMode, teamNumbers, undefined, sessionName)
 }
 
@@ -513,84 +550,23 @@ export async function getAveragedTeamsByNumbers(
   return averagedData
 }
 
-export type ScenarioRoleAssignments = {
-  control: number[]
-  coercive: number[]
-  mimetic: number[]
-  publicGoods: number[]
-  rewardPooling: number[]
-}
+export type ScenarioRoleAssignments = RoleAssignments
+export type { ScenarioRole } from "./scenario-roles"
 
-const SCENARIO_ROLE_KEYS: Array<keyof ScenarioRoleAssignments> = [
-  "control",
-  "coercive",
-  "mimetic",
-  "publicGoods",
-  "rewardPooling",
-]
-
-function hashSeed(input: string): number {
-  let hash = 2166136261
-  for (let i = 0; i < input.length; i++) {
-    hash ^= input.charCodeAt(i)
-    hash = Math.imul(hash, 16777619)
-  }
-  return hash >>> 0
-}
-
-function createSeededRng(seedText: string): () => number {
-  let state = hashSeed(seedText) || 1
-  return () => {
-    state = (Math.imul(state, 1664525) + 1013904223) >>> 0
-    return state / 0x100000000
-  }
-}
-
-function shuffleWithRng<T>(items: T[], random: () => number): T[] {
-  const copy = [...items]
-  for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1))
-    const tmp = copy[i]
-    copy[i] = copy[j]
-    copy[j] = tmp
-  }
-  return copy
-}
-
+/**
+ * Team numbers per Round-3 role.
+ *  - without `universe`: positions in the whole session (registration order);
+ *  - with `universe`: positions inside that universe.
+ * Roles come from what the game stored on each team when Round 3 opened. Sessions
+ * played before roles were stored fall back to the seeded draw the game used at the
+ * time, which was made separately for each universe.
+ */
 export async function getBalancedScenarioRoleAssignments(
   gameMode: string,
   sessionName?: string | null,
   universe?: string
 ): Promise<ScenarioRoleAssignments> {
-  const fallback: ScenarioRoleAssignments = {
-    control: [1, 6],
-    coercive: [2, 7],
-    mimetic: [3, 8],
-    publicGoods: [4, 9],
-    rewardPooling: [5, 10],
-  }
-
-  const allTeams = await getTeamsForSessionAwareAnalytics(gameMode, universe, sessionName)
-  if (!allTeams.length) return fallback
-
-  const sortedTeams = [...allTeams].sort(
-    (a, b) => new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime()
-  )
-  const seed = `${gameMode}|${sessionName || "no-session"}|${universe || "all"}|${sortedTeams.map((t) => t.id).join(",")}`
-  const random = createSeededRng(seed)
-
-  const byStrategy: Record<"eco" | "sust" | "balanced", number[]> = {
-    eco: [],
-    sust: [],
-    balanced: [],
-  }
-  sortedTeams.forEach((team, idx) => {
-    const teamNumber = idx + 1
-    const strategy = teamDominanceFromProfileOrPoints(team)
-    byStrategy[strategy].push(teamNumber)
-  })
-
-  const roleBuckets: ScenarioRoleAssignments = {
+  const empty: ScenarioRoleAssignments = {
     control: [],
     coercive: [],
     mimetic: [],
@@ -598,24 +574,119 @@ export async function getBalancedScenarioRoleAssignments(
     rewardPooling: [],
   }
 
-  // First four scenarios are only for ECO and BALANCED teams.
-  // Randomly split the eligible pool into 5 buckets:
-  // control + coercive + mimetic + publicGoods + rewardPooling.
-  const eligibleTeams = shuffleWithRng(
-    [...byStrategy.eco, ...byStrategy.balanced],
-    random
-  )
-  const roleOrder = shuffleWithRng(SCENARIO_ROLE_KEYS, random)
-  eligibleTeams.forEach((teamNumber, index) => {
-    const role = roleOrder[index % roleOrder.length]
-    roleBuckets[role].push(teamNumber)
-  })
+  const sessionTeams = await getTeamsForSessionAwareAnalytics(gameMode, undefined, sessionName)
+  if (!sessionTeams.length) return empty
 
-  SCENARIO_ROLE_KEYS.forEach((role) => {
-    roleBuckets[role] = shuffleWithRng(roleBuckets[role], random)
-  })
+  const roleMap = resolveSessionRoleMap(sessionTeams, gameMode, sessionName)
+  const scopedTeams =
+    universe && universe !== "all"
+      ? sessionTeams.filter((team) => String(team.universe || "").trim() === universe)
+      : sessionTeams
+  return roleMapToAssignments(scopedTeams, roleMap)
+}
 
-  return roleBuckets
+const resolveGameModeFromTeams = (teams: TeamData[], fallback?: string): string => {
+  const counts = new Map<string, number>()
+  teams.forEach((team) => {
+    const mode = String(team.game_mode || "").trim()
+    if (mode) counts.set(mode, (counts.get(mode) || 0) + 1)
+  })
+  let best = fallback || "executive"
+  let bestCount = 0
+  counts.forEach((count, mode) => {
+    if (count > bestCount) {
+      best = mode
+      bestCount = count
+    }
+  })
+  return best
+}
+
+/** Every team of a session grouped by its Round-3 role, with its round statistics. */
+export async function getSessionRoleTeams(
+  sessionName: string | null | undefined
+): Promise<Record<ScenarioRole, TeamRoundData[]>> {
+  const grouped: Record<ScenarioRole, TeamRoundData[]> = {
+    control: [],
+    coercive: [],
+    mimetic: [],
+    publicGoods: [],
+    rewardPooling: [],
+  }
+  const sessionTeams = await getDebriefScopedTeams(undefined, undefined, sessionName)
+  if (!sessionTeams.length) return grouped
+
+  const gameMode = resolveGameModeFromTeams(sessionTeams)
+  const roleMap = resolveSessionRoleMap(sessionTeams, gameMode, sessionName)
+  const roleTeams = sessionTeams.filter((team) => roleMap.has(team.id))
+  if (!roleTeams.length) return grouped
+
+  const stats = await getTeamsRoundStats(roleTeams.map((team) => team.id))
+  const statsById = new Map(stats.map((team) => [team.team_id, team]))
+  roleTeams.forEach((team) => {
+    const role = roleMap.get(team.id)
+    if (!role) return
+    const existing = statsById.get(team.id)
+    grouped[role].push(
+      existing
+        ? { ...existing, strategy_profile: existing.strategy_profile || getTeamStrategyProfile(team) || null }
+        : {
+            team_id: team.id,
+            team_name: team.team_name,
+            universe: team.universe ?? null,
+            strategy_profile: getTeamStrategyProfile(team) || null,
+            stats: [],
+          }
+    )
+  })
+  return grouped
+}
+
+/** Average round statistics of all teams with one Round-3 role across several sessions. */
+export async function getAggregatedRoleRoundStats(
+  role: ScenarioRole,
+  sessionNames: string[],
+  groupName: string
+): Promise<TeamRoundData | null> {
+  if (sessionNames.length === 0) return null
+  try {
+    const roleTeams: TeamRoundData[] = []
+    for (const sessionName of sessionNames) {
+      const grouped = await getSessionRoleTeams(sessionName)
+      roleTeams.push(...grouped[role])
+    }
+    if (roleTeams.length === 0) return null
+
+    const statsByRound = new Map<number, RoundStats[]>()
+    roleTeams.forEach((team) => {
+      team.stats.forEach((stat) => {
+        const list = statsByRound.get(stat.round) || []
+        list.push(stat)
+        statsByRound.set(stat.round, list)
+      })
+    })
+
+    const averagedStats: RoundStats[] = Array.from(statsByRound.entries())
+      .sort((a, b) => a[0] - b[0])
+      .map(([round, roundStats]) => ({
+        round,
+        credits: roundStats.reduce((sum, rs) => sum + rs.credits, 0) / roundStats.length,
+        eco_points: roundStats.reduce((sum, rs) => sum + rs.eco_points, 0) / roundStats.length,
+        env_points: roundStats.reduce((sum, rs) => sum + rs.env_points, 0) / roundStats.length,
+        soc_points: roundStats.reduce((sum, rs) => sum + rs.soc_points, 0) / roundStats.length,
+        orders_won: roundStats.reduce((sum, rs) => sum + rs.orders_won, 0) / roundStats.length,
+      }))
+
+    return {
+      team_id: `aggregated-${role}`,
+      team_name: groupName,
+      universe: null,
+      stats: averagedStats,
+    }
+  } catch (error) {
+    console.error("Error in getAggregatedRoleRoundStats:", error)
+    return null
+  }
 }
 
 // Get averaged team group across all universes (averages multiple team positions together)
@@ -821,7 +892,12 @@ export async function getScenario3StrategyCohorts(
   sessionName?: string | null,
   universe?: string
 ): Promise<Scenario3StrategyCohorts> {
-  const teams = await getDebriefScopedTeams(gameMode, universe, sessionName)
+  // Registrations that never played (no declared strategy and no points) are left out,
+  // otherwise they would be counted as ECO teams with zero scores and pull the averages down.
+  const teams = (await getDebriefScopedTeams(gameMode, universe, sessionName)).filter((team) => {
+    if (getTeamStrategyProfile(team)) return true
+    return Number(team.eco_points || 0) + Number(team.env_points || 0) + Number(team.soc_points || 0) > 0
+  })
   if (!teams.length) {
     return {
       eco: [],
@@ -938,6 +1014,48 @@ export async function getOrderWinnersCount(
   return results.sort((a, b) => b.orders_won - a.orders_won)
 }
 
+/**
+ * Start time of each round. Uses the times recorded by the game when the facilitator
+ * opened each round; sessions played before that was recorded fall back to the first
+ * bid of the round (which misses investments made before anyone had bid).
+ */
+async function loadRoundStartTimes(
+  sessionName: string | null | undefined,
+  bidsData: any[] | null | undefined
+): Promise<Map<number, number>> {
+  const startTimes = new Map<number, number>()
+  ;(bidsData || []).forEach((bid: any) => {
+    const round = Number(bid.round)
+    if (!Number.isFinite(round)) return
+    const submittedAt = Date.parse(String(bid.submitted_at || ""))
+    if (!Number.isFinite(submittedAt)) return
+    const existing = startTimes.get(round)
+    if (existing === undefined || submittedAt < existing) {
+      startTimes.set(round, submittedAt)
+    }
+  })
+
+  const scopedSession = String(sessionName || "").trim()
+  if (scopedSession) {
+    try {
+      const stateRow = await cachedDebriefRequest(`state:${scopedSession}`, () => getGameStateRow(scopedSession))
+      const recorded = parseGamePhaseMeta(stateRow?.game_phase).meta?.engine?.roundStarts
+      if (recorded && typeof recorded === "object") {
+        Object.entries(recorded as Record<string, unknown>).forEach(([roundKey, startedAt]) => {
+          const round = Number(roundKey)
+          const startedAtMs = Date.parse(String(startedAt || ""))
+          if (Number.isFinite(round) && round >= 1 && Number.isFinite(startedAtMs)) {
+            startTimes.set(round, startedAtMs)
+          }
+        })
+      }
+    } catch (error) {
+      console.error("Error loading recorded round start times:", error)
+    }
+  }
+  return startTimes
+}
+
 export async function getTrendsAnalysisData(
   gameMode: string,
   sessionName?: string | null,
@@ -1014,17 +1132,7 @@ export async function getTrendsAnalysisData(
     .in("team_id", teamIds)
     .order("submitted_at", { ascending: true })
 
-  const roundStartTimes = new Map<number, number>()
-  ;(bidsData || []).forEach((bid: any) => {
-    const round = Number(bid.round)
-    if (!Number.isFinite(round)) return
-    const submittedAt = Date.parse(String(bid.submitted_at || ""))
-    if (!Number.isFinite(submittedAt)) return
-    const existing = roundStartTimes.get(round)
-    if (existing === undefined || submittedAt < existing) {
-      roundStartTimes.set(round, submittedAt)
-    }
-  })
+  const roundStartTimes = await loadRoundStartTimes(sessionName, bidsData)
   const knownRounds = Array.from(roundStartTimes.keys()).sort((a, b) => a - b)
 
   const inferPurchaseRound = (purchasedAtRaw: unknown): number => {
@@ -1158,20 +1266,8 @@ export type DebriefNumericalBriefing = {
   ordersWonLastRounds: number
 }
 
-export function teamDominanceFromPoints(team: TeamData): "eco" | "sust" | "balanced" {
-  const eco = Number(team.eco_points || 0)
-  const env = Number(team.env_points || 0)
-  const soc = Number(team.soc_points || 0)
-  if (eco >= env && eco >= soc) return "eco"
-  if (env + soc > eco) return "sust"
-  return "balanced"
-}
-
-export function teamDominanceFromProfileOrPoints(team: TeamData): "eco" | "sust" | "balanced" {
-  const profile = getTeamStrategyProfile(team)
-  if (profile) return profile
-  return teamDominanceFromPoints(team)
-}
+export const teamDominanceFromPoints = dominanceFromPoints
+export const teamDominanceFromProfileOrPoints = dominanceFromProfileOrPoints
 
 /** Per-team investment / order-win counts and last-three-round aggregates (debrief-scoped teams, not active-session guard). */
 export async function getDebriefNumericalBriefing(
@@ -1206,17 +1302,7 @@ export async function getDebriefNumericalBriefing(
     .in("team_id", teamIds)
     .order("submitted_at", { ascending: true })
 
-  const roundStartTimes = new Map<number, number>()
-  ;(bidsData || []).forEach((bid: any) => {
-    const round = Number(bid.round)
-    if (!Number.isFinite(round)) return
-    const submittedAt = Date.parse(String(bid.submitted_at || ""))
-    if (!Number.isFinite(submittedAt)) return
-    const existing = roundStartTimes.get(round)
-    if (existing === undefined || submittedAt < existing) {
-      roundStartTimes.set(round, submittedAt)
-    }
-  })
+  const roundStartTimes = await loadRoundStartTimes(sessionName, bidsData)
   const knownRounds = Array.from(roundStartTimes.keys()).sort((a, b) => a - b)
 
   const inferPurchaseRound = (purchasedAtRaw: unknown): number => {
@@ -1305,7 +1391,9 @@ export async function getInvestmentPopularity(
   universe?: string,
   sessionName?: string | null
 ): Promise<Array<{ investment_id: string; investment_name: string; teams_count: number; investment_type: "eco" | "sust" | "balanced" }>> {
-  const allTeams = await getAllTeams(gameMode, universe, sessionName)
+  // Session-aware lookup: getAllTeams() returns nothing once a session has ended,
+  // which left this chart empty in the debrief.
+  const allTeams = await getTeamsForSessionAwareAnalytics(gameMode, universe, sessionName)
   const teamIds = allTeams.map((team) => team.id)
   if (teamIds.length === 0) {
     return []

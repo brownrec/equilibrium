@@ -130,10 +130,16 @@ export default function DebriefPage() {
 
   const loadGameMode = async () => {
     try {
-      const gameState = await getGameState()
+      // The facilitator screen opens the debrief with ?session=<name>, so the debrief always
+      // shows the session that was just played, whatever happened in the database since.
+      const requestedSession =
+        typeof window !== "undefined"
+          ? (new URLSearchParams(window.location.search).get("session") || "").trim() || null
+          : null
+      const gameState = requestedSession ? null : await getGameState()
       // Keep session context even after ending, so scenario charts
       // can resolve team names for the most recent session.
-      const currentSessionName = gameState?.session_name || null
+      const currentSessionName = requestedSession || gameState?.session_name || null
       const sessions = await getAllSessions()
       const fallbackSessionName = sessions[0]?.session_name || null
       const resolvedSessionName = currentSessionName || fallbackSessionName
@@ -164,6 +170,20 @@ export default function DebriefPage() {
       console.error("Error loading game mode:", error)
     } finally {
       setLoading(false)
+    }
+  }
+
+  const handleSelectSession = (nextSessionName: string) => {
+    const scoped = nextSessionName.trim()
+    if (!scoped || scoped === sessionName) return
+    const matched = allSessions.find((session) => session.session_name === scoped)
+    const matchedMode = matched?.game_mode?.trim()
+    if (matchedMode) setGameMode(matchedMode)
+    setSessionName(scoped)
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href)
+      url.searchParams.set("session", scoped)
+      window.history.replaceState(null, "", url.toString())
     }
   }
 
@@ -217,6 +237,31 @@ export default function DebriefPage() {
           <p style={{ fontSize: '1.125rem', color: '#64748b', letterSpacing: '-0.02em' }}>
             Comprehensive analysis of game performance and scenario impacts
           </p>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.75rem', flexWrap: 'wrap' }}>
+            <label htmlFor="debrief-session" style={{ fontSize: '0.875rem', fontWeight: 500, color: '#0f172a', letterSpacing: '-0.02em' }}>
+              Session
+            </label>
+            <select
+              id="debrief-session"
+              value={sessionName || ""}
+              onChange={(event) => handleSelectSession(event.target.value)}
+              style={{ fontSize: '0.875rem', color: '#0f172a', backgroundColor: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '0.5rem', padding: '0.4rem 0.6rem', minWidth: '14rem' }}
+            >
+              {!sessionName && <option value="">No session found</option>}
+              {sessionName && !allSessions.some((session) => session.session_name === sessionName) && (
+                <option value={sessionName}>{sessionName}</option>
+              )}
+              {allSessions.map((session) => {
+                const dateSource = session.session_started_at || session.session_end_time
+                const dateLabel = dateSource ? new Date(dateSource).toLocaleDateString("en-GB") : ""
+                return (
+                  <option key={session.session_name} value={session.session_name}>
+                    {dateLabel ? `${session.session_name} (${dateLabel})` : session.session_name}
+                  </option>
+                )
+              })}
+            </select>
+          </div>
         </div>
 
         <Tabs value={activeTab} onValueChange={(value) => { setActiveTab(value); setSelectedView(value as "main" | "scenario") }} className="w-full">

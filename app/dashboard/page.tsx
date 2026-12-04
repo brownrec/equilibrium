@@ -9,9 +9,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
-import { getBalancedScenarioRoleAssignments } from "@/lib/debrief-operations"
-import { Order, Investment, Bid, calculateOrderWinner, getBidEligibilityFailureReason, getRequirementDisplay, isBidEligible } from "@/lib/game-utils"
+import { Order, Investment, getBidEligibilityFailureReason, getRequirementDisplay, isBidEligible } from "@/lib/game-utils"
 import ordersData from "@/data/orders.json"
+import scenariosCatalog from "@/data/scenarios.json"
+import { loadSessionTeamRows, REWARD_POOL_NOTE_KEY, SAFETY_FUND_NOTE_KEY } from "@/lib/round-engine"
+import { ScenarioRole, getStoredScenarioRole, hasStoredScenarioRoleMarker, resolveSessionRoleMap } from "@/lib/scenario-roles"
+import { GroupScenarioParams, buildGroupScenarioParams, getScenarioBriefingText } from "@/lib/scenario-config"
 import investmentsData from "@/data/investments.json"
 import {
   getGameLength,
@@ -20,40 +23,36 @@ import {
   getScenarioRound,
   getScenarioAffectedRounds,
   getScenarioTeamDistribution,
-  getRewardRound,
   isLargeCohortGame,
   getOrderScaleForTeamCount,
-  getRewardPoolConfigForTeamCount,
 } from "@/lib/game-mode-utils"
 import {
   getLoanTermsForDifficulty,
-  getOrderPayoutCredits,
-  getRoundIncomeForDifficulty,
-  getStartingCreditsForDifficulty,
   scaleInvestmentByDifficulty,
   scaleOrderByDifficulty,
-  scaleRewardCredits,
 } from "@/lib/balance-config"
+import { getCountdownRemainingSeconds, synthesizeEndsAtFromRemaining } from "@/lib/sync-utils"
 import {
   loadTeamData,
-  updateTeamStats,
-  purchaseInvestment,
-  removeInvestment,
+  purchaseInvestmentAtomic,
+  cancelInvestmentAtomic,
+  takeEmergencyLoan,
+  teamHasLoan,
+  getNoteMarker,
+  getTeamStrategyProfile,
+  getScopedTeamCount,
+  getSessionWonPremiumOrderIds,
   getPurchasedInvestments,
   submitBid,
   getTeamBids,
-  recordWonOrder,
   getGameState,
-  updateGameState,
-  getAllBidsForRound,
-  getAllTeams,
   getTeamWonOrders,
-  getAllWonOrders,
   getBadgePathStatus,
   setTeamStrategyProfile,
   markTeamReady,
   getTeamReadyStatus,
   TeamData,
+  TeamRow,
 } from "@/lib/team-operations"
 import { supabase } from "@/lib/supabase"
 
@@ -148,38 +147,101 @@ export default function DashboardPage() {
   const [roundLive, setRoundLive] = useState(false)
   const [roundStartTime, setRoundStartTime] = useState<string | null>(null)
   const [lastMinuteCountdown, setLastMinuteCountdown] = useState<number | null>(null)
+  const [lastMinuteEndsAt, setLastMinuteEndsAt] = useState<string | null>(null)
   const [isMobileLandscape, setIsMobileLandscape] = useState(false)
   const [surveyOptedIn, setSurveyOptedIn] = useState(false)
   const [showRoundZeroSurveyBox, setShowRoundZeroSurveyBox] = useState(true)
   const lastScopedTeamCountSyncAtRef = useRef(0)
   const lastWonOrdersSyncAtRef = useRef(0)
+  const syncedRoundRef = useRef<number | null>(null)
+  // Markers stored on the team row (loan, scenario role, payouts). See lib/team-operations.ts.
+  const [teamNotes, setTeamNotes] = useState("")
+  const [teamNotesLoaded, setTeamNotesLoaded] = useState(false)
+  const [groupScenarioParams, setGroupScenarioParams] = useState<GroupScenarioParams | null>(null)
+  const teamLoadedRef = useRef(false)
+  const skipUnloadPromptRef = useRef(false)
+  const syncInFlightRef = useRef(false)
+  const actionInFlightRef = useRef(false)
+  const loanRequestInFlightRef = useRef(false)
+  const loanLastAttemptAtRef = useRef(0)
+  const scenariosCheckedRef = useRef<Set<number>>(new Set())
+  const premiumRefreshTimerRef = useRef<number | null>(null)
 
-  const getRoundIncome = (nextRound: number, _mode: string, difficulty: "educative" | "challenging"): number =>
-    getRoundIncomeForDifficulty(nextRound, difficulty)
+  // The database row is the only source of truth for credits and points:
+  // the screen shows what is stored and never writes its own numbers back.
+  const applyTeamRow = (
+    row:
+      | Pick<TeamData, "credits" | "eco_points" | "env_points" | "soc_points" | "session_notes" | "is_bankrupt">
+      | null
+      | undefined
+  ) => {
+    if (!row) return
+    teamLoadedRef.current = true
+    setCredits(Number(row.credits || 0))
+    setEcoPoints(Number(row.eco_points || 0))
+    setEnvPoints(Number(row.env_points || 0))
+    setSocPoints(Number(row.soc_points || 0))
+    if (row.session_notes !== undefined) {
+      setTeamNotes(String(row.session_notes || ""))
+      setTeamNotesLoaded(true)
+    }
+    if (row.is_bankrupt !== undefined) setIsBankrupt(!!row.is_bankrupt)
+  }
 
   const refreshTeamSnapshot = async (activeTeamId: string) => {
     const latestTeamData = await loadTeamData(activeTeamId)
     if (!latestTeamData) return
-    setCredits(Number(latestTeamData.credits || 0))
-    setEcoPoints(Number(latestTeamData.eco_points || 0))
-    setEnvPoints(Number(latestTeamData.env_points || 0))
-    setSocPoints(Number(latestTeamData.soc_points || 0))
+    applyTeamRow(latestTeamData)
+  }
+
+  // Premium orders are the only ones that disappear when another team wins them.
+  const refreshWonPremiumOrders = async (activeSessionName: string | null) => {
+    const premiumIds = await getSessionWonPremiumOrderIds(activeSessionName)
+    if (premiumIds) setAllWonOrders(new Set(premiumIds))
+    lastWonOrdersSyncAtRef.current = Date.now()
+  }
+
+  // Reload without the browser's "Leave site?" prompt (the prompt is only meant for
+  // accidental back/refresh by the player, not for the game's own round refresh).
+  const reloadForNewRound = () => {
+    skipUnloadPromptRef.current = true
+    window.location.reload()
   }
 
   const parseGamePhaseMeta = (rawPhase: string | null | undefined): { lastMinuteEndsAt: string | null; lastMinuteRemainingSeconds: number | null } => {
     if (!rawPhase || !rawPhase.trim().startsWith("{")) return { lastMinuteEndsAt: null, lastMinuteRemainingSeconds: null }
     try {
       const parsed = JSON.parse(rawPhase)
-      const lastMinuteEndsAt =
+      const endsAt =
         typeof parsed?.lastMinuteEndsAt === "string" && parsed.lastMinuteEndsAt.trim().length > 0
           ? parsed.lastMinuteEndsAt
           : null
       const remainingRaw = Number(parsed?.lastMinuteRemainingSeconds)
       const lastMinuteRemainingSeconds = Number.isFinite(remainingRaw) ? Math.max(0, Math.floor(remainingRaw)) : null
-      return { lastMinuteEndsAt, lastMinuteRemainingSeconds }
+      return { lastMinuteEndsAt: endsAt, lastMinuteRemainingSeconds }
     } catch {
       return { lastMinuteEndsAt: null, lastMinuteRemainingSeconds: null }
     }
+  }
+
+  const applyLastMinuteFromPhase = (rawPhase: string | null | undefined, roundIsEnded: boolean) => {
+    if (roundIsEnded) {
+      setLastMinuteEndsAt(null)
+      setLastMinuteCountdown(null)
+      return
+    }
+    const parsedPhase = parseGamePhaseMeta(rawPhase)
+    const endsAt =
+      parsedPhase.lastMinuteEndsAt ||
+      synthesizeEndsAtFromRemaining(parsedPhase.lastMinuteRemainingSeconds)
+    if (!endsAt) {
+      setLastMinuteEndsAt(null)
+      setLastMinuteCountdown(null)
+      return
+    }
+    const remaining = getCountdownRemainingSeconds(endsAt, parsedPhase.lastMinuteRemainingSeconds)
+    setLastMinuteEndsAt(endsAt)
+    setLastMinuteCountdown(remaining !== null && remaining > 0 ? remaining : null)
   }
 
   const parseSurveyOptInFromPhase = (rawPhase: string | null | undefined): boolean => {
@@ -248,9 +310,10 @@ export default function DashboardPage() {
     activeUniverse: string | null
   ) => {
     if (!activeSessionName) return
-    const scopedUniverse = isLargeCohortGame(mode) ? (activeUniverse || undefined) : undefined
-    const scopedTeams = await getAllTeams(mode, scopedUniverse, activeSessionName)
-    setTeamCountInScope(Math.max(1, scopedTeams.length))
+    const scopedUniverse = isLargeCohortGame(mode) ? (activeUniverse || null) : null
+    // Count-only request (no rows downloaded).
+    const teamCount = await getScopedTeamCount(activeSessionName, mode, scopedUniverse)
+    if (teamCount !== null) setTeamCountInScope(Math.max(1, teamCount))
   }
 
   const showRoundLockedTemporaryMessage = () => {
@@ -273,16 +336,25 @@ export default function DashboardPage() {
     const badgeScenario = (scenariosData as any[]).find((s: any) => s.id === "3-badge")
     if (badgeScenario) {
       const activeTeam = await loadTeamData(activeTeamId)
-      const profile = String(activeTeam?.strategy_profile || "").trim().toLowerCase()
+      const profile = String((activeTeam && getTeamStrategyProfile(activeTeam)) || "")
       const mappedChoice: "eco" | "sustainable" | "balanced" | null =
         profile === "eco" ? "eco" : profile === "sust" ? "sustainable" : profile === "balanced" ? "balanced" : null
-      setCurrentScenario(badgeScenario)
-      setShowBadgePathOptIn(true)
       setIntroStrategyChoice(mappedChoice)
       setBadgePathOptedIn(mappedChoice !== "eco" && mappedChoice !== null)
       setBadgePathOptInShownForRound(1)
+      // A team that has already answered is not asked again (e.g. after a page refresh).
+      if (mappedChoice === null) setShowBadgePathOptIn(true)
     }
   }
+
+  // The strategy question stays on screen until the team has answered it: in any
+  // round of the official game, also after a page refresh or a round change.
+  useEffect(() => {
+    if (isDemoMode || !teamId || sessionEndedForPlayer) return
+    if (!teamNotesLoaded || !roundStartTime || showBadgePathOptIn) return
+    if (getTeamStrategyProfile({ session_notes: teamNotes })) return
+    setShowBadgePathOptIn(true)
+  }, [isDemoMode, teamId, sessionEndedForPlayer, teamNotesLoaded, teamNotes, roundStartTime, showBadgePathOptIn])
 
   useEffect(() => {
     return () => {
@@ -353,6 +425,8 @@ export default function DashboardPage() {
     }
 
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      // The game's own refresh at the start of a round must not ask "Leave site?".
+      if (skipUnloadPromptRef.current) return
       event.preventDefault()
       event.returnValue = warningMessage
       return warningMessage
@@ -422,84 +496,108 @@ export default function DashboardPage() {
   // Function to check scenarios for a specific round (called 30 seconds after round start)
   const checkScenariosForRound = async (round: number, teamIdToCheck: string) => {
     if (!teamIdToCheck) return
-    
+
     // Don't show if already shown for this round (use ref to avoid closure issues)
     if (scenariosShownRef.current.has(round)) return
-    
+    // One check per round: the answer cannot change while the round is running.
+    if (scenariosCheckedRef.current.has(round)) return
+    scenariosCheckedRef.current.add(round)
+
     try {
-      // Get all teams for this game mode to determine team number
       const gameMode = typeof window !== "undefined" ? (localStorage.getItem("gameMode") || "executive") : "executive"
-      const universe = typeof window !== "undefined" ? (localStorage.getItem("universe") || "").trim() : ""
+      const catalog = (scenariosCatalog as any[]).filter((scenario) => scenario.id !== "3-badge")
+      const scenariosForRound = catalog.filter((scenario) => getScenarioRound(scenario, gameMode) === round)
+      const scenariosAffectingRound = catalog.filter((scenario) =>
+        (getScenarioAffectedRounds(scenario, gameMode) || []).includes(round)
+      )
+
+      // Most rounds have no scenario at all: nothing to load.
+      if (scenariosForRound.length === 0 && scenariosAffectingRound.length === 0) {
+        setActiveScenarios([])
+        return
+      }
+
       const currentSessionName = getScopedSessionName() || null
-      const scopedUniverse = isLargeCohortGame(gameMode) ? (universe || undefined) : undefined
-      const allTeams = await getAllTeams(gameMode, scopedUniverse, currentSessionName)
-      const gameModeTeams = allTeams
-        .sort((a, b) => new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime())
-      
-      const currentTeam = gameModeTeams.find(t => t.id === teamIdToCheck)
-      if (!currentTeam) return
-      
-      const teamNumber = gameModeTeams.indexOf(currentTeam) + 1
-      const roleAssignments = await getBalancedScenarioRoleAssignments(gameMode, currentSessionName, scopedUniverse)
+      const ownTeam = await loadTeamData(teamIdToCheck)
+      if (!ownTeam) {
+        // Could not load: allow another attempt on the next sync.
+        scenariosCheckedRef.current.delete(round)
+        return
+      }
+
+      const roleByScenarioId: Record<string, ScenarioRole> = {
+        "1a": "coercive",
+        "1b": "mimetic",
+        "2a": "publicGoods",
+        "2b": "rewardPooling",
+      }
+      const involvesRole = [...scenariosForRound, ...scenariosAffectingRound].some((scenario) => roleByScenarioId[scenario.id])
+
+      // The Round-3 role is stored on the team when the facilitator opens Round 3.
+      let ownRole: ScenarioRole | null = getStoredScenarioRole(ownTeam)
+      let sessionTeams: TeamRow[] | null = null
+      if (involvesRole && !hasStoredScenarioRoleMarker(ownTeam) && currentSessionName) {
+        // Session started before roles were stored: use the same seeded draw as before.
+        sessionTeams = await loadSessionTeamRows(currentSessionName)
+        ownRole = resolveSessionRoleMap(sessionTeams, gameMode, currentSessionName).get(teamIdToCheck) || null
+      }
 
       const isScenarioAssignedToTeam = (scenario: any): boolean => {
         if (!scenario) return false
-        if (scenario.id === "1a") return roleAssignments.coercive.includes(teamNumber)
-        if (scenario.id === "1b") return roleAssignments.mimetic.includes(teamNumber)
-        if (scenario.id === "2a") return roleAssignments.publicGoods.includes(teamNumber)
-        if (scenario.id === "2b") return roleAssignments.rewardPooling.includes(teamNumber)
-        const affectedTeams = getScenarioTeamDistribution(scenario, gameMode)
-        return affectedTeams === "all" || (Array.isArray(affectedTeams) && affectedTeams.includes(teamNumber))
+        const requiredRole = roleByScenarioId[scenario.id]
+        if (requiredRole) return ownRole === requiredRole
+        return getScenarioTeamDistribution(scenario, gameMode) === "all"
       }
-      
-      // Check for scenarios that should trigger this round (using game mode utilities)
-      const scenariosDataModule = await import("@/data/scenarios.json")
-      const scenariosData = scenariosDataModule.default
-      const scenariosForRound = (scenariosData as any[]).filter((scenario: any) => {
-        if (scenario.id === "3-badge") return false
-        const scenarioRound = getScenarioRound(scenario, gameMode)
-        return scenarioRound === round
-      })
-      
-      // Check if this team should see any scenario
-      for (const scenario of scenariosForRound) {
-        if (isScenarioAssignedToTeam(scenario)) {
-          setCurrentScenario(scenario)
-          setShowScenario(true)
-          // Mark scenario as shown for this round (update both state and ref)
-          scenariosShownRef.current.add(round)
-          setScenariosShownForRound(prev => new Set(prev).add(round))
-          // Mark scenario as active
-          setActiveScenarios(prev => {
-            if (!prev.find(s => s.id === scenario.id)) {
-              return [...prev, scenario]
-            }
-            return prev
-          })
-          
-          // Load leaderboard if scenario requires it
-          if (scenario.effects?.showLeaderboard) {
-            const gameModeTeamsForLeaderboard = [...gameModeTeams]
-              .sort((a, b) => (b.env_points || 0) - (a.env_points || 0))
-            setEnvironmentalLeaderboard(gameModeTeamsForLeaderboard)
+
+      const scenarioToShow = scenariosForRound.find((scenario) => isScenarioAssignedToTeam(scenario))
+      if (scenarioToShow) {
+        const isGroupScenario = scenarioToShow.id === "2a" || scenarioToShow.id === "2b"
+        if ((isGroupScenario || scenarioToShow.effects?.showLeaderboard) && !sessionTeams && currentSessionName) {
+          sessionTeams = await loadSessionTeamRows(currentSessionName)
+        }
+
+        if (sessionTeams) {
+          const roleMap = resolveSessionRoleMap(sessionTeams, gameMode, currentSessionName)
+          const teamsWithRole = (role: ScenarioRole) => sessionTeams!.filter((team) => roleMap.get(team.id) === role)
+
+          if (isGroupScenario) {
+            // Numbers in the briefing (invited teams, target, paid ranks) come from the real groups.
+            setGroupScenarioParams(
+              buildGroupScenarioParams(
+                teamsWithRole("publicGoods").length,
+                teamsWithRole("rewardPooling").length,
+                scenariosCatalog as any[]
+              )
+            )
           }
-          
-          break
+
+          if (scenarioToShow.effects?.showLeaderboard) {
+            // Carbon Bonus Pool: the teams competing for the pool (whole session).
+            // Other scenarios: the teams of the player's own universe.
+            const ownUniverse = String(ownTeam.universe || "").trim()
+            const leaderboardTeams =
+              scenarioToShow.id === "2b"
+                ? teamsWithRole("rewardPooling")
+                : sessionTeams.filter(
+                    (team) => !isLargeCohortGame(gameMode) || String(team.universe || "").trim() === ownUniverse
+                  )
+            setEnvironmentalLeaderboard(
+              [...leaderboardTeams].sort((a, b) => (b.env_points || 0) - (a.env_points || 0))
+            )
+          }
         }
+
+        setCurrentScenario(scenarioToShow)
+        setShowScenario(true)
+        // Mark scenario as shown for this round (update both state and ref)
+        scenariosShownRef.current.add(round)
+        setScenariosShownForRound((prev) => new Set(prev).add(round))
       }
-      
-      // Update active scenarios based on affected rounds (always update, even if no popup)
-      const scenariosDataForActive = await import("@/data/scenarios.json")
-      const active = (scenariosDataForActive.default as any[]).filter((scenario: any) => {
-        if (scenario.id === "3-badge") return false
-        const affectedRounds = getScenarioAffectedRounds(scenario, gameMode)
-        if (affectedRounds && affectedRounds.includes(round)) {
-          return isScenarioAssignedToTeam(scenario)
-        }
-        return false
-      })
-      setActiveScenarios(active)
+
+      // Scenarios in force this round for this team (always updated, even without a popup)
+      setActiveScenarios(scenariosAffectingRound.filter((scenario) => isScenarioAssignedToTeam(scenario)))
     } catch (error) {
+      scenariosCheckedRef.current.delete(round)
       console.error("Error checking scenarios:", error)
     }
   }
@@ -580,7 +678,16 @@ export default function DashboardPage() {
         let teamData = null
         try {
           console.log("Loading team data...")
-          const teamDataPromise = loadTeamData(storedTeamId)
+          // A dropped request must not leave the screen on default numbers: retry a few times.
+          const loadTeamWithRetry = async () => {
+            for (let attempt = 0; attempt < 3; attempt += 1) {
+              const loaded = await loadTeamData(storedTeamId)
+              if (loaded) return loaded
+              await new Promise((resolve) => setTimeout(resolve, 500 + attempt * 800))
+            }
+            return null
+          }
+          const teamDataPromise = loadTeamWithRetry()
           const timeoutPromise = new Promise((_, reject) => 
             setTimeout(() => reject(new Error("Timeout loading team data")), 30000)
           )
@@ -595,14 +702,8 @@ export default function DashboardPage() {
                 localStorage.setItem("universe", String(teamData.universe))
               }
             }
-            setCredits(teamData.credits)
-            setEcoPoints(teamData.eco_points)
-            setEnvPoints(teamData.env_points)
-            setSocPoints(teamData.soc_points)
+            applyTeamRow(teamData)
             setCurrentRound(teamData.current_round)
-            if (teamData.is_bankrupt) {
-              setIsBankrupt(true)
-            }
           }
         } catch (error) {
           console.error("Error loading team data:", error)
@@ -632,7 +733,17 @@ export default function DashboardPage() {
         let gameState = null
         try {
           console.log("Loading game state...")
-          const gameStatePromise = getGameState(getScopedSessionName() || undefined)
+          // strict: a failed request returns null instead of a made-up "Round 1 / no session"
+          // state. Previously one dropped request here logged the team out of the session.
+          const loadGameStateWithRetry = async () => {
+            for (let attempt = 0; attempt < 3; attempt += 1) {
+              const state = await getGameState(getScopedSessionName() || undefined, { strict: true })
+              if (state) return state
+              await new Promise((resolve) => setTimeout(resolve, 500 + attempt * 800))
+            }
+            return null
+          }
+          const gameStatePromise = loadGameStateWithRetry()
           const timeoutPromise = new Promise((_, reject) => 
             setTimeout(() => reject(new Error("Timeout loading game state")), 30000)
           )
@@ -640,7 +751,11 @@ export default function DashboardPage() {
           console.log("Game state loaded:", gameState)
           const playerSessionName = (typeof window !== "undefined" ? (localStorage.getItem("sessionName") || "") : "").trim()
           const activeSessionName = String(gameState?.session_name || "").trim()
-          const sessionEndedOrSwitched = !!playerSessionName && (!!gameState?.session_end_time || !activeSessionName || activeSessionName !== playerSessionName)
+          // Only a session that is known to have ended (or changed) disconnects the player.
+          const sessionEndedOrSwitched =
+            !!gameState &&
+            !!playerSessionName &&
+            (!!gameState.session_end_time || !activeSessionName || activeSessionName !== playerSessionName)
           if (sessionEndedOrSwitched) {
             disconnectForEndedSession()
             clearTimeout(maxTimeout)
@@ -654,13 +769,7 @@ export default function DashboardPage() {
             setRoundEnded(gameState.round_ended || false)
             setRoundLive(!!gameState.round_start_time && !gameState.round_ended)
             setRoundStartTime(typeof gameState.round_start_time === "string" ? gameState.round_start_time : null)
-            const parsedPhase = parseGamePhaseMeta(gameState.game_phase)
-            if (!gameState.round_ended && parsedPhase.lastMinuteRemainingSeconds !== null) {
-              const remaining = parsedPhase.lastMinuteRemainingSeconds
-              setLastMinuteCountdown(remaining > 0 ? remaining : null)
-            } else {
-              setLastMinuteCountdown(null)
-            }
+            applyLastMinuteFromPhase(gameState.game_phase, !!gameState.round_ended)
             setSurveyOptedIn(parseSurveyOptInFromPhase(gameState.game_phase))
 
             const activeGameMode = typeof window !== "undefined" ? (localStorage.getItem("gameMode") || "executive") : "executive"
@@ -670,6 +779,12 @@ export default function DashboardPage() {
               activeSessionName || null,
               activeUniverse
             )
+            lastScopedTeamCountSyncAtRef.current = Date.now()
+            try {
+              await refreshWonPremiumOrders(activeSessionName || null)
+            } catch (premiumError) {
+              console.error("Error loading won premium orders:", premiumError)
+            }
             
             // Reset scenarios shown when round changes
             if (previousRound !== gameState.current_round) {
@@ -713,8 +828,8 @@ export default function DashboardPage() {
           if (isMounted && storedTeamId) {
             const currentRoundNum = gameState?.current_round || teamData?.current_round || 1
             if (currentRoundNum === 1) {
-              const latestTeam = await loadTeamData(storedTeamId)
-              const profile = String(latestTeam?.strategy_profile || "").trim().toLowerCase()
+              const latestTeam = teamData || (await loadTeamData(storedTeamId))
+              const profile = String((latestTeam && getTeamStrategyProfile(latestTeam)) || "")
               if (profile === "eco" || profile === "sust" || profile === "balanced") {
                 setIntroStrategyChoice(profile === "sust" ? "sustainable" : (profile as "eco" | "balanced"))
                 setBadgePathOptedIn(profile !== "eco")
@@ -740,12 +855,9 @@ export default function DashboardPage() {
             if (currentRoundNum === scenario3Round) {
               try {
                 const badgeStatus = await getBadgePathStatus(storedTeamId)
-                const activeTeam = await loadTeamData(storedTeamId)
-                const strategyProfile = String(activeTeam?.strategy_profile || "").trim().toLowerCase()
-                const isScenarioTarget = strategyProfile === "sust" || strategyProfile === "balanced"
-                
-                // Check if team was penalized for greenwashing (block D orders)
-                if (isScenarioTarget && badgeStatus?.greenwashing_penalized) {
+                // Penalised greenwashing teams cannot bid on D orders this round
+                // (the facilitator's winner calculation enforces the same rule).
+                if (badgeStatus?.greenwashing_penalized) {
                   setGreenwashingBlocked(true)
                 }
               } catch (badgeError) {
@@ -758,83 +870,36 @@ export default function DashboardPage() {
           console.error("Error checking badge path reminder:", error)
         }
 
-        // Check for reward pool results from previous round
+        // Results of the group scenarios from the previous round. They are stored on the
+        // team row by the facilitator's round settlement, so no other team is loaded here.
         try {
-          const scenariosData = await import("@/data/scenarios.json").then(m => m.default)
           const previousRound = (gameState?.current_round || teamData?.current_round || 1) - 1
-          const gameMode = typeof window !== "undefined" ? (localStorage.getItem("gameMode") || "executive") : "executive"
-          if (previousRound > 0 && isMounted && storedTeamId) {
-            const rewardPoolScenarios = (scenariosData as any[]).filter((s: any) => {
-              if (s.effects?.type === "rewardPool") {
-                const rewardRound = getRewardRound(s, gameMode)
-                return rewardRound === previousRound
-              }
-              return false
-            })
-            
-            if (rewardPoolScenarios.length > 0) {
-              // Get all teams and check if this team received a reward (filter by universe)
-              const { getAllTeams, getGameState } = await import("@/lib/team-operations")
-              const gameMode = typeof window !== "undefined" ? (localStorage.getItem("gameMode") || "executive") : "executive"
-              const universe = typeof window !== "undefined" ? (localStorage.getItem("universe") || "A") : "A"
-              let currentSessionName: string | null = null
-              try {
-                const gameState = await getGameState(getScopedSessionName() || undefined)
-                currentSessionName = (gameState?.session_name && !gameState?.session_end_time) ? gameState.session_name : null
-              } catch (error) {
-                console.error("Error getting game state for reward pool:", error)
-              }
-              const allTeams = await getAllTeams(gameMode, universe, currentSessionName)
-              const currentTeam = allTeams.find(t => t.id === storedTeamId)
-              
-              if (currentTeam) {
-                const scenario = rewardPoolScenarios[0]
-                const scoreType = scenario.effects.scoreType
-                const teamScore = scoreType === "eco_points" ? (currentTeam.eco_points || 0)
-                              : scoreType === "env_points" ? (currentTeam.env_points || 0)
-                              : (currentTeam.soc_points || 0)
-                
-                // Sort all teams by score to determine rank
-                const sortedTeams = [...allTeams].sort((a, b) => {
-                  const aScore = scoreType === "eco_points" ? (a.eco_points || 0)
-                               : scoreType === "env_points" ? (a.env_points || 0)
-                               : (a.soc_points || 0)
-                  const bScore = scoreType === "eco_points" ? (b.eco_points || 0)
-                               : scoreType === "env_points" ? (b.env_points || 0)
-                               : (b.soc_points || 0)
-                  return bScore - aScore
-                })
-                
-                const teamRank = sortedTeams.findIndex(t => t.id === storedTeamId) + 1
-                
-                const dynamicRewardPool = getRewardPoolConfigForTeamCount(teamCountInScope)
-                const scenarioRewards = Array.isArray(scenario.effects?.rewards) && scenario.effects.rewards.length > 0
-                  ? scenario.effects.rewards
-                  : dynamicRewardPool.rewards
-                const scaledRewards = scenarioRewards.map((reward: { rank: number; credits: number }) => ({
-                  rank: reward.rank,
-                  credits: scaleRewardCredits(reward.credits, gameDifficulty),
-                }))
-                const maxPaidRank = scaledRewards.length
-                // Check if team is in paid ranks and received a reward.
-                if (teamRank <= maxPaidRank) {
-                  const reward = scaledRewards.find((r: any) => r.rank === teamRank)
-                  if (reward) {
-                    if (isMounted) {
-                      setRewardPoolResult({
-                        rank: teamRank,
-                        credits: reward.credits,
-                        score: teamScore
-                      })
-                      setShowRewardPoolResult(true)
-                    }
-                  }
-                }
-              }
+          if (previousRound > 0 && isMounted && teamData) {
+            // reward_pool=R4:rank1of5:+25
+            const poolMarker = getNoteMarker(teamData.session_notes, REWARD_POOL_NOTE_KEY)
+            const poolMatch = poolMarker ? poolMarker.match(/^R(\d+):rank(\d+)of(\d+):\+?(-?\d+(?:\.\d+)?)$/) : null
+            if (poolMatch && Number(poolMatch[1]) === previousRound && Number(poolMatch[4]) > 0) {
+              setRewardPoolResult({
+                rank: Number(poolMatch[2]),
+                credits: Number(poolMatch[4]),
+                score: Number(teamData.env_points || 0),
+              })
+              setShowRewardPoolResult(true)
+            }
+
+            // safety_fund=R4:met:3of3:invested:+6
+            const safetyMarker = getNoteMarker(teamData.session_notes, SAFETY_FUND_NOTE_KEY)
+            const safetyMatch = safetyMarker ? safetyMarker.match(/^R(\d+):(met|missed):(\d+)of(\d+):/) : null
+            if (safetyMatch && Number(safetyMatch[1]) === previousRound) {
+              setInfoMessage(
+                safetyMatch[2] === "met"
+                  ? `Workplace Safety Insurance Fund: the target was met (${safetyMatch[3]} invited teams invested, ${safetyMatch[4]} were needed). Your team received the Social Score bonus.`
+                  : `Workplace Safety Insurance Fund: the target was not met (${safetyMatch[3]} invited teams invested, ${safetyMatch[4]} were needed). No bonus was given.`
+              )
             }
           }
         } catch (error) {
-          console.error("Error checking reward pool results:", error)
+          console.error("Error checking group scenario results:", error)
         }
         
         console.log("loadTeam completed successfully")
@@ -865,10 +930,31 @@ export default function DashboardPage() {
   useEffect(() => {
     if (isDemoMode || !teamId || sessionEndedForPlayer) return
     
-    const interval = setInterval(async () => {
+    const runSync = async (refreshTeam = false) => {
       if (typeof document !== "undefined" && document.hidden) return
+      if (syncInFlightRef.current) return
+      syncInFlightRef.current = true
+      try {
+        await syncWithServer(refreshTeam)
+      } catch (syncError) {
+        console.error("Error syncing with server:", syncError)
+      } finally {
+        syncInFlightRef.current = false
+      }
+    }
+
+    const syncWithServer = async (refreshTeam: boolean) => {
       if (teamId) {
-        const gameState = await getGameState(getScopedSessionName() || undefined)
+        if (refreshTeam || !teamLoadedRef.current) {
+          try {
+            await refreshTeamSnapshot(teamId)
+          } catch (teamSyncError) {
+            console.error("Error refreshing team state:", teamSyncError)
+          }
+        }
+        // strict: when the request fails we keep the current screen instead of
+        // falling back to a made-up "Round 1" state.
+        const gameState = await getGameState(getScopedSessionName() || undefined, { strict: true })
         if (gameState) {
           setSurveyOptedIn(parseSurveyOptInFromPhase(gameState.game_phase))
           const playerSessionName = (typeof window !== "undefined" ? (localStorage.getItem("sessionName") || "") : "").trim()
@@ -879,19 +965,14 @@ export default function DashboardPage() {
             return
           }
 
-          const previousRound = currentRound
+          const previousRound = syncedRoundRef.current ?? currentRound
           const roundJustEnded = !previousRoundEndedRef.current && !!gameState.round_ended
           setCurrentRound(gameState.current_round)
           setRoundEnded(gameState.round_ended || false)
           setRoundLive(!!gameState.round_start_time && !gameState.round_ended)
           setRoundStartTime(typeof gameState.round_start_time === "string" ? gameState.round_start_time : null)
-          const parsedPhase = parseGamePhaseMeta(gameState.game_phase)
-          if (!gameState.round_ended && parsedPhase.lastMinuteRemainingSeconds !== null) {
-            const remaining = parsedPhase.lastMinuteRemainingSeconds
-            setLastMinuteCountdown(remaining > 0 ? remaining : null)
-          } else {
-            setLastMinuteCountdown(null)
-          }
+          applyLastMinuteFromPhase(gameState.game_phase, !!gameState.round_ended)
+          syncedRoundRef.current = Number(gameState.current_round || 1)
 
           const mode = typeof window !== "undefined" ? (localStorage.getItem("gameMode") || "executive") : "executive"
           const activeUniverse = typeof window !== "undefined" ? localStorage.getItem("universe") : null
@@ -899,7 +980,7 @@ export default function DashboardPage() {
           const shouldRefreshScopedTeamCount =
             previousRound !== gameState.current_round ||
             !lastScopedTeamCountSyncAtRef.current ||
-            nowMs - lastScopedTeamCountSyncAtRef.current >= 20000
+            nowMs - lastScopedTeamCountSyncAtRef.current >= 60000
           if (shouldRefreshScopedTeamCount) {
             await refreshScopedTeamCount(mode, activeSessionName || null, activeUniverse)
             lastScopedTeamCountSyncAtRef.current = nowMs
@@ -911,12 +992,9 @@ export default function DashboardPage() {
               roundJustEnded ||
               previousRound !== gameState.current_round ||
               !lastWonOrdersSyncAtRef.current ||
-              nowMs - lastWonOrdersSyncAtRef.current >= 8000
+              nowMs - lastWonOrdersSyncAtRef.current >= 60000
             if (shouldRefreshAllWonOrders) {
-              const wonOrdersData = await getAllWonOrders(activeSessionName || null)
-              const wonOrderIds = new Set(wonOrdersData.map(w => w.order_id))
-              setAllWonOrders(wonOrderIds)
-              lastWonOrdersSyncAtRef.current = nowMs
+              await refreshWonPremiumOrders(activeSessionName || null)
             }
           } catch (error) {
             console.error("Error loading all won orders:", error)
@@ -962,11 +1040,12 @@ export default function DashboardPage() {
               const nextRound = Number(gameState.current_round || 0)
               if (Number.isFinite(nextRound) && nextRound > 0 && lastReloadedRound < nextRound) {
                 window.sessionStorage.setItem(reloadKey, String(nextRound))
-                window.location.reload()
+                reloadForNewRound()
                 return
               }
             }
             scenariosShownRef.current = new Set()
+            scenariosCheckedRef.current = new Set()
             setScenariosShownForRound(new Set())
             setShowScenario(false)
             setCurrentScenario(null)
@@ -1072,12 +1151,58 @@ export default function DashboardPage() {
           }
         }
       }
-    }, 2000)
+    }
 
-    return () => clearInterval(interval)
+    const interval = setInterval(() => {
+      void runSync()
+    }, 10000)
+
+    // Coming back to the game (phone unlocked, app switched, connection restored, page
+    // restored from the browser's back/forward cache): sync straight away and re-read
+    // the team's credits instead of waiting for the next timer tick.
+    const handleVisibilityChange = () => {
+      if (!document.hidden) void runSync(true)
+    }
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) void runSync(true)
+    }
+    const handleOnline = () => {
+      void runSync(true)
+    }
+    document.addEventListener("visibilitychange", handleVisibilityChange)
+    window.addEventListener("pageshow", handlePageShow)
+    window.addEventListener("online", handleOnline)
+
+    return () => {
+      clearInterval(interval)
+      document.removeEventListener("visibilitychange", handleVisibilityChange)
+      window.removeEventListener("pageshow", handlePageShow)
+      window.removeEventListener("online", handleOnline)
+    }
   }, [teamId, currentRound, isDemoMode, sessionEndedForPlayer])
 
-  // Realtime updates reduce polling lag while fallback polling remains active.
+  // Tick final-minute countdown locally from absolute endsAt (no network).
+  useEffect(() => {
+    if (!lastMinuteEndsAt || roundEnded) {
+      if (!lastMinuteEndsAt) setLastMinuteCountdown(null)
+      return
+    }
+
+    const tick = () => {
+      const remaining = getCountdownRemainingSeconds(lastMinuteEndsAt, null)
+      if (remaining === null || remaining <= 0) {
+        setLastMinuteCountdown(null)
+        return
+      }
+      setLastMinuteCountdown(remaining)
+    }
+
+    tick()
+    const timer = window.setInterval(tick, 1000)
+    return () => window.clearInterval(timer)
+  }, [lastMinuteEndsAt, roundEnded])
+
+  // Realtime updates are primary; polling above is a slow safety fallback.
   useEffect(() => {
     if (isDemoMode || !teamId || sessionEndedForPlayer) return
     const activeSessionName = getScopedSessionName()
@@ -1099,17 +1224,42 @@ export default function DashboardPage() {
             return
           }
 
-          setCurrentRound(Number(latestState.current_round || 1))
-          setRoundEnded(!!latestState.round_ended)
-          setRoundLive(!!latestState.round_start_time && !latestState.round_ended)
+          const nextRound = Number(latestState.current_round || 1)
+          const prevRound = syncedRoundRef.current
+          const roundIsEnded = !!latestState.round_ended
+          const roundIsLive = !!latestState.round_start_time && !roundIsEnded
+          const roundJustEnded = !previousRoundEndedRef.current && roundIsEnded
+
+          setCurrentRound(nextRound)
+          setRoundEnded(roundIsEnded)
+          setRoundLive(roundIsLive)
           setRoundStartTime(typeof latestState.round_start_time === "string" ? latestState.round_start_time : null)
           setSurveyOptedIn(parseSurveyOptInFromPhase(latestState.game_phase))
-          const phaseMeta = parseGamePhaseMeta(latestState.game_phase)
-          if (!latestState.round_ended && phaseMeta.lastMinuteRemainingSeconds !== null) {
-            setLastMinuteCountdown(phaseMeta.lastMinuteRemainingSeconds > 0 ? phaseMeta.lastMinuteRemainingSeconds : null)
-          } else {
-            setLastMinuteCountdown(null)
+          applyLastMinuteFromPhase(latestState.game_phase, roundIsEnded)
+
+          // Keep the same round-transition UX as polling, but event-driven.
+          if (
+            prevRound !== null &&
+            prevRound !== nextRound &&
+            roundIsLive &&
+            teamId &&
+            typeof window !== "undefined"
+          ) {
+            const reloadKey = getRoundAutoReloadStorageKey(teamId, activeSessionName)
+            const lastReloadedRound = Number(window.sessionStorage.getItem(reloadKey) || "0")
+            if (Number.isFinite(nextRound) && nextRound > 0 && lastReloadedRound < nextRound) {
+              window.sessionStorage.setItem(reloadKey, String(nextRound))
+              reloadForNewRound()
+              return
+            }
           }
+
+          if (roundJustEnded && teamId) {
+            void refreshTeamSnapshot(teamId)
+          }
+
+          previousRoundEndedRef.current = roundIsEnded
+          syncedRoundRef.current = nextRound
 
           // Force near-term scoped refresh in fallback poll loop.
           lastScopedTeamCountSyncAtRef.current = 0
@@ -1119,17 +1269,39 @@ export default function DashboardPage() {
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "team_won_orders" },
-        async () => {
-          const wonOrdersData = await getAllWonOrders(activeSessionName)
-          const wonOrderIds = new Set(wonOrdersData.map((won) => won.order_id))
-          setAllWonOrders(wonOrderIds)
-          lastWonOrdersSyncAtRef.current = Date.now()
+        (payload) => {
+          // Only premium orders matter to other teams. One short request per burst,
+          // spread over a few seconds so 30 screens do not all ask at the same moment.
+          const row = (payload.new || payload.old) as any
+          const orderId = String(row?.order_id || "")
+          if (orderId && !orderId.startsWith("P")) return
+          if (premiumRefreshTimerRef.current !== null) return
+          premiumRefreshTimerRef.current = window.setTimeout(() => {
+            premiumRefreshTimerRef.current = null
+            void refreshWonPremiumOrders(activeSessionName)
+          }, 1500 + Math.floor(Math.random() * 2500))
+        }
+      )
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "teams", filter: `id=eq.${teamId}` },
+        (payload) => {
+          // The team's own row: payouts, income, bonuses and fines show up as soon as
+          // they are written, without an extra request.
+          const row = payload.new as any
+          if (!row || String(row.id) !== String(teamId)) return
+          if (row.credits === undefined || row.credits === null) return
+          applyTeamRow(row)
         }
       )
       .subscribe()
 
     return () => {
       void supabase.removeChannel(channel)
+      if (premiumRefreshTimerRef.current !== null) {
+        window.clearTimeout(premiumRefreshTimerRef.current)
+        premiumRefreshTimerRef.current = null
+      }
     }
   }, [teamId, isDemoMode, sessionEndedForPlayer])
 
@@ -1173,7 +1345,8 @@ export default function DashboardPage() {
     let pollTimer: number | null = null
     loadRoundWonOrders()
     if (hasSubmittedBidsThisRound) {
-      pollTimer = window.setInterval(loadRoundWonOrders, 1200)
+      // Slower fallback; Realtime won-order events should cover most cases.
+      pollTimer = window.setInterval(loadRoundWonOrders, 4000)
     }
     return () => {
       isCancelled = true
@@ -1190,8 +1363,8 @@ export default function DashboardPage() {
 
     let cancelled = false
     let attempt = 0
-    const maxAttempts = 12
-    const retryMs = 1200
+    const maxAttempts = 8
+    const retryMs = 3000
 
     const refreshWithRetry = async () => {
       if (cancelled) return
@@ -1411,10 +1584,12 @@ export default function DashboardPage() {
   useEffect(() => {
     if (typeof window === "undefined" || !teamId || isDemoMode || isBankrupt || roundEnded || isRoundZeroSandbox) return
 
-    const session = localStorage.getItem("sessionName") || "default-session"
-    const loanTakenKey = getLoanStorageKey("taken", teamId, session)
-    const loanAlreadyTaken = localStorage.getItem(loanTakenKey) === "1"
-    if (loanAlreadyTaken) return
+    // The loan is recorded on the team row in the database (one per team, whatever
+    // the device), not in this browser.
+    if (!teamLoadedRef.current) return
+    if (teamHasLoan({ session_notes: teamNotes })) return
+    if (loanRequestInFlightRef.current) return
+    if (Date.now() - loanLastAttemptAtRef.current < 5000) return
 
     const hasAnyBid = Object.keys(submittedBids).length > 0
     if (hasAnyBid || credits >= 5) return
@@ -1436,18 +1611,24 @@ export default function DashboardPage() {
     if (hasEligibleAffordableOrder) return
 
     const loanTerms = getLoanTerms(gameDifficulty)
-    const newCredits = credits + loanTerms.creditTopUp
-
-    setCredits(newCredits)
-    setShowBankruptcy(true)
-    localStorage.setItem(loanTakenKey, "1")
-
-    updateTeamStats(teamId, { credits: newCredits }).catch((error) => {
-      console.error("Failed to persist bankruptcy loan credits:", error)
-    })
-    setInfoMessage(
-      `Emergency loan applied: +${loanTerms.creditTopUp} credits. End-game repayment is ${loanTerms.repayment} credits.`
-    )
+    loanRequestInFlightRef.current = true
+    loanLastAttemptAtRef.current = Date.now()
+    // Granted only if the database also shows fewer than 5 credits and no earlier loan.
+    takeEmergencyLoan(teamId, currentRound, loanTerms.creditTopUp, 5)
+      .then((result) => {
+        if (result.team) applyTeamRow(result.team)
+        if (!result.granted) return
+        setShowBankruptcy(true)
+        setInfoMessage(
+          `Emergency loan applied: +${loanTerms.creditTopUp} credits. End-game repayment is ${loanTerms.repayment} credits.`
+        )
+      })
+      .catch((error) => {
+        console.error("Failed to apply emergency loan:", error)
+      })
+      .finally(() => {
+        loanRequestInFlightRef.current = false
+      })
   }, [
     teamId,
     isDemoMode,
@@ -1463,6 +1644,8 @@ export default function DashboardPage() {
     socPoints,
     gameDifficulty,
     isRoundZeroSandbox,
+    teamNotes,
+    currentRound,
   ])
 
   // Handle investment purchase confirmation
@@ -1500,11 +1683,26 @@ export default function DashboardPage() {
     setShowInvestmentConfirm(true)
   }
 
-  // Actually perform the purchase/removal after confirmation
+  // Actually perform the purchase/removal after confirmation.
+  // Credits and points are changed in the database relative to the stored values
+  // (never from the numbers on this screen), and the screen then shows the stored row.
   const confirmPurchaseInvestment = async () => {
     if (!teamId || !pendingInvestment) return
+    if (actionInFlightRef.current) return
+    actionInFlightRef.current = true
+    try {
+      await performInvestmentAction(pendingInvestment)
+    } finally {
+      actionInFlightRef.current = false
+    }
+  }
 
-    const investment = pendingInvestment
+  const performInvestmentAction = async (investment: Investment) => {
+    if (!teamId) return
+    const closeConfirm = () => {
+      setShowInvestmentConfirm(false)
+      setPendingInvestment(null)
+    }
     const isPurchased = purchasedInvestments.has(investment.id)
 
     // If already purchased, remove it (undo purchase)
@@ -1513,36 +1711,30 @@ export default function DashboardPage() {
       const hasBid = Object.keys(submittedBids).length > 0
       if (hasBid) {
         setErrorMessage("You cannot cancel investments after submitting a bid. Your investments are locked for this round.")
-        setShowInvestmentConfirm(false)
-        setPendingInvestment(null)
+        closeConfirm()
         return
       }
       if (!cancellableInvestmentIds.has(investment.id)) {
         setErrorMessage("You can only cancel investments purchased in this round (before bidding).")
-        setShowInvestmentConfirm(false)
-        setPendingInvestment(null)
+        closeConfirm()
         return
       }
-      if (!isDemoMode) {
-        const success = await removeInvestment(teamId, investment.id)
-        if (!success) {
+
+      if (isDemoMode) {
+        setCredits(credits + investment.cost)
+        setEcoPoints(Math.max(0, ecoPoints - investment.eco_points))
+        setEnvPoints(Math.max(0, envPoints - investment.env_points))
+        setSocPoints(Math.max(0, socPoints - investment.soc_points))
+      } else {
+        const result = await cancelInvestmentAtomic(teamId, investment)
+        if (result.team) applyTeamRow(result.team)
+        if (!result.ok && result.reason !== "not_owned") {
           setErrorMessage("Error removing investment. Please try again.")
-          setShowInvestmentConfirm(false)
-          setPendingInvestment(null)
+          closeConfirm()
           return
         }
       }
 
-      // Refund credits and remove stats
-      const newCredits = credits + investment.cost
-      const newEco = Math.max(0, ecoPoints - investment.eco_points)
-      const newEnv = Math.max(0, envPoints - investment.env_points)
-      const newSoc = Math.max(0, socPoints - investment.soc_points)
-
-      setCredits(newCredits)
-      setEcoPoints(newEco)
-      setEnvPoints(newEnv)
-      setSocPoints(newSoc)
       setPurchasedInvestments((prev) => {
         const newSet = new Set(prev)
         newSet.delete(investment.id)
@@ -1554,68 +1746,44 @@ export default function DashboardPage() {
         return next
       })
       setInvestmentsPurchasedThisRound(prev => Math.max(0, prev - 1)) // Decrease counter
-
-      // Update team stats in Supabase (skip in demo mode)
-      if (!isDemoMode) {
-        await updateTeamStats(teamId, {
-          credits: newCredits,
-          eco_points: newEco,
-          env_points: newEnv,
-          soc_points: newSoc,
-        })
-      }
-      
-      setShowInvestmentConfirm(false)
-      setPendingInvestment(null)
+      closeConfirm()
       return
     }
 
     // If not purchased, check if they have enough credits
     if (credits < investment.cost) {
       setErrorMessage("Insufficient credits")
-      setShowInvestmentConfirm(false)
-      setPendingInvestment(null)
+      closeConfirm()
       return
     }
 
     // Purchase the investment
-    if (!isDemoMode) {
-      const success = await purchaseInvestment(teamId, investment.id)
-      if (!success) {
+    if (isDemoMode) {
+      setCredits(credits - investment.cost)
+      setEcoPoints(ecoPoints + investment.eco_points)
+      setEnvPoints(envPoints + investment.env_points)
+      setSocPoints(socPoints + investment.soc_points)
+    } else {
+      const result = await purchaseInvestmentAtomic(teamId, investment)
+      if (result.team) applyTeamRow(result.team)
+      if (!result.ok) {
+        if (result.reason === "already_owned") {
+          // Bought from another device or a double tap: show it as owned, nothing is charged twice.
+          setPurchasedInvestments((prev) => new Set(prev).add(investment.id))
+        } else if (result.reason === "insufficient_credits") {
+          setErrorMessage("Insufficient credits")
+        } else {
           setErrorMessage("Error purchasing investment. Please try again.")
-        setShowInvestmentConfirm(false)
-        setPendingInvestment(null)
+        }
+        closeConfirm()
         return
       }
     }
 
-    // Update local state
-    const newCredits = credits - investment.cost
-    const newEco = ecoPoints + investment.eco_points
-    const newEnv = envPoints + investment.env_points
-    const newSoc = socPoints + investment.soc_points
-
-    setCredits(newCredits)
-    setEcoPoints(newEco)
-    setEnvPoints(newEnv)
-    setSocPoints(newSoc)
     setPurchasedInvestments((prev) => new Set(prev).add(investment.id))
     setCancellableInvestmentIds((prev) => new Set(prev).add(investment.id))
     setInvestmentsPurchasedThisRound(prev => prev + 1) // Track investments this round
-
-    // Update team stats in Supabase - reset consecutive rounds without progress since they made progress
-    if (!isDemoMode) {
-      await updateTeamStats(teamId, {
-        credits: newCredits,
-        eco_points: newEco,
-        env_points: newEnv,
-        soc_points: newSoc,
-        consecutive_rounds_without_progress: 0, // Reset since they made progress
-      })
-    }
-    
-    setShowInvestmentConfirm(false)
-    setPendingInvestment(null)
+    closeConfirm()
   }
 
   // Handle bid submission - validation and show confirmation
@@ -1708,26 +1876,21 @@ export default function DashboardPage() {
 
     const orderId = pendingBidOrder.id
     const bidAmount = pendingBidAmount
-
-    // Keep DB stats aligned in official rounds so winner eligibility uses
-    // the same points players see on screen.
-    if (!isDemoMode && !isRoundZeroSandbox) {
-      const synced = await updateTeamStats(teamId, {
-        credits,
-        eco_points: ecoPoints,
-        env_points: envPoints,
-        soc_points: socPoints,
-      })
-      if (!synced) {
-        setErrorMessage("Error syncing team stats before bid. Please try again.")
-        setShowBidConfirm(false)
-        setPendingBidOrder(null)
-        setPendingBidAmount(null)
-        setPendingMinBid(0)
-        return
-      }
-
+    if (actionInFlightRef.current) return
+    actionInFlightRef.current = true
+    try {
+      await performSubmitBid(orderId, bidAmount)
+    } finally {
+      actionInFlightRef.current = false
     }
+  }
+
+  const performSubmitBid = async (orderId: string, bidAmount: number) => {
+    if (!teamId) return
+
+    // Note: the bid does not touch the team's credits or points. (It used to copy the
+    // numbers on this screen into the database, which erased round income and payouts
+    // whenever the screen was out of date.)
 
     // Persist bids for both practice and official rounds so admin-side
     // winner calculations can resolve practice outcomes too.
@@ -1804,298 +1967,6 @@ export default function DashboardPage() {
     } else {
       setErrorMessage("Error marking ready. Please try again.")
     }
-  }
-
-  // End round - calculate winners and allocate rewards
-  const handleEndRound = async () => {
-    if (!teamId) return
-
-    if (roundEnded) {
-      // Advance to next round
-      const gameMode = typeof window !== "undefined" ? (localStorage.getItem("gameMode") || "executive") : "executive"
-      const gameLength = getGameLength(gameMode)
-      if (currentRound < gameLength) {
-        const nextRound = currentRound + 1
-
-        setCurrentRound(nextRound)
-        setRoundEnded(false)
-        setSubmittedBids({})
-        setBidInputs({})
-        setShowScenario(false) // Will be shown by scenario check
-        
-        const roundIncome = getRoundIncome(nextRound, gameMode, gameDifficulty)
-        const newCredits = credits + roundIncome
-
-        await updateTeamStats(teamId, {
-          current_round: nextRound,
-          credits: newCredits,
-        })
-        
-        setCredits(newCredits)
-        
-        await updateGameState({
-          current_round: nextRound,
-          round_ended: false,
-        }, getScopedSessionName() || undefined)
-      } else {
-        if (typeof window !== "undefined") {
-          const activeSession = localStorage.getItem("sessionName") || "default-session"
-          const loanTakenKey = getLoanStorageKey("taken", teamId, activeSession)
-          const loanSettledKey = getLoanStorageKey("settled", teamId, activeSession)
-          const loanTaken = localStorage.getItem(loanTakenKey) === "1"
-          const alreadySettled = localStorage.getItem(loanSettledKey) === "1"
-
-          if (loanTaken && !alreadySettled) {
-            const loanTerms = getLoanTerms(gameDifficulty)
-            const creditsAfterRepayment = credits - loanTerms.repayment
-            const updates: any = {
-              credits: creditsAfterRepayment,
-              is_bankrupt: false,
-            }
-
-            let settlementMessage = `Loan repayment processed: -${loanTerms.repayment} credits.`
-
-            if (creditsAfterRepayment < 0) {
-              updates.is_bankrupt = true
-              setIsBankrupt(true)
-
-              if (loanTerms.penaltyType === "env_points") {
-                const newEnv = Math.max(0, envPoints - loanTerms.penaltyPoints)
-                updates.env_points = newEnv
-                setEnvPoints(newEnv)
-                settlementMessage += ` You could not repay fully, so -${loanTerms.penaltyPoints} ENV points were applied.`
-              } else {
-                const newEco = Math.max(0, ecoPoints - loanTerms.penaltyPoints)
-                updates.eco_points = newEco
-                setEcoPoints(newEco)
-                settlementMessage += ` You could not repay fully, so -${loanTerms.penaltyPoints} ECO points were applied.`
-              }
-            }
-            if (creditsAfterRepayment >= 0) {
-              setIsBankrupt(false)
-            }
-
-            await updateTeamStats(teamId, updates)
-            setCredits(creditsAfterRepayment)
-            localStorage.setItem(loanSettledKey, "1")
-            setInfoMessage(settlementMessage)
-          }
-        }
-
-        alert(`Game complete! You've finished all ${gameLength} rounds.`)
-      }
-      return
-    }
-
-    // Calculate winners for each order (multiplayer logic)
-    // Only winners receive payment - they get the bid amount they bid
-    const newWonOrders = new Set<string>()
-    const results: Array<{
-      orderId: string
-      orderName: string
-      bidAmount: number
-      won: boolean
-    }> = []
-    const creditsBefore = credits
-
-    // Get all bids for this round from all teams (filter by universe)
-    const gameMode = typeof window !== "undefined" ? (localStorage.getItem("gameMode") || "executive") : "executive"
-    const universe = typeof window !== "undefined" ? (localStorage.getItem("universe") || "").trim() : ""
-    let currentSessionName: string | null = null
-    try {
-      const gameState = await getGameState(getScopedSessionName() || undefined)
-      currentSessionName = (gameState?.session_name && !gameState?.session_end_time) ? gameState.session_name : null
-    } catch (error) {
-      console.error("Error getting game state for winners:", error)
-    }
-    const scopedUniverse = isLargeCohortGame(gameMode) ? (universe || undefined) : undefined
-    const allTeams = await getAllTeams(gameMode, scopedUniverse, currentSessionName)
-    const teamIds = allTeams.map(t => t.id)
-    const allBids = isRoundZeroSandbox
-      ? Object.entries(submittedBids).map(([orderId, bidAmount]) => ({
-          team_id: teamId,
-          order_id: orderId,
-          bid_amount: bidAmount,
-          round: currentRound,
-        }))
-      : await getAllBidsForRound(currentRound, teamIds.length > 0 ? teamIds : undefined)
-
-    const provisionalWinners: Array<{
-      orderId: string
-      teamId: string
-      bidAmount: number
-      revenue: number
-      minBid: number
-    }> = []
-    const orderCandidatesById = new Map<string, Bid[]>()
-
-    for (const order of currentRoundOrders) {
-      // Get all bids for this order
-      const orderBids = allBids.filter(b => b.order_id === order.id)
-      
-      // Check if our team bid on this order
-      const ourBid = submittedBids[order.id]
-      if (ourBid) {
-        // Track this order in results
-        results.push({
-          orderId: order.id,
-          orderName: `${order.id}. ${order.name}`,
-          bidAmount: ourBid,
-          won: false, // Will update if we win
-        })
-      }
-      
-      if (orderBids.length === 0) continue
-
-      // Get team stats for each bidder
-      const bidsWithStats: Bid[] = orderBids.map(bid => {
-        const team = allTeams.find(t => t.id === bid.team_id)
-        const isCurrentTeamBid = bid.team_id === teamId
-        return {
-          orderId: bid.order_id,
-          bidAmount: bid.bid_amount,
-          teamId: bid.team_id, // Include team ID for winner identification
-          teamCredits: isCurrentTeamBid ? credits : (team?.credits || 0),
-          teamStats: {
-            eco: isCurrentTeamBid ? ecoPoints : (team?.eco_points || 0),
-            env: isCurrentTeamBid ? envPoints : (team?.env_points || 0),
-            soc: isCurrentTeamBid ? socPoints : (team?.soc_points || 0),
-          },
-        }
-      })
-      orderCandidatesById.set(order.id, bidsWithStats)
-
-      // Calculate winner using the full protocol
-      const winner = calculateOrderWinner(order, bidsWithStats)
-      
-      if (winner && winner.teamId) {
-        provisionalWinners.push({
-          orderId: order.id,
-          teamId: winner.teamId,
-          bidAmount: winner.bidAmount,
-          revenue: order.revenue,
-          minBid: order.min_bid,
-        })
-      }
-    }
-
-    // A team may bid on up to 2 orders, but can win only 1.
-    // Keep only the highest-income win candidate per team.
-    const selectedWinnerByTeam = new Map<string, { orderId: string; bidAmount: number; revenue: number; minBid: number }>()
-    for (const candidate of [...provisionalWinners].sort((a, b) => b.bidAmount - a.bidAmount)) {
-      if (!selectedWinnerByTeam.has(candidate.teamId)) {
-        selectedWinnerByTeam.set(candidate.teamId, {
-          orderId: candidate.orderId,
-          bidAmount: candidate.bidAmount,
-          revenue: candidate.revenue,
-          minBid: candidate.minBid,
-        })
-      }
-    }
-
-    // Re-allocate displaced order winners to next eligible teams (if available).
-    const selectedOrderIds = new Set(
-      Array.from(selectedWinnerByTeam.values()).map((selection) => selection.orderId)
-    )
-    const selectedTeamIds = new Set(selectedWinnerByTeam.keys())
-    for (const order of currentRoundOrders) {
-      if (selectedOrderIds.has(order.id)) continue
-      const orderCandidates = orderCandidatesById.get(order.id) || []
-      if (orderCandidates.length === 0) continue
-      const remainingCandidates = orderCandidates.filter(
-        (candidate) => candidate.teamId && !selectedTeamIds.has(candidate.teamId)
-      )
-      if (remainingCandidates.length === 0) continue
-      const fallbackWinner = calculateOrderWinner(order, remainingCandidates)
-      if (fallbackWinner?.teamId) {
-        selectedWinnerByTeam.set(fallbackWinner.teamId, {
-          orderId: order.id,
-          bidAmount: fallbackWinner.bidAmount,
-          revenue: order.revenue,
-          minBid: order.min_bid,
-        })
-        selectedTeamIds.add(fallbackWinner.teamId)
-        selectedOrderIds.add(order.id)
-      }
-    }
-    const selectedWinnerByOrder = new Map<string, { teamId: string; bidAmount: number; revenue: number; minBid: number }>()
-    selectedWinnerByTeam.forEach((selection, teamId) => {
-      selectedWinnerByOrder.set(selection.orderId, {
-        teamId,
-        bidAmount: selection.bidAmount,
-        revenue: selection.revenue,
-        minBid: selection.minBid,
-      })
-    })
-
-    for (const [orderId, winnerInfo] of selectedWinnerByOrder.entries()) {
-      await recordWonOrder(winnerInfo.teamId, orderId, currentRound, winnerInfo.revenue)
-      const winningTeam = allTeams.find((team) => team.id === winnerInfo.teamId)
-      if (winningTeam) {
-        const payoutCredits = getOrderPayoutCredits(
-          { revenue: winnerInfo.revenue, min_bid: winnerInfo.minBid },
-          winnerInfo.bidAmount,
-          gameDifficulty
-        )
-        const newCredits = winningTeam.credits + payoutCredits
-        winningTeam.credits = newCredits
-        await updateTeamStats(winnerInfo.teamId, { credits: newCredits })
-      }
-
-      if (winnerInfo.teamId === teamId && submittedBids[orderId]) {
-        newWonOrders.add(orderId)
-        const resultIndex = results.findIndex((result) => result.orderId === orderId)
-        if (resultIndex !== -1) {
-          results[resultIndex].won = true
-        }
-      }
-    }
-
-    setWonOrders(newWonOrders)
-    
-    // Calculate final credits (after all wins/losses)
-    // Only winners receive payment - payout scales by difficulty profile.
-    let finalCredits = creditsBefore
-    for (const result of results) {
-      if (result.won) {
-        const wonOrder = currentRoundOrders.find((order) => order.id === result.orderId)
-        if (wonOrder) {
-          finalCredits = finalCredits + getOrderPayoutCredits(wonOrder, result.bidAmount, gameDifficulty)
-        }
-      }
-      // Lost: no payment (credits remain the same)
-    }
-    
-    // Update credits state once with the final amount
-    setCredits(finalCredits)
-    
-    // Check if team made progress this round (won orders OR purchased investments)
-    const madeProgress = newWonOrders.size > 0 || investmentsPurchasedThisRound > 0
-    
-    // Load current team data to get consecutive_rounds_without_progress
-    const currentTeamData = await loadTeamData(teamId)
-    const currentConsecutiveRounds = currentTeamData?.consecutive_rounds_without_progress || 0
-    
-    let newConsecutiveRounds = madeProgress ? 0 : currentConsecutiveRounds + 1
-    
-    // Update team stats in Supabase
-    await updateTeamStats(teamId, { 
-      credits: finalCredits,
-      consecutive_rounds_without_progress: newConsecutiveRounds,
-    })
-    
-    // Set results state and show modal
-    setRoundResults(results)
-    setResultsCreditsBefore(creditsBefore)
-    setResultsCreditsAfter(finalCredits)
-    setShowResults(true)
-    
-    // Reset investments counter for next round
-    setInvestmentsPurchasedThisRound(0)
-    
-    // Mark round as ended
-    setRoundEnded(true)
-    await updateGameState({ round_ended: true }, getScopedSessionName() || undefined)
   }
 
   if (sessionEndedForPlayer) {
@@ -2749,7 +2620,7 @@ export default function DashboardPage() {
       {/* Countdown Overlay removed - it was blocking access to the screen. Beeping only in last 15 seconds. */}
 
       {/* Badge Path Opt-In Popup (Round 1) */}
-      {showBadgePathOptIn && currentScenario && currentScenario.id === "3-badge" && (
+      {showBadgePathOptIn && !sessionEndedForPlayer && (
         <div className="modal-overlay fixed inset-0 flex items-center justify-center" style={{ zIndex: 9999, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17, 24, 39, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <Card className="modal-content team-strategy-modal max-h-[90vh] overflow-y-auto bg-white shadow-xl" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: 'min(92vw, 500px)', maxWidth: '500px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative', padding: '1.5rem', boxSizing: 'border-box' }}>
             <CardHeader className="team-strategy-header" style={{ padding: '0 0 1rem 0' }}>
@@ -2762,7 +2633,7 @@ export default function DashboardPage() {
                 {gameDifficulty === "challenging" && (
                   <div style={{ backgroundColor: '#f1f5f9', padding: '1rem', borderRadius: '0.5rem', border: '1px solid #e2e8f0' }}>
                     <p style={{ fontSize: '0.875rem', color: '#334155', letterSpacing: '-0.02em', lineHeight: '1.75', whiteSpace: 'pre-line', margin: 0 }}>
-                      {currentScenario.briefing}
+                      {String((scenariosCatalog as any[]).find((scenario) => scenario.id === "3-badge")?.briefing || "")}
                     </p>
                   </div>
                 )}
@@ -2835,11 +2706,11 @@ export default function DashboardPage() {
                       return
                     }
                     setBadgePathOptedIn(normalizedStrategy !== "eco")
+                    // Pick up the stored answer so the question is not asked again.
+                    await refreshTeamSnapshot(teamId)
                   }
-                  // Mark as shown even if user didn't opt in, so it doesn't reappear
                   setBadgePathOptInShownForRound(1)
                   setShowBadgePathOptIn(false)
-                  setCurrentScenario(null)
                 }}
                 style={{ 
                   backgroundColor: '#0f172a', 
@@ -2882,15 +2753,17 @@ export default function DashboardPage() {
             <CardContent className="space-y-4" style={{ padding: '0' }}>
               <div className="bg-slate-50 p-4 rounded-lg border border-slate-200">
                 <p className="text-slate-700 whitespace-pre-line leading-relaxed" style={{ fontSize: '0.875rem', color: '#374151', lineHeight: '1.75' }}>
-                  {currentScenario.briefing}
+                  {getScenarioBriefingText(currentScenario, groupScenarioParams)}
                 </p>
               </div>
               {currentScenario.effects?.showLeaderboard && (
                 <div className="bg-green-50 p-4 rounded-lg border border-green-200">
                   <p className="text-sm font-bold text-green-900 mb-3 text-center" style={{ textAlign: "center", width: "100%" }}>
-                    {isLargeCohortGame(gameMode)
-                      ? "Environmental Order (Your Universe)"
-                      : "Environmental Order"}
+                    {currentScenario.id === "2b"
+                      ? "Environmental Order (teams competing for the pool)"
+                      : isLargeCohortGame(gameMode)
+                        ? "Environmental Order (Your Universe)"
+                        : "Environmental Order"}
                   </p>
                   {environmentalLeaderboard.length > 0 ? (
                     <div className="scenario-env-table">
@@ -4323,46 +4196,6 @@ export default function DashboardPage() {
             <XCircle className="h-4 w-4" style={{ width: "1rem", height: "1rem" }} />
             Back to Main Screen
           </Button>
-        </div>
-      )}
-
-      {/* Ready Confirm Modal */}
-      {showReadyConfirmModal && (
-        <div className="fixed inset-0 flex items-center justify-center modal-overlay" style={{ zIndex: 9999, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17, 24, 39, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
-          <Card className="bg-white shadow-xl relative modal-content" style={{ backgroundColor: '#ffffff', borderRadius: '0.5rem', width: '100%', maxWidth: '500px', border: '1px solid #e5e7eb', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)', zIndex: 10000, position: 'relative', padding: '1.5rem', maxHeight: '90vh', overflowY: 'auto', boxSizing: 'border-box' }}>
-            <button
-              onClick={() => setShowReadyConfirmModal(false)}
-              className="absolute top-3 right-3 p-1 hover:bg-gray-100 rounded-full transition-colors"
-              style={{ position: 'absolute', top: '0.75rem', right: '0.75rem', padding: '0.25rem', borderRadius: '9999px', border: 'none', background: 'transparent', cursor: 'pointer', zIndex: 1 }}
-            >
-              <XCircle className="h-5 w-5 text-gray-500 hover:text-gray-700" style={{ width: '1.25rem', height: '1.25rem', color: '#6b7280' }} />
-            </button>
-            <CardHeader style={{ padding: '0 0 1rem 0', paddingRight: '2.5rem' }}>
-              <CardTitle className="text-xl" style={{ fontWeight: '600', color: '#111827', fontSize: '1.25rem', marginBottom: '0.5rem' }}>
-                Confirm Ready Status
-              </CardTitle>
-            </CardHeader>
-            <CardContent style={{ padding: '0 0 1.5rem 0' }}>
-              <p style={{ fontSize: '0.875rem', color: '#374151', lineHeight: '1.5', margin: 0 }}>
-                You haven't made any investments or submitted any bids this round. Are you sure you want to mark yourself as ready?
-              </p>
-            </CardContent>
-            <CardFooter style={{ padding: '0', display: 'flex', justifyContent: 'center', gap: '0.5rem' }}>
-              <Button
-                variant="outline"
-                onClick={() => setShowReadyConfirmModal(false)}
-                style={{ borderRadius: '0.375rem', padding: '0.5rem 1.5rem', border: '1px solid #d1d5db', backgroundColor: '#ffffff', color: '#374151' }}
-              >
-                Cancel
-              </Button>
-              <Button
-                onClick={proceedMarkReady}
-                style={{ borderRadius: '0.375rem', padding: '0.5rem 1.5rem', backgroundColor: '#1e293b', color: '#ffffff', border: 'none' }}
-              >
-                Yes, Mark Ready
-              </Button>
-            </CardFooter>
-          </Card>
         </div>
       )}
 

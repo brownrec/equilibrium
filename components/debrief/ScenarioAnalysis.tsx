@@ -15,6 +15,8 @@ import {
   TeamRoundData
 } from "@/lib/debrief-operations"
 import { getScenarioRound, getScenarioAffectedRounds, isLargeCohortGame } from "@/lib/game-mode-utils"
+import { getGameStateRow, parseGamePhaseMeta } from "@/lib/team-operations"
+import { GroupScenarioParams, getScenarioBriefingText, parseGroupScenarioParams } from "@/lib/scenario-config"
 import { isLongGame } from "@/lib/game-mode-utils"
 import BarChartComponent from "./BarChartComponent"
 import LineChartComponent from "./LineChartComponent"
@@ -75,6 +77,28 @@ export default function ScenarioAnalysis({
     teamGroups?: ScenarioTeamGroups
   }>>([])
   const [teamNames, setTeamNames] = useState<Array<{ name: string; strategy: StrategyProfile }>>([])
+  // Group sizes / targets that were shown to the teams in this session (2a and 2b).
+  const [groupScenarioParams, setGroupScenarioParams] = useState<GroupScenarioParams | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    const scopedSession = String(sessionName || "").trim()
+    if (!scopedSession) {
+      setGroupScenarioParams(null)
+      return
+    }
+    getGameStateRow(scopedSession)
+      .then((row) => {
+        if (cancelled) return
+        setGroupScenarioParams(parseGroupScenarioParams(parseGamePhaseMeta(row?.game_phase).meta?.engine?.r3))
+      })
+      .catch(() => {
+        if (!cancelled) setGroupScenarioParams(null)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [sessionName])
 
   useEffect(() => {
     loadScenario()
@@ -95,16 +119,25 @@ export default function ScenarioAnalysis({
     }
   }
 
-  const getMetricValue = (stats: any[], round: number): number => {
+  // A round a team has no record for gives null (a gap in the line), never a
+  // made-up zero that would drag the group averages down.
+  const getMetricValue = (stats: any[], round: number): number | null => {
     const roundStat = stats.find(s => s.round === round)
-    if (!roundStat) return 0
-    return metric === "eco" ? roundStat.eco_points : metric === "env" ? roundStat.env_points : roundStat.soc_points
+    if (!roundStat) return null
+    const value = metric === "eco" ? roundStat.eco_points : metric === "env" ? roundStat.env_points : roundStat.soc_points
+    return Number(value || 0)
   }
 
-  const getTotalPointsValue = (stats: any[], round: number): number => {
+  const getTotalPointsValue = (stats: any[], round: number): number | null => {
     const roundStat = stats.find(s => s.round === round)
-    if (!roundStat) return 0
+    if (!roundStat) return null
     return (roundStat.eco_points || 0) + (roundStat.env_points || 0) + (roundStat.soc_points || 0)
+  }
+
+  const averageOrNull = (values: Array<number | null>): number | null => {
+    const present = values.filter((value): value is number => typeof value === "number" && Number.isFinite(value))
+    if (present.length === 0) return null
+    return present.reduce((sum, value) => sum + value, 0) / present.length
   }
 
   const getTeamStrategyLetter = (team: TeamRoundData): "E" | "S" | "B" => {
@@ -143,39 +176,30 @@ export default function ScenarioAnalysis({
     ;(["E", "S", "B"] as const).forEach((letter) => {
       const key = `${groupLabel} (${letter})`
       const bucketTeams = buckets[letter]
-      if (bucketTeams.length === 0) {
-        roundData[key] = 0
-        if (includeTotal) roundData[`${key}__total`] = 0
-        return
-      }
-      const avgMetric = bucketTeams.reduce((sum, team) => sum + getMetricValue(team.stats, round), 0) / bucketTeams.length
-      roundData[key] = avgMetric
+      // No team of this strategy in the group: no line at all (not a flat zero line).
+      if (bucketTeams.length === 0) return
+      roundData[key] = averageOrNull(bucketTeams.map((team) => getMetricValue(team.stats, round)))
       if (includeTotal) {
-        const avgTotal = bucketTeams.reduce((sum, team) => sum + getTotalPointsValue(team.stats, round), 0) / bucketTeams.length
-        roundData[`${key}__total`] = avgTotal
+        roundData[`${key}__total`] = averageOrNull(bucketTeams.map((team) => getTotalPointsValue(team.stats, round)))
       }
     })
   }
 
-  const getAveragedMetricForGroup = (teamsData: TeamRoundData[], round: number): number => {
-    if (!teamsData.length) return 0
-    const values = teamsData.map((team) => getMetricValue(team.stats, round))
-    return values.reduce((sum, value) => sum + value, 0) / values.length
-  }
+  const getAveragedMetricForGroup = (teamsData: TeamRoundData[], round: number): number | null =>
+    averageOrNull(teamsData.map((team) => getMetricValue(team.stats, round)))
 
-  const getAveragedTotalForGroup = (teamsData: TeamRoundData[], round: number): number => {
-    if (!teamsData.length) return 0
-    const totals = teamsData.map((team) => getTotalPointsValue(team.stats, round))
-    return totals.reduce((sum, value) => sum + value, 0) / totals.length
-  }
+  const getAveragedTotalForGroup = (teamsData: TeamRoundData[], round: number): number | null =>
+    averageOrNull(teamsData.map((team) => getTotalPointsValue(team.stats, round)))
 
   const loadChartData = async (scenarioData: any) => {
     console.log("ScenarioAnalysis - loadChartData called for scenario:", scenarioData.id, "gameMode:", gameMode, "sessionName:", sessionName)
     const allTeams = await getDebriefScopedTeams(gameMode, undefined, sessionName || undefined)
     console.log("ScenarioAnalysis - Loaded teams:", allTeams.length)
-    const sortedTeams = allTeams.sort((a, b) =>
-      new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime()
-    )
+    // Same order as the role numbers: registration time, then id.
+    const sortedTeams = allTeams.sort((a, b) => {
+      const delta = new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime()
+      return delta !== 0 ? delta : String(a.id).localeCompare(String(b.id))
+    })
     const currentTeamsMap = new Map<number, string>()
     sortedTeams.forEach((team, index) => {
       if (team.team_name && team.team_name.trim() && team.team_name.trim().length > 0) {
@@ -206,8 +230,10 @@ export default function ScenarioAnalysis({
     // Product decision: scenario charts in large games should show all relevant teams
     // (across universes) rather than universe-separated averaged groups.
     const showUniverseSeparatedGroups = false
+    // Role numbers are positions in the whole session, so they are looked up
+    // session-wide (never re-applied inside each universe).
     const fetchRoleTeams = (teamNumbers: number[]) =>
-      getScenarioRoleTeamsRoundData(gameMode, teamNumbers, sessionName || undefined, isUniverseGame)
+      getScenarioRoleTeamsRoundData(gameMode, teamNumbers, sessionName || undefined, false)
 
     const getUniverseTeamNames = async (teamNumbers: number[]): Promise<string[]> => {
       if (!isUniverseGame) return []
@@ -980,14 +1006,10 @@ export default function ScenarioAnalysis({
       } else if (scenarioData.id === "3") {
         // Scenario 3: strategy-based cohorts (SUST/BALANCED only)
         const cohorts = await getScenario3StrategyCohorts(gameMode, sessionName || undefined)
-        const avgForRound = (teamsData: TeamRoundData[], round: number): number =>
-          teamsData.length > 0
-            ? teamsData.reduce((sum, team) => sum + getMetricValue(team.stats, round), 0) / teamsData.length
-            : 0
-        const avgTotalForRound = (teamsData: TeamRoundData[], round: number): number =>
-          teamsData.length > 0
-            ? teamsData.reduce((sum, team) => sum + getTotalPointsValue(team.stats, round), 0) / teamsData.length
-            : 0
+        const avgForRound = (teamsData: TeamRoundData[], round: number): number | null =>
+          averageOrNull(teamsData.map((team) => getMetricValue(team.stats, round)))
+        const avgTotalForRound = (teamsData: TeamRoundData[], round: number): number | null =>
+          averageOrNull(teamsData.map((team) => getTotalPointsValue(team.stats, round)))
 
         const lineData1: any[] = []
         for (let r = 1; r <= gameLength; r++) {
@@ -1218,7 +1240,7 @@ export default function ScenarioAnalysis({
             <div style={{ backgroundColor: '#f1f5f9', borderRadius: '0.375rem', padding: '0.85rem' }}>
               <h4 style={{ fontSize: '0.875rem', fontWeight: '600', color: '#0f172a', letterSpacing: '-0.02em', marginBottom: '0.5rem' }}>Briefing</h4>
               <p style={{ fontSize: '0.875rem', color: '#374151', letterSpacing: '-0.02em', lineHeight: '1.65', whiteSpace: 'pre-line', margin: 0 }}>
-                {scenario.briefing}
+                {getScenarioBriefingText(scenario, groupScenarioParams)}
               </p>
             </div>
 
